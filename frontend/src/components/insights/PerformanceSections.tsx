@@ -6,6 +6,7 @@ import { formatDecimal } from "@/lib/format";
 import { PnlValue } from "@/ui/badges";
 import { DataTable } from "@/ui/table";
 import { FixtureLabel, NOT_COMPUTED, PerformanceGrid, Section, SectionFrame, Unavailable, upperWords } from "./shared";
+import { Explain } from "@/ui/primitives";
 
 /** The three outcome groups the backend reports. "Validated" means NOT fixture-backed; it is still PAPER and never live. */
 const DATASETS = [["all", "All paper outcomes", "Every eligible paper outcome, fixture-backed or not."], ["validatedOnly", "Validated only (not fixture-backed)", "Eligible outcomes that are not fixture-backed. This is still PAPER: it is never live-market performance."], ["fixtureOnly", "Fixture-backed only", "Outcomes built on synthetic fixture data. Illustrative, not market evidence."]] as const;
@@ -16,7 +17,7 @@ export function OverviewSection() {
   return (
     <SectionFrame what="performance overview" q={q} env={env}>
       <Section id="ov-h" title="Performance overview">
-        <div role="group" aria-label="Outcome group" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
+        <div role="group" aria-label="Outcome group" className="row mb-2">
           {DATASETS.map(([k, label]) => <button key={k} type="button" className={`btn ${pick === k ? "primary" : ""}`} aria-pressed={pick === k} onClick={() => setPick(k)}>{label}</button>)}
         </div>
         <p className="small muted">{DATASETS.find((d) => d[0] === pick)?.[2]}</p>
@@ -35,8 +36,8 @@ export function StrategiesSection() {
   return (
     <SectionFrame what="strategy performance" q={q} env={env}>
       <Section id="st-h" title="Performance by dimension">
-        <div className="field" style={{ maxWidth: 320 }}><label htmlFor="dim">Dimension</label><select id="dim" className="input" value={dim} onChange={(e) => setDim(e.target.value)}>{DIMENSIONS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
-        <p className="small muted">Groups are ordered by sample size as the backend returns them. They are not ranked by result: a group with few outcomes says little. This is performance of past paper outcomes by group, not an evaluation of any candidate or decision.</p>
+        <div className="field mw-320"><label htmlFor="dim">Dimension</label><select id="dim" className="input" value={dim} onChange={(e) => setDim(e.target.value)}>{DIMENSIONS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
+        <Explain className="small muted">Groups are ordered by sample size as the backend returns them. They are not ranked by result: a group with few outcomes says little. This is performance of past paper outcomes by group, not an evaluation of any candidate or decision.</Explain>
         {v === undefined ? <Unavailable title="Dimension not in the response">The backend did not return this dimension.</Unavailable>
           : !Array.isArray(v) ? <Unavailable title={`${DIMENSIONS.find((d) => d[0] === dim)?.[1] ?? dim}: not available`}>{v.reason} (depends on: {v.dependsOn})</Unavailable>
           : v.length === 0 ? <Unavailable title="No groups">No eligible outcome falls in this dimension yet.</Unavailable>

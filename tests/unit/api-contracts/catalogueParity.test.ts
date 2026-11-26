@@ -6,9 +6,25 @@ import { registerAuthRoutes } from "../../../apps/api/src/authApi";
 import { registerHistoryIntelRoutes } from "../../../apps/api/src/intelligenceApi";
 import { sessionOpenApiDocument } from "../../../apps/api/src/openapiSession";
 import { registerOpportunityRoutes } from "../../../apps/api/src/opportunityApi";
+import { registerProviderStatusRoutes } from "../../../apps/api/src/providerStatus";
+import { registerMarketRegimeRoute } from "../../../apps/api/src/marketRegime";
+import { registerIntegrationRoutes } from "../../../apps/api/src/integrationsApi";
+import { registerNewsSourceRoutes } from "../../../apps/api/src/newsSourcesApi";
+import { registerWebIntelRoutes } from "../../../apps/api/src/webIntelApi";
+import { registerTelegramChannelRoutes } from "../../../apps/api/src/telegramChannelsApi";
+import { registerProviderPanelRoutes } from "../../../apps/api/src/providerPanelsApi";
+import { registerAiRoutes } from "../../../apps/api/src/aiApi";
+import { registerExpertRoutes } from "../../../apps/api/src/expertsApi";
+import { registerMarketplaceRoutes } from "../../../apps/api/src/marketplaceApi";
+import { registerQuantRoutes } from "../../../apps/api/src/quantApi";
+import { registerScanNowRoutes } from "../../../apps/api/src/scanNowApi";
+import { registerContractChoiceRoutes } from "../../../apps/api/src/contractChoiceApi";
+import { registerTraderRoutes } from "../../../apps/api/src/traderApi";
+import { EnvelopeCipher } from "../../../apps/api/src/integrations/secretCipher";
 import { registerResearchRoutes } from "../../../apps/api/src/researchApi";
 import { registerTelegramIntelRoutes } from "../../../apps/api/src/telegramIntelApi";
 import { registerUserRoutes } from "../../../apps/api/src/userApi";
+import { registerOpsRoutes } from "../../../apps/api/src/opsApi";
 import { ANALYTICS_ENDPOINTS } from "../../../packages/outcomes/src/index";
 import { ADMIN_ROUTES, ALL_PERMISSIONS, ANALYTICS_ROUTES, AUTH_ROUTES, BROWSER_ROUTES, EXCLUDED_PLATFORM_PREFIXES, EXCLUDED_PLATFORM_ROUTES, PRIVATE_ROUTES, SESSION_ROUTE_CATALOGUE, SHARED_ROUTES, isPrivatePermission, type RouteEntry } from "../../../packages/api-contracts/src/index";
 
@@ -19,7 +35,13 @@ function liveRouteTable(): Set<string> {
   const app = Fastify(), seen = new Set<string>();
   app.addHook("onRoute", (r) => { for (const m of Array.isArray(r.method) ? r.method : [r.method]) if (m !== "HEAD" && m !== "OPTIONS") seen.add(key(m, r.url)); });
   const deps = { auth: {} as never, ops: {} as never };
-  registerAuthRoutes(app, deps); registerUserRoutes(app, deps); registerTelegramIntelRoutes(app, deps); registerHistoryIntelRoutes(app, deps); registerResearchRoutes(app, deps); registerOpportunityRoutes(app, deps);
+  registerAuthRoutes(app, { ...deps, admin: { listUsers: async () => ({ users: [], total: 0 }), status: async () => ({}), notifications: async () => ({}), observability: async () => ({}), audit: async () => ({}), dataSources: async () => ({}) } }); registerUserRoutes(app, deps); registerTelegramIntelRoutes(app, deps); registerHistoryIntelRoutes(app, deps); registerResearchRoutes(app, deps); registerOpportunityRoutes(app, deps); registerProviderStatusRoutes(app, { auth: deps.auth, status: async () => ({}) as never }); registerIntegrationRoutes(app, { auth: deps.auth, service: {} as never, catalogue: { manifests: [], adapters: new Map() }, cipher: new EnvelopeCipher(null) }); registerNewsSourceRoutes(app, { auth: {} as never, service: {} as never, integrations: {} as never }); registerProviderPanelRoutes(app, { auth: {} as never, telegram: {} as never, fred: {} as never }); registerAiRoutes(app, { auth: {} as never, ai: {} as never }); registerExpertRoutes(app, { auth: {} as never, experts: {} as never }); registerMarketplaceRoutes(app, { auth: deps.auth, marketplace: {} as never }); registerQuantRoutes(app, { ...deps, quant: {} as never }); registerScanNowRoutes(app, { auth: deps.auth }); // R5; scan now
+  registerOpsRoutes(app, { auth: {} as never, db: {} as never, redis: undefined, rateLimitRedis: () => null, statusDir: undefined, pools: () => [] }); // R3 Operations Centre
+  registerContractChoiceRoutes(app, { auth: {} as never, store: {} as never, quoted: () => null }); // D22 contract choice
+  registerTraderRoutes(app, { auth: {} as never, ops: {} as never }); // D27/D28 trader management and signals
+  registerMarketRegimeRoute(app, { auth: {} as never, snapshotDir: "unused" }); // G-16 market regime from the feed snapshot
+  registerWebIntelRoutes(app, { auth: {} as never, service: {} as never }); // Web Intelligence (Crawlee): 6 reads, 8 writes
+  registerTelegramChannelRoutes(app, { auth: {} as never, service: {} as never }); // ADR-030: Telegram channels (2 reads, 4 writes) and source monitoring (1 read)
   return seen;
 }
 
@@ -31,11 +53,11 @@ describe("route catalogue parity", () => {
     expect(cat.size).toBe(SESSION_ROUTE_CATALOGUE.length); // no duplicate method+path
     expect(new Set(SESSION_ROUTE_CATALOGUE.map((e) => e.id)).size).toBe(SESSION_ROUTE_CATALOGUE.length); // ids unique
   });
-  it("counts: 5 auth, 3 admin, 18 private, 11 analytics, 17 shared", () => {
-    expect([AUTH_ROUTES.length, ADMIN_ROUTES.length, PRIVATE_ROUTES.length, ANALYTICS_ROUTES.length, SHARED_ROUTES.length]).toEqual([5, 3, 18, 11, 17]);
+  it("counts: 5 auth, 37 admin (the earlier 21 + 14 R3 Operations Centre routes: 13 reads, 1 reconciliation write; + 2 R5: platform reference data read and ingest), 117 private (1 D15: the owner feed's option-data refresh, a separate action from the price-bar refresh; + 1 scan now: the feed owner's hand-requested scan; + 1 D13: the owner feed refresh; + 2 WS-5: the alert read marker, read and move forward; + 2 WS-6: the signal review queue and one hand review; 71 + 3 R4: readiness, market-data checks list and run; + 2 R4.1: provider sign-in start and complete; + 15 R5: quant research; + 19 R5 continued: signal histories, data centre, opportunity validation, learning), 11 analytics, 18 shared", () => {
+    expect([AUTH_ROUTES.length, ADMIN_ROUTES.length, PRIVATE_ROUTES.length, ANALYTICS_ROUTES.length, SHARED_ROUTES.length]).toEqual([15, 88, 165, 11, 18]); /* Phase 3: private +1 (one expiry of the feed's option chain, read-only) */ /* Phase 2: private +1 (the IV term structure of the feed's option chain, read-only) */ /* Phase 2 (0088): admin +2 (reassign a recommendation, the reassignment history) */ /* 26 Nov 2026 approval inbox (0086): private +7 (list, one item, viewed, acknowledged, approve, reject, redeem a single-use link) */ /* 26 Nov 2026 admin/trader correction: private +3 (my broker account, read-only; Apify Actor discovery: store search and one Actor's details, GET only) */ /* D53 (0085): admin +1 (one trader's paper portfolio, read-only) */ /* D51 (0085): admin +6 (create a trader, revoke and disable, correct the name, one trader's activity, recent activity) */ /* ADR-030 (0083): private +7 (Telegram channels: 2 reads, 4 writes; source monitoring: 1 read) */ /* Phase 2.1 (0081): admin +1 (a website terms approval's reviewed text), private +1 (the same for the connection's owner). Website governance (0080): admin +5 (policy read/set, rules queue read/decide, terms history read) */ /* Web Intelligence (0079): private +14 (6 reads, 8 writes under /web/) */ // D49 (0077): admin +13 (OpenRouter gateway overview, policy read/set, catalogue refresh, key check, model health, recommendations and apply, analytics, request history, own runs, agents list and run) // D43-D45 (migration 0075): auth -3 (invitation-code registration start/verify/resend retired) +5 (trader sign-in, trader request, administrator request, its code and resend); admin -3 (trader invitations list, create, renew retired) +4 (account requests list, approve, reject; Access Code reissue) // D34-D38: auth -1 (the retired invitation link) +8 (capabilities, setup, registration start/verify/resend, forgot, reset, sign out elsewhere); admin -1 (direct trader creation retired) +4 (renew invitation, administrators list and invite, end sessions) // + D29/D30: 7 administrator routes (groups, invitations) and 1 public (accept an invitation) // + 1: the backtest run chart (bars and trade markers) // + D27/D28: 6 administrator routes (traders, policy, distributions) and 2 private (own policy, signals)
   });
   it("permission strings equal the ones written in apps/api/src/userApi.ts for every private route", () => {
-    const src = SRC("apps/api/src/userApi.ts"), found = new Map<string, string>();
+    const src = SRC("apps/api/src/userApi.ts") + "\n" + SRC("apps/api/src/marketRegime.ts") + "\n" + SRC("apps/api/src/traderApi.ts") + "\n" + SRC("apps/api/src/integrationsApi.ts") + "\n" + SRC("apps/api/src/newsSourcesApi.ts") + "\n" + SRC("apps/api/src/webIntelApi.ts") + "\n" + SRC("apps/api/src/telegramChannelsApi.ts") + "\n" + SRC("apps/api/src/providerPanelsApi.ts") + "\n" + SRC("apps/api/src/aiApi.ts") + "\n" + SRC("apps/api/src/expertsApi.ts") + "\n" + SRC("apps/api/src/marketplaceApi.ts") + "\n" + SRC("apps/api/src/quantApi.ts") + "\n" + SRC("apps/api/src/scanNowApi.ts") + "\n" + SRC("apps/api/src/contractChoiceApi.ts"), found = new Map<string, string>();
     for (const m of src.matchAll(/\b(get|post)(?:<[^>]*>)?\("(\/[^"]+)", "([a-z-]+:[a-z]+)"/g)) found.set(key((m[1] as string).toUpperCase(), m[2] as string), m[3] as string);
     for (const verb of ["approve", "reject"]) { const p = /const act = [^\n]*?`\/decisions\/:id\/\$\{verb\}`, "([a-z:]+)"/.exec(src)?.[1]; expect(p, "act() permission").toBeDefined(); found.set(key("POST", `/decisions/:id/${verb}`), p as string); }
     for (const verb of ["watch", "unwatch"]) { const p = /const watchRoute = [^\n]*?`\/decisions\/:id\/\$\{verb\}`, "([a-z:]+)"/.exec(src)?.[1]; expect(p, "watchRoute() permission").toBeDefined(); found.set(key("POST", `/decisions/:id/${verb}`), p as string); }
@@ -85,10 +107,22 @@ describe("platform (shared service key) routes are not browser routes", () => {
       expect(EXCLUDED_PLATFORM_ROUTES, e.path).not.toContain(e.path);
       for (const pre of EXCLUDED_PLATFORM_PREFIXES) expect(e.path.startsWith(pre) || e.path === pre.replace(/\/$/, ""), e.path).toBe(false);
     }
-    expect(BROWSER_ROUTES.some((e) => e.path === "/auth/register" || e.path.startsWith("/admin/"))).toBe(false);
+    expect(BROWSER_ROUTES.some((e) => e.path === "/auth/register")).toBe(false);
+    // administrator routes: the three WRITES are never browser-callable; the browser-callable ones are the six read-only views (Stage 09.5/09.6) and the two news-approval routes (Stage 10.4: list pending, decide)
+    expect(BROWSER_ROUTES.filter((e) => e.path.startsWith("/admin/")).map((e) => `${e.method} ${e.path}`).sort()).toEqual(["GET /admin/account-requests", "GET /admin/administrators", "GET /admin/ai/agent-budgets", "GET /admin/ai/agents", "GET /admin/ai/analytics", "GET /admin/ai/health", "GET /admin/ai/history", "GET /admin/ai/models", "GET /admin/ai/overview", "GET /admin/ai/policy", "GET /admin/ai/recommendations", "GET /admin/ai/requests", "GET /admin/ai/routes", "GET /admin/ai/runs", "GET /admin/ai/usage", "GET /admin/audit", "GET /admin/data-sources", "GET /admin/distribution/reassignments", "GET /admin/distributions", "GET /admin/experts", "GET /admin/marketplace", "GET /admin/news-approvals", "GET /admin/notifications", "GET /admin/observability", "GET /admin/operations/alerts", "GET /admin/operations/api", "GET /admin/operations/audit", "GET /admin/operations/backups", "GET /admin/operations/budgets", "GET /admin/operations/database", "GET /admin/operations/overview", "GET /admin/operations/providers", "GET /admin/operations/reconciliations", "GET /admin/operations/redis", "GET /admin/operations/reservations", "GET /admin/operations/scheduler", "GET /admin/operations/workers", "GET /admin/quant/platform", "GET /admin/system", "GET /admin/trader-activity", "GET /admin/trader-groups", "GET /admin/traders", "GET /admin/traders/:id/activity", "GET /admin/traders/:id/policy", "GET /admin/traders/:id/portfolio", "GET /admin/users", "GET /admin/web-governance", "GET /admin/web-rules", "GET /admin/web-terms/:approvalId/evidence", "GET /admin/web-terms/history", "POST /admin/account-requests/:id/approve", "POST /admin/account-requests/:id/reject", "POST /admin/administrators/invitations", "POST /admin/ai/agent-budgets", "POST /admin/ai/agents/run", "POST /admin/ai/catalogue/refresh", "POST /admin/ai/gateway/check-key", "POST /admin/ai/models/approval", "POST /admin/ai/models/price", "POST /admin/ai/override", "POST /admin/ai/pause", "POST /admin/ai/policy", "POST /admin/ai/reconcile", "POST /admin/ai/routes", "POST /admin/ai/routes/apply-recommended", "POST /admin/distribution/reassign", "POST /admin/experts/settings", "POST /admin/invitations/:id/revoke", "POST /admin/marketplace/decisions", "POST /admin/news-approvals/:approvalId/decide", "POST /admin/operations/reservations/reconcile", "POST /admin/quant/platform", "POST /admin/trader-groups", "POST /admin/trader-groups/:id/members", "POST /admin/trader-groups/:id/policy", "POST /admin/traders", "POST /admin/traders/:id/access-code", "POST /admin/traders/:id/access-code/revoke", "POST /admin/traders/:id/active", "POST /admin/traders/:id/disable", "POST /admin/traders/:id/policy", "POST /admin/traders/:id/profile", "POST /admin/users/:id/sessions/revoke", "POST /admin/web-governance", "POST /admin/web-rules/:versionId/decide"]); // + D27/D28 trader management // R3: + the Operations Centre (13 reads, 1 evidenced reconciliation write)
   });
   it("the three shared-key routes the intelligence module registers are really outside the session modules", () => {
     const live = liveRouteTable();
     for (const p of ["/intelligence/source", "/intelligence/estimate", "/risk/decisions/:id/intelligence"]) { expect(live.has(key("GET", p)) || live.has(key("POST", p)), p).toBe(false); expect(EXCLUDED_PLATFORM_ROUTES).toContain(p); }
   });
 });
+
+describe("D33: what a trader may read of shared intelligence", () => {
+  it("the trader-readable shared paths are the same list in the contracts and the server, each a real candidate-scoped SHARED route; every other shared route is the administrator's", async () => {
+    const types = await import("../../../packages/types/src/index"), contracts = await import("../../../packages/api-contracts/src/index");
+    expect([...types.CANDIDATE_SCOPED_SHARED_PATHS]).toEqual([...contracts.CANDIDATE_SCOPED_SHARED_PATHS]);
+    for (const p of types.CANDIDATE_SCOPED_SHARED_PATHS) { const e = contracts.SHARED_ROUTES.find((x) => x.path === p); expect(e, p).toBeDefined(); expect(p).toMatch(/:id/); }
+    expect(contracts.SHARED_ROUTES.filter((e) => contracts.isTraderReadableShared(e)).map((e) => e.path).sort()).toEqual([...types.CANDIDATE_SCOPED_SHARED_PATHS].sort());
+  });
+});
+

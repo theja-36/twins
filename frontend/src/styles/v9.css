@@ -1,0 +1,153 @@
+/* ════ 15. v9 "SCREEN LAYOUTS" (owner directive "TWINS Phase 3 — complete premium UI/UX transformation", 26 Nov 2026) ═════════════════════════════════════════════════════════
+   v8 set the tokens; v9 adds the LAYOUT components the redesigned screens are built from (src/ui/trading.tsx): the trade identity, the price-levels ladder, the metric strip, accessible tabs,
+   the sticky action rail and the header card. Same palette and contrast rules as v8 (#64748B only on #FFFFFF / #F8FAFC; #475569 on tints). */
+
+/* ── page header: a compact title bar, not a card (the content is the hero, not the header) ── */
+.pagehead,html[data-role="admin"] .pagehead{background:transparent;border:0;box-shadow:none;padding:4px 0 0;margin:0 0 16px}
+.pagehead h1{font-size:22px;line-height:30px}
+.pagehead .ph-sub{font-size:14px;line-height:20px;margin-top:2px}
+@media (max-width:640px){.pagehead,html[data-role="admin"] .pagehead{padding:0}}
+
+/* ── cards ── */
+.card{background:#ffffff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);min-width:0}
+.card-h{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.card-h h2{margin:0;font:650 15px/22px var(--f-display);color:#111827;display:flex;align-items:center;gap:8px}
+.card-count{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:20px;padding:0 6px;border-radius:999px;background:#eff6ff;color:#1d4ed8;font:600 12px/1 var(--f-ui)}
+.card-a{display:flex;gap:8px;flex-wrap:wrap}
+.card-b{padding:16px 18px}
+.card-b>.tblwrap:first-child{margin:-16px -18px 0;border:0;border-radius:0}
+.card-b>.tblwrap:only-child{margin:-16px -18px}
+
+/* ── work area: main + sticky rail (rail first on phones) ── */
+.warea{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+.wmain{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;min-width:0;grid-column:1;grid-row:1}
+.wmain>*,.wrail>*{min-width:0}
+.wrail{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;grid-column:2;grid-row:1;position:sticky;top:88px}
+@media (min-width:1101px){.wrail{max-height:calc(100vh - 104px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:2px}}
+.wrail:focus-visible{outline:2px solid var(--focus);outline-offset:4px;border-radius:12px}
+@media (max-width:1100px){.warea{grid-template-columns:1fr}.wmain,.wrail{grid-column:1;grid-row:auto;position:static}}
+
+/* ── trade identity ── */
+.tr-id{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.tr-side{display:inline-flex;align-items:center;justify-content:center;min-width:52px;height:30px;padding:0 10px;border-radius:8px;font:700 13px/1 var(--f-ui);letter-spacing:.02em}
+.tr-side.buy{background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0}
+.tr-side.sell{background:#fef2f2;color:#b91c1c;border:1px solid #fecaca}
+.tr-id-main{min-width:0;flex:1}
+.tr-inst{font:600 20px/28px var(--f-display);color:#111827;letter-spacing:-.01em}
+.tr-contract{font-weight:500;color:#374151}
+.tr-exch{margin-left:8px;font:500 12px/1 var(--f-ui);color:#64748b;border:1px solid var(--line);border-radius:6px;padding:3px 6px;vertical-align:middle}
+.tr-meta{font-size:13px;color:#64748b;margin-top:2px}
+.tr-status{display:flex;gap:6px;flex-wrap:wrap}
+
+/* ── price levels ladder ── */
+.tr-levels{display:grid;gap:10px}
+.tr-track{position:relative;height:28px;margin:6px 0 2px}
+.tr-track::before{content:"";position:absolute;left:0;right:0;top:13px;height:2px;border-radius:2px;background:#e5e7eb}
+.tr-band{position:absolute;top:9px;height:10px;border-radius:4px;background:#dbeafe}
+.tr-mark{position:absolute;top:6px;width:16px;height:16px;margin-left:-8px;border-radius:50%;border:2px solid #ffffff;box-shadow:0 0 0 1px #cbd5e1}
+.tr-mark.stop{background:#dc2626}.tr-mark.entry{background:#2563eb}.tr-mark.target{background:#16a34a}
+.tr-legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0;padding:0;font-size:13px;color:#374151}
+.tr-legend li{display:inline-flex;align-items:center;gap:6px}
+.tr-dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.tr-legend .stop .tr-dot{background:#dc2626}.tr-legend .entry .tr-dot{background:#2563eb}.tr-legend .target .tr-dot{background:#16a34a}
+.tr-l{color:#64748b}
+
+/* ── metric strip ── */
+.mstrip{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0;margin:0;border:1px solid var(--line);border-radius:12px;background:#ffffff;overflow:hidden}
+.mcell{padding:12px 16px;border-right:1px solid var(--line);min-width:0}
+.mcell:last-child{border-right:0}
+.mcell .ml{display:block;font:500 12px/16px var(--f-ui);color:#64748b}
+.mcell .mv{display:block;margin:4px 0 0;font:650 20px/26px var(--f-display);color:#111827;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.mcell.pos .mv{color:#15803d}.mcell.neg .mv{color:#b91c1c}.mcell.warn .mv{color:#b45309}.mcell.muted .mv{color:#64748b;font-weight:500;font-size:15px}
+.msub{display:block;font:400 12px/16px var(--f-ui);letter-spacing:0;color:#64748b;margin-top:2px}
+.mstrip-w{min-width:0}
+@media (max-width:640px){.mstrip{grid-template-columns:repeat(2,minmax(0,1fr))}.mcell{border-bottom:1px solid var(--line)}.mcell:nth-child(2n){border-right:0}}
+
+/* ── tabs ── */
+.tpanels{display:grid;gap:0}
+.ttabs{display:flex;gap:2px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.ttabs::-webkit-scrollbar{display:none}
+.ttabs button{appearance:none;border:0;background:transparent;padding:10px 14px;font:500 14px/20px var(--f-ui);color:#374151;border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;transition:color var(--d1) var(--ease),border-color var(--d1) var(--ease)}
+.ttabs button:hover{color:#111827}
+.ttabs button[aria-selected="true"]{color:#1d4ed8;border-bottom-color:#2563eb;font-weight:600}
+.ttabs button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px;border-radius:6px}
+.tcount{display:inline-flex;min-width:20px;height:18px;padding:0 6px;align-items:center;justify-content:center;border-radius:999px;background:#f8fafc;border:1px solid var(--line);color:#374151;font:600 11px/1 var(--f-ui)}
+.ttabs button[aria-selected="true"] .tcount{background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8}
+.tpanel{padding-top:16px;display:grid;gap:16px}
+.tpanel:focus-visible{outline:2px solid var(--focus);outline-offset:4px;border-radius:8px}
+
+/* ── hero (the first card of a redesigned detail screen) ── */
+.hero{display:grid;gap:18px}
+.hero .mstrip-w{margin:0 -18px -16px}.hero .mstrip{border:0;border-top:1px solid var(--line);border-radius:0}
+.kv-compact{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:0;font-size:14px}
+.kv-compact dt{color:#64748b}.kv-compact dd{margin:0;color:#111827;text-align:right;font-variant-numeric:tabular-nums}
+
+/* ── action list (queues of things that need the user) ── */
+.alist{list-style:none;margin:0;padding:0;display:grid}
+.alist>li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.alist>li:first-child{border-top:0;padding-top:0}
+.alist .a-t{font-weight:600;color:#111827}
+.alist .a-s{font-size:13px;color:#64748b}
+
+/* ── signal rows (Signals): identity | levels | state | actions, one scannable line per signal ── */
+.sigrows{list-style:none;margin:0;padding:0;display:grid;gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.sigrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);grid-template-areas:"id lv" "st ac";gap:12px 20px;align-items:center;padding:14px 16px;border-top:1px solid var(--line);background:#ffffff;transition:background var(--d1) var(--ease)}
+.sigrow:first-child{border-top:0}
+.sigrow:hover{background:#f8fafc}
+.sigrow.waiting{box-shadow:inset 3px 0 0 #d97706}
+.sr-id{grid-area:id;display:flex;gap:12px;align-items:center;min-width:0}
+.sr-id .sig-title{margin:0;font:600 15px/22px var(--f-display);color:#111827}
+.sr-levels{grid-area:lv;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}
+.sr-levels dt{font-size:12px;color:#64748b}.sr-levels dd{margin:2px 0 0;font-weight:600;color:#111827}
+.sr-state{grid-area:st;display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap}
+.sr-act{grid-area:ac;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.sr-act .btn{white-space:nowrap}
+@media (max-width:640px){.sigrow{grid-template-columns:1fr;grid-template-areas:"id" "lv" "st" "ac"}.sr-act{justify-content:flex-start}}
+
+/* ── table cells that stack a value over its context (Trading, and other redesigned tables) ── */
+.cell-stack{display:grid;gap:2px;justify-items:inherit}
+td[style*="right"] .cell-stack,.tblwrap td.r .cell-stack{justify-items:end}
+.tr-side.sm{min-width:38px;height:22px;padding:0 6px;font-size:11px;border-radius:6px;vertical-align:1px}
+
+/* ── option chain (Market Intelligence) ── */
+table.oc{width:100%;border-collapse:collapse;font-size:13px}
+table.oc th,table.oc td{padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+table.oc thead th{background:#f8fafc;color:#64748b;font-weight:600;font-size:12px}
+table.oc .r{text-align:right}table.oc .c{text-align:center}
+table.oc tbody tr:hover{background:#f8fafc}
+table.oc tr.atm{background:#eff6ff}table.oc tr.atm:hover{background:#eff6ff}
+table.oc tr.atm .muted,table.oc tr.atm .b-neutral{color:var(--tx-on-grey)}
+.oc-strike{font-weight:700;color:#111827;background:#f8fafc}
+tr.atm .oc-strike{background:#dbeafe}
+.oc-tags{display:flex;gap:4px;justify-content:center;margin-top:4px;flex-wrap:wrap}.oc-tags .badge{font-size:10px;padding:1px 5px}
+.oc-oi{position:relative;min-width:120px}
+.oc-oi .num{position:relative}
+.oc-bar{position:absolute;top:7px;bottom:7px;border-radius:3px;opacity:.9}
+.oc-bar.ce{right:10px;background:#fee2e2}.oc-bar.pe{left:10px;background:#dcfce7}
+@media (max-width:640px){table.oc .hide-sm{display:none}}
+
+.tblwrap td:has(.cell-stack){white-space:normal}
+.cell-stack .xs{line-height:16px}
+.tblwrap .btn{white-space:nowrap}
+.card-count.zero{background:#f8fafc;color:#475569;border:1px solid var(--line)}
+
+/* ── link tabs (sections that are their own URL, e.g. Performance): the tab look, with aria-current instead of aria-selected ── */
+.linktabs a{display:inline-flex;align-items:center;padding:10px 14px;font:500 14px/20px var(--f-ui);color:#374151;text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap;transition:color var(--d1) var(--ease),border-color var(--d1) var(--ease)}
+.linktabs a:hover{color:#111827}
+.linktabs a[aria-current="page"]{color:#1d4ed8;border-bottom-color:#2563eb;font-weight:600}
+.linktabs a:focus-visible{outline:2px solid var(--focus);outline-offset:-2px;border-radius:6px}
+.wmain>.linktabs{margin-bottom:-4px}
+
+/* ── filter bar + segmented control (lists with quick views and filters, e.g. Opportunities) ── */
+.fbar{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#f8fafc}
+.fbar .field{margin:0}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#ffffff;align-self:flex-end}
+.seg .btn{border:0;border-radius:0;box-shadow:none;border-right:1px solid var(--line);min-height:36px}
+.seg .btn:last-child{border-right:0}
+.seg .btn[aria-pressed="true"]{background:#eff6ff;color:#1d4ed8;font-weight:600}
+
+/* ── link lists in rails: each link a 36px row, so targets never crowd (WCAG 2.5.8) ── */
+.linklist{list-style:none;margin:0;padding:0;display:grid}
+.linklist>li{border-top:1px solid var(--line)}.linklist>li:first-child{border-top:0}
+.linklist a{display:flex;align-items:center;min-height:36px;padding:6px 0}
+.alist>li:only-child,.alist>li{grid-template-columns:minmax(0,1fr) auto}

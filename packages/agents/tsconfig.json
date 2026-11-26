@@ -6,6 +6,6 @@
     "module": "ESNext",
     "moduleResolution": "Bundler"
   },
-  "references": [{ "path": "../database" }, { "path": "../historical" }, { "path": "../ingestion" }, { "path": "../risk" }, { "path": "../types" }],
+  "references": [{ "path": "../stop-loss" }, { "path": "../database" }, { "path": "../historical" }, { "path": "../ingestion" }, { "path": "../risk" }, { "path": "../shared" }, { "path": "../types" }],
   "include": ["src"]
 }

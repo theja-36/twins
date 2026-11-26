@@ -118,7 +118,7 @@ describe("migration 0012", () => {
   });
   it("is registered in the journal as the 13th migration (0013 follows it)", () => {
     const journal = JSON.parse(read("packages/database/drizzle/meta/_journal.json")) as { entries: Array<{ tag: string }> };
-    expect(journal.entries).toHaveLength(50);
+    expect(journal.entries).toHaveLength(90); /* + Web Intelligence 0079, website governance 0080, terms evidence and security watch 0081, evidence immutability 0082, Telegram channels 0083, news run fetch facts 0084, trader management completion 0085, trader inbox 0086, audit tenancy 0087, inbox retry and reassignment 0088, dataset universe basis 0089 */
     expect(journal.entries[12]?.tag).toBe("0012_telegram_intake_outbox");
   });
 });

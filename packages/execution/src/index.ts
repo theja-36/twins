@@ -4,3 +4,5 @@ export * from "./position";
 export * from "./execute";
 export * from "./monitor";
 export * from "./portfolio";
+export * from "./manual";
+export * from "./live/index";

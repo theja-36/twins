@@ -81,7 +81,8 @@ describe("role separation in the staging stack", () => {
     expect(mig.split("\n").filter((l) => !l.trim().startsWith("--")).join("\n")).not.toMatch(/\bGRANT\b/i); // it only ever takes privileges away
   });
   it("the API and the worker refuse to start (exit 82) outside development unless they run as the least-privilege role", () => {
-    expect(read("apps/api/src/index.ts")).toMatch(/appEnv !== "development"\) await enforceRuntimeRoleSeparation\("api", getPool\(\)\)/);
+    // R2 closure: outside development the API runs BOTH checks before listening - the runtime role separation and the three-pool boundary (auth and platform pools present, each role inside its boundary)
+    expect(read("apps/api/src/index.ts")).toMatch(/appEnv !== "development"\) \{\s*await enforceRuntimeRoleSeparation\("api", getPool\(\)\);[\s\S]{0,400}?await enforceApiRoleBoundaries\(\{ runtime: getPool\(\), auth: rolePool\("auth"\)\?\.pool \?\? null, platform: rolePool\("platform"\)\?\.pool \?\? null \}\);\s*\}/);
     expect(read("services/worker/src/index.ts")).toMatch(/appEnv !== "development"\) await enforceRuntimeRoleSeparation\("worker", workerDb\.pool\)/);
   });
 });

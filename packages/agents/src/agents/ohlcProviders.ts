@@ -1,3 +1,4 @@
+import { statSync } from "node:fs";
 import { AgentContractError } from "../contract";
 import type { HistoricalDataProvider } from "@twins/historical";
 import { isoInstant, readJsonFile } from "./newsProviders";
@@ -108,6 +109,32 @@ export function parseLastPriceFile(raw: unknown): LastPriceProvider {
   return memoryLastPrice({ name: srcName(r), prices });
 }
 export const fileOhlcProvider = (path: string): OhlcProvider => parseOhlcFile(readJsonFile(path, "the OHLC file"));
+/**
+ * RE-READING snapshot providers (`reload:<path>`), for a snapshot that is replaced while the process runs (the owner feed, owner decision D3). A `file:` provider reads its file once, at start; these
+ * look at the file on every call and read it again when it was replaced. The rules, strictly:
+ *   - NO FILE (not written yet, or removed): there is nothing to offer. `candles` / `price` answer null (missing evidence), never an error and never an old copy.
+ *   - A REPLACED FILE is parsed by the same strict parser. If it does not parse, every call THROWS until it is replaced again: the previous, good snapshot is NEVER served in its place.
+ *   - AN UNCHANGED FILE is not re-read. Its age is the engines' business: they judge staleness from the snapshot's own `as_of` and bar times, exactly as for a `file:` provider.
+ * A writer must replace the file atomically (write a temporary file, then rename), as the owner feed does.
+ */
+function reloading<T>(path: string, what: string, parse: (raw: unknown) => T): () => T | null {
+  let signature: string | null = null, current: T | null = null;
+  return () => {
+    let st; try { st = statSync(path); } catch { signature = null; current = null; return null; }
+    const s = `${st.ino}:${st.mtimeMs}:${st.size}`;
+    if (s !== signature) { current = null; signature = null; current = parse(readJsonFile(path, what)); signature = s; } // a failure here leaves nothing loaded, so the next call tries (and fails) again
+    return current;
+  };
+}
+export function reloadingOhlcProvider(path: string): OhlcProvider {
+  const get = reloading(path, "the OHLC file", parseOhlcFile);
+  const peek = <R>(f: (p: OhlcProvider) => R, otherwise: R): R => { try { const p = get(); return p ? f(p) : otherwise; } catch { return otherwise; } };
+  return { get name() { return peek((p) => p.name, "reload:none"); }, get asOf() { return peek((p) => p.asOf, null); }, candles: async (q) => { const p = get(); return p ? p.candles(q) : null; } };
+}
+export function reloadingLastPriceProvider(path: string): LastPriceProvider {
+  const get = reloading(path, "the last price file", parseLastPriceFile);
+  return { get name() { try { return get()?.name ?? "reload:none"; } catch { return "reload:none"; } }, price: async (q) => { const p = get(); return p ? p.price(q) : null; } };
+}
 export const fileLastPriceProvider = (path: string): LastPriceProvider => parseLastPriceFile(readJsonFile(path, "the last price file"));
 
 /** Read-only adapter over the imported historical datasets (equity price series only; its snapshot time is the end of the last bar). */

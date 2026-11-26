@@ -34,6 +34,8 @@ export interface CandidateDetailResponse {
 export const SCAN_VIEW_KEYS = ["id", "kind", "slot", "status", "dataSource", "detectorVersion", "universeSize", "candidates", "errorKind", "skipped", "parameters", "startedAt", "completedAt"] as const;
 export interface ScanView { id: Uuid; kind: string; slot: string | null; status: string; dataSource: string; detectorVersion: string; universeSize: number; candidates: number; errorKind: string | null; skipped: unknown; parameters: unknown; startedAt: IsoTimestamp; completedAt: IsoTimestamp | null }
 export interface ScansResponse { state: "EMPTY" | "OK"; scans: ScanView[] }
+/** POST /opportunities/scans ("scan now", feed owner only). `slot` is the scan record's slot key (`manual-<UTC minute>`); the scan itself appears in GET /opportunities/scans when the worker has run it. */
+export interface ScanRequestResponse { status: "QUEUED" | "ALREADY_REQUESTED"; slot: string; requestedAt: IsoTimestamp; note: string }
 
 /** GET /research/candidates/:id/package. `package` (the agent results) is NOT typed: its inner shape is unverified, so the interface shows only the envelope. */
 export const RESEARCH_PACKAGE_KEYS = ["packageId", "candidateId", "version", "assessment", "haltReason", "status", "researchAttempts", "createdAt", "package"] as const;

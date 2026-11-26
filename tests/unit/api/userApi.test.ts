@@ -6,6 +6,7 @@ import { ApprovalError } from "@twins/decision";
 import { registerAuthRoutes } from "../../../apps/api/src/authApi";
 import { registerUserRoutes } from "../../../apps/api/src/userApi";
 import type { UserOps } from "../../../apps/api/src/userOps";
+import { traderSession } from "../../support/traderSession";
 
 const PW = "correct horse battery staple", NOW = new Date("2031-01-06T05:00:00Z");
 const ID = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -13,11 +14,12 @@ const dec = (n: number, user: string, o: Record<string, unknown> = {}) => ({ id:
 
 /** Fake data layer keyed by user: it can only return what belongs to the user id it is given, exactly like the SQL stores, so any route that passed the WRONG id would show up as a leak. */
 function fakeOps(calls: string[] = []) {
-  const staleUsers = new Set<string>(), decisions = new Map<string, ReturnType<typeof dec>[]>(), approvals = new Set<string>(), watching = new Map<string, boolean>(), watchKeys = new Set<string>();
+  const staleUsers = new Set<string>(), decisions = new Map<string, ReturnType<typeof dec>[]>(), approvals = new Set<string>(), watching = new Map<string, boolean>(), watchKeys = new Set<string>(), markers = new Map<string, Date>();
   const accounts = new Map<string, Array<{ id: string; name: string; tradingMode: string; baseCurrency: string; isActive: boolean }>>();
   const ops: UserOps = {
     async accounts(u) { calls.push(`accounts:${u}`); return accounts.get(u) ?? []; },
     async listDecisions(u, o) { calls.push(`list:${u}`); return (decisions.get(u) ?? []).filter((d) => !o.states || o.states.includes(d.workflowState)) as never; },
+    async decisionsPage(u, o) { calls.push(`list:${u}`); return { rows: (decisions.get(u) ?? []).filter((d) => !o.states || o.states.includes(d.workflowState)) as never, next: null }; },
     async getDecision(u, id) { calls.push(`get:${u}`); return ((decisions.get(u) ?? []).find((d) => d.id === id) ?? null) as never; },
     async decisionEvents() { return []; }, async approvalOf() { return null; },
     async approve(u, o) {
@@ -29,11 +31,13 @@ function fakeOps(calls: string[] = []) {
     async reject(u, o) { const d = (decisions.get(u) ?? []).find((x) => x.id === o.decisionId); if (!d) throw new ApprovalError("NOT_FOUND", "x"); d.workflowState = "REJECTED"; return { status: "REJECTED" }; },
     async watch(u, o) { calls.push(`watch:${u}`); const d = (decisions.get(u) ?? []).find((x) => x.id === o.decisionId); if (!d) return { status: "NOT_FOUND", watching: false }; const k = `${u}:${o.idempotencyKey}`; const dup = watchKeys.has(k); watchKeys.add(k); if (!dup) watching.set(`${u}:${o.decisionId}`, o.action === "WATCH"); calls.push(`watch:${u}:${o.action}`); return { status: dup ? "DUPLICATE" : "RECORDED", watching: watching.get(`${u}:${o.decisionId}`) === true }; },
     async watched(u, id) { return watching.get(`${u}:${id}`) === true; },
+    async alertReadMarker(u) { return markers.get(u) ?? null; },
+    async markAlertsRead(u, seenThrough) { const cur = markers.get(u) ?? null; if (cur !== null && cur.getTime() >= seenThrough.getTime()) return { status: "UNCHANGED", seenThrough: cur }; markers.set(u, seenThrough); return { status: "RECORDED", seenThrough }; },
     async comparables(u, id) { return (decisions.get(u) ?? []).some((x) => x.id === id) ? ({ state: "NOT_AVAILABLE", version: "comparables-v1", reason: "NO_PATTERN_REPORT", detail: "none", patterns: [] } as never) : null; },
     async cancel(u, o) { return (decisions.get(u) ?? []).some((d) => d.id === o.decisionId) ? "CANCELLED" : "NOT_FOUND"; },
     async capital(u) { return { effective: { id: "c", accountId: "a", version: 1, totalCapital: "100000.00", availableCapital: "90000.00", maxPositionNotionalPct: null, currency: "INR", effectiveFrom: NOW, createdBy: u }, versions: [] } as never; },
     async riskPolicy() { return null; }, async controls() { return []; },
-    async orders(u) { calls.push(`orders:${u}`); return []; }, async fills() { return []; }, async positions(u) { calls.push(`positions:${u}`); return []; }, async positionEvents() { return []; },
+    async orders(u) { calls.push(`orders:${u}`); return { rows: [], next: null }; }, async fills() { return []; }, async positions(u) { calls.push(`positions:${u}`); return { rows: [], next: null }; }, async positionEvents() { return []; },
     async portfolio(u) { calls.push(`portfolio:${u}`); return null; },
     async analytics(u) {
       calls.push(`analytics:${u}`); const n = (decisions.get(u) ?? []).length ? 1 : 0, stale = staleUsers.has(u);
@@ -47,9 +51,9 @@ function fakeOps(calls: string[] = []) {
 }
 async function build() {
   const store = memoryAuthStore(), calls: string[] = [];
-  const auth = new AuthService({ store, audit: async () => undefined, config: { scrypt: { N: 2 ** 10, r: 8, p: 1 }, registrationOpen: true, sessionIdleSeconds: 3600 } });
+  const auth = new AuthService({ store, audit: async () => undefined, config: { scrypt: { N: 2 ** 10, r: 8, p: 1 }, sessionIdleSeconds: 3600 } });
   const f = fakeOps(calls), app = Fastify(); registerAuthRoutes(app, { auth }); registerUserRoutes(app, { auth, ops: f.ops, now: () => NOW });
-  const mk = async (email: string) => { const u = await auth.register({ email, password: PW }); const l = await auth.login({ email, password: PW }); return { id: u.id as string, token: l.token }; };
+  const mk = (email: string) => traderSession(store, email);
   const call = (method: "GET" | "POST", url: string, token?: string, payload?: unknown) => app.inject({ method, url, headers: token ? { authorization: `Bearer ${token}` } : {}, ...(payload !== undefined ? { payload: payload as object } : {}) });
   return { app, auth, store, call, mk, calls, ...f };
 }
@@ -200,6 +204,39 @@ describe("static guarantees", () => {
   it("every ANALYTICS endpoint of the Stage 08 contract is registered", () => { for (const p of ["/analytics/overview", "/analytics/outcomes", "/analytics/insights", "/analytics/calibration"]) expect(readFileSync("packages/outcomes/src/contracts.ts", "utf8")).toContain(p); expect(api).toContain("ANALYTICS_ENDPOINTS"); });
 });
 
+describe("alert read marker (WS-5): one timestamp per user, kept on the server", () => {
+  const T1 = "2026-01-05T09:30:00.000Z", T0 = "2026-01-05T09:00:00.000Z";
+  it("starts empty, moves forward only, and belongs to the signed-in user alone", async () => {
+    const b = await build(), a = await b.mk("m1@example.com"), c = await b.mk("m2@example.com");
+    expect((await b.call("GET", "/alerts/read-marker")).statusCode).toBe(401);
+    expect((await b.call("GET", "/alerts/read-marker", a.token)).json()).toEqual({ scope: "TRADER_ALERTS", seenThrough: null });
+    const first = await b.call("POST", "/alerts/read-marker", a.token, { seenThrough: T1 });
+    expect(first.statusCode).toBe(200); expect(first.json()).toEqual({ scope: "TRADER_ALERTS", seenThrough: T1 });
+    // an earlier time does not move it back; the answer is the marker in force
+    expect((await b.call("POST", "/alerts/read-marker", a.token, { seenThrough: T0 })).json()).toEqual({ scope: "TRADER_ALERTS", seenThrough: T1 });
+    expect((await b.call("GET", "/alerts/read-marker", a.token)).json()).toEqual({ scope: "TRADER_ALERTS", seenThrough: T1 });
+    // another user's marker is their own: nothing of A's is visible to C, and C cannot write A's
+    expect((await b.call("GET", "/alerts/read-marker", c.token)).json()).toEqual({ scope: "TRADER_ALERTS", seenThrough: null });
+    expect((await b.call("POST", "/alerts/read-marker", c.token, { seenThrough: T1, userId: a.id })).statusCode).toBe(422); // identity comes from the session
+    expect((await b.call("GET", "/alerts/read-marker", c.token)).json()).toEqual({ scope: "TRADER_ALERTS", seenThrough: null });
+  });
+  it.each([
+    ["no body", undefined], ["a missing time", {}], ["a number", { seenThrough: 1767605400000 }], ["a date without a time", { seenThrough: "2026-01-05" }], ["a local time", { seenThrough: "2026-01-05T09:30:00+05:30" }],
+    ["an impossible date", { seenThrough: "2026-13-45T09:30:00Z" }], ["a time in the future", { seenThrough: new Date(Date.now() + 3_600_000).toISOString() }], ["an unknown field", { seenThrough: T1, scope: "ADMIN" }],
+  ])("refuses %s", async (_n, body) => {
+    const b = await build(), a = await b.mk(`m-${Math.random().toString(36).slice(2, 10)}@example.com`);
+    expect((await b.call("POST", "/alerts/read-marker", a.token, body as never)).statusCode).toBe(422);
+    expect((await b.call("GET", "/alerts/read-marker", a.token)).json()).toEqual({ scope: "TRADER_ALERTS", seenThrough: null });
+  });
+  it("an administrator has no alert marker route (no private trader surface)", async () => {
+    const b = await build();
+    await b.auth.bootstrapAdmin({ email: "root-m@example.com", password: PW });
+    const t = (await b.auth.login({ email: "root-m@example.com", password: PW })).token;
+    expect((await b.call("GET", "/alerts/read-marker", t)).statusCode).toBe(404);
+    expect((await b.call("POST", "/alerts/read-marker", t, { seenThrough: T1 })).statusCode).toBe(404);
+  });
+});
+
 describe("WATCH / UNWATCH and comparables (G-27)", () => {
   it("watch is a private bookmark: owner-only, idempotent, strict body, grants no approval and changes no state", async () => {
     const b = await build(), a = await b.mk("w1@example.com"), c = await b.mk("w2@example.com");
@@ -220,7 +257,7 @@ describe("WATCH / UNWATCH and comparables (G-27)", () => {
     const src = readFileSync("apps/api/src/userApi.ts", "utf8");
     expect(src).toMatch(/watchRoute = .*post<\{ id: string \}>\(`\/decisions\/:id\/\$\{verb\}`, "decisions:watch"/);
     expect(src).not.toMatch(/\/decisions\/:id\/\$\{verb\}`, "decisions:read"/); // no decisions:read route writes
-    expect((src.match(/"decisions:approve"/g) ?? []).length).toBe(2); // approve + reject (one registration) and cancel remain the only decision mutations under decisions:approve
+    expect((src.match(/"decisions:approve"/g) ?? []).length).toBe(5); // approve + reject (one registration) and cancel, plus the approval inbox (0086): approve, reject and a link redemption, which call the SAME approval service (inboxOps.ts); these remain the only decision mutations under decisions:approve
     for (const read of ['get("/decisions", "decisions:read"', 'get<{ id: string }>("/decisions/:id", "decisions:read"', 'get("/approvals", "decisions:read"']) expect(src).toContain(read); // reading stays read-only
   });
   it("one user's watch and unwatch can never touch another user's list, the decision, or an approval (the data layer only ever sees the session's own user id)", async () => {

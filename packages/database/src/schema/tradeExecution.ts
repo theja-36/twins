@@ -107,6 +107,7 @@ export const paperOrders = pgTable("paper_orders", {
   keyUnique: uniqueIndex("paper_orders_key_unique").on(t.userId, t.idempotencyKey),
   idUserUnique: uniqueIndex("paper_orders_id_user_unique").on(t.id, t.userId),
   decisionIdx: index("paper_orders_decision_idx").on(t.decisionId, t.status),
+  userCreatedIdx: index("paper_orders_user_created_idx").on(t.userId, t.createdAt, t.id), // migration 0058 (R2-D): the owner list order and its keyset cursor
   statusCheck: check("paper_orders_status_check", oneOf(t.status, PAPER_ORDER_STATES)),
   modeCheck: check("paper_orders_mode_check", sql`${t.mode} = 'PAPER'`),
   purposeCheck: check("paper_orders_purpose_check", sql`(${t.purpose} = 'ENTRY' and ${t.exitReason} is null) or (${t.purpose} = 'EXIT' and ${t.exitReason} is not null and ${t.positionId} is not null)`),
@@ -167,6 +168,7 @@ export const paperPositions = pgTable("paper_positions", {
   oneOpenPerDecision: uniqueIndex("paper_positions_decision_unique").on(t.decisionId),
   idUserUnique: uniqueIndex("paper_positions_id_user_unique").on(t.id, t.userId),
   openIdx: index("paper_positions_open_idx").on(t.status, t.userId),
+  userOpenedIdx: index("paper_positions_user_opened_idx").on(t.userId, t.openedAt, t.id), // migration 0058 (R2-D): the owner list order and its keyset cursor
   statusCheck: check("paper_positions_status_check", oneOf(t.status, ["OPEN", "CLOSED"])),
   modeCheck: check("paper_positions_mode_check", sql`${t.mode} = 'PAPER'`),
   sideCheck: check("paper_positions_side_check", oneOf(t.side, ["BUY", "SELL"])),

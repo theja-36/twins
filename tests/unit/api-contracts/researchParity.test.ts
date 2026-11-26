@@ -26,7 +26,7 @@ async function build() {
   const ops: ResearchOps = { latest: async (id) => stored.get(id) ?? null, byId: async (id) => [...stored.values()].find((p) => p.id === id) ?? null, candidate: async (id) => (stored.has(id) ? { state: "NEW", attempts: 1 } : null) };
   const auth = new AuthService({ store: memoryAuthStore(), audit: async () => undefined, config: { scrypt: { N: 2 ** 10, r: 8, p: 1 }, registrationOpen: true } });
   const app = Fastify(); registerAuthRoutes(app, { auth }); registerResearchRoutes(app, { auth, ops });
-  await auth.register({ email: "t@example.com", password: PW }); const token = (await auth.login({ email: "t@example.com", password: PW })).token;
+  await auth.bootstrapAdmin({ email: "t@example.com", password: PW }); const token = (await auth.login({ email: "t@example.com", password: PW })).token; // D33: shared intelligence is read by an administrator
   return { app, token, get: (u: string, t = token) => app.inject({ method: "GET", url: u, headers: { authorization: `Bearer ${t}` } }).then((r) => ({ status: r.statusCode, body: r.json() as Record<string, unknown> })) };
 }
 

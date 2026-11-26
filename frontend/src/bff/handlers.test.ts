@@ -117,7 +117,7 @@ describe("GET /api/session/* (allow-listed relay)", () => {
   });
   it("is not a proxy: unknown paths, platform routes, write actions and path tricks are 404 before any backend call", async () => {
     const f = fakeFetch(() => ({ status: 200, body: {} }));
-    for (const p of [["health"], ["system", "config"], ["intelligence", "source"], ["paper", "state"], ["auth", "me"], ["admin", "users"], ["decisions", ID, "approve"], ["accounts", ".."], ["..", "accounts"], ["decisions", "not-a-uuid"], []]) expect((await relay(rel(`/${p.join("/")}`), p, { cfg: cfgHost(), fetcher: f.fetcher })).status, p.join("/")).toBe(404);
+    for (const p of [["health"], ["system", "config"], ["intelligence", "source"], ["paper", "state"], ["auth", "me"], ["admin", "users", ID], ["admin", "users", ID, "role"], ["admin"], ["decisions", ID, "approve"], ["accounts", ".."], ["..", "accounts"], ["decisions", "not-a-uuid"], []]) expect((await relay(rel(`/${p.join("/")}`), p, { cfg: cfgHost(), fetcher: f.fetcher })).status, p.join("/")).toBe(404);
     expect(f.seen).toHaveLength(0);
   });
   it("validates the query against the catalogue before calling the backend", async () => {

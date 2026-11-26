@@ -99,6 +99,22 @@ class FakeTransport(object):
             self.push_state(self.auth_after_params)
         elif kind == "checkAuthenticationCode":
             self.push_state("authorizationStateReady")
+        elif kind == "addProxy":  # as TDLib 1.8.68 (verified against the pinned library): the proxy is a nested `proxy` object; the old flat fields are refused
+            proxy = request.get("proxy")
+            if not isinstance(proxy, dict) or proxy.get("@type") != "proxy" or not proxy.get("server") or not isinstance(proxy.get("port"), int) or not isinstance(proxy.get("type"), dict):
+                self.inbox.appendleft({"@type": "error", "@extra": extra, "code": 400, "message": "Proxy must be non-empty"})
+                return
+            reply = {"@type": "addedProxy", "id": 1, "is_enabled": bool(request.get("enable")), "proxy": proxy}
+        elif kind == "setAuthenticationPhoneNumber":  # Telegram sends a (new) code
+            self.push_state("authorizationStateWaitCode")
+        elif kind == "checkAuthenticationPassword":
+            self.push_state("authorizationStateReady")
+        elif kind == "searchPublicChat":  # ADR-030: a PUBLIC @username -> its channel (or 400 when unknown)
+            chat_id = getattr(self, "public", {}).get(request["username"])
+            if chat_id is None:
+                self.inbox.appendleft({"@type": "error", "@extra": extra, "code": 400, "message": "USERNAME_NOT_OCCUPIED"})
+                return
+            reply = {"@type": "chat", "id": chat_id, "title": "Public", "type": {"@type": "chatTypeSupergroup", "supergroup_id": 1}, "has_protected_content": self.protected}
         elif kind == "getChat":
             reply = {"@type": "chat", "id": request["chat_id"], "title": "T", "type": {"@type": "chatTypeSupergroup", "supergroup_id": 1}, "has_protected_content": self.protected}
         elif kind == "getSupergroup":

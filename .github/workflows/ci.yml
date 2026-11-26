@@ -41,6 +41,8 @@ jobs:
         run: npm ci
       - name: Secret scan (tracked files)
         run: npm run scan:secrets
+      - name: Dependency audit (production dependencies, high and critical)
+        run: npm audit --omit=dev --audit-level=high # R1-A: the API ran an end-of-life Fastify with open HIGH advisories because nothing checked; the frontend workflow already audits its own tree
       - name: Lint
         run: npm run lint
       - name: Typecheck

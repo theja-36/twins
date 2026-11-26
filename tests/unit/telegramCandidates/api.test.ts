@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { AuthService, memoryAuthStore } from "@twins/auth";
 import { registerAuthRoutes } from "../../../apps/api/src/authApi";
 import { registerTelegramIntelRoutes, type TelegramIntelOps } from "../../../apps/api/src/telegramIntelApi";
+import { traderSession } from "../../support/traderSession";
 
 const PW = "correct horse battery staple", NOW = new Date("2031-01-06T05:00:00Z"), ID = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const claimView = { claimId: ID(7), resultKind: "claim", parserVersion: "p", claim: { action: "buy", underlying: "NIFTY", strike: 24500, optionType: "CE", entry: { type: "above", price: 118 }, stopLoss: 96, targets: [140], levelBasis: "premium", expiry: { status: "day_month", day: 12, month: 11, raw: "12 NOVEMBER SECRETRAW" }, raw: "RAW MESSAGE FRAGMENT" }, messageTimestamp: NOW, receivedAt: NOW, sourceId: ID(1), captureMethod: "bot_webhook", classification: { signalType: "OPTIONS_BUY", horizon: "INTRADAY", setup: "BREAKOUT", confidence: 0.8, classifierVersion: "v1", structureValid: true }, candidacy: { policyVersion: "telegram-candidacy-v1", outcome: "CREATED", reasons: [], candidateId: ID(9), evaluatedAt: NOW }, candidate: { id: ID(9), state: "NEW", version: 1, expiresAt: NOW, missingInformation: ["contractVerification"], validationStatus: "UNVERIFIED" } };
@@ -15,12 +16,12 @@ const ops: TelegramIntelOps = {
   async candidates(o) { seen.push(`candidates:${o.states?.[0] ?? "*"}`); return []; }, async pipeline() { return { claimsTotal: 5, claimsParsed: 3, byOutcome: { CREATED: 1 }, candidates: { NEW: 1 }, oldestPendingMinutes: null }; },
 };
 async function build() {
-  const store = memoryAuthStore(), auth = new AuthService({ store, audit: async () => undefined, config: { scrypt: { N: 2 ** 10, r: 8, p: 1 }, registrationOpen: true } });
+  const store = memoryAuthStore(), auth = new AuthService({ store, audit: async () => undefined, config: { scrypt: { N: 2 ** 10, r: 8, p: 1 } } });
   const app = Fastify(); registerAuthRoutes(app, { auth }); registerTelegramIntelRoutes(app, { auth, ops, now: () => NOW });
-  await auth.register({ email: "t@example.com", password: PW }); const token = (await auth.login({ email: "t@example.com", password: PW })).token;
+  const token = (await traderSession(store, "t@example.com")).token;
   await auth.bootstrapAdmin({ email: "a@example.com", password: PW }); const admin = (await auth.login({ email: "a@example.com", password: PW })).token;
   const call = (url: string, t?: string) => app.inject({ method: "GET", url, headers: t ? { authorization: `Bearer ${t}` } : {} });
-  return { call, token, admin, app };
+  return { call, token: admin, trader: token, admin, app }; // D33: the Telegram intelligence reader is the administrator; `trader` is refused
 }
 const URLS = ["/intelligence/channels", `/intelligence/channels/${ID(1)}`, "/intelligence/claims", `/intelligence/claims/${ID(7)}`, "/intelligence/candidates", "/intelligence/pipeline"];
 
@@ -30,9 +31,9 @@ describe("Telegram intelligence API", () => {
     for (const u of URLS) for (const t of [undefined, "", "test-api-key-default", "tws_short"]) expect((await b.call(u, t)).statusCode, `${u} ${t}`).toBe(401);
     expect(seen).toEqual([]);
   });
-  it("serves shared intelligence to a trader and an admin (shared permissions), read-only", async () => {
+  it("D33: serves Telegram intelligence to an administrator and answers a trader 404 on every route; read-only", async () => {
     const b = await build();
-    for (const t of [b.token, b.admin]) for (const u of URLS) expect((await b.call(u, t)).statusCode, u).toBe(200);
+    for (const u of URLS) { expect((await b.call(u, b.admin)).statusCode, u).toBe(200); expect((await b.call(u, b.trader)).statusCode, `trader ${u}`).toBe(404); }
     expect((await b.app.inject({ method: "POST", url: "/intelligence/claims", headers: { authorization: `Bearer ${b.token}` } })).statusCode).toBe(404);
   });
   it("masks channel identifiers, adds health, and never claims a reliability", async () => {

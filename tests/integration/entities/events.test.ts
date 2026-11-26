@@ -52,6 +52,16 @@ describe("event clustering (integration)", () => {
 
     const [event] = await db.select().from(schema.newsEvents).where(eq(schema.newsEvents.id, outcome.eventId));
     expect(event?.eventType).toBe("earnings");
+    expect(Number(event?.relevanceScore)).toBe(0.9); // 26 Nov 2026: typed AND linked to a company (newsRelevance.ts)
+  });
+
+  it("writes the relevance score on a new event: a promotional post with no market content scores 0 and stays untyped (26 Nov 2026)", async () => {
+    const articleId = await makeArticle("To support our channel use the link below https://youtu.be/example", new Date());
+    await resolveNewsEntityMentions(db, articleId);
+    const outcome = await clusterNewsIntoEvent(db, articleId);
+    const [event] = await db.select().from(schema.newsEvents).where(eq(schema.newsEvents.id, outcome.eventId));
+    expect(event?.eventType).toBeNull();
+    expect(Number(event?.relevanceScore)).toBe(0);
   });
 
   it("clusters a second, independent article about the same entity within the time window into the SAME event", async () => {

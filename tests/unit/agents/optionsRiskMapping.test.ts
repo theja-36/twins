@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  buildResearchPackage, candidateToAgentInputs, createProductionRegistry, DEFAULT_AGENT_RULES, loadAgentEngineConfig, mapOptionsFindings, mapOptionsRisk, onTickGrid, orchestrate, OPTIONS_RISK_MAPPING_VERSION, roleOfAgent, runCandidateResearch,
+  buildResearchPackage, candidateToAgentInputs, createProductionRegistry, DEFAULT_AGENT_RULES, loadAgentEngineConfig, mapOptionsFindings, mapOptionsRisk, memoryOptionsQuoteProvider, onTickGrid, optionEvidenceFromSpecialist, orchestrate, OPTIONS_RISK_MAPPING_VERSION, roleOfAgent, runCandidateResearch,
   SPEC_ROLES, supplementsOf, toSpecAgentReport, type AgentRunResult, type ContractFacts, type ResearchCandidate, type ResearchPackageSink, type MappingInput,
 } from "../../../packages/agents/src/index";
 
@@ -147,5 +147,46 @@ describe("in the research package", () => {
     const r1 = await run(cand()); expect("research" in r1 && r1.research.optionsRisk?.mapping.reasons).toContain("CONTRACT_MASTER_UNAVAILABLE");
     const r2 = await run(cand(), contract()); expect("research" in r2 && r2.research.optionsRisk?.mapping).toMatchObject({ status: "MAPPED_VERIFIED", contract: { lotSize: 75 } });
     const r3 = await run(cand({ strike: null, optionType: null, expiry: null })); expect("research" in r3 && "optionsRisk" in r3.research).toBe(false);
+  });
+});
+
+/** Found on real data (19 November 2026): the mapping said the option quote was MISSING for a contract whose quote the options specialist in the same package had just read. */
+describe("the mapping is told what the options specialist of the same run read, and nothing more", () => {
+  const spec = (o: Partial<AgentRunResult> = {}): AgentRunResult => ({ agentId: "options-risk-v1", agentVersion: "1.1.0", status: "COMPLETED", verdict: "CAUTION", confidence: 85, findings: [{ code: "GREEKS_INCOMPLETE", severity: "CAUTION", summary: "x" }],
+    evidence: [{ kind: "risk_decision", ref: "risk_decision:abc" }, { kind: "option_quote", ref: "option_quote:file:kite-rest@2026-11-09T04:29:00.000Z" }], inputSnapshotRef: "0".repeat(64), inputSnapshot: {}, outputSnapshot: { applicable: true, underlyingSource: "quote", premium: 120 },
+    startedAt: NOW, completedAt: NOW, ...o } as AgentRunResult);
+  it("a completed specialist gives the quote's own time, and the underlying's time only when the price came from that quote", () => {
+    expect(optionEvidenceFromSpecialist(spec())).toEqual({ optionQuote: { asOf: "2026-11-09T04:29:00.000Z" }, underlyingQuote: { asOf: "2026-11-09T04:29:00.000Z" } });
+    for (const src of ["chain", "ohlc"]) expect(optionEvidenceFromSpecialist(spec({ outputSnapshot: { applicable: true, underlyingSource: src } }))).toEqual({ optionQuote: { asOf: "2026-11-09T04:29:00.000Z" } });
+  });
+  it("greeks count as supplied only when the specialist found all of them", () => {
+    expect(optionEvidenceFromSpecialist(spec()).optionQuote).not.toHaveProperty("greeks");
+    expect(optionEvidenceFromSpecialist(spec({ findings: [], outputSnapshot: { applicable: true, underlyingSource: "quote", delta: 0.5 } })).optionQuote).toHaveProperty("greeks");
+    expect(optionEvidenceFromSpecialist(spec({ outputSnapshot: { applicable: true, underlyingSource: "quote", delta: 0.5 } })).optionQuote).not.toHaveProperty("greeks"); // a delta alone, with the others missing, is not "supplied"
+  });
+  it("nothing is taken from a specialist that did not complete, was not about an option, or recorded no readable quote time", () => {
+    expect(optionEvidenceFromSpecialist(undefined)).toEqual({});
+    expect(optionEvidenceFromSpecialist(spec({ status: "UNAVAILABLE" }))).toEqual({});
+    expect(optionEvidenceFromSpecialist(spec({ outputSnapshot: { applicable: false } }))).toEqual({});
+    expect(optionEvidenceFromSpecialist(spec({ evidence: [{ kind: "risk_decision", ref: "risk_decision:abc" }] }))).toEqual({});
+    expect(optionEvidenceFromSpecialist(spec({ evidence: [{ kind: "option_quote", ref: "option_quote:file:kite-rest" }] }))).toEqual({});
+    expect(optionEvidenceFromSpecialist(spec({ evidence: [{ kind: "option_quote", ref: "option_quote:file:kite-rest@not-a-time" }] }))).toEqual({});
+  });
+  it("the mapping still applies its own freshness limit to that time", () => {
+    const old = optionEvidenceFromSpecialist(spec({ evidence: [{ kind: "option_quote", ref: "option_quote:file:kite-rest@2026-11-09T04:00:00.000Z" }] })); // 30 minutes before NOW; the mapping's limit is 15
+    expect(map({}, old)).toMatchObject({ elements: { optionQuote: "STALE", underlyingPrice: "STALE" } });
+    expect(map({}, optionEvidenceFromSpecialist(spec())).reasons).not.toContain("OPTION_QUOTE_MISSING");
+  });
+  it("END TO END: a candidate researched with a real option-quote source gets a package whose mapping agrees with its options specialist", async () => {
+    const quote = { premium: 120, bid: 119.5, ask: 120.5, iv: null, ivPrevious: null, delta: null, gamma: null, theta: null, vega: null, openInterest: 500_000, volume: 900_000, underlyingPrice: 24_480, asOf: "2026-11-09T04:29:30.000Z" };
+    const withQuotes = createProductionRegistry({ rules: DEFAULT_AGENT_RULES, optionsQuoteProvider: memoryOptionsQuoteProvider({ name: "test-quotes", quotes: { "NSE:NIFTY:2026-11-27:24500:CE": quote } }) });
+    const config = loadAgentEngineConfig({ TWINS_AGENT_ENGINE_ENABLED: "true" } as NodeJS.ProcessEnv), sink: ResearchPackageSink = { save: async (_c, build) => { build(1); return { id: "p", version: 1 }; } };
+    const go = async (registry: ReturnType<typeof createProductionRegistry>) => { const r = await runCandidateResearch(cand(), { registry, config, sink, deps: { now: () => NOW, sleep: async () => {} }, refuse: async () => {} }); if (!("research" in r)) throw new Error("skipped"); return r.research; };
+    const a = await go(withQuotes), specialist = a.reports.find((x) => x.agentId === "options-risk-v1");
+    expect(specialist).toMatchObject({ executionStatus: "COMPLETED" });
+    expect(a.optionsRisk?.mapping.elements).toMatchObject({ optionQuote: "OK", underlyingPrice: "OK", greeks: "MISSING" });
+    expect(a.optionsRisk?.mapping.reasons).toEqual(["CONTRACT_MASTER_UNAVAILABLE", "GREEKS_NOT_SUPPLIED"]);
+    const b = await go(createProductionRegistry({ rules: DEFAULT_AGENT_RULES })); // no option-quote source: the specialist is unavailable and the mapping says MISSING, as before
+    expect(b.optionsRisk?.mapping.elements).toMatchObject({ optionQuote: "MISSING", underlyingPrice: "MISSING" });
   });
 });

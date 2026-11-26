@@ -61,8 +61,23 @@ def validate_ingest_url(url):
     return parsed.scheme, host, port, "/internal/ingest/telegram-user"
 
 
+def parse_socks5(text):
+    """ADR-030: an optional SOCKS5 proxy for Telegram traffic (the local egress allowlist proxy). `host:port`, host a bare service name or a private/loopback address."""
+    host, sep, port = text.rpartition(":")
+    if not sep or not port.isdigit() or not 1 <= int(port) <= 65535:
+        raise ConfigError("TWINS_TELEGRAM_SOCKS5 must be host:port")
+    try:
+        address = ipaddress.ip_address(host)
+        internal = address.is_loopback or address.is_private
+    except ValueError:
+        internal = bool(_HOST_LABEL.match(host))
+    if not internal:
+        raise ConfigError("TWINS_TELEGRAM_SOCKS5 must point to an internal host (service name or a private address)")
+    return host, int(port)
+
+
 class Config(object):
-    __slots__ = ("api_id", "api_hash", "db_key_b64", "chat_ids", "token", "ingest", "session_dir", "state_dir", "tdjson")
+    __slots__ = ("api_id", "api_hash", "db_key_b64", "chat_ids", "env_chat_ids", "token", "ingest", "session_dir", "state_dir", "tdjson", "control", "socks5")
 
     def __repr__(self):  # secrets must never reach a log by accident
         return "Config(<redacted>)"
@@ -82,7 +97,18 @@ def load_config(env):
     if not _DB_KEY.match(key):
         raise ConfigError("TWINS_TELEGRAM_SESSION_DB_KEY must be 64 hex characters")
     cfg.db_key_b64 = base64.b64encode(bytes.fromhex(key)).decode("ascii")
-    cfg.chat_ids = parse_chat_ids(_need(env, "TWINS_TELEGRAM_ALLOWED_CHAT_IDS"))
+    control = env.get("TWINS_CAPTURE_CONTROL") or "off"
+    if control not in ("on", "off"):
+        raise ConfigError("TWINS_CAPTURE_CONTROL must be on or off")
+    cfg.control = control == "on"
+    # ADR-030: with control on, the channels come from the Integration Hub's registry (fetched from TWINS); the allowlist becomes optional (its channels are always watched)
+    listed = env.get("TWINS_TELEGRAM_ALLOWED_CHAT_IDS")
+    if not cfg.control and not listed:
+        raise ConfigError("TWINS_TELEGRAM_ALLOWED_CHAT_IDS is not set")
+    cfg.env_chat_ids = parse_chat_ids(listed) if listed else frozenset()
+    cfg.chat_ids = cfg.env_chat_ids
+    socks = env.get("TWINS_TELEGRAM_SOCKS5")
+    cfg.socks5 = parse_socks5(socks) if socks else None
     token = _need(env, "TWINS_CAPTURE_INGEST_TOKEN")
     if not _TOKEN.match(token):
         raise ConfigError("TWINS_CAPTURE_INGEST_TOKEN must be 32-256 characters of A-Za-z0-9_-+=.~")

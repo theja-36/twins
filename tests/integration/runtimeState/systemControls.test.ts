@@ -360,9 +360,14 @@ describe("kill switch end to end: API -> Redis -> worker -> PostgreSQL", () => {
       { connection: workerRedis, concurrency: 1 },
     );
     await worker.waitUntilReady();
-    await new Promise((r) => setTimeout(r, 2000));
+    // While intake is paused the worker's cycle is: take the job (it is "active" for as long as the gate needs to read the safety state), refuse it, hand it back for `pauseMs`, and take it again.
+    // A single reading can land inside the "active" part of that cycle (it did, on a loaded machine: R5 closure report, section E), so the state is read throughout the two seconds instead of once:
+    // it must never be completed, failed or missing, and it must be seen handed back.
+    const seen: string[] = [];
+    for (const until = Date.now() + 2000; Date.now() < until; ) { seen.push(await must(await queue.getJob(jobId)).getState()); await new Promise((r) => setTimeout(r, 25)); }
+    expect([...new Set(seen)].filter((x) => !["waiting", "delayed", "prioritized", "active"].includes(x))).toEqual([]);
+    expect(seen.some((x) => x === "waiting" || x === "delayed" || x === "prioritized")).toBe(true);
     const held = must(await queue.getJob(jobId));
-    expect(["waiting", "delayed", "prioritized"]).toContain(await held.getState());
     expect(held.attemptsMade).toBe(0); // the refusal did not consume an attempt
     expect(held.failedReason).toBeFalsy();
     expect(invocations).toBeGreaterThan(0); // the worker did take it and refuse it, repeatedly

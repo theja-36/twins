@@ -1,6 +1,10 @@
-import { listActiveAccounts, listActiveControls, listCandidates, getEffectiveRiskPolicy, recordUserHalt } from "@twins/database";
+import { listActiveAccounts, listActiveControls, listCandidates, getEffectiveCapitalProfile, getEffectiveRiskPolicy, recordUserHalt } from "@twins/database";
 import { haltTriggers, DEFAULT_RISK_EXTRAS } from "./risk";
 import { evaluateCandidateForAccount, type EvaluationDeps } from "./evaluate";
+import { distributionDecision, type DistributionDecision, type DistributionDefault, type OwnPolicyFigures, type TraderPolicy } from "./distribution";
+
+/** D27: the distribution step. `policies` lists every ACTIVE trader with their latest administrator policy; `record` stores one decision per (candidate, trader) and must succeed before anything is evaluated. */
+export interface DistributionDeps { policies: () => Promise<TraderPolicy[]>; dflt: DistributionDefault; record: (userId: string, d: { candidateId: string } & DistributionDecision) => Promise<boolean>; /** Phase 2 (0088): true when an administrator reassigned this candidate AWAY from this trader; such a pair is never evaluated for them again. */ withdrawn?: (userId: string, candidateId: string) => Promise<boolean> }
 
 /** Evaluation settings. DISABLED by default; strict parsing (a malformed value throws at start-up). */
 export interface EvaluationConfig { enabled: boolean; batchLimit: number; reevaluateMinutes: number }
@@ -12,25 +16,28 @@ export function loadEvaluationConfig(env: Record<string, string | undefined> = p
   return { enabled: b === "true", batchLimit: int("TWINS_EVALUATION_BATCH", DEFAULT_EVALUATION_CONFIG.batchLimit, 1, 500), reevaluateMinutes: int("TWINS_EVALUATION_REEVALUATE_MINUTES", DEFAULT_EVALUATION_CONFIG.reevaluateMinutes, 1, 1440) };
 }
 /** `haltCheckFailed`: accounts whose halt state could not be established this cycle (their candidates were NOT evaluated: fail closed). `haltConfigFault`: at least one of them failed with a configuration error (permission denied or missing function), which a retry cannot fix and an operator must see. */
-export interface EvaluationCycleReport { skipped: "DISABLED" | null; candidates: number; accounts: number; evaluated: number; recent: number; notConfigured: number; failed: number; haltsSet: number; haltCheckFailed: number; haltConfigFault: boolean; verdicts: Record<string, number> }
+export interface EvaluationCycleReport { skipped: "DISABLED" | null; candidates: number; accounts: number; distributed: number; withheld: number; evaluated: number; recent: number; notConfigured: number; failed: number; haltsSet: number; haltCheckFailed: number; haltConfigFault: boolean; verdicts: Record<string, number> }
 const pgCode = (e: unknown): string | null => { const o = e as { code?: unknown; cause?: { code?: unknown } } | null; const c = o?.code ?? o?.cause?.code; return typeof c === "string" ? c : null; };
 /** SQLSTATE 42501 (insufficient privilege) and 42883 (undefined function): the runtime role cannot call the halt door. Not retried. */
 const CONFIG_FAULT = new Set(["42501", "42883"]);
 /** Evaluates every READY_FOR_DECISION candidate (either source) for every active account that has a capital profile and a risk policy, and records the daily-loss / drawdown halts the portfolio state calls for. One account's failure never stops the others. */
-export async function runEvaluationCycle(d: EvaluationDeps & { config: EvaluationConfig; scope?: { underlyings: readonly string[] } }): Promise<EvaluationCycleReport> {
-  const r: EvaluationCycleReport = { skipped: null, candidates: 0, accounts: 0, evaluated: 0, recent: 0, notConfigured: 0, failed: 0, haltsSet: 0, haltCheckFailed: 0, haltConfigFault: false, verdicts: {} };
+export async function runEvaluationCycle(d: EvaluationDeps & { config: EvaluationConfig; distribution?: DistributionDeps; scope?: { underlyings: readonly string[] }; /** Market feed scope (D3): candidates are evaluated only for users this allows. Halts are established for every account regardless. Absent: every account, as before. */ marketDataUsers?: (userId: string) => boolean }): Promise<EvaluationCycleReport> {
+  const r: EvaluationCycleReport = { skipped: null, candidates: 0, accounts: 0, distributed: 0, withheld: 0, evaluated: 0, recent: 0, notConfigured: 0, failed: 0, haltsSet: 0, haltCheckFailed: 0, haltConfigFault: false, verdicts: {} };
   if (!d.config.enabled) return { ...r, skipped: "DISABLED" };
   const now = (d.now ?? (() => new Date()))(), X = d.extras ?? DEFAULT_RISK_EXTRAS;
   const cands = await listCandidates(d.db, { states: ["READY_FOR_DECISION"], limit: d.config.batchLimit, ...(d.scope ? { scope: d.scope } : {}) });
   const accounts = await listActiveAccounts(d.db);
+  const dist = d.distribution, policies = dist ? new Map((await dist.policies()).map((p) => [p.userId, p] as const)) : null;
   r.candidates = cands.length; r.accounts = accounts.length;
   for (const a of accounts) {
     // halts first: a breached daily or drawdown limit must be in force before anything else is evaluated for the account.
     // FAIL CLOSED: if the risk state cannot be read, or a required halt cannot be persisted, this account's candidates are NOT evaluated this cycle (no silent continue). One bounded retry for a transient failure; a configuration fault is not retried.
-    let established = false, lastError: unknown = null;
+    let established = false, lastError: unknown = null, own: OwnPolicyFigures | null = null;
     for (let attempt = 0; attempt < 2 && !established; attempt++) {
       try {
         const pol = await getEffectiveRiskPolicy(d.db, a.userId, a.accountId, now);
+        const cap = pol && policies?.get(a.userId)?.maxCapital != null ? await getEffectiveCapitalProfile(d.db, a.userId, a.accountId, now) : null; // D39: read only when a capital ceiling is set
+        own = pol ? { riskPercent: Number(pol.riskPercent), maxDailyLoss: Number(pol.maxDailyLoss), maxLots: Number(pol.maxLots), capital: cap ? Number(cap.totalCapital) : null } : null;
         const pf = pol && d.portfolio ? await d.portfolio.portfolioFor({ userId: a.userId, accountId: a.accountId, now }) : null;
         let set = 0;
         if (pol && pf) {
@@ -50,7 +57,15 @@ export async function runEvaluationCycle(d: EvaluationDeps & { config: Evaluatio
       d.log?.("planning.halt_write_failed", { errorName: lastError instanceof Error ? lastError.name : "Error", code, configFault, failClosed: true });
       continue;
     }
+    if (d.marketDataUsers && !d.marketDataUsers(a.userId)) continue; // the halts above are in force for this account; nothing market-derived is computed for a user the feed is not licensed to
     for (const c of cands) {
+      if (dist?.withdrawn && (await dist.withdrawn(a.userId, c.id))) { r.withheld++; continue; } // Phase 2 (0088): reassigned away from this trader by their administrator: never evaluated for them again
+      if (dist && policies) { // D27: one recorded distribution decision per (candidate, trader) BEFORE anything is sized; withheld means never evaluated for this trader
+        const p = policies.get(a.userId), dec: DistributionDecision = p ? distributionDecision(p, { source: c.source, underlying: c.underlying }, own, dist.dflt) : { outcome: "WITHHELD", reason: "trader_not_active", policyVersion: null };
+        try { await dist.record(a.userId, { candidateId: c.id, ...dec }); } catch (e) { r.failed++; d.log?.("planning.distribution_record_failed", { candidateId: c.id, errorName: e instanceof Error ? e.name : "Error", failClosed: true }); continue; }
+        if (dec.outcome === "WITHHELD") { r.withheld++; continue; }
+        r.distributed++;
+      }
       try {
         const o = await evaluateCandidateForAccount({ ...d, reevaluateMinutes: d.config.reevaluateMinutes }, { userId: a.userId, accountId: a.accountId, candidate: c });
         if (o.status === "EVALUATED") { r.evaluated++; r.verdicts[o.verdict] = (r.verdicts[o.verdict] ?? 0) + 1; } else if (o.status === "RECENT") r.recent++; else r.notConfigured++;

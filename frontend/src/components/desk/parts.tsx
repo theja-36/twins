@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import type { CandidateView } from "@twins/api-contracts";
 import { formatDecimal, formatIst } from "@/lib/format";
 import { ProvenanceBadge } from "@/ui/badges";
+import { SectionPanel } from "@/ui/primitives";
 
 export const SOURCE_LABEL: Record<string, string> = { TELEGRAM: "Telegram-originated", INDEPENDENT: "Independently discovered" };
 /** The two origins are distinguished by TEXT and by shape (outlined vs filled), never by colour alone. */
@@ -17,9 +18,10 @@ export function SourceBadge({ source }: { source: string }) {
 export const label = (v: string): string => v.replaceAll("_", " ");
 /** A candidate's LIFECYCLE state (a different domain from decision states, so a neutral badge). */
 export function CandidateStateBadge({ state }: { state: string }) { return <span className="badge b-neutral">{label(state)}</span>; }
-/** Where the scan's inputs came from. FIXTURE is hatched; LIVE is never shown as live (see ProvenanceBadge). */
+/** Where the scan's inputs came from. FIXTURE is a caution-amber provenance tag; LIVE is never shown as live (see ProvenanceBadge). */
 export function DataSourceBadge({ dataSource }: { dataSource: string }) { return dataSource === "HISTORICAL" ? <span className="badge b-neutral" title="Built on historical data">HISTORICAL</span> : <ProvenanceBadge kind={dataSource} />; }
-export function LoadedAt({ updatedAt }: { updatedAt: number }) { return updatedAt > 0 ? <span className="xs muted">Loaded {formatIst(new Date(updatedAt).toISOString())}</span> : null; }
+/** When this panel's data was loaded: the time only, the full date and zone on hover. */
+export function LoadedAt({ updatedAt }: { updatedAt: number }) { if (updatedAt <= 0) return null; const full = formatIst(new Date(updatedAt).toISOString()); return <span className="xs muted" title={`Loaded ${full}`}>Updated {full.replace(/^.*, /, "").replace(" IST", "")}</span>; }
 export const num = (v: number | null | undefined): string => (v === null || v === undefined ? "not provided" : formatDecimal(v));
 
 export function instrumentLabel(c: Pick<CandidateView, "underlying" | "strike" | "optionType" | "expiry">): string {
@@ -41,18 +43,17 @@ function EvidenceItem({ item }: { item: unknown }) {
   if (typeof item !== "object" || item === null || Array.isArray(item)) return <li><code>{String(JSON.stringify(item)).slice(0, 300)}</code></li>;
   const o = item as Record<string, unknown>, kind = typeof o["kind"] === "string" ? o["kind"] : "evidence", rest = Object.entries(o).filter(([k]) => k !== "kind").slice(0, 30);
   return (
-    <li style={{ marginBottom: 12 }}>
+    <li className="mb-3">
       <b>{label(kind)}</b>
-      {rest.length === 0 ? <p className="small muted" style={{ margin: "4px 0 0" }}>No fields recorded.</p> : (
-        <dl className="kv" style={{ marginTop: 6 }}>
-          {rest.map(([k, v]) => (<div key={k} style={{ display: "contents" }}><dt>{label(k)}</dt><dd>{typeof v === "string" || typeof v === "number" || typeof v === "boolean" ? <span className="num">{String(v)}</span> : v === null ? <span className="muted">not provided</span> : <code>{JSON.stringify(v).slice(0, 300)}</code>}</dd></div>))}
+      {rest.length === 0 ? <p className="small muted m-0 mt-1">No fields recorded.</p> : (
+        <dl className="kv mt-1.5">
+          {rest.map(([k, v]) => (<div key={k} className="contents"><dt>{label(k)}</dt><dd>{typeof v === "string" || typeof v === "number" || typeof v === "boolean" ? <span className="num">{String(v)}</span> : v === null ? <span className="muted">not provided</span> : <code>{JSON.stringify(v).slice(0, 300)}</code>}</dd></div>))}
         </dl>
       )}
     </li>
   );
 }
 export const kindOf = (e: unknown): string => (typeof e === "object" && e !== null && typeof (e as { kind?: unknown }).kind === "string" ? (e as { kind: string }).kind : "");
-export function EvidenceList({ items }: { items: readonly unknown[] }) { return <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>{items.slice(0, 50).map((e, i) => <EvidenceItem key={i} item={e} />)}</ul>; }
-export function Section({ id, title, aside, children }: { id: string; title: string; aside?: ReactNode; children: ReactNode }) {
-  return (<section className="panel" aria-labelledby={id}><div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "baseline", marginBottom: 10 }}><h2 id={id} style={{ margin: 0 }}>{title}</h2>{aside}</div>{children}</section>);
-}
+export function EvidenceList({ items }: { items: readonly unknown[] }) { return <ul className="plain">{items.slice(0, 50).map((e, i) => <EvidenceItem key={i} item={e} />)}</ul>; }
+/** The section container of every screen (one implementation: ui/primitives SectionPanel). */
+export function Section({ id, title, aside, children, folded }: { id: string; title: string; aside?: ReactNode; children: ReactNode; folded?: boolean }) { return <SectionPanel id={id} title={title} aside={aside} folded={folded}>{children}</SectionPanel>; }

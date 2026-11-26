@@ -1,7 +1,7 @@
 /** One error taxonomy for every service and route. Messages are fixed text: no secret, token or private value is ever placed in an error. */
-export const PLATFORM_ERROR_CODES = ["UNAUTHENTICATED", "FORBIDDEN", "NOT_FOUND", "VALIDATION", "CONFLICT", "STALE_DATA", "DEPENDENCY_UNAVAILABLE", "RISK_BLOCKED", "EXECUTION_DISABLED", "INTERNAL"] as const;
+export const PLATFORM_ERROR_CODES = ["UNAUTHENTICATED", "FORBIDDEN", "NOT_FOUND", "VALIDATION", "CONFLICT", "STALE_DATA", "DEPENDENCY_UNAVAILABLE", "RISK_BLOCKED", "EXECUTION_DISABLED", "RATE_LIMITED", "INTERNAL"] as const;
 export type PlatformErrorCode = (typeof PLATFORM_ERROR_CODES)[number];
-const HTTP: Record<PlatformErrorCode, number> = { UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_FOUND: 404, VALIDATION: 422, CONFLICT: 409, STALE_DATA: 409, DEPENDENCY_UNAVAILABLE: 503, RISK_BLOCKED: 422, EXECUTION_DISABLED: 403, INTERNAL: 500 };
+const HTTP: Record<PlatformErrorCode, number> = { UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_FOUND: 404, VALIDATION: 422, CONFLICT: 409, STALE_DATA: 409, DEPENDENCY_UNAVAILABLE: 503, RISK_BLOCKED: 422, EXECUTION_DISABLED: 403, RATE_LIMITED: 429, INTERNAL: 500 }; // RATE_LIMITED: the same code and status the API-wide limiter answers (apps/api/src/rateLimit/hook.ts)
 
 export class PlatformError extends Error {
   constructor(readonly code: PlatformErrorCode, message: string, readonly reasons: readonly string[] = []) { super(message); this.name = "PlatformError"; }

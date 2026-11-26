@@ -4,7 +4,7 @@ import { addMonitoringEvent, addPositionEvent, createExecutionRequest, createPap
 import { revalidateDecision } from "@twins/decision";
 import { ceilTo2, dec, div, floorTo2, legCosts, mul, str, ZERO, type Dec, type EvaluationDeps, type FeeSchedule } from "@twins/planning";
 import type { ExecutionConfig } from "./config";
-import { freshPrice, type FreshPrice, type PriceProvider } from "./prices";
+import { freshPrice, priceQueryFor, type FreshPrice, type PriceProvider } from "./prices";
 import { DEFAULT_RULES_BASE, type PositionRules } from "./position";
 
 /**
@@ -23,7 +23,21 @@ const now = (d: ExecutionDeps): Date => (d.eval.now ?? (() => new Date()))();
 const bps = (n: number): Dec => dec(n / 10_000);
 export const instrumentKey = (c: { underlying: string }): string => c.underlying;
 
-export async function requestPaperExecution(d: ExecutionDeps, o: { userId: string; decisionId: string; mode: ExecutionMode; idempotencyKey: string }): Promise<ExecutionOutcome> {
+/**
+ * Phase 2 (26 Nov 2026): a trader may ask for a LIMIT entry instead of a market one. The limit may only make the trade SAFER than the approved plan, never riskier: for a BUY it must lie above the
+ * stop and at or below the plan's highest entry; for a SELL below the stop and at or above the plan's lowest entry. So the size, sized for the planned entry, can never lose more at the stop
+ * than approved. A limit entry rests (ORDER_OPEN) until a fresh price reaches it; it expires with the order time-to-live or the decision's validity window, whichever is first; the owner can
+ * cancel it; and the database refuses any fill worse than the limit (paper_fills guard). The request stays idempotent: a repeat resumes the same request and order.
+ */
+export function limitWithinPlan(side: "BUY" | "SELL", limit: string, plan: { entryLow: number | null; entryHigh: number | null; stopLoss: number | null }): string | null {
+  if (!/^\d{1,12}(\.\d{1,8})?$/.test(limit) || !(dec(limit) > dec(0))) return "limit_price_invalid";
+  const worst = side === "BUY" ? plan.entryHigh ?? plan.entryLow : plan.entryLow ?? plan.entryHigh;
+  if (worst === null || plan.stopLoss === null) return "limit_needs_planned_entry_and_stop";
+  const l = dec(limit), w = dec(String(worst)), s = dec(String(plan.stopLoss));
+  if (side === "BUY" ? !(l > s && l <= w) : !(l < s && l >= w)) return "limit_price_outside_plan";
+  return null;
+}
+export async function requestPaperExecution(d: ExecutionDeps, o: { userId: string; decisionId: string; mode: ExecutionMode; idempotencyKey: string; limitPrice?: string | null }): Promise<ExecutionOutcome> {
   const t = now(d), checks: Check[] = [], add = (name: string, ok: boolean, detail: string): void => { checks.push({ name, ok, detail }); };
   const dec0 = await getDecision(d.eval.db, o.userId, o.decisionId);
   add("ownership", !!dec0 && dec0.userId === o.userId, dec0 ? "the decision belongs to this user" : "no such decision for this user");
@@ -44,8 +58,8 @@ export async function requestPaperExecution(d: ExecutionDeps, o: { userId: strin
   if (existing) {
     const prior = (await listPaperOrders(d.eval.db, o.userId, { decisionId: dec0.id, limit: 20 })).find((x) => x.purpose === "ENTRY" && x.status === "FILLED");
     const c0 = prior ? await getCandidate(d.eval.db, dec0.candidateId) : null;
-    const s0 = c0 && d.eval.specs ? await d.eval.specs.instrument({ exchange: c0.exchange, underlying: c0.underlying, instrumentType: c0.strike !== null && c0.optionType !== null ? "option" : "equity", at: t }).catch(() => null) : null;
-    const f0 = s0 && d.eval.specs ? await d.eval.specs.fees({ segment: s0.segment, at: t }).catch(() => null) : null;
+    const s0 = c0 && d.eval.specs ? await d.eval.specs.instrument({ exchange: c0.exchange, underlying: c0.underlying, instrumentType: c0.strike !== null && c0.optionType !== null ? "option" : "equity", at: t, userId: o.userId }).catch(() => null) : null;
+    const f0 = s0 && d.eval.specs ? await d.eval.specs.fees({ segment: s0.segment, at: t, userId: o.userId }).catch(() => null) : null;
     if (prior && c0 && s0 && f0) {
       const healed = await healEntryFill(d, { userId: o.userId, orderId: prior.id, decision: dec0, rules: rulesFor(d, s0.lotSize, c0, f0, dec0, s0.instrumentType) });
       return { status: "FILLED", requestId: existing.id, orderId: prior.id, duplicate: true, filledQuantity: healed.filledQuantity };
@@ -64,8 +78,9 @@ export async function requestPaperExecution(d: ExecutionDeps, o: { userId: strin
   const gate = checkExecutionGate({ mode: "PAPER", liveExecutionEnabled: false, paperEnabled: d.config.enabled, userPermitsMode: perm, killSwitchActive: kill, riskRecheckPassed: rv.passed, decisionState: dec0.workflowState as never, decisionOutcome: dec0.outcome as never, orderConfirmationId: null, autoPolicyId: null, brokerAndRegulatoryGatesVerified: false });
   add("execution_gate", gate.allowed, gate.allowed ? "gate allows PAPER" : gate.reasons.join(", "));
   const cand = await getCandidate(d.eval.db, dec0.candidateId);
-  const spec = cand && d.eval.specs ? await d.eval.specs.instrument({ exchange: cand.exchange, underlying: cand.underlying, instrumentType: cand.strike !== null && cand.optionType !== null ? "option" : "equity", at: t }).catch(() => null) : null;
-  const fees = spec && d.eval.specs ? await d.eval.specs.fees({ segment: spec.segment, at: t }).catch(() => null) : null;
+  const spec = cand && d.eval.specs ? await d.eval.specs.instrument({ exchange: cand.exchange, underlying: cand.underlying, instrumentType: cand.strike !== null && cand.optionType !== null ? "option" : "equity", at: t, userId: o.userId }).catch(() => null) : null;
+  const fees = spec && d.eval.specs ? await d.eval.specs.fees({ segment: spec.segment, at: t, userId: o.userId }).catch(() => null) : null;
+  if (o.limitPrice !== undefined && o.limitPrice !== null) { const why = cand ? limitWithinPlan(cand.side, o.limitPrice, { entryLow: cand.entryLow, entryHigh: cand.entryHigh, stopLoss: cand.stopLoss }) : "decision_candidate_missing"; add("limit_price_within_plan", why === null, why ?? `limit ${o.limitPrice} lies within the approved plan`); }
   add("instrument_eligibility", !!cand && !!spec && !!fees, spec && fees ? `specification ${spec.specVersion}, fees ${fees.feeVersion}` : "no versioned specification / fee schedule");
   if (checks.some((c) => !c.ok) || !cand || !spec || !fees || !dec0.permittedSize) {
     const reasons = checks.filter((c) => !c.ok).map((c) => `${c.name}: ${c.detail}`);
@@ -76,7 +91,7 @@ export async function requestPaperExecution(d: ExecutionDeps, o: { userId: strin
   const { request, created } = await createExecutionRequest(d.eval.db, o.userId, { accountId: dec0.accountId, decisionId: dec0.id, mode: "PAPER", idempotencyKey: o.idempotencyKey, state: "REQUESTED", checks, refusalReasons: [] });
   if (request.state === "REQUESTED") await updateExecutionRequest(d.eval.db, o.userId, request.id, "ELIGIBLE", checks, []);
   const qty = String(dec0.permittedSize.quantity);
-  const { order } = await createPaperOrder(d.eval.db, o.userId, { accountId: dec0.accountId, decisionId: dec0.id, executionRequestId: request.id, positionId: null, purpose: "ENTRY", exitReason: null, instrument: cand.underlying, exchange: cand.exchange, side: cand.side, orderType: "MARKET", quantity: qty, limitPrice: null, idempotencyKey: `entry:${dec0.id}` });
+  const { order } = await createPaperOrder(d.eval.db, o.userId, { accountId: dec0.accountId, decisionId: dec0.id, executionRequestId: request.id, positionId: null, purpose: "ENTRY", exitReason: null, instrument: cand.underlying, exchange: cand.exchange, side: cand.side, orderType: o.limitPrice ? "LIMIT" : "MARKET", quantity: qty, limitPrice: o.limitPrice ?? null, idempotencyKey: `entry:${dec0.id}` });
   if (order.status === "PROPOSED") await advanceOrderStatus(d.eval.db, o.userId, order.id, "PROPOSED", "SUBMITTED", "submitted to the paper broker"); // compare-and-set: a concurrent caller may already have moved this order on
   const fresh = (await getPaperOrder(d.eval.db, o.userId, order.id)) as PaperOrderRow;
   if (fresh.status === "SUBMITTED") await advanceOrderStatus(d.eval.db, o.userId, order.id, "SUBMITTED", "ACCEPTED", "acknowledged by the paper broker (simulated)"); // a rival that already accepted or filled it makes this step a no-op, not an error
@@ -86,7 +101,7 @@ export async function requestPaperExecution(d: ExecutionDeps, o: { userId: strin
 
 export function rulesFor(d: ExecutionDeps, lotSize: string, cand: { expiry: string | null; strike: number | null; optionType: string | null }, fees: FeeSchedule, _dec: StoredDecision, kind: "equity" | "future" | "option"): PositionRules {
   const isOption = kind === "option";
-  return { ...DEFAULT_RULES_BASE, ladder: d.config.ladder, trailAfterR: d.config.trailAfterR, sessionCloseExitMinutes: d.config.sessionCloseExitMinutes, instrumentKind: isOption ? "option" : "equity", stopBasis: isOption ? "premium" : "price", lotSize, expiry: cand.expiry, fees };
+  return { ...DEFAULT_RULES_BASE, ladder: d.config.ladder, trailAfterR: d.config.trailAfterR, sessionCloseExitMinutes: d.config.sessionCloseExitMinutes, instrumentKind: isOption ? "option" : "equity", stopBasis: isOption ? "premium" : "price", lotSize, expiry: cand.expiry, strike: cand.strike, optionType: cand.optionType, fees };
 }
 
 /** One fill attempt for an open (ACCEPTED / PARTIALLY_FILLED) order at a FRESH observed price. With no usable price the order stays open and nothing is invented. */
@@ -95,7 +110,7 @@ export async function fillOrder(d: ExecutionDeps, o: { userId: string; orderId: 
   if (!order) throw new Error("order not found");
   if (order.status === "FILLED") { await healEntryFill(d, o); return { status: "FILLED", filledQuantity: order.filledQuantity }; } // the fill is committed: make sure the position and the request reflect it (a worker may have died in between)
   if (order.status !== "ACCEPTED" && order.status !== "PARTIALLY_FILLED") return { status: "ORDER_OPEN", filledQuantity: order.filledQuantity, reason: `order is ${order.status}` };
-  const px: FreshPrice = await freshPrice(d.prices, { exchange: order.exchange, symbol: order.instrument }, t, d.config.maxPriceAgeSeconds);
+  const px: FreshPrice = await freshPrice(d.prices, priceQueryFor(order.exchange, order.instrument, o.rules), t, d.config.maxPriceAgeSeconds); // an option is filled on its own premium, never on the underlying's price
   if (!px.ok) { d.log?.("execution.no_price", { orderId: order.id, reason: px.reason }); return { status: order.status === "PARTIALLY_FILLED" ? "PARTIALLY_FILLED" : "ORDER_OPEN", filledQuantity: order.filledQuantity, reason: `no usable price: ${px.reason}` }; }
   const buy = order.side === "BUY", slip = bps(order.purpose === "ENTRY" ? d.config.slippageBps.entry : d.config.slippageBps.exit);
   const fill = buy ? mul(dec(px.price), dec(1) + slip, "up") : mul(dec(px.price), dec(1) - slip, "down");

@@ -21,9 +21,9 @@ describe("Stage 07 boundaries", () => {
     expect(exec).toMatch(/liveExecutionEnabled: false/); expect(exec).not.toMatch(/liveExecutionEnabled: (true|d\.|o\.|config)/);
     expect(exec).toMatch(/mode !== "PAPER"/);
   });
-  it("only the monitor and execution modules write paper positions; fills are applied by the database, orders only advance through setOrderStatus", () => {
+  it("only the execution, manual-management and monitor modules write paper positions; fills are applied by the database, orders only advance through setOrderStatus", () => {
     const writers = ["decision", "execution", "planning", "opportunity", "confidence"].flatMap((p) => sources(p)).filter(([, c]) => /updatePositionEntry|updatePositionExit|moveStopLoss|createPaperPosition/.test(c)).map(([f]) => f).sort();
-    expect(writers).toEqual(["execution/execute.ts", "execution/monitor.ts"]);
+    expect(writers).toEqual(["execution/execute.ts", "execution/manual.ts", "execution/monitor.ts"]); // manual.ts (Stage 09.9) is the trader-initiated stop tightening; it is the third and last writer, and the list stays closed
     for (const [f, c] of sources("execution")) expect(c, f).not.toMatch(/update\s+paper_orders|update\s+paper_fills|filled_quantity\s*=/i);
   });
   it("monitoring never reports success without a price, and exits are not gated on a decision's window", () => {

@@ -92,14 +92,14 @@ describe("rule configuration for the liquidity and options-risk agents", () => {
       TWINS_AGENT_OPT_THETA_CAUTION_PCT: "3", TWINS_AGENT_OPT_THETA_ADVERSE_PCT: "6", TWINS_AGENT_OPT_GAMMA_WINDOW_DAYS: "3", TWINS_AGENT_OPT_GAMMA_CAUTION: "0.08", TWINS_AGENT_OPT_GAMMA_ADVERSE: "0.15", TWINS_AGENT_OPT_VEGA_CAUTION_PCT: "6",
       TWINS_AGENT_OPT_DELTA_LOW: "0.15", TWINS_AGENT_OPT_DELTA_HIGH: "0.85", TWINS_AGENT_OPT_OTM_CAUTION_PCT: "4", TWINS_AGENT_OPT_OTM_ADVERSE_PCT: "8", TWINS_AGENT_OPT_ITM_CAUTION_PCT: "6", TWINS_AGENT_OPT_MIN_PREMIUM: "2",
       TWINS_AGENT_OPT_SPREAD_CAUTION_PCT: "4", TWINS_AGENT_OPT_SPREAD_ADVERSE_PCT: "8", TWINS_AGENT_OPT_ENTRY_DEVIATION_CAUTION_PCT: "8", TWINS_AGENT_OPT_ENTRY_DEVIATION_ADVERSE_PCT: "20", TWINS_AGENT_OPT_MIN_OPEN_INTEREST: "800",
-      TWINS_AGENT_OPT_POOR_OPEN_INTEREST: "80", TWINS_AGENT_OPT_MIN_VOLUME: "200", TWINS_AGENT_OPT_POOR_VOLUME: "10", TWINS_AGENT_OPT_STOP_INVALIDATION: "ADVERSE", TWINS_AGENT_OPT_EXTREME_SEVERITY: "ADVERSE",
+      TWINS_AGENT_OPT_POOR_OPEN_INTEREST: "80", TWINS_AGENT_OPT_MIN_VOLUME: "200", TWINS_AGENT_OPT_POOR_VOLUME: "10", TWINS_AGENT_OPT_STOP_INVALIDATION: "ADVERSE", TWINS_AGENT_OPT_EXTREME_SEVERITY: "ADVERSE", TWINS_AGENT_OPT_MODEL_RATE_PCT: "6.85", TWINS_AGENT_OPT_MODEL_UNDERLYING: "FUTURES",
     });
     expect(c.quotes).toEqual({ source: "file:/d/q.json", optionSource: "file:/d/o.json", chainSource: "file:/d/c.json", staleCautionMinutes: 2, unavailableMinutes: 10, futureToleranceMinutes: 1 });
     expect(c.liquidity).toEqual({ spreadCautionPct: 0.3, spreadAdversePct: 1, spreadExtremePct: 3, optionSpreadCautionPct: 4, optionSpreadAdversePct: 12, optionSpreadExtremePct: 30, extremeSeverity: "ADVERSE", volumeThinRatio: 0.1, poorAvgVolume: 500, minOpenInterest: 2000,
       poorOpenInterest: 200, minDepthQuantity: 10, lastOutsideQuotePct: 1, entryDeviationCautionPct: 2, entryDeviationAdversePct: 8, optionDeviationMultiplier: 4, lastPriceDisconnectPct: 3 });
     expect(c.optionsRisk).toEqual({ ivCaution: 30, ivAdverse: 60, ivExtreme: 100, ivSpikeCautionPct: 10, ivSpikeAdversePct: 20, ivSpikeExtremePct: 50, ivAtmRatioCaution: 1.3, expiryCautionDays: 5, expiryAdverseHours: 48, expiryExtremeHours: 4, expiryCloseUtc: "09:30",
       thetaCautionPct: 3, thetaAdversePct: 6, gammaWindowDays: 3, gammaCaution: 0.08, gammaAdverse: 0.15, vegaCautionPct: 6, deltaLow: 0.15, deltaHigh: 0.85, otmCautionPct: 4, otmAdversePct: 8, itmCautionPct: 6, minPremium: 2, spreadCautionPct: 4, spreadAdversePct: 8,
-      entryDeviationCautionPct: 8, entryDeviationAdversePct: 20, minOpenInterest: 800, poorOpenInterest: 80, minVolume: 200, poorVolume: 10, stopInvalidation: "ADVERSE", extremeSeverity: "ADVERSE" });
+      entryDeviationCautionPct: 8, entryDeviationAdversePct: 20, minOpenInterest: 800, poorOpenInterest: 80, minVolume: 200, poorVolume: 10, stopInvalidation: "ADVERSE", extremeSeverity: "ADVERSE", modelRatePct: 6.85, modelUnderlying: "FUTURES" });
   });
   it.each<[string, Record<string, string>]>([
     ["a bad provider source", { TWINS_AGENT_QUOTE_PROVIDER: "https://feed" }], ["stale caution at the unavailable limit", { TWINS_AGENT_QUOTE_STALE_CAUTION_MINUTES: "30" }], ["a quote limit beyond a day", { TWINS_AGENT_QUOTE_STALE_UNAVAILABLE_MINUTES: "2000" }],
@@ -108,8 +108,15 @@ describe("rule configuration for the liquidity and options-risk agents", () => {
     ["non-increasing IV spikes", { TWINS_AGENT_OPT_IV_SPIKE_CAUTION_PCT: "40" }], ["an ATM ratio at or below 1", { TWINS_AGENT_OPT_IV_ATM_RATIO_CAUTION: "1" }], ["an extreme window not below the adverse window", { TWINS_AGENT_OPT_EXPIRY_EXTREME_HOURS: "24" }],
     ["an adverse window beyond the caution window", { TWINS_AGENT_OPT_EXPIRY_ADVERSE_HOURS: "100" }], ["a bad close time", { TWINS_AGENT_OPT_EXPIRY_CLOSE_UTC: "25:00" }], ["non-increasing theta thresholds", { TWINS_AGENT_OPT_THETA_CAUTION_PCT: "9" }],
     ["non-increasing gamma thresholds", { TWINS_AGENT_OPT_GAMMA_CAUTION: "0.3" }], ["a delta window that is not ordered", { TWINS_AGENT_OPT_DELTA_LOW: "0.95" }], ["non-increasing OTM thresholds", { TWINS_AGENT_OPT_OTM_CAUTION_PCT: "12" }],
-    ["poor volume above the minimum", { TWINS_AGENT_OPT_POOR_VOLUME: "500" }], ["a bad stop severity", { TWINS_AGENT_OPT_STOP_INVALIDATION: "CAUTION" }], ["a non-numeric value", { TWINS_AGENT_OPT_IV_CAUTION: "high" }],
+    ["poor volume above the minimum", { TWINS_AGENT_OPT_POOR_VOLUME: "500" }], ["a model rate above the ceiling", { TWINS_AGENT_OPT_MODEL_RATE_PCT: "40" }], ["a model rate that is not a number", { TWINS_AGENT_OPT_MODEL_RATE_PCT: "repo" }], ["an unknown underlying basis", { TWINS_AGENT_OPT_MODEL_UNDERLYING: "INDEX" }], ["a bad stop severity", { TWINS_AGENT_OPT_STOP_INVALIDATION: "CAUTION" }], ["a non-numeric value", { TWINS_AGENT_OPT_IV_CAUTION: "high" }],
   ])("a malformed override (%s) THROWS", (_n, env) => { expect(() => loadAgentRulesConfig(env)).toThrow(); });
+});
+
+describe("the option model's rate has no default", () => {
+  it("is null unless a person configures it, and the underlying is taken as SPOT", () => {
+    expect(loadAgentRulesConfig({}).optionsRisk).toMatchObject({ modelRatePct: null, modelUnderlying: "SPOT" });
+    expect(loadAgentRulesConfig({ TWINS_AGENT_OPT_MODEL_RATE_PCT: "0" }).optionsRisk.modelRatePct).toBe(0); // zero is a stated rate, not "unset"
+  });
 });
 
 describe("registration, worker wiring and source hygiene", () => {

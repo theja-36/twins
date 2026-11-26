@@ -8,6 +8,8 @@ import { abs, ceilTo2, dec, div, floorTo2, mul, str, ZERO, type Dec, type FeeSch
 export const POSITION_RULES_VERSION = "position-rules-v1";
 export interface PositionRules {
   version: string; instrumentKind: "equity" | "option"; lotSize: string; stopBasis: "price" | "premium";
+  /** The option contract (with `expiry`): what the position is priced on. Absent on positions opened before contracts were recorded; such an option position has no price query (see `priceQueryFor`). */
+  strike?: number | null; optionType?: string | null;
   /** Share of the INITIAL quantity to exit at each target (decimal fractions); the last target exits everything that remains. */
   ladder: string[];
   /** After target index N is taken, move the stop to the average entry (breakeven). null = never. */

@@ -1,0 +1,2920 @@
+{
+ "_note": "Captured from the real quant service by tests/integration/quant/r5QuantResearch.test.ts (R5_CAPTURE=1). The bars are SYNTHETIC (provenance FIXTURE): nothing here is market data or strategy performance.",
+ "overview": {
+  "usage": {
+   "datasets": 2,
+   "bars": 3148,
+   "strategies": 1,
+   "openRuns": 0
+  },
+  "limits": {
+   "maxDatasets": 20,
+   "maxBarsPerUser": 2000000,
+   "maxStrategies": 50,
+   "maxOpenRuns": 3,
+   "maxInstruments": 8,
+   "maxGrid": 30,
+   "maxWork": 3000000,
+   "maxSeries": 16,
+   "maxBars": 200000
+  },
+  "families": [
+   {
+    "family": "SETUP_BREAKOUT_LONG",
+    "category": "BREAKOUT",
+    "version": "opportunity-setups-v1",
+    "description": "The opportunity engine's breakout long detector, as it runs live.",
+    "params": {
+     "lookback": {
+      "min": 60,
+      "max": 400,
+      "default": 120,
+      "integer": true,
+      "help": "Bars the detector sees."
+     },
+     "stopAtrMultiple": {
+      "min": 0.5,
+      "max": 5,
+      "default": 1.5,
+      "integer": false,
+      "help": "Detector stop distance in ATR."
+     }
+    }
+   },
+   {
+    "family": "SETUP_BREAKDOWN_SHORT",
+    "category": "BREAKOUT",
+    "version": "opportunity-setups-v1",
+    "description": "The opportunity engine's breakdown short detector, as it runs live.",
+    "params": {
+     "lookback": {
+      "min": 60,
+      "max": 400,
+      "default": 120,
+      "integer": true,
+      "help": "Bars the detector sees."
+     },
+     "stopAtrMultiple": {
+      "min": 0.5,
+      "max": 5,
+      "default": 1.5,
+      "integer": false,
+      "help": "Detector stop distance in ATR."
+     }
+    }
+   },
+   {
+    "family": "SETUP_PULLBACK_LONG",
+    "category": "PULLBACK",
+    "version": "opportunity-setups-v1",
+    "description": "The opportunity engine's pullback long detector, as it runs live.",
+    "params": {
+     "lookback": {
+      "min": 60,
+      "max": 400,
+      "default": 120,
+      "integer": true,
+      "help": "Bars the detector sees."
+     },
+     "stopAtrMultiple": {
+      "min": 0.5,
+      "max": 5,
+      "default": 1.5,
+      "integer": false,
+      "help": "Detector stop distance in ATR."
+     }
+    }
+   },
+   {
+    "family": "SETUP_REVERSAL_LONG",
+    "category": "PRICE_ACTION",
+    "version": "opportunity-setups-v1",
+    "description": "The opportunity engine's reversal long detector, as it runs live.",
+    "params": {
+     "lookback": {
+      "min": 60,
+      "max": 400,
+      "default": 120,
+      "integer": true,
+      "help": "Bars the detector sees."
+     },
+     "stopAtrMultiple": {
+      "min": 0.5,
+      "max": 5,
+      "default": 1.5,
+      "integer": false,
+      "help": "Detector stop distance in ATR."
+     }
+    }
+   },
+   {
+    "family": "SETUP_REVERSAL_SHORT",
+    "category": "PRICE_ACTION",
+    "version": "opportunity-setups-v1",
+    "description": "The opportunity engine's reversal short detector, as it runs live.",
+    "params": {
+     "lookback": {
+      "min": 60,
+      "max": 400,
+      "default": 120,
+      "integer": true,
+      "help": "Bars the detector sees."
+     },
+     "stopAtrMultiple": {
+      "min": 0.5,
+      "max": 5,
+      "default": 1.5,
+      "integer": false,
+      "help": "Detector stop distance in ATR."
+     }
+    }
+   },
+   {
+    "family": "SETUP_MOMENTUM_LONG",
+    "category": "MOMENTUM",
+    "version": "opportunity-setups-v1",
+    "description": "The opportunity engine's momentum long detector, as it runs live.",
+    "params": {
+     "lookback": {
+      "min": 60,
+      "max": 400,
+      "default": 120,
+      "integer": true,
+      "help": "Bars the detector sees."
+     },
+     "stopAtrMultiple": {
+      "min": 0.5,
+      "max": 5,
+      "default": 1.5,
+      "integer": false,
+      "help": "Detector stop distance in ATR."
+     }
+    }
+   },
+   {
+    "family": "SETUP_MOMENTUM_SHORT",
+    "category": "MOMENTUM",
+    "version": "opportunity-setups-v1",
+    "description": "The opportunity engine's momentum short detector, as it runs live.",
+    "params": {
+     "lookback": {
+      "min": 60,
+      "max": 400,
+      "default": 120,
+      "integer": true,
+      "help": "Bars the detector sees."
+     },
+     "stopAtrMultiple": {
+      "min": 0.5,
+      "max": 5,
+      "default": 1.5,
+      "integer": false,
+      "help": "Detector stop distance in ATR."
+     }
+    }
+   },
+   {
+    "family": "SMA_CROSS",
+    "category": "TREND_FOLLOWING",
+    "version": "1",
+    "description": "Fast moving average crossing the slow one, in the direction of the cross.",
+    "params": {
+     "fast": {
+      "min": 3,
+      "max": 100,
+      "default": 20,
+      "integer": true,
+      "help": "Fast average length."
+     },
+     "slow": {
+      "min": 5,
+      "max": 300,
+      "default": 50,
+      "integer": true,
+      "help": "Slow average length."
+     },
+     "stopAtr": {
+      "min": 0.5,
+      "max": 5,
+      "default": 1.5,
+      "integer": false,
+      "help": "Protective stop distance in ATR(14)."
+     },
+     "targetR": {
+      "min": 0.5,
+      "max": 6,
+      "default": 2,
+      "integer": false,
+      "help": "Target distance as a multiple of the stop distance."
+     }
+    }
+   },
+   {
+    "family": "DONCHIAN_BREAKOUT",
+    "category": "BREAKOUT",
+    "version": "1",
+    "description": "A close beyond the highest high or lowest low of the previous N bars.",
+    "params": {
+     "channel": {
+      "min": 5,
+      "max": 200,
+      "default": 20,
+      "integer": true,
+      "help": "Channel length in bars (excludes the signal bar)."
+     },
+     "stopAtr": {
+      "min": 0.5,
+      "max": 5,
+      "default": 1.5,
+      "integer": false,
+      "help": "Protective stop distance in ATR(14)."
+     },
+     "targetR": {
+      "min": 0.5,
+      "max": 6,
+      "default": 2,
+      "integer": false,
+      "help": "Target distance as a multiple of the stop distance."
+     }
+    }
+   },
+   {
+    "family": "RSI_REVERSION",
+    "category": "MEAN_REVERSION",
+    "version": "1",
+    "description": "RSI leaving an extreme: buy as it rises back above the lower level, sell as it falls back below the upper level.",
+    "params": {
+     "period": {
+      "min": 2,
+      "max": 50,
+      "default": 14,
+      "integer": true,
+      "help": "RSI length."
+     },
+     "lower": {
+      "min": 5,
+      "max": 45,
+      "default": 30,
+      "integer": false,
+      "help": "Oversold level."
+     },
+     "upper": {
+      "min": 55,
+      "max": 95,
+      "default": 70,
+      "integer": false,
+      "help": "Overbought level."
+     },
+     "stopAtr": {
+      "min": 0.5,
+      "max": 5,
+      "default": 1.5,
+      "integer": false,
+      "help": "Protective stop distance in ATR(14)."
+     },
+     "targetR": {
+      "min": 0.5,
+      "max": 6,
+      "default": 2,
+      "integer": false,
+      "help": "Target distance as a multiple of the stop distance."
+     }
+    }
+   },
+   {
+    "family": "OPENING_RANGE",
+    "category": "OPENING_RANGE",
+    "version": "1",
+    "description": "Intraday only: the first close beyond the range of the session's first N bars, once per session.",
+    "params": {
+     "rangeBars": {
+      "min": 1,
+      "max": 30,
+      "default": 3,
+      "integer": true,
+      "help": "Bars that define the opening range."
+     },
+     "stopAtr": {
+      "min": 0.5,
+      "max": 5,
+      "default": 1.5,
+      "integer": false,
+      "help": "Protective stop distance in ATR(14)."
+     },
+     "targetR": {
+      "min": 0.5,
+      "max": 6,
+      "default": 2,
+      "integer": false,
+      "help": "Target distance as a multiple of the stop distance."
+     }
+    }
+   }
+  ],
+  "categories": [
+   "TREND_FOLLOWING",
+   "MOMENTUM",
+   "MEAN_REVERSION",
+   "BREAKOUT",
+   "PULLBACK",
+   "SUPPORT_RESISTANCE",
+   "VOLATILITY_EXPANSION",
+   "VOLATILITY_CONTRACTION",
+   "OPENING_RANGE",
+   "INTRADAY_STRUCTURE",
+   "SWING",
+   "OPTIONS_DIRECTIONAL",
+   "OPTIONS_VOLATILITY",
+   "PRICE_ACTION",
+   "VOLUME",
+   "OPEN_INTEREST",
+   "REGIME_DEPENDENT",
+   "EVENT_DRIVEN",
+   "SIGNAL_REPLAY"
+  ],
+  "states": [
+   "RESEARCH",
+   "CANDIDATE",
+   "VALIDATION_PENDING",
+   "VALIDATED",
+   "REJECTED",
+   "APPROVED_FOR_PAPER",
+   "SUSPENDED",
+   "RETIRED"
+  ],
+  "versions": {
+   "engine": "quant-backtest-v1",
+   "metrics": "quant-metrics-v1",
+   "regime": "quant-regime-v1",
+   "validation": "quant-validation-v1"
+  },
+  "validationThresholds": {
+   "minOutOfSampleTrades": 100,
+   "minProfitFactor": 1.2,
+   "maxDrawdownPct": 25,
+   "minOosToIsExpectancy": 0.5,
+   "minFolds": 3,
+   "minProfitableFoldShare": 0.6,
+   "maxAmbiguousShare": 0.1,
+   "maxSingleRegimeProfitShare": 0.8,
+   "alpha": 0.05
+  },
+  "setupEvidence": [
+   {
+    "setup": "BREAKOUT_LONG",
+    "family": "SETUP_BREAKOUT_LONG",
+    "status": "NOT_TESTED",
+    "strategies": []
+   },
+   {
+    "setup": "BREAKDOWN_SHORT",
+    "family": "SETUP_BREAKDOWN_SHORT",
+    "status": "NOT_TESTED",
+    "strategies": []
+   },
+   {
+    "setup": "PULLBACK_LONG",
+    "family": "SETUP_PULLBACK_LONG",
+    "status": "NOT_TESTED",
+    "strategies": []
+   },
+   {
+    "setup": "REVERSAL_LONG",
+    "family": "SETUP_REVERSAL_LONG",
+    "status": "NOT_TESTED",
+    "strategies": []
+   },
+   {
+    "setup": "REVERSAL_SHORT",
+    "family": "SETUP_REVERSAL_SHORT",
+    "status": "NOT_TESTED",
+    "strategies": []
+   },
+   {
+    "setup": "MOMENTUM_LONG",
+    "family": "SETUP_MOMENTUM_LONG",
+    "status": "NOT_TESTED",
+    "strategies": []
+   },
+   {
+    "setup": "MOMENTUM_SHORT",
+    "family": "SETUP_MOMENTUM_SHORT",
+    "status": "NOT_TESTED",
+    "strategies": []
+   }
+  ],
+  "tradingMode": "PAPER_RESEARCH_ONLY"
+ },
+ "datasets": [
+  {
+   "id": "af1dff44-b34d-4af5-81b1-431c26dce1ad",
+   "visibility": "PRIVATE",
+   "mine": true,
+   "datasetKey": "synth-gap",
+   "version": "v1",
+   "provider": "synthetic-test",
+   "provenance": "FIXTURE",
+   "licenceNote": "Synthetic bars generated by the test suite. Not market data.",
+   "retrievedAt": null,
+   "contentSha256": "5f9b41f36a4bf0a844f1315bf3183f87aef55ec790451d96ab26a5bab798e458",
+   "barCount": 148,
+   "series": [
+    {
+     "bars": 148,
+     "last": "2026-01-07T09:55:00.000Z",
+     "first": "2026-01-05T03:45:00.000Z",
+     "warnings": [
+      {
+       "code": "MISSING_INTRADAY_BARS",
+       "count": 2,
+       "sample": [
+        "2026-01-05T04:30:00.000Z"
+       ]
+      },
+      {
+       "code": "WEEKDAY_WITHOUT_BARS",
+       "count": 1,
+       "sample": [
+        "2026-01-06"
+       ]
+      }
+     ],
+     "adjustment": "RAW",
+     "instrument": "NSE:SYNTH",
+     "intervalSeconds": 300
+    }
+   ],
+   "quality": "WARNINGS",
+   "createdAt": "2026-11-15T23:13:55.505Z"
+  },
+  {
+   "id": "2ffe1af0-d4cc-4ecd-ae51-3eeb465fa4b5",
+   "visibility": "PRIVATE",
+   "mine": true,
+   "datasetKey": "synth-5m",
+   "version": "v1",
+   "provider": "synthetic-test",
+   "provenance": "FIXTURE",
+   "licenceNote": "Synthetic bars generated by the test suite. Not market data.",
+   "retrievedAt": null,
+   "contentSha256": "a4587a676b86fbdf3c31490540f3868cfeb47ba0fd88acc9ca11a3cbe2fa7b68",
+   "barCount": 3000,
+   "series": [
+    {
+     "bars": 3000,
+     "last": "2026-02-27T09:55:00.000Z",
+     "first": "2026-01-05T03:45:00.000Z",
+     "warnings": [],
+     "adjustment": "RAW",
+     "instrument": "NSE:SYNTH",
+     "intervalSeconds": 300
+    }
+   ],
+   "quality": "OK",
+   "createdAt": "2026-11-15T23:13:55.269Z"
+  }
+ ],
+ "strategies": [
+  {
+   "id": "834cc468-aa7d-4c8a-8007-8ff3db85bde4",
+   "name": "SMA cross study",
+   "category": "TREND_FOLLOWING",
+   "hypothesis": "A fast average crossing a slow one marks the start of a persistent move.",
+   "state": "CANDIDATE",
+   "currentVersion": 1,
+   "createdAt": "2026-11-15T23:13:55.520Z",
+   "updatedAt": "2026-11-15T23:13:55.718Z"
+  }
+ ],
+ "strategy": {
+  "strategy": {
+   "id": "834cc468-aa7d-4c8a-8007-8ff3db85bde4",
+   "name": "SMA cross study",
+   "category": "TREND_FOLLOWING",
+   "hypothesis": "A fast average crossing a slow one marks the start of a persistent move.",
+   "state": "CANDIDATE",
+   "currentVersion": 1,
+   "createdAt": "2026-11-15T23:13:55.520Z",
+   "updatedAt": "2026-11-15T23:13:55.718Z"
+  },
+  "versions": [
+   {
+    "id": "bcd4ee1c-a899-40ae-aa70-49449f846daa",
+    "strategyId": "834cc468-aa7d-4c8a-8007-8ff3db85bde4",
+    "version": 1,
+    "family": "SMA_CROSS",
+    "definition": {
+     "entry": "Fast moving average crossing the slow one, in the direction of the cross. The order is filled at the open of the bar after the signal bar.",
+     "exits": "A protective stop and a target fixed at the signal; time, session and end-of-data exits per the backtest's execution model.",
+     "notes": "",
+     "family": "SMA_CROSS",
+     "category": "TREND_FOLLOWING",
+     "universe": [
+      "NSE:SYNTH"
+     ],
+     "parameters": {
+      "fast": 5,
+      "slow": 20,
+      "stopAtr": 1.5,
+      "targetR": 2
+     },
+     "description": "Fast moving average crossing the slow one, in the direction of the cross.",
+     "ruleVersion": "1",
+     "requiredData": [
+      "OHLCV bars at the stated timeframe"
+     ],
+     "riskConstraints": "One position per instrument; every trade has a stop.",
+     "timeframeSeconds": [
+      300
+     ],
+     "invalidConditions": [],
+     "sizingAssumptions": "Set per backtest."
+    },
+    "definitionSha256": "2530a27b5b86d3138d35dcf8ee3db3ac96d8185d20dd5f6e4eda8e58dcc4614f",
+    "createdAt": "2026-11-15T23:13:55.532Z"
+   }
+  ],
+  "events": [
+   {
+    "at": "2026-11-15T23:13:55.718Z",
+    "from": "VALIDATION_PENDING",
+    "to": "CANDIDATE",
+    "reason": "validation INSUFFICIENT_EVIDENCE (quant-validation-v1)",
+    "actor": "system:validation",
+    "validationReportId": "f5d1b030-d790-4c7b-874e-dec62c670419"
+   },
+   {
+    "at": "2026-11-15T23:13:55.545Z",
+    "from": "CANDIDATE",
+    "to": "VALIDATION_PENDING",
+    "reason": "submit for validation",
+    "actor": "user:50b33a6a",
+    "validationReportId": null
+   },
+   {
+    "at": "2026-11-15T23:13:55.541Z",
+    "from": "RESEARCH",
+    "to": "CANDIDATE",
+    "reason": "ready to test",
+    "actor": "user:50b33a6a",
+    "validationReportId": null
+   },
+   {
+    "at": "2026-11-15T23:13:55.520Z",
+    "from": null,
+    "to": "RESEARCH",
+    "reason": "hypothesis recorded",
+    "actor": "user:50b33a6a",
+    "validationReportId": null
+   }
+  ],
+  "reports": [
+   {
+    "id": "f5d1b030-d790-4c7b-874e-dec62c670419",
+    "strategyVersionId": "bcd4ee1c-a899-40ae-aa70-49449f846daa",
+    "strategyVersion": 1,
+    "runId": "24b10cd7-8ed3-46ce-a1a9-58a68de2a962",
+    "policyVersion": "quant-validation-v1",
+    "verdict": "INSUFFICIENT_EVIDENCE",
+    "criteria": [
+     {
+      "id": "DATA_REAL",
+      "pass": false,
+      "title": "The dataset is real market data",
+      "observed": "FIXTURE",
+      "required": "REAL or DELAYED (a fixture or simulated dataset can never validate a strategy)",
+      "mandatory": true
+     },
+     {
+      "id": "DATA_QUALITY",
+      "pass": true,
+      "title": "The dataset passed its quality checks without warnings",
+      "observed": "OK",
+      "required": "OK",
+      "mandatory": true
+     },
+     {
+      "id": "OUT_OF_SAMPLE",
+      "pass": true,
+      "title": "There is an out-of-sample result",
+      "observed": "19 out-of-sample trades (WALK_FORWARD)",
+      "required": "a chronological holdout or walk-forward test with trades",
+      "mandatory": true
+     },
+     {
+      "id": "SAMPLE_SIZE",
+      "pass": false,
+      "title": "Enough out-of-sample trades",
+      "observed": "19",
+      "required": "at least 100",
+      "mandatory": true
+     },
+     {
+      "id": "EXPECTANCY",
+      "pass": false,
+      "title": "Positive expectancy after all costs, out of sample",
+      "observed": "-432.8",
+      "required": "greater than 0 per trade, net of costs",
+      "mandatory": true
+     },
+     {
+      "id": "PROFIT_FACTOR",
+      "pass": false,
+      "title": "Profit factor out of sample",
+      "observed": "0.497833",
+      "required": "at least 1.2",
+      "mandatory": true
+     },
+     {
+      "id": "SIGNIFICANCE",
+      "pass": false,
+      "title": "The out-of-sample mean is distinguishable from zero, allowing for the parameter sets tried",
+      "observed": "t = -0.751795 with 8 trial(s)",
+      "required": "t at least 2.497705 (one-sided 0.05, Bonferroni over 8)",
+      "mandatory": true
+     },
+     {
+      "id": "DRAWDOWN",
+      "pass": true,
+      "title": "Maximum drawdown out of sample",
+      "observed": "1.37645%",
+      "required": "at most 25% of peak equity",
+      "mandatory": true
+     },
+     {
+      "id": "DEGRADATION",
+      "pass": false,
+      "title": "Out-of-sample result holds up against in-sample",
+      "observed": "in-sample mean R -0.214926, out-of-sample mean R -0.177922",
+      "required": "out-of-sample mean R at least 0.5 x a positive in-sample mean R",
+      "mandatory": true
+     },
+     {
+      "id": "WALK_FORWARD",
+      "pass": false,
+      "title": "Consistent across walk-forward folds",
+      "observed": "2 of 4 folds profitable",
+      "required": "walk-forward with at least 3 folds, at least 60% of them profitable",
+      "mandatory": true
+     },
+     {
+      "id": "AMBIGUITY",
+      "pass": false,
+      "title": "The result does not depend on trades whose stop/target order is unknown",
+      "observed": "0% ambiguous; net profit without them -8223.27",
+      "required": "at most 10% ambiguous and still profitable without them",
+      "mandatory": true
+     },
+     {
+      "id": "COSTS",
+      "pass": true,
+      "title": "Charges were applied to every trade",
+      "observed": "total charges 70364.97; fee schedule source: FIXTURE",
+      "required": "charges greater than 0 from a dated fee schedule",
+      "mandatory": true
+     },
+     {
+      "id": "REGIME_DEPENDENCE",
+      "pass": true,
+      "title": "Profit is not concentrated in one market regime",
+      "observed": "78.378219% of winning-regime profit came from UNCERTAIN",
+      "required": "at most 80% from a single regime",
+      "mandatory": false
+     },
+     {
+      "id": "COST_SOURCE",
+      "pass": false,
+      "title": "The fee schedule is from an official source",
+      "observed": "FIXTURE",
+      "required": "OFFICIAL",
+      "mandatory": false
+     }
+    ],
+    "createdAt": "2026-11-15T23:13:55.714Z"
+   }
+  ]
+ },
+ "runs": [
+  {
+   "id": "24b10cd7-8ed3-46ce-a1a9-58a68de2a962",
+   "configId": "0e681194-d02d-446d-a849-01f6042829c8",
+   "status": "COMPLETED",
+   "cancelRequested": false,
+   "progress": 100,
+   "attempts": 1,
+   "engineVersion": "quant-backtest-v1",
+   "errorCode": null,
+   "resultChecksum": "04b1467ce1d6c4c3e94019b2e6caaa355f5854936cdc272d243571463b0e343e",
+   "summary": {
+    "bars": 1800,
+    "folds": 4,
+    "split": "WALK_FORWARD",
+    "chosen": [
+     {
+      "fold": 1,
+      "qualified": false,
+      "parameters": {
+       "fast": 5,
+       "slow": 20,
+       "stopAtr": 1.5,
+       "targetR": 2
+      },
+      "selectedOn": "TRAIN"
+     },
+     {
+      "fold": 2,
+      "qualified": false,
+      "parameters": {
+       "fast": 5,
+       "slow": 20,
+       "stopAtr": 1.5,
+       "targetR": 2
+      },
+      "selectedOn": "TRAIN"
+     },
+     {
+      "fold": 3,
+      "qualified": true,
+      "parameters": {
+       "fast": 10,
+       "slow": 30,
+       "stopAtr": 1.5,
+       "targetR": 2
+      },
+      "selectedOn": "TRAIN"
+     },
+     {
+      "fold": 4,
+      "qualified": true,
+      "parameters": {
+       "fast": 10,
+       "slow": 30,
+       "stopAtr": 1.5,
+       "targetR": 2
+      },
+      "selectedOn": "TRAIN"
+     }
+    ],
+    "trades": 19,
+    "trials": 8,
+    "signals": 22,
+    "skipped": {
+     "POSITION_OPEN": 3
+    },
+    "versions": {
+     "rule": "SMA_CROSS@1",
+     "engine": "quant-backtest-v1",
+     "regime": "quant-regime-v1"
+    },
+    "netProfit": "-8223.27",
+    "notModelled": [
+     "partial fills and partial exits",
+     "market impact and order-book depth",
+     "the order of touches inside one bar (such trades are marked ambiguous and the stop is taken)",
+     "margin requirements and overnight financing",
+     "compounding (capital is constant)"
+    ],
+    "breakdownBasis": "OUT_OF_SAMPLE",
+    "inSampleTrades": 0,
+    "ambiguousTrades": 0,
+    "outOfSampleTrades": 19,
+    "outOfSampleNetProfit": "-8223.27"
+   },
+   "queuedAt": "2026-11-15T23:13:55.573Z",
+   "startedAt": "2026-11-16T05:00:00.000Z",
+   "completedAt": "2026-11-16T05:00:00.000Z",
+   "configName": "walk-forward 1",
+   "strategyVersionId": "bcd4ee1c-a899-40ae-aa70-49449f846daa",
+   "datasetId": "2ffe1af0-d4cc-4ecd-ae51-3eeb465fa4b5"
+  }
+ ],
+ "run": {
+  "run": {
+   "id": "24b10cd7-8ed3-46ce-a1a9-58a68de2a962",
+   "configId": "0e681194-d02d-446d-a849-01f6042829c8",
+   "status": "COMPLETED",
+   "cancelRequested": false,
+   "progress": 100,
+   "attempts": 1,
+   "engineVersion": "quant-backtest-v1",
+   "errorCode": null,
+   "resultChecksum": "04b1467ce1d6c4c3e94019b2e6caaa355f5854936cdc272d243571463b0e343e",
+   "summary": {
+    "bars": 1800,
+    "folds": 4,
+    "split": "WALK_FORWARD",
+    "chosen": [
+     {
+      "fold": 1,
+      "qualified": false,
+      "parameters": {
+       "fast": 5,
+       "slow": 20,
+       "stopAtr": 1.5,
+       "targetR": 2
+      },
+      "selectedOn": "TRAIN"
+     },
+     {
+      "fold": 2,
+      "qualified": false,
+      "parameters": {
+       "fast": 5,
+       "slow": 20,
+       "stopAtr": 1.5,
+       "targetR": 2
+      },
+      "selectedOn": "TRAIN"
+     },
+     {
+      "fold": 3,
+      "qualified": true,
+      "parameters": {
+       "fast": 10,
+       "slow": 30,
+       "stopAtr": 1.5,
+       "targetR": 2
+      },
+      "selectedOn": "TRAIN"
+     },
+     {
+      "fold": 4,
+      "qualified": true,
+      "parameters": {
+       "fast": 10,
+       "slow": 30,
+       "stopAtr": 1.5,
+       "targetR": 2
+      },
+      "selectedOn": "TRAIN"
+     }
+    ],
+    "trades": 19,
+    "trials": 8,
+    "signals": 22,
+    "skipped": {
+     "POSITION_OPEN": 3
+    },
+    "versions": {
+     "rule": "SMA_CROSS@1",
+     "engine": "quant-backtest-v1",
+     "regime": "quant-regime-v1"
+    },
+    "netProfit": "-8223.27",
+    "notModelled": [
+     "partial fills and partial exits",
+     "market impact and order-book depth",
+     "the order of touches inside one bar (such trades are marked ambiguous and the stop is taken)",
+     "margin requirements and overnight financing",
+     "compounding (capital is constant)"
+    ],
+    "breakdownBasis": "OUT_OF_SAMPLE",
+    "inSampleTrades": 0,
+    "ambiguousTrades": 0,
+    "outOfSampleTrades": 19,
+    "outOfSampleNetProfit": "-8223.27"
+   },
+   "queuedAt": "2026-11-15T23:13:55.573Z",
+   "startedAt": "2026-11-16T05:00:00.000Z",
+   "completedAt": "2026-11-16T05:00:00.000Z"
+  },
+  "config": {
+   "id": "0e681194-d02d-446d-a849-01f6042829c8",
+   "strategyVersionId": "bcd4ee1c-a899-40ae-aa70-49449f846daa",
+   "datasetId": "2ffe1af0-d4cc-4ecd-ae51-3eeb465fa4b5",
+   "name": "walk-forward 1",
+   "spec": {
+    "to": "2026-12-31",
+    "fees": [
+     {
+      "sebiPct": "0.0001",
+      "segment": "TEST",
+      "brokerage": {
+       "kind": "FLAT",
+       "perOrder": "20"
+      },
+      "sourceRef": null,
+      "sttBuyPct": "0",
+      "feeVersion": "test-fees-1",
+      "sourceKind": "FIXTURE",
+      "sttSellPct": "0.0625",
+      "effectiveTo": null,
+      "effectiveFrom": "2020-01-01T00:00:00Z",
+      "otherPerOrder": "0",
+      "stampDutyBuyPct": "0.003",
+      "gstPctOnServices": "18",
+      "exchangeChargePct": "0.05"
+     }
+    ],
+    "from": "2026-01-01",
+    "seed": null,
+    "split": {
+     "kind": "WALK_FORWARD",
+     "mode": "ROLLING",
+     "folds": 4,
+     "testBars": 450,
+     "trainBars": 900
+    },
+    "terms": {
+     "NSE:SYNTH": {
+      "source": "test",
+      "lotSize": 1,
+      "segment": "TEST",
+      "tickSize": "0.05"
+     }
+    },
+    "sizing": {
+     "kind": "RISK_PCT",
+     "riskPct": "1",
+     "maxNotionalPct": "200"
+    },
+    "capital": "1000000",
+    "execution": {
+     "spreadBps": 4,
+     "allowShort": true,
+     "embargoBars": 3,
+     "maxHoldBars": 40,
+     "slippageBps": 2,
+     "targetIndex": 0,
+     "squareOffIntraday": true
+    },
+    "instruments": [
+     "NSE:SYNTH"
+    ],
+    "parameterGrid": [
+     {
+      "fast": 5,
+      "slow": 20
+     },
+     {
+      "fast": 10,
+      "slow": 30
+     }
+    ],
+    "intervalSeconds": 300
+   },
+   "specSha256": "77729d0ea64264a8bfffa65e74ddf46087b80fb98c24984e29e3ff270a5349a9",
+   "createdAt": "2026-11-15T23:13:55.568Z"
+  },
+  "metrics": {
+   "ALL": {
+    "wins": 12,
+    "cvar5": "-7402.55",
+    "tStat": -0.751795,
+    "losses": 7,
+    "sharpe": -2.434734,
+    "trades": 19,
+    "sortino": -2.536592,
+    "winRate": 0.631579,
+    "grossPnl": "62141.70",
+    "turnover": 75.596405,
+    "ambiguous": 0,
+    "breakeven": 0,
+    "grossLoss": "-16375.57",
+    "netProfit": "-8223.27",
+    "averageWin": "679.35",
+    "expectancy": "-432.80",
+    "totalCosts": "70364.97",
+    "worstTrade": "-7402.55",
+    "averageLoss": "-2339.36",
+    "averageRisk": "3238.61",
+    "expectancyR": -0.177922,
+    "exposurePct": 9.166667,
+    "grossProfit": "8152.30",
+    "maxDrawdown": "13764.50",
+    "tradingDays": 24,
+    "winRateCi95": [
+     0.410395,
+     0.808505
+    ],
+    "profitFactor": 0.497833,
+    "maxDrawdownPct": 1.37645,
+    "recoveryFactor": -0.597426,
+    "averageDrawdown": "13764.50",
+    "averageHoldingBars": 8.684211,
+    "maxConsecutiveWins": 5,
+    "returnOnCapitalPct": -0.822327,
+    "maxConsecutiveLosses": 3,
+    "netProfitExcludingAmbiguous": "-8223.27"
+   },
+   "BENCHMARK:NSE:SYNTH": {
+    "to": "2026-02-23T09:55:00.000Z",
+    "from": "2026-01-21T03:45:00.000Z",
+    "kind": "BUY_AND_HOLD",
+    "basis": "OUT_OF_SAMPLE",
+    "costs": "not included",
+    "firstOpen": "20240.3700",
+    "lastClose": "21143.8700",
+    "returnPct": 4.463851
+   },
+   "FOLD:1": {
+    "wins": 2,
+    "cvar5": "-7402.55",
+    "tStat": -0.911141,
+    "losses": 3,
+    "sharpe": null,
+    "trades": 5,
+    "sortino": null,
+    "winRate": 0.4,
+    "grossPnl": "11624.95",
+    "turnover": 19.884141,
+    "ambiguous": 0,
+    "breakeven": 0,
+    "grossLoss": "-7611.83",
+    "netProfit": "-6881.88",
+    "averageWin": "364.97",
+    "expectancy": "-1376.37",
+    "totalCosts": "18506.83",
+    "worstTrade": "-7402.55",
+    "averageLoss": "-2537.27",
+    "averageRisk": "3070.51",
+    "expectancyR": -0.478583,
+    "exposurePct": 10,
+    "grossProfit": "729.95",
+    "maxDrawdown": "7611.83",
+    "tradingDays": 6,
+    "winRateCi95": [
+     0.117621,
+     0.769276
+    ],
+    "profitFactor": 0.095897,
+    "maxDrawdownPct": 0.761183,
+    "recoveryFactor": -0.904103,
+    "averageDrawdown": "7611.83",
+    "averageHoldingBars": 9,
+    "maxConsecutiveWins": 2,
+    "returnOnCapitalPct": -0.688188,
+    "maxConsecutiveLosses": 3,
+    "netProfitExcludingAmbiguous": "-6881.88"
+   },
+   "FOLD:1:TRAIN": {
+    "wins": 5,
+    "cvar5": "-7358.71",
+    "tStat": -0.864479,
+    "losses": 2,
+    "sharpe": null,
+    "trades": 7,
+    "sortino": null,
+    "winRate": 0.714286,
+    "grossPnl": "19426.00",
+    "turnover": 27.857974,
+    "ambiguous": 0,
+    "breakeven": 0,
+    "grossLoss": "-7553.58",
+    "netProfit": "-6503.05",
+    "averageWin": "210.10",
+    "expectancy": "-929.00",
+    "totalCosts": "25929.05",
+    "worstTrade": "-7358.71",
+    "averageLoss": "-3776.79",
+    "averageRisk": "3089.17",
+    "expectancyR": -0.32839,
+    "exposurePct": 5.666667,
+    "grossProfit": "1050.53",
+    "maxDrawdown": "7553.58",
+    "tradingDays": 12,
+    "winRateCi95": [
+     0.358934,
+     0.917781
+    ],
+    "profitFactor": 0.139077,
+    "maxDrawdownPct": 0.755325,
+    "recoveryFactor": -0.860923,
+    "averageDrawdown": "7553.58",
+    "averageHoldingBars": 7.285714,
+    "maxConsecutiveWins": 4,
+    "returnOnCapitalPct": -0.650305,
+    "maxConsecutiveLosses": 2,
+    "netProfitExcludingAmbiguous": "-6503.05"
+   },
+   "FOLD:2": {
+    "wins": 3,
+    "cvar5": "-7271.16",
+    "tStat": -0.887128,
+    "losses": 2,
+    "sharpe": null,
+    "trades": 5,
+    "sortino": null,
+    "winRate": 0.6,
+    "grossPnl": "11926.80",
+    "turnover": 19.913079,
+    "ambiguous": 0,
+    "breakeven": 0,
+    "grossLoss": "-7309.68",
+    "netProfit": "-6606.70",
+    "averageWin": "234.32",
+    "expectancy": "-1321.34",
+    "totalCosts": "18533.50",
+    "worstTrade": "-7271.16",
+    "averageLoss": "-3654.84",
+    "averageRisk": "3061.52",
+    "expectancyR": -0.484077,
+    "exposurePct": 9.555556,
+    "grossProfit": "702.98",
+    "maxDrawdown": "7309.68",
+    "tradingDays": 6,
+    "winRateCi95": [
+     0.230724,
+     0.882379
+    ],
+    "profitFactor": 0.096171,
+    "maxDrawdownPct": 0.730656,
+    "recoveryFactor": -0.903829,
+    "averageDrawdown": "7309.68",
+    "averageHoldingBars": 8.6,
+    "maxConsecutiveWins": 2,
+    "returnOnCapitalPct": -0.66067,
+    "maxConsecutiveLosses": 2,
+    "netProfitExcludingAmbiguous": "-6606.70"
+   },
+   "FOLD:2:TRAIN": {
+    "wins": 6,
+    "cvar5": "-7402.55",
+    "tStat": -0.770852,
+    "losses": 3,
+    "sharpe": null,
+    "trades": 9,
+    "sortino": null,
+    "winRate": 0.666667,
+    "grossPnl": "27478.95",
+    "turnover": 35.834581,
+    "ambiguous": 0,
+    "breakeven": 0,
+    "grossLoss": "-7611.83",
+    "netProfit": "-5874.91",
+    "averageWin": "289.48",
+    "expectancy": "-652.76",
+    "totalCosts": "33353.86",
+    "worstTrade": "-7402.55",
+    "averageLoss": "-2537.27",
+    "averageRisk": "3120.48",
+    "expectancyR": -0.231253,
+    "exposurePct": 7.222222,
+    "grossProfit": "1736.92",
+    "maxDrawdown": "7611.83",
+    "tradingDays": 12,
+    "winRateCi95": [
+     0.354202,
+     0.879416
+    ],
+    "profitFactor": 0.228187,
+    "maxDrawdownPct": 0.760417,
+    "recoveryFactor": -0.771813,
+    "averageDrawdown": "7611.83",
+    "averageHoldingBars": 7.222222,
+    "maxConsecutiveWins": 4,
+    "returnOnCapitalPct": -0.587491,
+    "maxConsecutiveLosses": 3,
+    "netProfitExcludingAmbiguous": "-5874.91"
+   },
+   "FOLD:3": {
+    "wins": 3,
+    "cvar5": "-1396.10",
+    "tStat": 0.692209,
+    "losses": 2,
+    "sharpe": null,
+    "trades": 5,
+    "sortino": null,
+    "winRate": 0.6,
+    "grossPnl": "20217.60",
+    "turnover": 19.890054,
+    "ambiguous": 0,
+    "breakeven": 0,
+    "grossLoss": "-1454.06",
+    "netProfit": "1702.79",
+    "averageWin": "1052.28",
+    "expectancy": "340.55",
+    "totalCosts": "18514.81",
+    "worstTrade": "-1396.10",
+    "averageLoss": "-727.03",
+    "averageRisk": "3377.79",
+    "expectancyR": 0.083467,
+    "exposurePct": 13.333333,
+    "grossProfit": "3156.85",
+    "maxDrawdown": "1454.06",
+    "tradingDays": 6,
+    "winRateCi95": [
+     0.230724,
+     0.882379
+    ],
+    "profitFactor": 2.171059,
+    "maxDrawdownPct": 0.144948,
+    "recoveryFactor": 1.171059,
+    "averageDrawdown": "1454.06",
+    "averageHoldingBars": 12,
+    "maxConsecutiveWins": 3,
+    "returnOnCapitalPct": 0.170279,
+    "maxConsecutiveLosses": 2,
+    "netProfitExcludingAmbiguous": "1702.79"
+   },
+   "FOLD:3:TRAIN": {
+    "wins": 8,
+    "cvar5": "-7382.02",
+    "tStat": -0.558268,
+    "losses": 3,
+    "sharpe": null,
+    "trades": 11,
+    "sortino": null,
+    "winRate": 0.727273,
+    "grossPnl": "36216.50",
+    "turnover": 43.782789,
+    "ambiguous": 0,
+    "breakeven": 0,
+    "grossLoss": "-9445.61",
+    "netProfit": "-4536.32",
+    "averageWin": "613.66",
+    "expectancy": "-412.39",
+    "totalCosts": "40752.82",
+    "worstTrade": "-7382.02",
+    "averageLoss": "-3148.53",
+    "averageRisk": "3255.98",
+    "expectancyR": -0.163579,
+    "exposurePct": 10.888889,
+    "grossProfit": "4909.29",
+    "maxDrawdown": "7526.43",
+    "tradingDays": 12,
+    "winRateCi95": [
+     0.434355,
+     0.902539
+    ],
+    "profitFactor": 0.519743,
+    "maxDrawdownPct": 0.751117,
+    "recoveryFactor": -0.602719,
+    "averageDrawdown": "4722.80",
+    "averageHoldingBars": 8.909091,
+    "maxConsecutiveWins": 6,
+    "returnOnCapitalPct": -0.453632,
+    "maxConsecutiveLosses": 2,
+    "netProfitExcludingAmbiguous": "-4536.32"
+   },
+   "FOLD:4": {
+    "wins": 4,
+    "cvar5": "730.24",
+    "tStat": 9.662737,
+    "losses": 0,
+    "sharpe": null,
+    "trades": 4,
+    "sortino": null,
+    "winRate": 1,
+    "grossPnl": "18372.35",
+    "turnover": 15.909131,
+    "ambiguous": 0,
+    "breakeven": 0,
+    "grossLoss": "0.00",
+    "netProfit": "3562.52",
+    "averageWin": "890.63",
+    "expectancy": "890.63",
+    "totalCosts": "14809.83",
+    "worstTrade": "730.24",
+    "averageLoss": null,
+    "averageRisk": "3496.12",
+    "expectancyR": 0.253863,
+    "exposurePct": 3.777778,
+    "grossProfit": "3562.52",
+    "maxDrawdown": "0.00",
+    "tradingDays": 6,
+    "winRateCi95": [
+     0.510109,
+     1
+    ],
+    "profitFactor": null,
+    "maxDrawdownPct": 0,
+    "recoveryFactor": null,
+    "averageDrawdown": null,
+    "averageHoldingBars": 4.25,
+    "maxConsecutiveWins": 4,
+    "returnOnCapitalPct": 0.356252,
+    "maxConsecutiveLosses": 0,
+    "netProfitExcludingAmbiguous": "3562.52"
+   },
+   "FOLD:4:TRAIN": {
+    "wins": 7,
+    "cvar5": "-7382.02",
+    "tStat": -0.427452,
+    "losses": 4,
+    "sharpe": null,
+    "trades": 11,
+    "sortino": null,
+    "winRate": 0.636364,
+    "grossPnl": "37274.40",
+    "turnover": 43.785801,
+    "ambiguous": 0,
+    "breakeven": 0,
+    "grossLoss": "-8980.49",
+    "netProfit": "-3481.47",
+    "averageWin": "785.57",
+    "expectancy": "-316.49",
+    "totalCosts": "40755.87",
+    "worstTrade": "-7382.02",
+    "averageLoss": "-2245.12",
+    "averageRisk": "3283.61",
+    "expectancyR": -0.136483,
+    "exposurePct": 11.222222,
+    "grossProfit": "5499.02",
+    "maxDrawdown": "7526.43",
+    "tradingDays": 12,
+    "winRateCi95": [
+     0.353801,
+     0.848335
+    ],
+    "profitFactor": 0.61233,
+    "maxDrawdownPct": 0.751603,
+    "recoveryFactor": -0.462566,
+    "averageDrawdown": "7526.43",
+    "averageHoldingBars": 9.181818,
+    "maxConsecutiveWins": 5,
+    "returnOnCapitalPct": -0.348147,
+    "maxConsecutiveLosses": 2,
+    "netProfitExcludingAmbiguous": "-3481.47"
+   },
+   "HOUR:09": {
+    "wins": 2,
+    "cvar5": "-38.52",
+    "tStat": 1.042278,
+    "losses": 1,
+    "sharpe": 3.333846,
+    "trades": 3,
+    "sortino": 108.291629,
+    "winRate": 0.666667,
+    "grossPnl": "12412.10",
+    "turnover": 11.951247,
+    "ambiguous": 0,
+    "breakeven": 0,
+    "grossLoss": "-38.52",
+    "netProfit": "1287.32",
+    "averageWin": "662.92",
+    "expectancy": "429.10",
+    "totalCosts": "11124.78",
+    "worstTrade": "-38.52",
+    "averageLoss": "-38.52",
+    "averageRisk": "3267.70",
+    "expectancyR": 0.117328,
+    "exposurePct": null,
+    "grossProfit": "1325.84",
+    "maxDrawdown": "38.52",
+    "tradingDays": 24,
+    "winRateCi95": [
+     0.20766,
+     0.938508
+    ],
+    "profitFactor": 34.419522,
+    "maxDrawdownPct": 0.003852,
+    "recoveryFactor": 33.419522,
+    "averageDrawdown": "38.52",
+    "averageHoldingBars": 5,
+    "maxConsecutiveWins": 2,
+    "returnOnCapitalPct": 0.128732,
+    "maxConsecutiveLosses": 1,
+    "netProfitExcludingAmbiguous": "1287.32"
+   },
+   "HOUR:10": {
+    "wins": 1,
+    "cvar5": "-36.25",
+    "tStat": 0.768983,
+    "losses": 1,
+    "sharpe": 2.778015,
+    "trades": 2,
+    "sortino": 21.572375,
+    "winRate": 0.5,
+    "grossPnl": "7622.10",
+    "turnover": 7.928775,
+    "ambiguous": 0,
+    "breakeven": 0,
+    "grossLoss": "-36.25",
+    "netProfit": "241.33",
+    "averageWin": "277.58",
+    "expectancy": "120.66",
+    "totalCosts": "7380.77",
+    "worstTrade": "-36.25",
+    "averageLoss": "-36.25",
+    "averageRisk": "3097.17",
+    "expectancyR": 0.037695,
+    "exposurePct": null,
+    "grossProfit": "277.58",
+    "maxDrawdown": "36.25",
+    "tradingDays": 24,
+    "winRateCi95": [
+     0.094531,
+     0.905469
+    ],
+    "profitFactor": 7.657379,
+    "maxDrawdownPct": 0.003625,
+    "recoveryFactor": 6.657379,
+    "averageDrawdown": "36.25",
+    "averageHoldingBars": 8,
+    "maxConsecutiveWins": 1,
+    "returnOnCapitalPct": 0.024133,
+    "maxConsecutiveLosses": 1,
+    "netProfitExcludingAmbiguous": "241.33"
+   },
+   "HOUR:11": {
+    "wins": 2,
+    "cvar5": "-1396.10",
+    "tStat": 0.133204,
+    "losses": 2,
+    "sharpe": 0.486712,
+    "trades": 4,
+    "sortino": 0.68929,
+    "winRate": 0.5,
+    "grossPnl": "15151.70",
+    "turnover": 15.956561,
+    "ambiguous": 0,
+    "breakeven": 0,
+    "grossLoss": "-1569.13",
+    "netProfit": "299.25",
+    "averageWin": "934.19",
+    "expectancy": "74.81",
+    "totalCosts": "14852.45",
+    "worstTrade": "-1396.10",
+    "averageLoss": "-784.56",
+    "averageRisk": "3293.85",
+    "expectancyR": 0.006438,
+    "exposurePct": null,
+    "grossProfit": "1868.38",
+    "maxDrawdown": "1569.13",
+    "tradingDays": 24,
+    "winRateCi95": [
+     0.150039,
+     0.849961
+    ],
+    "profitFactor": 1.190711,
+    "maxDrawdownPct": 0.156913,
+    "recoveryFactor": 0.190711,
+    "averageDrawdown": "1569.13",
+    "averageHoldingBars": 13.25,
+    "maxConsecutiveWins": 2,
+    "returnOnCapitalPct": 0.029925,
+    "maxConsecutiveLosses": 2,
+    "netProfitExcludingAmbiguous": "299.25"
+   },
+   "HOUR:12": {
+    "wins": 2,
+    "cvar5": "-7271.16",
+    "tStat": -0.738824,
+    "losses": 1,
+    "sharpe": -2.578912,
+    "trades": 3,
+    "sortino": -2.632856,
+    "winRate": 0.666667,
+    "grossPnl": "5160.85",
+    "turnover": 11.892631,
+    "ambiguous": 0,
+    "breakeven": 0,
+    "grossLoss": "-7271.16",
+    "netProfit": "-5907.94",
+    "averageWin": "681.61",
+    "expectancy": "-1969.31",
+    "totalCosts": "11068.79",
+    "worstTrade": "-7271.16",
+    "averageLoss": "-7271.16",
+    "averageRisk": "3171.88",
+    "expectancyR": -0.746876,
+    "exposurePct": null,
+    "grossProfit": "1363.22",
+    "maxDrawdown": "7271.16",
+    "tradingDays": 24,
+    "winRateCi95": [
+     0.20766,
+     0.938508
+    ],
+    "profitFactor": 0.187483,
+    "maxDrawdownPct": 0.727116,
+    "recoveryFactor": -0.812517,
+    "averageDrawdown": "7271.16",
+    "averageHoldingBars": 10.666667,
+    "maxConsecutiveWins": 2,
+    "returnOnCapitalPct": -0.590794,
+    "maxConsecutiveLosses": 1,
+    "netProfitExcludingAmbiguous": "-5907.94"
+   },
+   "HOUR:13": {
+    "wins": 3,
+    "cvar5": "-7402.55",
+    "tStat": -0.722517,
+    "losses": 1,
+    "sharpe": -2.47324,
+    "trades": 4,
+    "sortino": -2.517325,
+    "winRate": 0.75,
+    "grossPnl": "9085.50",
+    "turnover": 15.94092,
+    "ambiguous": 0,
+    "breakeven": 0,
+    "grossLoss": "-7402.55",
+    "netProfit": "-5750.77",
+    "averageWin": "550.59",
+    "expectancy": "-1437.69",
+    "totalCosts": "14836.27",
+    "worstTrade": "-7402.55",
+    "averageLoss": "-7402.55",
+    "averageRisk": "3225.27",
+    "expectancyR": -0.513644,
+    "exposurePct": null,
+    "grossProfit": "1651.78",
+    "maxDrawdown": "7402.55",
+    "tradingDays": 24,
+    "winRateCi95": [
+     0.300642,
+     0.954413
+    ],
+    "profitFactor": 0.223137,
+    "maxDrawdownPct": 0.740255,
+    "recoveryFactor": -0.776863,
+    "averageDrawdown": "7402.55",
+    "averageHoldingBars": 8.5,
+    "maxConsecutiveWins": 3,
+    "returnOnCapitalPct": -0.575077,
+    "maxConsecutiveLosses": 1,
+    "netProfitExcludingAmbiguous": "-5750.77"
+   },
+   "HOUR:14": {
+    "wins": 1,
+    "cvar5": "921.79",
+    "tStat": null,
+    "losses": 0,
+    "sharpe": 3.24037,
+    "trades": 1,
+    "sortino": null,
+    "winRate": 1,
+    "grossPnl": "4608.15",
+    "turnover": 3.959759,
+    "ambiguous": 0,
+    "breakeven": 0,
+    "grossLoss": "0.00",
+    "netProfit": "921.79",
+    "averageWin": "921.79",
+    "expectancy": "921.79",
+    "totalCosts": "3686.36",
+    "worstTrade": "921.79",
+    "averageLoss": null,
+    "averageRisk": "3496.80",
+    "expectancyR": 0.26361,
+    "exposurePct": null,
+    "grossProfit": "921.79",
+    "maxDrawdown": "0.00",
+    "tradingDays": 24,
+    "winRateCi95": [
+     0.206549,
+     1
+    ],
+    "profitFactor": null,
+    "maxDrawdownPct": 0,
+    "recoveryFactor": null,
+    "averageDrawdown": null,
+    "averageHoldingBars": 4,
+    "maxConsecutiveWins": 1,
+    "returnOnCapitalPct": 0.092179,
+    "maxConsecutiveLosses": 0,
+    "netProfitExcludingAmbiguous": "921.79"
+   },
+   "HOUR:15": {
+    "wins": 1,
+    "cvar5": "-57.96",
+    "tStat": 0.855402,
+    "losses": 1,
+    "sharpe": 2.968822,
+    "trades": 2,
+    "sortino": 38.338233,
+    "winRate": 0.5,
+    "grossPnl": "8101.30",
+    "turnover": 7.966512,
+    "ambiguous": 0,
+    "breakeven": 0,
+    "grossLoss": "-57.96",
+    "netProfit": "685.75",
+    "averageWin": "743.71",
+    "expectancy": "342.87",
+    "totalCosts": "7415.55",
+    "worstTrade": "-57.96",
+    "averageLoss": "-57.96",
+    "averageRisk": "3223.60",
+    "expectancyR": 0.098978,
+    "exposurePct": null,
+    "grossProfit": "743.71",
+    "maxDrawdown": "57.96",
+    "tradingDays": 24,
+    "winRateCi95": [
+     0.094531,
+     0.905469
+    ],
+    "profitFactor": 12.831435,
+    "maxDrawdownPct": 0.005792,
+    "recoveryFactor": 11.831435,
+    "averageDrawdown": "57.96",
+    "averageHoldingBars": 5.5,
+    "maxConsecutiveWins": 1,
+    "returnOnCapitalPct": 0.068575,
+    "maxConsecutiveLosses": 1,
+    "netProfitExcludingAmbiguous": "685.75"
+   },
+   "INSTRUMENT:NSE:SYNTH": {
+    "wins": 12,
+    "cvar5": "-7402.55",
+    "tStat": -0.751795,
+    "losses": 7,
+    "sharpe": -2.434734,
+    "trades": 19,
+    "sortino": -2.536592,
+    "winRate": 0.631579,
+    "grossPnl": "62141.70",
+    "turnover": 75.596405,
+    "ambiguous": 0,
+    "breakeven": 0,
+    "grossLoss": "-16375.57",
+    "netProfit": "-8223.27",
+    "averageWin": "679.35",
+    "expectancy": "-432.80",
+    "totalCosts": "70364.97",
+    "worstTrade": "-7402.55",
+    "averageLoss": "-2339.36",
+    "averageRisk": "3238.61",
+    "expectancyR": -0.177922,
+    "exposurePct": null,
+    "grossProfit": "8152.30",
+    "maxDrawdown": "13764.50",
+    "tradingDays": 24,
+    "winRateCi95": [
+     0.410395,
+     0.808505
+    ],
+    "profitFactor": 0.497833,
+    "maxDrawdownPct": 1.37645,
+    "recoveryFactor": -0.597426,
+    "averageDrawdown": "13764.50",
+    "averageHoldingBars": 8.684211,
+    "maxConsecutiveWins": 5,
+    "returnOnCapitalPct": -0.822327,
+    "maxConsecutiveLosses": 3,
+    "netProfitExcludingAmbiguous": "-8223.27"
+   },
+   "OUT_OF_SAMPLE": {
+    "wins": 12,
+    "cvar5": "-7402.55",
+    "tStat": -0.751795,
+    "losses": 7,
+    "sharpe": -2.434734,
+    "trades": 19,
+    "sortino": -2.536592,
+    "winRate": 0.631579,
+    "grossPnl": "62141.70",
+    "turnover": 75.596405,
+    "ambiguous": 0,
+    "breakeven": 0,
+    "grossLoss": "-16375.57",
+    "netProfit": "-8223.27",
+    "averageWin": "679.35",
+    "expectancy": "-432.80",
+    "totalCosts": "70364.97",
+    "worstTrade": "-7402.55",
+    "averageLoss": "-2339.36",
+    "averageRisk": "3238.61",
+    "expectancyR": -0.177922,
+    "exposurePct": 9.166667,
+    "grossProfit": "8152.30",
+    "maxDrawdown": "13764.50",
+    "tradingDays": 24,
+    "winRateCi95": [
+     0.410395,
+     0.808505
+    ],
+    "profitFactor": 0.497833,
+    "maxDrawdownPct": 1.37645,
+    "recoveryFactor": -0.597426,
+    "averageDrawdown": "13764.50",
+    "averageHoldingBars": 8.684211,
+    "maxConsecutiveWins": 5,
+    "returnOnCapitalPct": -0.822327,
+    "maxConsecutiveLosses": 3,
+    "netProfitExcludingAmbiguous": "-8223.27"
+   },
+   "REGIME:LOW_VOLATILITY": {
+    "wins": 0,
+    "cvar5": "-7402.55",
+    "tStat": null,
+    "losses": 1,
+    "sharpe": -3.24037,
+    "trades": 1,
+    "sortino": -3.24037,
+    "winRate": 0,
+    "grossPnl": "-3704.40",
+    "turnover": 3.975282,
+    "ambiguous": 0,
+    "breakeven": 0,
+    "grossLoss": "-7402.55",
+    "netProfit": "-7402.55",
+    "averageWin": null,
+    "expectancy": "-7402.55",
+    "totalCosts": "3698.15",
+    "worstTrade": "-7402.55",
+    "averageLoss": "-7402.55",
+    "averageRisk": "2905.70",
+    "expectancyR": -2.547596,
+    "exposurePct": null,
+    "grossProfit": "0.00",
+    "maxDrawdown": "7402.55",
+    "tradingDays": 24,
+    "winRateCi95": [
+     0,
+     0.793451
+    ],
+    "profitFactor": 0,
+    "maxDrawdownPct": 0.740255,
+    "recoveryFactor": -1,
+    "averageDrawdown": "7402.55",
+    "averageHoldingBars": 19,
+    "maxConsecutiveWins": 0,
+    "returnOnCapitalPct": -0.740255,
+    "maxConsecutiveLosses": 1,
+    "netProfitExcludingAmbiguous": "-7402.55"
+   },
+   "REGIME:STRONG_DOWNTREND": {
+    "wins": 4,
+    "cvar5": "-7271.16",
+    "tStat": -0.577385,
+    "losses": 2,
+    "sharpe": -1.958002,
+    "trades": 6,
+    "sortino": -2.025944,
+    "winRate": 0.666667,
+    "grossPnl": "17724.10",
+    "turnover": 23.927267,
+    "ambiguous": 0,
+    "breakeven": 0,
+    "grossLoss": "-7307.41",
+    "netProfit": "-4546.13",
+    "averageWin": "690.32",
+    "expectancy": "-757.68",
+    "totalCosts": "22270.23",
+    "worstTrade": "-7271.16",
+    "averageLoss": "-3653.70",
+    "averageRisk": "3233.61",
+    "expectancyR": -0.306571,
+    "exposurePct": null,
+    "grossProfit": "2761.28",
+    "maxDrawdown": "7271.16",
+    "tradingDays": 24,
+    "winRateCi95": [
+     0.299993,
+     0.903229
+    ],
+    "profitFactor": 0.377874,
+    "maxDrawdownPct": 0.726503,
+    "recoveryFactor": -0.625228,
+    "averageDrawdown": "3653.70",
+    "averageHoldingBars": 9,
+    "maxConsecutiveWins": 2,
+    "returnOnCapitalPct": -0.454613,
+    "maxConsecutiveLosses": 1,
+    "netProfitExcludingAmbiguous": "-4546.13"
+   },
+   "REGIME:STRONG_UPTREND": {
+    "wins": 4,
+    "cvar5": "-1396.10",
+    "tStat": 0.375007,
+    "losses": 3,
+    "sharpe": 1.274356,
+    "trades": 7,
+    "sortino": 1.854688,
+    "winRate": 0.571429,
+    "grossPnl": "26680.75",
+    "turnover": 27.79707,
+    "ambiguous": 0,
+    "breakeven": 0,
+    "grossLoss": "-1607.65",
+    "netProfit": "805.50",
+    "averageWin": "603.28",
+    "expectancy": "115.07",
+    "totalCosts": "25875.25",
+    "worstTrade": "-1396.10",
+    "averageLoss": "-535.88",
+    "averageRisk": "3215.77",
+    "expectancyR": 0.026358,
+    "exposurePct": null,
+    "grossProfit": "2413.15",
+    "maxDrawdown": "1396.10",
+    "tradingDays": 24,
+    "winRateCi95": [
+     0.250458,
+     0.84178
+    ],
+    "profitFactor": 1.501042,
+    "maxDrawdownPct": 0.139411,
+    "recoveryFactor": 0.576964,
+    "averageDrawdown": "535.88",
+    "averageHoldingBars": 10,
+    "maxConsecutiveWins": 2,
+    "returnOnCapitalPct": 0.08055,
+    "maxConsecutiveLosses": 1,
+    "netProfitExcludingAmbiguous": "805.50"
+   },
+   "REGIME:UNCERTAIN": {
+    "wins": 4,
+    "cvar5": "-57.96",
+    "tStat": 2.336834,
+    "losses": 1,
+    "sharpe": 5.74543,
+    "trades": 5,
+    "sortino": 163.24344,
+    "winRate": 0.8,
+    "grossPnl": "21441.25",
+    "turnover": 19.896787,
+    "ambiguous": 0,
+    "breakeven": 0,
+    "grossLoss": "-57.96",
+    "netProfit": "2919.91",
+    "averageWin": "744.46",
+    "expectancy": "583.98",
+    "totalCosts": "18521.34",
+    "worstTrade": "-57.96",
+    "averageLoss": "-57.96",
+    "averageRisk": "3343.16",
+    "expectancyR": 0.1644,
+    "exposurePct": null,
+    "grossProfit": "2977.87",
+    "maxDrawdown": "57.96",
+    "tradingDays": 24,
+    "winRateCi95": [
+     0.375535,
+     0.963776
+    ],
+    "profitFactor": 51.378019,
+    "maxDrawdownPct": 0.005788,
+    "recoveryFactor": 50.378019,
+    "averageDrawdown": "57.96",
+    "averageHoldingBars": 4.4,
+    "maxConsecutiveWins": 2,
+    "returnOnCapitalPct": 0.291991,
+    "maxConsecutiveLosses": 1,
+    "netProfitExcludingAmbiguous": "2919.91"
+   },
+   "SENSITIVITY": {
+    "sets": [
+     {
+      "meanR": -0.43356,
+      "trades": 19,
+      "netProfit": "-23275.92",
+      "parameters": {
+       "fast": 5,
+       "slow": 20,
+       "stopAtr": 1.5,
+       "targetR": 2
+      }
+     },
+     {
+      "meanR": -0.018329,
+      "trades": 20,
+      "netProfit": "728.99",
+      "parameters": {
+       "fast": 10,
+       "slow": 30,
+       "stopAtr": 1.5,
+       "targetR": 2
+      }
+     }
+    ],
+    "basis": "TEST segments; diagnostic only, never used to choose parameters"
+   },
+   "SIDE:BUY": {
+    "wins": 7,
+    "cvar5": "-7271.16",
+    "tStat": -0.312274,
+    "losses": 2,
+    "sharpe": -1.046686,
+    "trades": 9,
+    "sortino": -1.109669,
+    "winRate": 0.777778,
+    "grossPnl": "30910.00",
+    "turnover": 35.883752,
+    "ambiguous": 0,
+    "breakeven": 0,
+    "grossLoss": "-7307.41",
+    "netProfit": "-2490.05",
+    "averageWin": "688.19",
+    "expectancy": "-276.67",
+    "totalCosts": "33400.05",
+    "worstTrade": "-7271.16",
+    "averageLoss": "-3653.70",
+    "averageRisk": "3288.73",
+    "expectancyR": -0.140206,
+    "exposurePct": null,
+    "grossProfit": "4817.36",
+    "maxDrawdown": "7271.16",
+    "tradingDays": 24,
+    "winRateCi95": [
+     0.452589,
+     0.936775
+    ],
+    "profitFactor": 0.659243,
+    "maxDrawdownPct": 0.726503,
+    "recoveryFactor": -0.342456,
+    "averageDrawdown": "3653.70",
+    "averageHoldingBars": 7.444444,
+    "maxConsecutiveWins": 5,
+    "returnOnCapitalPct": -0.249005,
+    "maxConsecutiveLosses": 1,
+    "netProfitExcludingAmbiguous": "-2490.05"
+   },
+   "SIDE:SELL": {
+    "wins": 5,
+    "cvar5": "-7402.55",
+    "tStat": -0.724165,
+    "losses": 5,
+    "sharpe": -2.377986,
+    "trades": 10,
+    "sortino": -2.461905,
+    "winRate": 0.5,
+    "grossPnl": "31231.70",
+    "turnover": 39.712654,
+    "ambiguous": 0,
+    "breakeven": 0,
+    "grossLoss": "-9068.16",
+    "netProfit": "-5733.22",
+    "averageWin": "666.98",
+    "expectancy": "-573.32",
+    "totalCosts": "36964.92",
+    "worstTrade": "-7402.55",
+    "averageLoss": "-1813.63",
+    "averageRisk": "3193.50",
+    "expectancyR": -0.211866,
+    "exposurePct": null,
+    "grossProfit": "3334.94",
+    "maxDrawdown": "7575.58",
+    "tradingDays": 24,
+    "winRateCi95": [
+     0.236593,
+     0.763407
+    ],
+    "profitFactor": 0.367764,
+    "maxDrawdownPct": 0.757558,
+    "recoveryFactor": -0.756803,
+    "averageDrawdown": "7575.58",
+    "averageHoldingBars": 9.8,
+    "maxConsecutiveWins": 2,
+    "returnOnCapitalPct": -0.573322,
+    "maxConsecutiveLosses": 2,
+    "netProfitExcludingAmbiguous": "-5733.22"
+   }
+  },
+  "report": {
+   "id": "f5d1b030-d790-4c7b-874e-dec62c670419",
+   "strategyVersionId": "bcd4ee1c-a899-40ae-aa70-49449f846daa",
+   "strategyVersion": 1,
+   "runId": "24b10cd7-8ed3-46ce-a1a9-58a68de2a962",
+   "policyVersion": "quant-validation-v1",
+   "verdict": "INSUFFICIENT_EVIDENCE",
+   "criteria": [
+    {
+     "id": "DATA_REAL",
+     "pass": false,
+     "title": "The dataset is real market data",
+     "observed": "FIXTURE",
+     "required": "REAL or DELAYED (a fixture or simulated dataset can never validate a strategy)",
+     "mandatory": true
+    },
+    {
+     "id": "DATA_QUALITY",
+     "pass": true,
+     "title": "The dataset passed its quality checks without warnings",
+     "observed": "OK",
+     "required": "OK",
+     "mandatory": true
+    },
+    {
+     "id": "OUT_OF_SAMPLE",
+     "pass": true,
+     "title": "There is an out-of-sample result",
+     "observed": "19 out-of-sample trades (WALK_FORWARD)",
+     "required": "a chronological holdout or walk-forward test with trades",
+     "mandatory": true
+    },
+    {
+     "id": "SAMPLE_SIZE",
+     "pass": false,
+     "title": "Enough out-of-sample trades",
+     "observed": "19",
+     "required": "at least 100",
+     "mandatory": true
+    },
+    {
+     "id": "EXPECTANCY",
+     "pass": false,
+     "title": "Positive expectancy after all costs, out of sample",
+     "observed": "-432.8",
+     "required": "greater than 0 per trade, net of costs",
+     "mandatory": true
+    },
+    {
+     "id": "PROFIT_FACTOR",
+     "pass": false,
+     "title": "Profit factor out of sample",
+     "observed": "0.497833",
+     "required": "at least 1.2",
+     "mandatory": true
+    },
+    {
+     "id": "SIGNIFICANCE",
+     "pass": false,
+     "title": "The out-of-sample mean is distinguishable from zero, allowing for the parameter sets tried",
+     "observed": "t = -0.751795 with 8 trial(s)",
+     "required": "t at least 2.497705 (one-sided 0.05, Bonferroni over 8)",
+     "mandatory": true
+    },
+    {
+     "id": "DRAWDOWN",
+     "pass": true,
+     "title": "Maximum drawdown out of sample",
+     "observed": "1.37645%",
+     "required": "at most 25% of peak equity",
+     "mandatory": true
+    },
+    {
+     "id": "DEGRADATION",
+     "pass": false,
+     "title": "Out-of-sample result holds up against in-sample",
+     "observed": "in-sample mean R -0.214926, out-of-sample mean R -0.177922",
+     "required": "out-of-sample mean R at least 0.5 x a positive in-sample mean R",
+     "mandatory": true
+    },
+    {
+     "id": "WALK_FORWARD",
+     "pass": false,
+     "title": "Consistent across walk-forward folds",
+     "observed": "2 of 4 folds profitable",
+     "required": "walk-forward with at least 3 folds, at least 60% of them profitable",
+     "mandatory": true
+    },
+    {
+     "id": "AMBIGUITY",
+     "pass": false,
+     "title": "The result does not depend on trades whose stop/target order is unknown",
+     "observed": "0% ambiguous; net profit without them -8223.27",
+     "required": "at most 10% ambiguous and still profitable without them",
+     "mandatory": true
+    },
+    {
+     "id": "COSTS",
+     "pass": true,
+     "title": "Charges were applied to every trade",
+     "observed": "total charges 70364.97; fee schedule source: FIXTURE",
+     "required": "charges greater than 0 from a dated fee schedule",
+     "mandatory": true
+    },
+    {
+     "id": "REGIME_DEPENDENCE",
+     "pass": true,
+     "title": "Profit is not concentrated in one market regime",
+     "observed": "78.378219% of winning-regime profit came from UNCERTAIN",
+     "required": "at most 80% from a single regime",
+     "mandatory": false
+    },
+    {
+     "id": "COST_SOURCE",
+     "pass": false,
+     "title": "The fee schedule is from an official source",
+     "observed": "FIXTURE",
+     "required": "OFFICIAL",
+     "mandatory": false
+    }
+   ],
+   "createdAt": "2026-11-15T23:13:55.714Z"
+  }
+ },
+ "trades": [
+  {
+   "seq": 0,
+   "segment": "FOLD_1",
+   "instrument": "NSE:SYNTH",
+   "side": "BUY",
+   "signalAt": "2026-01-21T05:15:00.000Z",
+   "entryAt": "2026-01-21T05:20:00.000Z",
+   "exitAt": "2026-01-21T06:15:00.000Z",
+   "entryPrice": "20242.3000",
+   "exitPrice": "20279.6500",
+   "quantity": "98",
+   "exitReason": "TARGET",
+   "ambiguous": false,
+   "grossPnl": "3660.3000",
+   "totalCosts": "3696.5500",
+   "netPnl": "-36.2500",
+   "detail": {
+    "stop": "20211.5000",
+    "costs": {
+     "gst": "365.3300",
+     "stt": "1242.1300",
+     "sebi": "3.9800",
+     "other": "0.0000",
+     "exchange": "1985.5900",
+     "brokerage": "40.0000",
+     "stampDuty": "59.5200"
+    },
+    "regime": "STRONG_DOWNTREND",
+    "target": "20279.6500",
+    "reasons": [
+     "FAST_CROSSED_ABOVE_SLOW"
+    ],
+    "rMultiple": -0.01201,
+    "feeVersion": "test-fees-1",
+    "parameters": {
+     "fast": 5,
+     "slow": 20,
+     "stopAtr": 1.5,
+     "targetR": 2
+    },
+    "riskAmount": "3018.4000",
+    "holdingBars": 12
+   }
+  },
+  {
+   "seq": 1,
+   "segment": "FOLD_1",
+   "instrument": "NSE:SYNTH",
+   "side": "SELL",
+   "signalAt": "2026-01-21T07:25:00.000Z",
+   "entryAt": "2026-01-21T07:30:00.000Z",
+   "exitAt": "2026-01-21T09:00:00.000Z",
+   "entryPrice": "20263.1500",
+   "exitPrice": "20300.9500",
+   "quantity": "98",
+   "exitReason": "STOP",
+   "ambiguous": false,
+   "grossPnl": "-3704.4000",
+   "totalCosts": "3698.1500",
+   "netPnl": "-7402.5500",
+   "detail": {
+    "stop": "20292.8000",
+    "costs": {
+     "gst": "365.7100",
+     "stt": "1241.1200",
+     "sebi": "3.9800",
+     "other": "0.0000",
+     "exchange": "1987.6500",
+     "brokerage": "40.0000",
+     "stampDuty": "59.6900"
+    },
+    "regime": "LOW_VOLATILITY",
+    "target": "20228.3000",
+    "reasons": [
+     "FAST_CROSSED_BELOW_SLOW"
+    ],
+    "rMultiple": -2.547596,
+    "feeVersion": "test-fees-1",
+    "parameters": {
+     "fast": 5,
+     "slow": 20,
+     "stopAtr": 1.5,
+     "targetR": 2
+    },
+    "riskAmount": "2905.7000",
+    "holdingBars": 19
+   }
+  },
+  {
+   "seq": 2,
+   "segment": "FOLD_1",
+   "instrument": "NSE:SYNTH",
+   "side": "SELL",
+   "signalAt": "2026-01-23T05:25:00.000Z",
+   "entryAt": "2026-01-23T05:30:00.000Z",
+   "exitAt": "2026-01-23T05:50:00.000Z",
+   "entryPrice": "21205.2000",
+   "exitPrice": "21167.6000",
+   "quantity": "94",
+   "exitReason": "TARGET",
+   "ambiguous": false,
+   "grossPnl": "3534.4000",
+   "totalCosts": "3707.4300",
+   "netPnl": "-173.0300",
+   "detail": {
+    "stop": "21236.7500",
+    "costs": {
+     "gst": "366.4000",
+     "stt": "1245.8100",
+     "sebi": "3.9900",
+     "other": "0.0000",
+     "exchange": "1991.5300",
+     "brokerage": "40.0000",
+     "stampDuty": "59.7000"
+    },
+    "regime": "STRONG_UPTREND",
+    "target": "21167.6000",
+    "reasons": [
+     "FAST_CROSSED_BELOW_SLOW"
+    ],
+    "rMultiple": -0.058344,
+    "feeVersion": "test-fees-1",
+    "parameters": {
+     "fast": 5,
+     "slow": 20,
+     "stopAtr": 1.5,
+     "targetR": 2
+    },
+    "riskAmount": "2965.7000",
+    "holdingBars": 5
+   }
+  },
+  {
+   "seq": 3,
+   "segment": "FOLD_1",
+   "instrument": "NSE:SYNTH",
+   "side": "BUY",
+   "signalAt": "2026-01-26T08:10:00.000Z",
+   "entryAt": "2026-01-26T08:15:00.000Z",
+   "exitAt": "2026-01-26T08:35:00.000Z",
+   "entryPrice": "20166.0000",
+   "exitPrice": "20208.1500",
+   "quantity": "99",
+   "exitReason": "TARGET",
+   "ambiguous": false,
+   "grossPnl": "4172.8500",
+   "totalCosts": "3720.4800",
+   "netPnl": "452.3700",
+   "detail": {
+    "stop": "20132.8000",
+    "costs": {
+     "gst": "367.6600",
+     "stt": "1250.3800",
+     "sebi": "4.0100",
+     "other": "0.0000",
+     "exchange": "1998.5300",
+     "brokerage": "40.0000",
+     "stampDuty": "59.9000"
+    },
+    "regime": "STRONG_DOWNTREND",
+    "target": "20208.1500",
+    "reasons": [
+     "FAST_CROSSED_ABOVE_SLOW"
+    ],
+    "rMultiple": 0.137632,
+    "feeVersion": "test-fees-1",
+    "parameters": {
+     "fast": 5,
+     "slow": 20,
+     "stopAtr": 1.5,
+     "targetR": 2
+    },
+    "riskAmount": "3286.8000",
+    "holdingBars": 5
+   }
+  },
+  {
+   "seq": 4,
+   "segment": "FOLD_1",
+   "instrument": "NSE:SYNTH",
+   "side": "SELL",
+   "signalAt": "2026-01-28T04:40:00.000Z",
+   "entryAt": "2026-01-28T04:45:00.000Z",
+   "exitAt": "2026-01-28T05:00:00.000Z",
+   "entryPrice": "21298.8500",
+   "exitPrice": "21256.2500",
+   "quantity": "93",
+   "exitReason": "TARGET",
+   "ambiguous": false,
+   "grossPnl": "3961.8000",
+   "totalCosts": "3684.2200",
+   "netPnl": "277.5800",
+   "detail": {
+    "stop": "21333.0000",
+    "costs": {
+     "gst": "364.1200",
+     "stt": "1238.0000",
+     "sebi": "3.9700",
+     "other": "0.0000",
+     "exchange": "1978.8200",
+     "brokerage": "40.0000",
+     "stampDuty": "59.3100"
+    },
+    "regime": "STRONG_UPTREND",
+    "target": "21256.2500",
+    "reasons": [
+     "FAST_CROSSED_BELOW_SLOW"
+    ],
+    "rMultiple": 0.087401,
+    "feeVersion": "test-fees-1",
+    "parameters": {
+     "fast": 5,
+     "slow": 20,
+     "stopAtr": 1.5,
+     "targetR": 2
+    },
+    "riskAmount": "3175.9500",
+    "holdingBars": 4
+   }
+  },
+  {
+   "seq": 5,
+   "segment": "FOLD_2",
+   "instrument": "NSE:SYNTH",
+   "side": "BUY",
+   "signalAt": "2026-01-29T07:30:00.000Z",
+   "entryAt": "2026-01-29T07:35:00.000Z",
+   "exitAt": "2026-01-29T07:55:00.000Z",
+   "entryPrice": "20196.4000",
+   "exitPrice": "20238.3500",
+   "quantity": "99",
+   "exitReason": "TARGET",
+   "ambiguous": false,
+   "grossPnl": "4153.0500",
+   "totalCosts": "3725.9900",
+   "netPnl": "427.0600",
+   "detail": {
+    "stop": "20163.3000",
+    "costs": {
+     "gst": "368.2100",
+     "stt": "1252.2500",
+     "sebi": "4.0100",
+     "other": "0.0000",
+     "exchange": "2001.5300",
+     "brokerage": "40.0000",
+     "stampDuty": "59.9900"
+    },
+    "regime": "STRONG_DOWNTREND",
+    "target": "20238.3500",
+    "reasons": [
+     "FAST_CROSSED_ABOVE_SLOW"
+    ],
+    "rMultiple": 0.130324,
+    "feeVersion": "test-fees-1",
+    "parameters": {
+     "fast": 5,
+     "slow": 20,
+     "stopAtr": 1.5,
+     "targetR": 2
+    },
+    "riskAmount": "3276.9000",
+    "holdingBars": 5
+   }
+  },
+  {
+   "seq": 6,
+   "segment": "FOLD_2",
+   "instrument": "NSE:SYNTH",
+   "side": "SELL",
+   "signalAt": "2026-02-02T04:00:00.000Z",
+   "entryAt": "2026-02-02T04:05:00.000Z",
+   "exitAt": "2026-02-02T04:30:00.000Z",
+   "entryPrice": "21243.3000",
+   "exitPrice": "21204.2000",
+   "quantity": "94",
+   "exitReason": "TARGET",
+   "ambiguous": false,
+   "grossPnl": "3675.4000",
+   "totalCosts": "3713.9200",
+   "netPnl": "-38.5200",
+   "detail": {
+    "stop": "21275.6000",
+    "costs": {
+     "gst": "367.0300",
+     "stt": "1248.0500",
+     "sebi": "4.0000",
+     "other": "0.0000",
+     "exchange": "1995.0400",
+     "brokerage": "40.0000",
+     "stampDuty": "59.8000"
+    },
+    "regime": "STRONG_UPTREND",
+    "target": "21204.2000",
+    "reasons": [
+     "FAST_CROSSED_BELOW_SLOW"
+    ],
+    "rMultiple": -0.012687,
+    "feeVersion": "test-fees-1",
+    "parameters": {
+     "fast": 5,
+     "slow": 20,
+     "stopAtr": 1.5,
+     "targetR": 2
+    },
+    "riskAmount": "3036.2000",
+    "holdingBars": 6
+   }
+  },
+  {
+   "seq": 7,
+   "segment": "FOLD_2",
+   "instrument": "NSE:SYNTH",
+   "side": "BUY",
+   "signalAt": "2026-02-03T06:55:00.000Z",
+   "entryAt": "2026-02-03T07:00:00.000Z",
+   "exitAt": "2026-02-03T08:45:00.000Z",
+   "entryPrice": "20332.2500",
+   "exitPrice": "20295.8500",
+   "quantity": "98",
+   "exitReason": "STOP",
+   "ambiguous": false,
+   "grossPnl": "-3567.2000",
+   "totalCosts": "3703.9600",
+   "netPnl": "-7271.1600",
+   "detail": {
+    "stop": "20304.0000",
+    "costs": {
+     "gst": "366.2700",
+     "stt": "1243.1300",
+     "sebi": "3.9900",
+     "other": "0.0000",
+     "exchange": "1990.7900",
+     "brokerage": "40.0000",
+     "stampDuty": "59.7800"
+    },
+    "regime": "STRONG_DOWNTREND",
+    "target": "20364.2000",
+    "reasons": [
+     "FAST_CROSSED_ABOVE_SLOW"
+    ],
+    "rMultiple": -2.62639,
+    "feeVersion": "test-fees-1",
+    "parameters": {
+     "fast": 5,
+     "slow": 20,
+     "stopAtr": 1.5,
+     "targetR": 2
+    },
+    "riskAmount": "2768.5000",
+    "holdingBars": 22
+   }
+  },
+  {
+   "seq": 8,
+   "segment": "FOLD_2",
+   "instrument": "NSE:SYNTH",
+   "side": "BUY",
+   "signalAt": "2026-02-04T04:10:00.000Z",
+   "entryAt": "2026-02-04T04:15:00.000Z",
+   "exitAt": "2026-02-04T04:35:00.000Z",
+   "entryPrice": "20298.4500",
+   "exitPrice": "20337.0500",
+   "quantity": "98",
+   "exitReason": "TARGET",
+   "ambiguous": false,
+   "grossPnl": "3782.8000",
+   "totalCosts": "3706.8100",
+   "netPnl": "75.9900",
+   "detail": {
+    "stop": "20266.9000",
+    "costs": {
+     "gst": "366.3400",
+     "stt": "1245.6500",
+     "sebi": "3.9900",
+     "other": "0.0000",
+     "exchange": "1991.1500",
+     "brokerage": "40.0000",
+     "stampDuty": "59.6800"
+    },
+    "regime": "UNCERTAIN",
+    "target": "20337.0500",
+    "reasons": [
+     "FAST_CROSSED_ABOVE_SLOW"
+    ],
+    "rMultiple": 0.024577,
+    "feeVersion": "test-fees-1",
+    "parameters": {
+     "fast": 5,
+     "slow": 20,
+     "stopAtr": 1.5,
+     "targetR": 2
+    },
+    "riskAmount": "3091.9000",
+    "holdingBars": 5
+   }
+  },
+  {
+   "seq": 9,
+   "segment": "FOLD_2",
+   "instrument": "NSE:SYNTH",
+   "side": "SELL",
+   "signalAt": "2026-02-05T07:00:00.000Z",
+   "entryAt": "2026-02-05T07:05:00.000Z",
+   "exitAt": "2026-02-05T07:25:00.000Z",
+   "entryPrice": "21290.4500",
+   "exitPrice": "21248.7000",
+   "quantity": "93",
+   "exitReason": "TARGET",
+   "ambiguous": false,
+   "grossPnl": "3882.7500",
+   "totalCosts": "3682.8200",
+   "netPnl": "199.9300",
+   "detail": {
+    "stop": "21324.1500",
+    "costs": {
+     "gst": "363.9700",
+     "stt": "1237.5100",
+     "sebi": "3.9700",
+     "other": "0.0000",
+     "exchange": "1978.0800",
+     "brokerage": "40.0000",
+     "stampDuty": "59.2900"
+    },
+    "regime": "STRONG_UPTREND",
+    "target": "21248.7000",
+    "reasons": [
+     "FAST_CROSSED_BELOW_SLOW"
+    ],
+    "rMultiple": 0.063792,
+    "feeVersion": "test-fees-1",
+    "parameters": {
+     "fast": 5,
+     "slow": 20,
+     "stopAtr": 1.5,
+     "targetR": 2
+    },
+    "riskAmount": "3134.1000",
+    "holdingBars": 5
+   }
+  },
+  {
+   "seq": 10,
+   "segment": "FOLD_3",
+   "instrument": "NSE:SYNTH",
+   "side": "BUY",
+   "signalAt": "2026-02-09T03:55:00.000Z",
+   "entryAt": "2026-02-09T04:00:00.000Z",
+   "exitAt": "2026-02-09T04:15:00.000Z",
+   "entryPrice": "20275.2500",
+   "exitPrice": "20325.8000",
+   "quantity": "98",
+   "exitReason": "TARGET",
+   "ambiguous": false,
+   "grossPnl": "4953.9000",
+   "totalCosts": "3704.0500",
+   "netPnl": "1249.8500",
+   "detail": {
+    "stop": "20237.7500",
+    "costs": {
+     "gst": "366.0300",
+     "stt": "1244.9600",
+     "sebi": "3.9900",
+     "other": "0.0000",
+     "exchange": "1989.4600",
+     "brokerage": "40.0000",
+     "stampDuty": "59.6100"
+    },
+    "regime": "UNCERTAIN",
+    "target": "20325.8000",
+    "reasons": [
+     "FAST_CROSSED_ABOVE_SLOW"
+    ],
+    "rMultiple": 0.340095,
+    "feeVersion": "test-fees-1",
+    "parameters": {
+     "fast": 10,
+     "slow": 30,
+     "stopAtr": 1.5,
+     "targetR": 2
+    },
+    "riskAmount": "3675.0000",
+    "holdingBars": 4
+   }
+  },
+  {
+   "seq": 11,
+   "segment": "FOLD_3",
+   "instrument": "NSE:SYNTH",
+   "side": "SELL",
+   "signalAt": "2026-02-10T06:40:00.000Z",
+   "entryAt": "2026-02-10T06:45:00.000Z",
+   "exitAt": "2026-02-10T07:05:00.000Z",
+   "entryPrice": "21289.1500",
+   "exitPrice": "21237.0500",
+   "quantity": "93",
+   "exitReason": "TARGET",
+   "ambiguous": false,
+   "grossPnl": "4845.3000",
+   "totalCosts": "3682.0100",
+   "netPnl": "1163.2900",
+   "detail": {
+    "stop": "21328.0000",
+    "costs": {
+     "gst": "363.8700",
+     "stt": "1237.4400",
+     "sebi": "3.9600",
+     "other": "0.0000",
+     "exchange": "1977.4800",
+     "brokerage": "40.0000",
+     "stampDuty": "59.2600"
+    },
+    "regime": "STRONG_UPTREND",
+    "target": "21237.0500",
+    "reasons": [
+     "FAST_CROSSED_BELOW_SLOW"
+    ],
+    "rMultiple": 0.321969,
+    "feeVersion": "test-fees-1",
+    "parameters": {
+     "fast": 10,
+     "slow": 30,
+     "stopAtr": 1.5,
+     "targetR": 2
+    },
+    "riskAmount": "3613.0500",
+    "holdingBars": 5
+   }
+  },
+  {
+   "seq": 12,
+   "segment": "FOLD_3",
+   "instrument": "NSE:SYNTH",
+   "side": "BUY",
+   "signalAt": "2026-02-11T09:25:00.000Z",
+   "entryAt": "2026-02-11T09:30:00.000Z",
+   "exitAt": "2026-02-11T09:55:00.000Z",
+   "entryPrice": "20313.8500",
+   "exitPrice": "20359.3000",
+   "quantity": "98",
+   "exitReason": "TARGET",
+   "ambiguous": false,
+   "grossPnl": "4454.1000",
+   "totalCosts": "3710.3900",
+   "netPnl": "743.7100",
+   "detail": {
+    "stop": "20278.9000",
+    "costs": {
+     "gst": "366.6600",
+     "stt": "1247.0100",
+     "sebi": "4.0000",
+     "other": "0.0000",
+     "exchange": "1992.9900",
+     "brokerage": "40.0000",
+     "stampDuty": "59.7300"
+    },
+    "regime": "STRONG_DOWNTREND",
+    "target": "20359.3000",
+    "reasons": [
+     "FAST_CROSSED_ABOVE_SLOW"
+    ],
+    "rMultiple": 0.217135,
+    "feeVersion": "test-fees-1",
+    "parameters": {
+     "fast": 10,
+     "slow": 30,
+     "stopAtr": 1.5,
+     "targetR": 2
+    },
+    "riskAmount": "3425.1000",
+    "holdingBars": 6
+   }
+  },
+  {
+   "seq": 13,
+   "segment": "FOLD_3",
+   "instrument": "NSE:SYNTH",
+   "side": "SELL",
+   "signalAt": "2026-02-13T06:05:00.000Z",
+   "entryAt": "2026-02-13T06:10:00.000Z",
+   "exitAt": "2026-02-13T09:25:00.000Z",
+   "entryPrice": "21234.1500",
+   "exitPrice": "21209.5000",
+   "quantity": "94",
+   "exitReason": "TIME_EXIT",
+   "ambiguous": false,
+   "grossPnl": "2317.1000",
+   "totalCosts": "3713.2000",
+   "netPnl": "-1396.1000",
+   "detail": {
+    "stop": "21267.7000",
+    "costs": {
+     "gst": "367.0100",
+     "stt": "1247.5100",
+     "sebi": "4.0000",
+     "other": "0.0000",
+     "exchange": "1994.8600",
+     "brokerage": "40.0000",
+     "stampDuty": "59.8200"
+    },
+    "regime": "STRONG_UPTREND",
+    "target": "21192.6000",
+    "reasons": [
+     "FAST_CROSSED_BELOW_SLOW"
+    ],
+    "rMultiple": -0.442686,
+    "feeVersion": "test-fees-1",
+    "parameters": {
+     "fast": 10,
+     "slow": 30,
+     "stopAtr": 1.5,
+     "targetR": 2
+    },
+    "riskAmount": "3153.7000",
+    "holdingBars": 40
+   }
+  },
+  {
+   "seq": 14,
+   "segment": "FOLD_3",
+   "instrument": "NSE:SYNTH",
+   "side": "SELL",
+   "signalAt": "2026-02-13T09:25:00.000Z",
+   "entryAt": "2026-02-13T09:30:00.000Z",
+   "exitAt": "2026-02-13T09:50:00.000Z",
+   "entryPrice": "21192.5000",
+   "exitPrice": "21153.7000",
+   "quantity": "94",
+   "exitReason": "TARGET",
+   "ambiguous": false,
+   "grossPnl": "3647.2000",
+   "totalCosts": "3705.1600",
+   "netPnl": "-57.9600",
+   "detail": {
+    "stop": "21224.6500",
+    "costs": {
+     "gst": "366.1700",
+     "stt": "1245.0600",
+     "sebi": "3.9900",
+     "other": "0.0000",
+     "exchange": "1990.2800",
+     "brokerage": "40.0000",
+     "stampDuty": "59.6600"
+    },
+    "regime": "UNCERTAIN",
+    "target": "21153.7000",
+    "reasons": [
+     "FAST_CROSSED_BELOW_SLOW"
+    ],
+    "rMultiple": -0.019179,
+    "feeVersion": "test-fees-1",
+    "parameters": {
+     "fast": 10,
+     "slow": 30,
+     "stopAtr": 1.5,
+     "targetR": 2
+    },
+    "riskAmount": "3022.1000",
+    "holdingBars": 5
+   }
+  },
+  {
+   "seq": 15,
+   "segment": "FOLD_4",
+   "instrument": "NSE:SYNTH",
+   "side": "BUY",
+   "signalAt": "2026-02-17T06:05:00.000Z",
+   "entryAt": "2026-02-17T06:10:00.000Z",
+   "exitAt": "2026-02-17T06:25:00.000Z",
+   "entryPrice": "20361.5000",
+   "exitPrice": "20406.9000",
+   "quantity": "98",
+   "exitReason": "TARGET",
+   "ambiguous": false,
+   "grossPnl": "4449.2000",
+   "totalCosts": "3718.9600",
+   "netPnl": "730.2400",
+   "detail": {
+    "stop": "20326.5000",
+    "costs": {
+     "gst": "367.5000",
+     "stt": "1249.9300",
+     "sebi": "4.0000",
+     "other": "0.0000",
+     "exchange": "1997.6600",
+     "brokerage": "40.0000",
+     "stampDuty": "59.8700"
+    },
+    "regime": "UNCERTAIN",
+    "target": "20406.9000",
+    "reasons": [
+     "FAST_CROSSED_ABOVE_SLOW"
+    ],
+    "rMultiple": 0.212898,
+    "feeVersion": "test-fees-1",
+    "parameters": {
+     "fast": 10,
+     "slow": 30,
+     "stopAtr": 1.5,
+     "targetR": 2
+    },
+    "riskAmount": "3430.0000",
+    "holdingBars": 4
+   }
+  },
+  {
+   "seq": 16,
+   "segment": "FOLD_4",
+   "instrument": "NSE:SYNTH",
+   "side": "SELL",
+   "signalAt": "2026-02-18T08:55:00.000Z",
+   "entryAt": "2026-02-18T09:00:00.000Z",
+   "exitAt": "2026-02-18T09:15:00.000Z",
+   "entryPrice": "21313.8000",
+   "exitPrice": "21264.2500",
+   "quantity": "93",
+   "exitReason": "TARGET",
+   "ambiguous": false,
+   "grossPnl": "4608.1500",
+   "totalCosts": "3686.3600",
+   "netPnl": "921.7900",
+   "detail": {
+    "stop": "21351.4000",
+    "costs": {
+     "gst": "364.3000",
+     "stt": "1238.8700",
+     "sebi": "3.9700",
+     "other": "0.0000",
+     "exchange": "1979.8900",
+     "brokerage": "40.0000",
+     "stampDuty": "59.3300"
+    },
+    "regime": "UNCERTAIN",
+    "target": "21264.2500",
+    "reasons": [
+     "FAST_CROSSED_BELOW_SLOW"
+    ],
+    "rMultiple": 0.26361,
+    "feeVersion": "test-fees-1",
+    "parameters": {
+     "fast": 10,
+     "slow": 30,
+     "stopAtr": 1.5,
+     "targetR": 2
+    },
+    "riskAmount": "3496.8000",
+    "holdingBars": 4
+   }
+  },
+  {
+   "seq": 17,
+   "segment": "FOLD_4",
+   "instrument": "NSE:SYNTH",
+   "side": "BUY",
+   "signalAt": "2026-02-20T05:25:00.000Z",
+   "entryAt": "2026-02-20T05:30:00.000Z",
+   "exitAt": "2026-02-20T05:45:00.000Z",
+   "entryPrice": "20324.8000",
+   "exitPrice": "20374.3000",
+   "quantity": "98",
+   "exitReason": "TARGET",
+   "ambiguous": false,
+   "grossPnl": "4851.0000",
+   "totalCosts": "3712.8600",
+   "netPnl": "1138.1400",
+   "detail": {
+    "stop": "20287.8000",
+    "costs": {
+     "gst": "366.9000",
+     "stt": "1247.9300",
+     "sebi": "4.0000",
+     "other": "0.0000",
+     "exchange": "1994.2700",
+     "brokerage": "40.0000",
+     "stampDuty": "59.7600"
+    },
+    "regime": "STRONG_DOWNTREND",
+    "target": "20374.3000",
+    "reasons": [
+     "FAST_CROSSED_ABOVE_SLOW"
+    ],
+    "rMultiple": 0.313883,
+    "feeVersion": "test-fees-1",
+    "parameters": {
+     "fast": 10,
+     "slow": 30,
+     "stopAtr": 1.5,
+     "targetR": 2
+    },
+    "riskAmount": "3626.0000",
+    "holdingBars": 4
+   }
+  },
+  {
+   "seq": 18,
+   "segment": "FOLD_4",
+   "instrument": "NSE:SYNTH",
+   "side": "SELL",
+   "signalAt": "2026-02-23T08:10:00.000Z",
+   "entryAt": "2026-02-23T08:15:00.000Z",
+   "exitAt": "2026-02-23T08:35:00.000Z",
+   "entryPrice": "21344.2000",
+   "exitPrice": "21296.2000",
+   "quantity": "93",
+   "exitReason": "TARGET",
+   "ambiguous": false,
+   "grossPnl": "4464.0000",
+   "totalCosts": "3691.6500",
+   "netPnl": "772.3500",
+   "detail": {
+    "stop": "21381.1000",
+    "costs": {
+     "gst": "364.8200",
+     "stt": "1240.6400",
+     "sebi": "3.9800",
+     "other": "0.0000",
+     "exchange": "1982.7900",
+     "brokerage": "40.0000",
+     "stampDuty": "59.4200"
+    },
+    "regime": "STRONG_UPTREND",
+    "target": "21296.2000",
+    "reasons": [
+     "FAST_CROSSED_BELOW_SLOW"
+    ],
+    "rMultiple": 0.225063,
+    "feeVersion": "test-fees-1",
+    "parameters": {
+     "fast": 10,
+     "slow": 30,
+     "stopAtr": 1.5,
+     "targetR": 2
+    },
+    "riskAmount": "3431.7000",
+    "holdingBars": 5
+   }
+  }
+ ]
+}

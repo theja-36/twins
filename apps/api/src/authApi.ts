@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { PlatformError, ROLES, toErrorBody, type Principal, type Role } from "@twins/types";
-import type { AuthService, Authenticated } from "@twins/auth";
+import { maskEmail, type AuthService, type Authenticated } from "@twins/auth";
 
 /**
  * Account and session API (Stage 01). These routes use SESSION tokens (`Authorization: Bearer tws_...`), never the shared service API key; the service key cannot log in, cannot act as a user and is not accepted here.
@@ -32,7 +32,7 @@ function strict(body: unknown, allowed: readonly string[], required: readonly st
 }
 const str = (v: unknown, name: string, max = 256): string => { if (typeof v !== "string" || v.length === 0 || v.length > max) throw new PlatformError("VALIDATION", "invalid field", [`invalid: ${name}`]); return v; };
 
-export function registerAuthRoutes(app: FastifyInstance, deps: { auth: AuthService }): void {
+export function registerAuthRoutes(app: FastifyInstance, deps: { auth: AuthService; /** Read-only administrator views (Stage 09.5). Absent = the two routes are not registered. */ admin?: { listUsers(): Promise<{ users: unknown[]; total: number }>; status(): Promise<unknown>; /** Stage 09.6 read-only observability views; each route is registered only when its reader is supplied. */ notifications?(limit: number): Promise<unknown>; observability?(): Promise<unknown>; audit?(limit: number): Promise<unknown>; dataSources?(): Promise<unknown> } }): void {
   const { auth } = deps;
   const send = (reply: FastifyReply, e: unknown): FastifyReply => { const { status, body } = toErrorBody(e); return reply.code(status).send(body); };
   const route = <B = unknown, P = Record<string, string>>(method: "get" | "post", path: string, h: (req: FastifyRequest<{ Body: B; Params: P }>, reply: FastifyReply) => Promise<unknown>): void => {
@@ -51,7 +51,58 @@ export function registerAuthRoutes(app: FastifyInstance, deps: { auth: AuthServi
     return { token: r.token, expiresAt: r.expiresAt.toISOString(), user: r.user };
   });
   route("post", "/auth/logout", async (req, reply) => { await auth.logout(bearerSessionToken(req.headers.authorization)); return reply.code(204).send(); });
-  route("get", "/auth/me", async (req) => { const a = await requireSession(auth, req); return { user: a.user }; });
+  route("get", "/auth/me", async (req) => { const a = await requireSession(auth, req); return { user: a.user, profile: await auth.accountProfile(a) }; });
+
+  // ── D34-D38: onboarding and recovery (no session; each is rate limited in rateLimit/policies.ts and checked again by its database door) ──
+  // What the sign-in page may offer: the one-time setup while it is open, and whether e-mail (registration, recovery) is available. Names no account.
+  route("get", "/auth/capabilities", async () => auth.capabilities());
+  route("post", "/auth/setup", async (req, reply) => {
+    const b = strict(req.body, ["setupCode", "email", "password", "displayName"], ["setupCode", "email", "password"]);
+    const r = await auth.completeSetup({ setupCode: str(b["setupCode"], "setupCode", 64), email: str(b["email"], "email", 254), password: str(b["password"], "password"), displayName: typeof b["displayName"] === "string" ? b["displayName"] : null });
+    return reply.code(201).send({ email: r.email, next: "TWINS is set up and you are its platform owner. Sign in with this e-mail and the password you chose." });
+  });
+  // D43: TRADER sign-in with all three: Admin ID, Trader ID and Access Code (checked together in the database; one generic refusal; the same lockout as password sign-in).
+  route("post", "/auth/trader-login", async (req) => {
+    const b = strict(req.body, ["adminId", "traderId", "accessCode"], ["adminId", "traderId", "accessCode"]);
+    const r = await auth.traderLogin({ adminId: str(b["adminId"], "adminId", 32), traderId: str(b["traderId"], "traderId", 32), accessCode: str(b["accessCode"], "accessCode", 64) });
+    return { token: r.token, expiresAt: r.expiresAt.toISOString(), user: r.user };
+  });
+  // D44/D45: account REQUESTS. There is NO role field (an unknown field such as `role` is refused by `strict`, not ignored): the route decides the kind. Nothing is activated here, and no
+  // Trader ID, Admin ID or Access Code is created: an administrator (or, for an administrator request, the platform owner) approves first.
+  route("post", "/auth/account-requests/trader", async (req, reply) => {
+    const b = strict(req.body, ["adminId", "displayName", "email"], ["adminId", "displayName", "email"]);
+    await auth.requestTraderAccount({ adminId: str(b["adminId"], "adminId", 32), displayName: str(b["displayName"], "displayName", 80), email: str(b["email"], "email", 254) });
+    return reply.code(202).send({ status: "PENDING_APPROVAL", next: "Your request was sent to the administrator with that Admin ID. When they approve it, your Trader ID and Access Code are e-mailed to you. Until then there is nothing to sign in with." });
+  });
+  route("post", "/auth/account-requests/admin", async (req, reply) => {
+    const b = strict(req.body, ["displayName", "email", "password"], ["displayName", "email", "password"]);
+    const r = await auth.requestAdminAccount({ displayName: str(b["displayName"], "displayName", 80), email: str(b["email"], "email", 254), password: str(b["password"], "password") });
+    return reply.code(202).send({ requestId: r.requestId, emailHint: maskEmail(r.email), expiresAt: r.expiresAt.toISOString(), next: "Enter the 6-digit code from the e-mail for this address." }); // D48: not "we e-mailed you" (the server may only have an outbox)
+  });
+  route<unknown, { id: string }>("post", "/auth/account-requests/admin/:id/verify", async (req, reply) => {
+    const b = strict(req.body, ["code"], ["code"]);
+    const r = await auth.verifyAdminRequest(String(req.params.id).toLowerCase(), str(b["code"], "code", 12));
+    return reply.code(200).send(r.status === "ACTIVE"
+      ? { status: "ACTIVE", adminId: r.adminId, next: "Your administrator account is active. Sign in with your e-mail and the password you chose. Your Admin ID was also e-mailed to you." }
+      : { status: "PENDING_APPROVAL", adminId: null, next: "Your e-mail is confirmed, but your administrator account is not active yet: the platform owner reviews administrator requests, and you can sign in only after it is approved." });
+  });
+  route<unknown, { id: string }>("post", "/auth/account-requests/admin/:id/resend", async (req, reply) => {
+    strict(req.body ?? {}, [], []);
+    const r = await auth.resendAdminCode(String(req.params.id).toLowerCase());
+    return reply.code(202).send({ expiresAt: r.expiresAt.toISOString() });
+  });
+  // Always the same answer, whether or not an account exists (the e-mail is sent in the background).
+  route("post", "/auth/password/forgot", async (req, reply) => {
+    const b = strict(req.body, ["email"], ["email"]);
+    await auth.requestPasswordReset(str(b["email"], "email", 254));
+    return reply.code(202).send({ message: "If an active account uses that address, a reset link is on its way. It works once, for 30 minutes." });
+  });
+  route("post", "/auth/password/reset", async (req, reply) => {
+    const b = strict(req.body, ["token", "password"], ["token", "password"]);
+    await auth.resetPassword(str(b["token"], "token", 80), str(b["password"], "password"));
+    return reply.code(204).send();
+  });
+  route("post", "/auth/sessions/revoke-others", async (req) => { const a = await requireSession(auth, req); strict(req.body ?? {}, [], []); return { revoked: await auth.revokeOtherSessions(a) }; });
   route("post", "/auth/change-password", async (req, reply) => {
     const a = await requireSession(auth, req), b = strict(req.body, ["currentPassword", "newPassword"], ["currentPassword", "newPassword"]);
     await auth.changePassword(a, { currentPassword: str(b["currentPassword"], "currentPassword"), newPassword: str(b["newPassword"], "newPassword") });
@@ -59,6 +110,17 @@ export function registerAuthRoutes(app: FastifyInstance, deps: { auth: AuthServi
   });
 
   // ── administration: ADMIN session only ──────────────────────────────────────
+  // Stage 09.5 read-only views for the administrator workspace. ADMIN session only (a TRADER or anyone else is refused by requireAdmin); no private trader data is in either response.
+  if (deps.admin) {
+    const admin = deps.admin;
+    route("get", "/admin/users", async (req) => { requireAdmin(await requireSession(auth, req)); const v = await admin.listUsers(); return { users: v.users, total: v.total, truncated: v.total > v.users.length }; });
+    route("get", "/admin/system", async (req) => { requireAdmin(await requireSession(auth, req)); return admin.status(); });
+    const lim = (raw: unknown, def: number): number => { const n = raw === undefined ? def : Number(raw); if (!Number.isInteger(n) || n < 1 || n > 200) throw new PlatformError("VALIDATION", "limit must be a whole number from 1 to 200"); return n; };
+    if (admin.notifications) { const f = admin.notifications; route<unknown, Record<string, string>>("get", "/admin/notifications", async (req) => { requireAdmin(await requireSession(auth, req)); return f(lim((req.query as { limit?: string }).limit, 50)); }); }
+    if (admin.observability) { const f = admin.observability; route("get", "/admin/observability", async (req) => { requireAdmin(await requireSession(auth, req)); return f(); }); }
+    if (admin.audit) { const f = admin.audit; route("get", "/admin/audit", async (req) => { requireAdmin(await requireSession(auth, req)); return f(lim((req.query as { limit?: string }).limit, 50)); }); }
+    if (admin.dataSources) { const f = admin.dataSources; route("get", "/admin/data-sources", async (req) => { requireAdmin(await requireSession(auth, req)); return f(); }); }
+  }
   route("post", "/admin/users", async (req, reply) => {
     const a = await requireSession(auth, req), actor = requireAdmin(a), b = strict(req.body, ["email", "password", "displayName", "role"], ["email", "password"]);
     const role = b["role"] === undefined ? undefined : (str(b["role"], "role", 16) as Role);
@@ -73,6 +135,11 @@ export function registerAuthRoutes(app: FastifyInstance, deps: { auth: AuthServi
     if (!ROLES.includes(role)) throw new PlatformError("VALIDATION", "unknown role");
     await auth.changeRole(actor, req.params.id as never, role);
     return reply.code(204).send();
+  });
+  route<unknown, { id: string }>("post", "/admin/users/:id/sessions/revoke", async (req) => {
+    const a = await requireSession(auth, req), actor = requireAdmin(a); strict(req.body ?? {}, [], []);
+    if (!UUID.test(req.params.id)) throw new PlatformError("VALIDATION", "invalid id");
+    return { id: req.params.id.toLowerCase(), revoked: await auth.adminRevokeSessions(actor, req.params.id.toLowerCase() as never) };
   });
   route<unknown, { id: string }>("post", "/admin/users/:id/active", async (req, reply) => {
     const a = await requireSession(auth, req), actor = requireAdmin(a), b = strict(req.body, ["active"], ["active"]);

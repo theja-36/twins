@@ -9,3 +9,6 @@ export * from "./events";
 export * from "./signalMentions";
 export * from "./signalContext";
 export type { Db } from "./db";
+export * from "./financialReference";
+export * from "./annotate";
+export * from "./newsRelevance";

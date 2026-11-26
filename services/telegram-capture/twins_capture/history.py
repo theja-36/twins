@@ -22,14 +22,15 @@ EXIT_WINDOW_MISMATCH = 3
 EXIT_IMPORT_FAILED = 4
 
 
-def read_window(session, chat_id, now_ts, max_messages=HISTORY_MAX_MESSAGES, max_days=HISTORY_MAX_DAYS, from_ts=None, to_id=None):
+def read_window(session, chat_id, now_ts, max_messages=HISTORY_MAX_MESSAGES, max_days=HISTORY_MAX_DAYS, from_ts=None, to_id=None, hard_max_messages=HISTORY_MAX_MESSAGES, hard_max_days=HISTORY_MAX_DAYS, max_pages=HISTORY_MAX_PAGES):
     """Raw TDLib messages, newest first. Bounds: at most `max_messages`, none older than `from_ts` (default now - max_days) and none newer than
-    server message id `to_id`. TDLib may return fewer messages than asked, so pages are repeated (bounded) until a bound is reached."""
-    if max_messages > HISTORY_MAX_MESSAGES or max_days > HISTORY_MAX_DAYS:
+    server message id `to_id`. TDLib may return fewer messages than asked, so pages are repeated (bounded) until a bound is reached.
+    The hard bounds default to the pilot's (50 messages, 7 days); an administrator's registry backfill (ADR-030, control.py) may ask for up to 500 messages and 30 days."""
+    if max_messages > hard_max_messages or max_days > hard_max_days or hard_max_messages > 500 or hard_max_days > 30:
         raise CaptureError("internal error: history window exceeds the hard bounds")
     lower = from_ts if from_ts is not None else int(now_ts) - max_days * 86400
     selected, seen, from_id, pages = [], set(), 0, 0
-    while len(selected) < max_messages and pages < HISTORY_MAX_PAGES:
+    while len(selected) < max_messages and pages < max_pages:
         reply = session.request("getChatHistory", chat_id=chat_id, from_message_id=from_id, offset=0, limit=min(HISTORY_PAGE_LIMIT, max_messages), only_local=False)
         pages += 1
         page = reply.get("messages") if isinstance(reply, dict) else None

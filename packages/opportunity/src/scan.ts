@@ -1,15 +1,27 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { ohlcProblem, type OhlcProvider, type OhlcSeries, type RegimeProvider } from "@twins/agents";
 import { opportunityConfigSha256, type OpportunityConfig } from "./config";
 import { toCandidateDraft, type CandidateDraft } from "./candidate";
 import { gateScan, screenRewardRisk, type ScanCalendar } from "./screen";
 import { rankSetup, withSetupAgreement, type RankDetail, type Trend } from "./rank";
-import { DEFAULT_SETUP_POLICY, SETUP_DETECTOR_VERSION, detectSetups, resample, trendOf, type SetupSignal } from "./setups";
+import { DEFAULT_SETUP_POLICY, SETUP_DETECTOR_VERSION, detectSetups, evaluateSetupRules, resample, trendOf, type SetupEvaluation, type SetupSignal } from "./setups";
+import type { RewardRiskScreen } from "./screen";
 
 export const SCAN_ENGINE_VERSION = "opportunity-scan-v1";
 export const SCAN_KIND = "TECHNICAL_UNIVERSE";
 export type SkipReason = "INELIGIBLE" | "NO_DATA" | "PROVIDER_ERROR" | "MALFORMED" | "SYMBOL_MISMATCH" | "STALE" | "FROM_FUTURE" | "INSUFFICIENT_HISTORY" | "REGIME_BLOCKED" | "NO_SETUP" | "BELOW_MIN_RANK" | "OVER_SCAN_CAP" | "MARKET_CLOSED" | "EVENT_WINDOW" | "REWARD_RISK_BELOW_MIN";
-export interface ScanSkip { underlying: string; reason: SkipReason; detail?: string }
+/**
+ * What a scan READ for one instrument: which source and snapshot, how many bars over which period, and a fingerprint of exactly those bars. With it a result can be tied to its input and reproduced from a
+ * retained copy of the snapshot. No bar is stored: the fingerprint is a hash, and the last close is the one price the setups are built on.
+ */
+export interface ScanSeriesEvidence { provider: string; providerAsOf: string | null; intervalSeconds: number; bars: number; firstBarAt: string; lastBarAt: string; lastClose: number; seriesSha256: string }
+/** WHY an instrument produced no candidate, in figures: the series read, the rule conditions when no setup was found, and for a setup that was found but screened out its levels, rank and reward:risk screen. Evidence only. */
+export interface ScanEvidence { series?: ScanSeriesEvidence; evaluation?: SetupEvaluation; higherTimeframeTrend?: Trend; setup?: Pick<SetupSignal, "setup" | "side" | "entry" | "stop" | "targets" | "riskPerUnit" | "reasons" | "signalBarAt" | "volumeConfirmed">; rank?: { score: number; minimum: number; factors: RankDetail["factors"] }; rewardRisk?: RewardRiskScreen }
+export interface ScanSkip { underlying: string; reason: SkipReason; detail?: string; evidence?: ScanEvidence }
+/** The fingerprint of a series exactly as the scan received it: symbol, interval and every bar's time and prices, in order. */
+export function seriesSha256(s: OhlcSeries): string { return createHash("sha256").update(JSON.stringify([String(s.symbol).toUpperCase(), s.intervalSeconds, s.bars.map((b) => [b.t, b.open, b.high, b.low, b.close, b.volume])])).digest("hex"); }
+const seriesEvidence = (s: OhlcSeries, ohlc: OhlcProvider): ScanSeriesEvidence => ({ provider: ohlc.name, providerAsOf: ohlc.asOf, intervalSeconds: s.intervalSeconds, bars: s.bars.length, firstBarAt: s.bars[0]!.t, lastBarAt: s.bars[s.bars.length - 1]!.t, lastClose: s.bars[s.bars.length - 1]!.close, seriesSha256: seriesSha256(s) });
+const setupEvidence = (s: SetupSignal): NonNullable<ScanEvidence["setup"]> => ({ setup: s.setup, side: s.side, entry: s.entry, stop: s.stop, targets: [...s.targets], riskPerUnit: s.riskPerUnit, reasons: [...s.reasons], signalBarAt: s.signalBarAt, volumeConfirmed: s.volumeConfirmed });
 export interface UniverseEntry { underlying: string; eligible: boolean; reason?: string }
 /** Eligibility is the configured universe, filtered by an optional verifier (for example the instrument reference). An unverifiable instrument is ineligible, never assumed valid. */
 export function buildUniverse(config: Pick<OpportunityConfig, "universe">, isEligible?: (underlying: string) => boolean | Promise<boolean>): Promise<UniverseEntry[]> {
@@ -54,29 +66,30 @@ export async function runOpportunityScan(o: { universe: readonly UniverseEntry[]
     const lastAt = Date.parse(series.bars[series.bars.length - 1]!.t), ageMin = (o.now.getTime() - lastAt) / 60_000;
     if (ageMin < -5) { skipped.push({ underlying: u.underlying, reason: "FROM_FUTURE" }); dataFailures++; continue; }
     // a bar is complete at its end: the freshness window counts from the bar's end, so a 15m bar stamped 09:30 is current at 09:45 + the tolerance
-    if (ageMin - series.intervalSeconds / 60 > cfg.maxBarAgeMinutes) { skipped.push({ underlying: u.underlying, reason: "STALE", detail: `${Math.round(ageMin)} minutes` }); dataFailures++; continue; }
+    if (ageMin - series.intervalSeconds / 60 > cfg.maxBarAgeMinutes) { skipped.push({ underlying: u.underlying, reason: "STALE", detail: `${Math.round(ageMin)} minutes`, evidence: { series: seriesEvidence(series, o.ohlc) } }); dataFailures++; continue; }
     scanned++;
+    const read = seriesEvidence(series, o.ohlc); // what this instrument's result rests on, recorded whatever the result is
 
     let regime = null, regimeRef: string | null = null;
     if (o.regime) { try { regime = await o.regime.regimeFor(u.underlying, o.now); } catch { regime = null; } }
     const regimeUsable = regime !== null && regime.regime !== "UNKNOWN" && !regime.freshness.stale && regime.underlying === u.underlying;
     if (regime && regimeUsable) {
       regimeRef = `market_regime:${regime.version}:${regime.underlying}:${regime.asOf ?? "unknown"}`;
-      if (regime.regime === "HIGH_VOLATILITY" || regime.riskOff) { skipped.push({ underlying: u.underlying, reason: "REGIME_BLOCKED", detail: regime.riskOff ? "RISK_OFF" : "HIGH_VOLATILITY" }); continue; }
+      if (regime.regime === "HIGH_VOLATILITY" || regime.riskOff) { skipped.push({ underlying: u.underlying, reason: "REGIME_BLOCKED", detail: regime.riskOff ? "RISK_OFF" : "HIGH_VOLATILITY", evidence: { series: read } }); continue; }
     }
     const signals = detectSetups(series, u.underlying);
-    if (signals.length === 0) { skipped.push({ underlying: u.underlying, reason: "NO_SETUP" }); continue; }
+    if (signals.length === 0) { const evaluation = evaluateSetupRules(series); skipped.push({ underlying: u.underlying, reason: "NO_SETUP", evidence: { series: read, ...(evaluation ? { evaluation } : {}) } }); continue; }
     // multi-timeframe confluence: the trend of each configured higher timeframe (resampled from the same series); all must agree with the side
     const htf: Trend[] = cfg.confluenceTimeframesSeconds.map((tf) => trendOf(resample(series!, tf)));
     const htfTrend: Trend = htf.length === 0 || htf.some((t) => t === "UNKNOWN") ? "UNKNOWN" : htf.every((t) => t === htf[0]) ? (htf[0] as Trend) : "NEUTRAL";
     for (const s of signals) {
       const others = signals.filter((x) => x !== s && x.side === s.side).map((x) => x.setup);
       const rank: RankDetail = withSetupAgreement(rankSetup(s, { htfTrend, regime, regimeUsable }), others);
-      if (rank.score < cfg.minRankScore) { skipped.push({ underlying: u.underlying, reason: "BELOW_MIN_RANK", detail: `${s.setup}:${rank.score}` }); continue; }
+      if (rank.score < cfg.minRankScore) { skipped.push({ underlying: u.underlying, reason: "BELOW_MIN_RANK", detail: `${s.setup}:${rank.score}`, evidence: { series: read, higherTimeframeTrend: htfTrend, setup: setupEvidence(s), rank: { score: rank.score, minimum: cfg.minRankScore, factors: rank.factors } } }); continue; }
       // reward:risk against structure (M16-08): a candidate whose path to the reference target is blocked by a near opposing swing level, or whose reward is too small, is screened out with the reason recorded
       const screen = screenRewardRisk(s, series, { minRewardRisk: cfg.minRewardRisk, lookbackBars: cfg.structureLookbackBars, swingK: DEFAULT_SETUP_POLICY.swingK });
-      if (!screen.passed) { skipped.push({ underlying: u.underlying, reason: "REWARD_RISK_BELOW_MIN", detail: `${s.setup}:${screen.reason}:${screen.structuralRewardRisk ?? "n/a"}` }); continue; }
-      drafts.push({ score: rank.score, draft: toCandidateDraft({ underlying: u.underlying, exchange: cfg.exchange, signal: s as SetupSignal, rank, screen, dataSource: cfg.dataSource, now: o.now, ttlMinutes: cfg.candidateTtlMinutes, correlationId: ids(), provenance: { providerName: o.ohlc.name, providerAsOf: o.ohlc.asOf, scanSlot: o.slotKey, regimeRef, engineVersion: SCAN_ENGINE_VERSION, configSha256: configSha, calendar: gate.status } }) });
+      if (!screen.passed) { skipped.push({ underlying: u.underlying, reason: "REWARD_RISK_BELOW_MIN", detail: `${s.setup}:${screen.reason}:${screen.structuralRewardRisk ?? "n/a"}`, evidence: { series: read, higherTimeframeTrend: htfTrend, setup: setupEvidence(s), rank: { score: rank.score, minimum: cfg.minRankScore, factors: rank.factors }, rewardRisk: screen } }); continue; }
+      drafts.push({ score: rank.score, draft: toCandidateDraft({ underlying: u.underlying, exchange: cfg.exchange, signal: s as SetupSignal, rank, screen, dataSource: cfg.dataSource, now: o.now, ttlMinutes: cfg.candidateTtlMinutes, correlationId: ids(), provenance: { series: read, providerName: o.ohlc.name, providerAsOf: o.ohlc.asOf, scanSlot: o.slotKey, regimeRef, engineVersion: SCAN_ENGINE_VERSION, configSha256: configSha, calendar: gate.status } }) });
     }
   }
   if (eligible > 0 && scanned === 0 && dataFailures === eligible) return { ...base, status: "FAILED", errorKind: "NO_USABLE_DATA", scanned, drafts: [], skipped };

@@ -7,7 +7,8 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
 import { createDb, persistEvaluation, appendCapitalProfile, appendRiskPolicy, clearRiskControl, createCandidateQueue, getCandidate, getConfidenceAssessment, getEffectiveCapitalProfile, getEffectiveRiskPolicy, getLatestRiskAssessment, insertScanCandidates, listActiveControls, listCapitalProfileVersions, beginScan, setRiskControl, storeConfidenceAssessment, storeRiskAssessment, storeSimulation, type CandidateInsert } from "../../../packages/database/src/index";
-import { evaluateCandidateForAccount, memorySpecProvider, runEvaluationCycle, DEFAULT_EVALUATION_CONFIG, type PortfolioProvider } from "../../../packages/planning/src/index";
+import { databaseSpecProvider, evaluateCandidateForAccount, memorySpecProvider, runEvaluationCycle, DEFAULT_EVALUATION_CONFIG, type PortfolioProvider } from "../../../packages/planning/src/index";
+import { saveFeeSchedules, saveSizingTerms } from "../../../packages/quant/src/index";
 import { FEES, SPEC } from "../../unit/planning/fixtures";
 import { requireTestDatabaseUrl } from "../targetConfig";
 
@@ -231,5 +232,50 @@ describe("evaluation persistence: concurrency, idempotency and isolation (G-46)"
     expect(outs.filter((o) => o.status === "EVALUATED")).toHaveLength(1);
     expect(outs.filter((o) => o.status === "RECENT")).toHaveLength(4);
     expect(await counts(accountId, candId)).toEqual({ a: 1, s: 1, linked: 1 });
+  });
+});
+
+describe("D4: sizing reads the administrator's terms from the database when no specification file is configured (synthetic terms, real database)", () => {
+  const MON = new Date("2031-01-06T05:00:00Z"); // Monday 10:30 IST
+  it("nothing entered = not sized (SPEC_UNAVAILABLE); terms without an official reference size the trade but RESTRICT it; official terms and fees lift that restriction; a trader's own fee schedule is never used", async () => {
+    const u = sym(), seg = `SEG_${u}`, { userId, accountId } = await newUser(), a = await owner(), adminId = randomUUID();
+    await a.query("begin"); await a.query("select set_config('twins.privilege_door', 'open', true)"); await a.query("insert into users (id, email, password_hash, role, is_active) values ($1, $2, 'x', 'ADMIN', true)", [adminId, `${adminId}@example.invalid`]); await a.query("commit");
+    await appendCapitalProfile(db, userId, { accountId, totalCapital: "1000000", availableCapital: "1000000", maxPositionNotionalPct: null, effectiveFrom: new Date("2030-01-01T00:00:00Z"), createdBy: "test" });
+    await appendRiskPolicy(db, userId, POLICY(accountId, { effectiveFrom: new Date("2030-01-01T00:00:00Z") }));
+    const portfolio: PortfolioProvider = { name: "memory", portfolioFor: async () => ({ openPositions: [], realizedLossToday: "0", equityCurve: null, asOf: MON.toISOString() }) };
+    const regime = { name: "memory", regimeFor: async () => ({ underlying: u, version: "market-regime-v1", asOf: MON.toISOString(), dataSource: "LIVE", timeframes: [], direction: "BULLISH", regime: "TRENDING_UP", volatilityRegime: "NORMAL", impliedVolatility: null, eventRisk: "NONE", correlatedIndexAgreement: "ALIGNED", riskOff: false, freshness: { stale: false, usableTimeframes: 3, oldestUsableBarAgeSeconds: 60 }, flags: [], grantsApproval: false }) as never };
+    const quotes = { name: "memory", quoteFor: async () => ({ bid: 99.95, ask: 100.05, touchSize: 1_000_000, avgDailyVolume: 50_000_000 }) };
+    const deps = { db, specs: databaseSpecProvider(db), regime, portfolio, quotes, strategy: null, now: () => MON };
+    const evaluate = async () => evaluateCandidateForAccount(deps, { userId, accountId, candidate: (await getCandidate(db, await candidate(u)))! }); // a fresh candidate each time: a repeat for the same candidate is suppressed
+    const term = (o: Record<string, unknown>) => ({ format: "twins-sizing-terms-v1", terms: [{ exchange: "NSE", underlying: u, instrumentType: "equity", segment: seg, lotSize: 25, tickSize: "0.05", note: "Synthetic terms entered by the test suite", ...o }] });
+    const fee = (o: Record<string, unknown>) => ({ format: "twins-quant-fees-v1", schedules: [{ ...FEES, segment: seg, sourceKind: "OPERATOR_FILE", sourceRef: null, effectiveTo: null, ...o }] });
+
+    // 1. nothing entered: the candidate is evaluated, but it cannot be sized and no new position is allowed
+    const none = await evaluate(); if (none.status !== "EVALUATED") throw new Error(none.status);
+    expect(none.sizing).toMatchObject({ status: "NOT_SIZED", reason: "SPEC_UNAVAILABLE", specVersion: null }); expect(none.verdict).toBe("BLOCKED"); expect(none.risk.reasons.map((r) => r.code)).toContain("SPEC_UNAVAILABLE");
+
+    // 2. terms but no fee schedule: still not sized
+    await saveSizingTerms(db, adminId, term({ effectiveFrom: "2030-06-01" }));
+    const noFees = await evaluate(); if (noFees.status !== "EVALUATED") throw new Error(noFees.status);
+    expect(noFees.sizing).toMatchObject({ status: "NOT_SIZED", reason: "FEES_UNAVAILABLE" });
+    await saveFeeSchedules(db, userId, fee({ feeVersion: `private-${u}`, effectiveFrom: "2030-06-01T00:00:00+05:30" })); // the TRADER's own schedule for that segment
+    const stillNone = await evaluate(); if (stillNone.status !== "EVALUATED") throw new Error(stillNone.status);
+    expect(stillNone.sizing).toMatchObject({ status: "NOT_SIZED", reason: "FEES_UNAVAILABLE" }); // a private schedule never sizes a trade
+
+    // 3. the administrator's fee schedule, neither with an official reference: sized from the database rows, and RESTRICTED for both
+    await saveFeeSchedules(db, adminId, fee({ feeVersion: `plat-${u}-1`, effectiveFrom: "2030-06-01T00:00:00+05:30" }), { platform: true });
+    const restricted = await evaluate(); if (restricted.status !== "EVALUATED") throw new Error(restricted.status);
+    expect(restricted.sizing).toMatchObject({ status: "SIZED", specSourceKind: "OPERATOR_FILE", feeVersion: `plat-${u}-1`, feeSourceKind: "OPERATOR_FILE" }); expect(restricted.sizing.specVersion).toMatch(/^db:[0-9a-f-]{36}$/);
+    expect(Number(restricted.sizing.status === "SIZED" ? restricted.sizing.quantity : 0) % 25).toBe(0); // whole lots of the entered lot size
+    expect(restricted.verdict).toBe("RESTRICTED"); expect(restricted.risk.reasons.map((r) => r.code)).toEqual(expect.arrayContaining(["SPEC_UNVERIFIED", "FEES_UNVERIFIED"]));
+
+    // 4. official terms and an official fee schedule with later start dates decide from then on, and that restriction is gone
+    await saveSizingTerms(db, adminId, term({ effectiveFrom: "2030-09-01", lotSize: 50, officialReference: `Synthetic circular for ${u}` }));
+    await saveFeeSchedules(db, adminId, fee({ feeVersion: `plat-${u}-2`, effectiveFrom: "2030-09-01T00:00:00+05:30", sourceKind: "OFFICIAL", sourceRef: `Synthetic rate card for ${u}` }), { platform: true });
+    const official = await evaluate(); if (official.status !== "EVALUATED") throw new Error(official.status);
+    expect(official.sizing).toMatchObject({ status: "SIZED", specSourceKind: "OFFICIAL", feeVersion: `plat-${u}-2`, feeSourceKind: "OFFICIAL" });
+    expect(Number(official.sizing.status === "SIZED" ? official.sizing.quantity : 0) % 50).toBe(0);
+    const codes = official.risk.reasons.map((r) => r.code); expect(codes).not.toContain("SPEC_UNVERIFIED"); expect(codes).not.toContain("FEES_UNVERIFIED"); expect(codes).not.toContain("SPEC_UNAVAILABLE");
+    expect(official.risk.grantsApproval).toBe(false); // sizing a trade never approves it
   });
 });

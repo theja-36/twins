@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { AuthService, memoryAuthStore } from "@twins/auth";
 import { registerAuthRoutes } from "../../../apps/api/src/authApi";
 import { registerResearchRoutes, type ResearchOps, type StoredResearchPackage } from "../../../apps/api/src/researchApi";
+import { traderSession } from "../../support/traderSession";
 
 /** Research read API: session-protected, read-only, shared data. Fake operations; the status derivation and the registry metadata are the real code. */
 const PW = "correct horse battery staple", ID = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`, T = new Date("2026-11-09T04:30:00Z");
@@ -13,11 +14,12 @@ const ops: ResearchOps = {
   async byId(id) { calls.push(`byId:${id}`); return id === ID(9) ? pkg() : null; },
   async candidate(id) { calls.push(`candidate:${id}`); return candidateKnown && (id === ID(5) || id === ID(6)) ? { state, attempts: 3 } : null; },
 };
-async function build(maxAttempts?: number) {
-  const store = memoryAuthStore(), auth = new AuthService({ store, audit: async () => undefined, config: { scrypt: { N: 2 ** 10, r: 8, p: 1 }, registrationOpen: true } });
-  const app = Fastify(); registerAuthRoutes(app, { auth }); registerResearchRoutes(app, { auth, ops, ...(maxAttempts !== undefined ? { researchMaxAttempts: maxAttempts } : {}) });
-  await auth.register({ email: "t@example.com", password: PW }); const token = (await auth.login({ email: "t@example.com", password: PW })).token;
-  return { token, app, get: (u: string, t?: string) => app.inject({ method: "GET", url: u, headers: t ? { authorization: `Bearer ${t}` } : {} }) };
+async function build(maxAttempts?: number, traderMay?: (userId: string, candidateId: string) => Promise<boolean>) {
+  const store = memoryAuthStore(), auth = new AuthService({ store, audit: async () => undefined, config: { scrypt: { N: 2 ** 10, r: 8, p: 1 } } });
+  const app = Fastify(); registerAuthRoutes(app, { auth }); registerResearchRoutes(app, { auth, ops, ...(maxAttempts !== undefined ? { researchMaxAttempts: maxAttempts } : {}), ...(traderMay ? { traderMay } : {}) });
+  await auth.bootstrapAdmin({ email: "t@example.com", password: PW }); const token = (await auth.login({ email: "t@example.com", password: PW })).token; // D33: shared intelligence is read by an administrator
+  const trader = (await traderSession(store, "tr@example.com")).token;
+  return { token, trader, app, get: (u: string, t?: string) => app.inject({ method: "GET", url: u, headers: t ? { authorization: `Bearer ${t}` } : {} }) };
 }
 const URLS = [`/research/candidates/${ID(5)}/package`, `/research/packages/${ID(9)}`, "/research/agents"];
 
@@ -73,3 +75,14 @@ describe("agent registry view", () => {
     expect(j.note).toMatch(/none uses a model/);
   });
 });
+
+describe("D33: a trader reads research only for a candidate distributed to them", () => {
+  it("the agent registry and any package of a candidate not distributed to the trader answer 404 and read nothing; a distributed candidate's package is served", async () => {
+    const asked: string[] = [], b = await build(undefined, async (_u, c) => { asked.push(c); return c === ID(5); }); calls.length = 0; state = "READY_FOR_DECISION"; latest = pkg();
+    expect((await b.get("/research/agents", b.trader)).statusCode).toBe(404);
+    expect((await b.get(`/research/candidates/${ID(6)}/package`, b.trader)).statusCode).toBe(404); expect(calls).toEqual([]); // refused before any research read
+    expect((await b.get(`/research/candidates/${ID(5)}/package`, b.trader)).statusCode).toBe(200); expect(asked).toEqual([ID(6), ID(5)]);
+    const none = await build(); expect((await none.get(`/research/candidates/${ID(5)}/package`, none.trader)).statusCode).toBe(404); // no visibility check wired = no trader reads (fail closed)
+  });
+});
+

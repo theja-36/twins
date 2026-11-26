@@ -8,6 +8,7 @@
   "dependencies": {
     "@twins/database": "*",
     "@twins/decision": "*",
+    "@twins/kite": "*",
     "@twins/planning": "*",
     "@twins/runtime-state": "*",
     "@twins/stop-loss": "*",

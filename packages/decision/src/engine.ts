@@ -21,7 +21,14 @@ export interface ConfidenceRef { id: string; score: number; calibrationStatus: s
 export interface DecisionInput {
   now: Date; candidate: DecisionCandidate; research: ResearchPackage | null; researchPackageId: string | null; confidence: ConfidenceRef | null;
   risk: RiskDecision | null; riskAssessmentId: string | null; sizing: SizingResultV2 | null; simulationId: string | null; paperEnabled: boolean; policy?: DecisionPolicy;
+  /**
+   * R5: the strategy-validation evidence for this candidate and user, when the caller has a gate. ENFORCE: a candidate whose strategy is not ELIGIBLE (no validated or approved strategy version
+   * with an unexpired PASS report) cannot be QUALIFIED; it is EVALUATION_ONLY (research-only). ANNOTATE: recorded, changes nothing. Absent: this engine behaves exactly as before.
+   * The gate can only make the outcome MORE conservative. It never raises a size, relaxes a risk restriction, replaces research or grants approval.
+   */
+  strategyValidation?: StrategyValidationRef | null;
 }
+export interface StrategyValidationRef { mode: "ENFORCE" | "ANNOTATE"; status: "ELIGIBLE" | "NO_STRATEGY" | "RESEARCH_ONLY" | "REJECTED" | "SUSPENDED" | "RETIRED" | "VALIDATION_EXPIRED" | "NOT_APPLICABLE"; family: string | null; strategyId: string | null; strategyVersionId: string | null; strategyVersion: number | null; validationReportId: string | null; policyVersion: string | null; linkId: string | null; detail: string }
 export type ReasonCategory = "SUPPORTING" | "MISSING" | "CONTRADICTORY" | "RISK" | "SIZE" | "VALIDITY" | "STOP_LOSS" | "PROVENANCE" | "PERMISSION";
 export interface DecisionReason { code: string; category: ReasonCategory; detail: string }
 export interface DecisionResult {
@@ -29,7 +36,7 @@ export interface DecisionResult {
   permittedSize: null | { lots: number; quantity: number; maxLossAtStop: string; riskPerLot: string; grossExposure: string; sizeMultiplier: number; binding: string };
   stopLoss: { validation: StopLossValidation; level: number | null; targets: number[] }; validFrom: Date; validUntil: Date; validityReason: string;
   evidenceRefs: string[]; versions: Record<string, string>; explanation: Explanation;
-  provenance: { candidateId: string; candidateSource: string; dataSource: string; researchPackageId: string | null; researchPackageSha256: string | null; confidenceAssessmentId: string | null; riskAssessmentId: string | null; simulationId: string | null };
+  provenance: { candidateId: string; candidateSource: string; dataSource: string; researchPackageId: string | null; researchPackageSha256: string | null; confidenceAssessmentId: string | null; riskAssessmentId: string | null; simulationId: string | null; strategyValidation?: Omit<StrategyValidationRef, "detail"> };
   grantsApproval: false;
 }
 export interface Explanation { headline: string; supporting: string[]; missing: string[]; contradictory: string[]; riskRestrictions: string[]; sizeRestriction: string | null; expiry: string; reassess: string[]; invalidatedBy: string[] }
@@ -83,6 +90,9 @@ export function decide(i: DecisionInput): DecisionResult {
   // 3. fitness of the inputs
   if (c.dataSource === "FIXTURE") { settle("EVALUATION_ONLY"); reasons.push(R("FIXTURE_CANDIDATE", "PROVENANCE", "the candidate was built from fixture data")); change.push("the candidate must come from real market data"); }
   for (const code of codes) if (UNVERIFIED_CODES.has(code)) { settle("EVALUATION_ONLY"); reasons.push(R(code, "PROVENANCE", i.risk?.reasons.find((r) => r.code === code)?.detail ?? code)); change.push(i.risk?.reasons.find((r) => r.code === code)?.correctiveAction ?? "use verified inputs"); }
+  const sv = i.strategyValidation ?? null;
+  if (sv && sv.status === "ELIGIBLE") supporting.push(`strategy ${sv.family} version ${sv.strategyVersion ?? "?"} holds a passing validation report (${sv.policyVersion ?? "policy not recorded"}); a research gate, not a guarantee`);
+  else if (sv && sv.mode === "ENFORCE" && sv.status !== "NOT_APPLICABLE") { settle("EVALUATION_ONLY"); reasons.push(R(`STRATEGY_${sv.status}`, "PROVENANCE", `the strategy behind this setup is not validated for paper opportunities: ${sv.detail}`)); change.push("a strategy version for this setup must pass validation on real data and stay within its validity period"); }
   if (!i.paperEnabled) { settle("EVALUATION_ONLY"); reasons.push(R("PAPER_NOT_ENABLED", "PERMISSION", "the user has not enabled PAPER execution for this account")); change.push("the account owner enables PAPER execution"); }
 
   // 4. unresolved
@@ -117,7 +127,7 @@ export function decide(i: DecisionInput): DecisionResult {
     evidenceRefs: [...new Set([...(i.risk?.evidence ?? []), ...(rp?.evidenceIndex ?? []), `candidate:${c.id}`, ...(i.researchPackageId ? [`research_package:${i.researchPackageId}`] : []), ...(cf ? [`confidence:${cf.id}`] : []), ...(i.riskAssessmentId ? [`risk_assessment:${i.riskAssessmentId}`] : []), ...(i.simulationId ? [`simulation:${i.simulationId}`] : [])])].sort(),
     versions: { decisionEngine: DECISION_ENGINE_VERSION, stopLossRule: stop.ruleVersion, riskEngine: i.risk?.engineVersion ?? "none", sizingModel: i.sizing?.modelVersion ?? "none", researchPackage: rp?.packageVersion ?? "none", riskPolicyVersion: String(i.risk?.policyVersion ?? "none") },
     explanation: { headline, supporting, missing: [...new Set(missing)], contradictory, riskRestrictions: restrictions.filter((r) => r.category === "RISK").map((r) => `${r.code}: ${r.detail}`), sizeRestriction: restrictions.find((r) => r.category === "SIZE")?.detail ?? null, expiry: `valid until ${validUntil.toISOString()}: ${validityReason}`, reassess: [...new Set(change)], invalidatedBy: [c.stopLoss !== null ? `price reaching the stop-loss ${c.stopLoss}` : "a missing stop-loss", `the candidate expiring at ${c.expiresAt.toISOString()}`, "a failed revalidation: risk limits, the mandatory stop-loss rule, a control or the kill switch, or the loss of PAPER permission"] },
-    provenance: { candidateId: c.id, candidateSource: c.source, dataSource: c.dataSource, researchPackageId: i.researchPackageId, researchPackageSha256: rp?.packageSha256 ?? null, confidenceAssessmentId: cf?.id ?? null, riskAssessmentId: i.riskAssessmentId, simulationId: i.simulationId },
+    provenance: { candidateId: c.id, candidateSource: c.source, dataSource: c.dataSource, researchPackageId: i.researchPackageId, researchPackageSha256: rp?.packageSha256 ?? null, confidenceAssessmentId: cf?.id ?? null, riskAssessmentId: i.riskAssessmentId, simulationId: i.simulationId, ...(sv ? { strategyValidation: { mode: sv.mode, status: sv.status, family: sv.family, strategyId: sv.strategyId, strategyVersionId: sv.strategyVersionId, strategyVersion: sv.strategyVersion, validationReportId: sv.validationReportId, policyVersion: sv.policyVersion, linkId: sv.linkId } } : {}) },
     grantsApproval: false,
   };
 }

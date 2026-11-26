@@ -4,6 +4,7 @@ import { AuthService, memoryAuthStore } from "@twins/auth";
 import { registerAuthRoutes } from "../../../apps/api/src/authApi";
 import { registerHistoryIntelRoutes } from "../../../apps/api/src/intelligenceApi";
 import { registerTelegramIntelRoutes, type TelegramIntelOps } from "../../../apps/api/src/telegramIntelApi";
+import { traderSession } from "../../support/traderSession";
 
 const PW = "correct horse battery staple", ID = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`, T = new Date("2024-06-03T00:00:00Z");
 const claimView = (o: Record<string, unknown> = {}) => ({ claimId: ID(7), resultKind: "claim", parserVersion: "p", claim: { action: "buy", underlying: "NIFTY", strike: 24500, optionType: "CE", entry: { type: "at", price: 100 }, stopLoss: 80, targets: [120, 140], levelBasis: "premium", expiry: { status: "full", day: 20, month: 6, year: 2024, raw: "20 JUN 2024" }, raw: "RAW" }, messageTimestamp: T, receivedAt: T, sourceId: ID(1), captureMethod: "bot_webhook", classification: null, candidacy: null, candidate: null, ...o });
@@ -18,10 +19,11 @@ const ops: TelegramIntelOps = {
   async archive() { return scorecards as never; }, async funnel() { return { claims: { claim: 2, ambiguous: 0, unsupported: 1 }, candidacy: { CREATED: 1 }, candidates: { NEW: 1 }, firstClaimAt: T, lastClaimAt: T }; },
 };
 async function build() {
-  const store = memoryAuthStore(), auth = new AuthService({ store, audit: async () => undefined, config: { scrypt: { N: 2 ** 10, r: 8, p: 1 }, registrationOpen: true } });
+  const store = memoryAuthStore(), auth = new AuthService({ store, audit: async () => undefined, config: { scrypt: { N: 2 ** 10, r: 8, p: 1 } } });
   const app = Fastify(); registerAuthRoutes(app, { auth }); registerHistoryIntelRoutes(app, { auth, ops }); registerTelegramIntelRoutes(app, { auth, ops, now: () => T });
-  await auth.register({ email: "t@example.com", password: PW }); const token = (await auth.login({ email: "t@example.com", password: PW })).token;
-  return { token, get: (u: string, t?: string) => app.inject({ method: "GET", url: u, headers: t ? { authorization: `Bearer ${t}` } : {} }), app };
+  await auth.bootstrapAdmin({ email: "t@example.com", password: PW }); const token = (await auth.login({ email: "t@example.com", password: PW })).token; // D33: shared intelligence is read by an administrator
+  const trader = (await traderSession(store, "tr@example.com")).token;
+  return { token, trader, get: (u: string, t?: string) => app.inject({ method: "GET", url: u, headers: t ? { authorization: `Bearer ${t}` } : {} }), app };
 }
 const URLS = [`/intelligence/claims/${ID(7)}/historical-matches`, `/intelligence/channels/${ID(1)}/performance`, "/intelligence/archive/channels", "/intelligence/playbooks", `/intelligence/playbooks/${ID(3)}`];
 
@@ -68,3 +70,12 @@ describe("history, performance, archive and playbook routes", () => {
     expect((await b.get(`/intelligence/playbooks/${ID(4)}`, b.token)).statusCode).toBe(404);
   });
 });
+
+describe("D33: Telegram history, channel performance, archive and playbooks are administrator intelligence", () => {
+  it("every one answers a trader 404 and reads nothing", async () => {
+    const b = await build(); calls.length = 0;
+    for (const u of URLS) expect((await b.get(u, b.trader)).statusCode, u).toBe(404);
+    expect(calls).toEqual([]);
+  });
+});
+

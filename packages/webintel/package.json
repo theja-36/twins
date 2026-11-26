@@ -1,0 +1,21 @@
+{
+  "name": "@twins/webintel",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "dependencies": {
+    "@crawlee/cheerio": "3.18.2",
+    "@crawlee/core": "3.18.2",
+    "@crawlee/memory-storage": "3.18.2",
+    "@crawlee/playwright": "3.18.2",
+    "@crawlee/utils": "3.18.2",
+    "@twins/ingestion": "*",
+    "@twins/shared": "*",
+    "@twins/types": "*",
+    "cheerio": "1.0.0-rc.12",
+    "playwright": "1.65.0",
+    "proxy-chain": "2.7.1"
+  }
+}

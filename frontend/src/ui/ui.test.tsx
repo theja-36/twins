@@ -67,7 +67,7 @@ describe("table", () => {
 describe("dialog", () => {
   it("opens and closes with its prop, is labelled by its title, and Escape (cancel) asks to close", () => {
     const onClose = vi.fn(); const { rerender, container } = render(<Dialog open={false} onClose={onClose} title="Confirm">Body</Dialog>);
-    const d = container.querySelector("dialog")!; expect(d.hasAttribute("open")).toBe(false); expect(d.getAttribute("aria-labelledby")).toBe("dlg-title");
+    const d = container.querySelector("dialog")!; expect(d.hasAttribute("open")).toBe(false); expect(container.querySelector(`[id="${d.getAttribute("aria-labelledby")}"]`)?.tagName).toBe("H2");
     rerender(<Dialog open onClose={onClose} title="Confirm">Body</Dialog>); expect(d.hasAttribute("open")).toBe(true); expect(screen.getByRole("heading", { name: "Confirm" })).toBeTruthy();
     fireEvent(d, new Event("cancel", { cancelable: true })); expect(onClose).toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Close" })); expect(onClose.mock.calls.length).toBeGreaterThan(1);

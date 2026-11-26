@@ -20,6 +20,7 @@
  *   index) is the backstop.
  */
 
+import { loadMarketFeedScope, manualScanExpired, mayUseMarketData } from "@twins/shared";
 import { UnrecoverableError, Queue, Worker, type Job } from "bullmq";
 import { assertIntakeEnabled, configureRuntimeState, currentRuntimeState, pgStateSource, SafetyRefusalError } from "@twins/runtime-state";
 import { loadStopLossConfig } from "@twins/stop-loss";
@@ -31,14 +32,17 @@ import { loadReduceOnlyShadowFlag, loadShadowPersistFlag, runReduceOnlyShadow, t
 import { loadPaperConfig, snapshotPriceSource, startPaperLoop } from "@twins/paper";
 import { alerterFromEnv, observe, recordProcessStart, type Alerter } from "@twins/alerting";
 import { loadOpportunityConfig, runOpportunityCycle } from "@twins/opportunity";
-import { loadEvaluationConfig, memorySpecProvider, fileSpecProvider, runEvaluationCycle, type SpecProvider } from "@twins/planning";
-import { loadDecisionConfig, runDecisionCycle } from "@twins/decision";
+import { databaseSpecProvider, loadEvaluationConfig, fileSpecProvider, runEvaluationCycle, loadDistributionDefault, type SpecProvider } from "@twins/planning";
+import { dispatchApprovalNotifications, loadDecisionConfig, retryInboxDeliveries, runDecisionCycle } from "@twins/decision";
 import { loadOutcomeLearningConfig, runLearningCycle } from "@twins/outcomes";
+import { loadBacktestCycleConfig, loadGateConfig, loadLearningCycleConfig, loadValidationPolicy, opportunityGate, runBacktestCycle, runStrategyLearningCycle } from "@twins/quant";
 import { advanceOpenOrders, loadExecutionConfig, monitorPositions, paperPortfolioProvider, priceProviderFrom, type AlertEvent } from "@twins/execution";
-import { createDefaultRegistry, createRunObserver, loadObservabilityConfig, logProviderAvailability, observeConfigLoad, createProductionRegistry, historicalDatasetReference, loadAgentEngineConfig, loadAgentRulesConfig, resolveCalendarMacroProviders, resolveHistoricalProviders, resolveInstrumentReference, resolveNewsConstituentProviders, resolveOhlcProviders, resolveQuoteProviders, runAgentEngine, runAgentEngineShadow } from "@twins/agents";
+import { ohlcRegimeProvider, createDefaultRegistry, createRunObserver, loadObservabilityConfig, logProviderAvailability, observeConfigLoad, createProductionRegistry, historicalDatasetReference, advisoryUntilSourced, loadAgentEngineConfig, loadAgentRulesConfig, resolveCalendarMacroProviders, resolveHistoricalProviders, resolveInstrumentReference, resolveNewsConstituentProviders, resolveOhlcProviders, resolveQuoteProviders, runAgentEngine, runAgentEngineShadow } from "@twins/agents";
 import { createPendingRiskDecisionForOptionsClaim, createPendingRiskDecisionForSignal, recordIntelligenceForOptionsClaim, recordIntelligenceForSignal, RiskDecisionError, sizeLatestRiskDecisionForOptionsClaim, sizeLatestRiskDecisionForSignal, evaluatePortfolioRisk, evaluateMarketRisk, type MarketAlert, type MarketDataProvider } from "@twins/risk";
 import { withIntakeGate } from "./safetyGate.js";
+import { ProgressTracker, workerOptionsFor } from "./reliability.js";
 import { processOutboxQueueJob, startOutboxReconciler, type OutboxJobPayload } from "./outbox.js";
+import { loadWebCrawlConfig, processWebCrawlJob, startWebCrawlLoop, WEB_CRAWL_QUEUE, type WebCrawlJobData } from "./webCrawl.js";
 import { Redis } from "ioredis";
 import { describeErrorSafely, type StructuredLogger } from "@twins/shared";
 import { buildJobLogContext } from "./correlationLog.js";
@@ -50,18 +54,24 @@ const PLANNING_HALT_ALERT_AFTER = 2;
 import { parseCapture, processTelegramEventsJob, type CapturePayload, type TelegramEventsJobPayload } from "./telegramEvents.js";
 import { randomUUID } from "node:crypto";
 import { enforceLiveTradingGuard, loadConfig } from "@twins/config";
-import { createBoundedDb, type Db } from "@twins/database";
+import { createBoundedDb, startHeartbeat, distributionPolicies, recordDistribution, withdrawnFrom, type Db } from "@twins/database";
+import { createSecurityMonitor } from "./securityMonitor.js";
+import { annotateNewsEvidence, seedFinancialReference } from "@twins/entities";
 import {
+  createRegistryIntakePolicy,
   getRevisionStates,
   ingestMarketBars,
   ingestTelegramMessages,
   recordCaptureEvent,
+  recordTelegramNewsEvidence,
   resolveTelegramSource,
   runIngestionJob,
+  type RegistryIntakePolicy,
 } from "@twins/ingestion";
 import { loadTelegramCandidateConfig, runTelegramCandidateCycle, classifyClaimOnIntake, loadClassifyOnIntakeFlag, analyzeTelegramText, applySourceDefaultBasis, assessOptionsClaim, parseSourceBasisConfig, createManualReferenceContractMaster, createProviderSnapshotContractMaster, parseProviderSnapshotFile, createSignalFromTelegramMessage, parseManualReferenceFile, recordOptionsIntake, unconfiguredContractMaster, unavailablePremiumProvider, TELEGRAM_PARSER_VERSION, type OptionsContractMaster } from "@twins/signals";
 import { readFileSync } from "node:fs";
 import { findValidationByKey, validateSignal } from "@twins/decision-intelligence";
+import { loadSignalMarketRefresh, SIGNAL_MARKET_REFRESH_ENV, type SignalMarketRefresh } from "./marketRefresh";
 import {
   marketDataProviders,
   YahooFinanceAdapter,
@@ -195,6 +205,11 @@ export interface TelegramJobOptions {
    * so they do not depend on whatever real bars happen to be in the database (which age out of the freshness window).
    */
   analysisMarket?: { source: string; timeframe: string; context?: "analysis" | "synthetic" };
+  /**
+   * Whether the equity-signal path fetches market bars from Yahoo Finance before validating (an EXTERNAL provider call). Default: TWINS_SIGNAL_MARKET_REFRESH
+   * read at startup, which is OFF unless it is exactly `yahoo` (./marketRefresh.ts). Tests that exercise the refresh pass it explicitly.
+   */
+  marketRefresh?: SignalMarketRefresh;
 }
 
 export type TelegramJobOutcomeKind =
@@ -208,7 +223,11 @@ export type TelegramJobOutcomeKind =
   /** The queued message's chat is not on the approved list: nothing was written or started. */
   | "chat_not_approved"
   /** Options-only mode: the message is not an options message: nothing was written or started. */
-  | "non_options_blocked";
+  | "non_options_blocked"
+  /** ADR-030: a NEWS channel's message: stored raw, then written to the news evidence ledger (never parsed as a signal). */
+  | "news_evidence_recorded"
+  | "news_evidence_duplicate"
+  | "news_evidence_skipped";
 
 export interface TelegramJobOutcome {
   outcome: TelegramJobOutcomeKind;
@@ -247,6 +266,14 @@ const stopLossConfig = loadStopLossConfig();
  * throws here, so the worker does not start) and TWINS_TELEGRAM_OPTIONS_ONLY ("true"/"false"; anything else throws).
  */
 const defaultIntakePolicy: Pick<TelegramIntakePolicy, "isChatApproved" | "optionsOnly"> = loadTelegramIntakePolicy();
+/** ADR-030: the allowlist above OR an ACTIVE channel in the Integration Hub's registry (migration 0083), with its purpose. One per database handle. */
+const registryPolicies = new WeakMap<object, RegistryIntakePolicy>();
+export function registryIntakePolicyFor(db: Db): RegistryIntakePolicy {
+  let p = registryPolicies.get(db as object);
+  if (!p) { p = createRegistryIntakePolicy(db as never, defaultIntakePolicy, { onError: () => defaultWorkerLogger.warn("worker.intake.registry_unavailable", {}) }); registryPolicies.set(db as object, p); }
+  return p;
+}
+type JobPolicy = Pick<TelegramIntakePolicy, "isChatApproved" | "optionsOnly"> & Partial<Pick<RegistryIntakePolicy, "refresh" | "purposeOf">>;
 
 export async function processTelegramQueueJob(
   job: Job<TelegramJobPayload>,
@@ -264,6 +291,7 @@ export async function processTelegramQueueJob(
       logger: log,
       ...(options.intakePolicy ? { intakePolicy: options.intakePolicy } : {}),
       ...(options.analysisMarket ? { analysisMarket: options.analysisMarket } : {}),
+      ...(options.marketRefresh ? { marketRefresh: options.marketRefresh } : {}),
     });
     log.info("worker.job.completed", { ...result, durationMs: Date.now() - startedAt });
   } catch (err) {
@@ -300,7 +328,8 @@ export async function processTelegramEventsQueueJob(
   const startedAt = Date.now();
   log.info("worker.job.started");
   try {
-    const result = await processTelegramEventsJob(job.data, db, { logger: log, intakePolicy: options.intakePolicy ?? defaultIntakePolicy });
+    const eventsPolicy: JobPolicy = options.intakePolicy ?? registryIntakePolicyFor(db); if (eventsPolicy.refresh) await eventsPolicy.refresh(); // ADR-030: registry channels too
+    const result = await processTelegramEventsJob(job.data, db, { logger: log, intakePolicy: eventsPolicy });
     log.info("worker.job.completed", { ...result, durationMs: Date.now() - startedAt });
   } catch (err) {
     const permanent = err instanceof InvalidJobInputError;
@@ -368,29 +397,42 @@ const observabilityConfig = observeConfigLoad(defaultWorkerLogger, "agent-observ
 const agentEngineConfig = observeConfigLoad(defaultWorkerLogger, "agent-engine", () => loadAgentEngineConfig());
 // Stage 05: the Independent Opportunity Engine. DISABLED by default; a malformed setting fails start-up (fail closed). When enabled it reads the OHLC / last-price providers from the agent rules, loaded SEPARATELY below so that the production agents still exist only when the agent engine is explicitly enabled.
 const opportunityConfig = observeConfigLoad(defaultWorkerLogger, "opportunity-engine", () => loadOpportunityConfig());
+// Market feed scope (owner decision D3): with TWINS_MARKET_FEED_OWNER set, candidates are evaluated and decisions created only for that user. Unset: every account, as before. Malformed: the worker does not start.
+const marketFeedScope = loadMarketFeedScope(process.env);
 // Stage 06: capital / risk / confidence / simulation evaluation of READY candidates. DISABLED by default. Specifications and fees come ONLY from an operator file (TWINS_SPECS_FILE); with none, instruments are BLOCKED (SPEC_UNAVAILABLE), never guessed.
 const evaluationConfig = observeConfigLoad(defaultWorkerLogger, "evaluation", () => loadEvaluationConfig());
+// D27: what a trader with no administrator policy receives ("all", the behaviour before D27, or "none"). Strict: a bad value stops the worker at start-up.
+const distributionDefault = observeConfigLoad(defaultWorkerLogger, "distribution", () => loadDistributionDefault());
 // Stage 07: decisions and PAPER trade management. Both DISABLED by default. There is no live price source (G-20): the management loop reads only the file last-price snapshot and labels it FIXTURE; missing or stale prices are recorded as monitoring UNAVAILABLE. Live execution modes cannot be enabled by any setting.
 const decisionConfig = observeConfigLoad(defaultWorkerLogger, "decisions", () => loadDecisionConfig());
+// R5: the strategy-validation gate for opportunities (TWINS_QUANT_OPPORTUNITY_GATE = enforce | annotate | off; enforce when unset). Strictly parsed: a typo refuses to start instead of silently disabling the gate.
+const quantGateConfig = observeConfigLoad(defaultWorkerLogger, "quant-opportunity-gate", () => loadGateConfig());
+const quantStrategyGate = opportunityGate(workerDb.db, quantGateConfig);
 const executionConfig = observeConfigLoad(defaultWorkerLogger, "execution", () => loadExecutionConfig());
-const specProvider: SpecProvider | null = evaluationConfig.enabled || decisionConfig.enabled || executionConfig.enabled || executionConfig.managementEnabled ? observeConfigLoad(defaultWorkerLogger, "specs", () => (process.env["TWINS_SPECS_FILE"] ? fileSpecProvider(process.env["TWINS_SPECS_FILE"]) : memorySpecProvider({ name: "no-specs", instruments: [], fees: [] }))) : null;
+const specProvider: SpecProvider | null = evaluationConfig.enabled || decisionConfig.enabled || executionConfig.enabled || executionConfig.managementEnabled ? observeConfigLoad(defaultWorkerLogger, "specs", () => (process.env["TWINS_SPECS_FILE"] ? fileSpecProvider(process.env["TWINS_SPECS_FILE"]) : databaseSpecProvider(workerDb.db))) : null;
 const agentRules = agentEngineConfig.enabled || agentEngineConfig.shadow ? observeConfigLoad(defaultWorkerLogger, "agent-rules", () => loadAgentRulesConfig()) : null;
 const agentRegistries = new WeakMap<Db, ReturnType<typeof createDefaultRegistry>>();
 const agentReference = agentRules ? observeConfigLoad(defaultWorkerLogger, "agent-instrument-reference", () => resolveInstrumentReference(agentRules.instrument.referenceSource)) : null;
 const agentProviders = agentRules ? observeConfigLoad(defaultWorkerLogger, "agent-providers", () => ({ ...resolveCalendarMacroProviders(agentRules), ...resolveNewsConstituentProviders(agentRules), ...resolveOhlcProviders(agentRules), ...resolveQuoteProviders(agentRules), ...resolveHistoricalProviders(agentRules) })) : null;
+// Owner decision D18 ("advisory until sourced"): with TWINS_AGENT_UNSOURCED_ADVISORY=true, a research agent whose source is not configured is not required and not waited on (still run and recorded).
+const unsourced = agentRules ? advisoryUntilSourced(agentEngineConfig, agentProviders ?? {}) : { config: agentEngineConfig, advisory: [] as string[] };
+const agentRunConfig = unsourced.config;
+if (unsourced.advisory.length) defaultWorkerLogger.info("agent_engine.advisory_until_sourced", { agents: unsourced.advisory });
 if (agentRules) logProviderAvailability(defaultWorkerLogger, observabilityConfig, { ...(agentProviders ?? {}), instrumentReference: agentReference }, { enabled: agentEngineConfig.enabled, shadow: agentEngineConfig.shadow });
 // Stage 05: provider settings for the opportunity engine (file snapshots only; nothing live exists). Independent of the agent engine's own gating.
 const opportunityProviders = opportunityConfig.enabled ? (agentProviders ?? observeConfigLoad(defaultWorkerLogger, "opportunity-providers", () => resolveOhlcProviders(loadAgentRulesConfig()))) : null;
 const agentRegistryFor = (db: Db): ReturnType<typeof createDefaultRegistry> => {
   if (!agentRules) return createDefaultRegistry();
   let r = agentRegistries.get(db);
-  if (!r) { r = createProductionRegistry({ rules: agentRules, instrumentReference: agentReference, historicalReference: historicalDatasetReference(db), ...(agentProviders ?? {}) }); agentRegistries.set(db, r); }
+  // 26 Nov 2026: market-context-v1 gets a regime provider over the SAME OHLC snapshot the market agents read (evidence only; the evaluation, decision and
+  // management cycles below keep `regime: null`, an owner decision). No OHLC provider = no regime provider = UNAVAILABLE, exactly as before.
+  if (!r) { r = createProductionRegistry({ rules: agentRules, instrumentReference: agentReference, historicalReference: historicalDatasetReference(db), ...(agentProviders ?? {}), regimeProvider: agentProviders?.ohlcProvider ? ohlcRegimeProvider(agentProviders.ohlcProvider, { dataSource: "LIVE" }) : null }); agentRegistries.set(db, r); }
   return r;
 };
 const agentEngineFor = (log: StructuredLogger, db: Db) => async (decisionId: string) => {
   const observer = createRunObserver(log, observabilityConfig, { riskDecisionId: decisionId });
   try {
-    const result = await runAgentEngine(db, decisionId, { registry: agentRegistryFor(db), config: agentEngineConfig, emit: observer.emit });
+    const result = await runAgentEngine(db, decisionId, { registry: agentRegistryFor(db), config: agentRunConfig, emit: observer.emit });
     observer.completed(result);
     return result;
   } catch (error) {
@@ -401,7 +443,7 @@ const agentEngineFor = (log: StructuredLogger, db: Db) => async (decisionId: str
 
 /** Shadow mode (HB-06): evaluate and LOG only. Never throws, never halts, writes nothing; the caller ignores the outcome except for the log line. */
 const agentShadowFor = (log: StructuredLogger, db: Db) => async (decisionId: string): Promise<void> => {
-  const r = await runAgentEngineShadow(db, decisionId, { registry: agentRegistryFor(db), config: agentEngineConfig });
+  const r = await runAgentEngineShadow(db, decisionId, { registry: agentRegistryFor(db), config: agentRunConfig });
   if (r.skipped === "SHADOW_OFF" || r.skipped === "ENGINE_ENFORCING") return;
   if (r.skipped !== undefined) { log.warn("agent_engine.shadow.failed", { riskDecisionId: decisionId, reason: r.skipped, errorCode: "errorCode" in r ? r.errorCode : "ERROR" }); return; }
   const count = (k: string) => r.agents.filter((a) => a.status === k).length;
@@ -420,6 +462,7 @@ const sourceBasisConfig = parseSourceBasisConfig(process.env);
 // Durable copy of shadow results (HB-25, migration 0032). Default OFF; best-effort; nothing reads it to decide.
 const shadowPersistEnabled = loadShadowPersistFlag(process.env);
 const defaultClassifyOnIntake = loadClassifyOnIntakeFlag(process.env); // strict: a malformed value stops the worker at startup
+const defaultSignalMarketRefresh = loadSignalMarketRefresh(process.env); // strict as well; OFF unless exactly "yahoo" (no external call by default)
 const reduceOnlyShadowEnabled = loadReduceOnlyShadowFlag(process.env, { enforcingEngine: agentEngineConfig.enabled });
 const HIGH_IMPACT = new Set(["HIGH", "CRITICAL"]);
 const THIN_SAMPLE = 30;
@@ -541,6 +584,13 @@ async function recordPendingRiskDecision(
  * Correlation ID is generated here so every log line for this job can be
  * traced end-to-end. No AI/LLM calls occur anywhere in this path.
  */
+/** ADR-030: the public @username a registered channel was verified with (for its t.me link), or null. */
+async function registeredUsernameOf(db: Db, chatId: string): Promise<string | null> {
+  const { sql } = await import("drizzle-orm");
+  const r = (await db.execute(sql`select username from telegram_channels where chat_id = ${chatId} and state <> 'REMOVED' limit 1`)) as unknown as { rows?: Array<Record<string, unknown>> };
+  const u = r.rows?.[0]?.["username"]; return typeof u === "string" ? u : null;
+}
+
 export async function processTelegramJob(
   job: Job<TelegramJobPayload>,
   correlationId?: string,
@@ -549,7 +599,8 @@ export async function processTelegramJob(
 ): Promise<TelegramJobOutcome> {
   // When called through processTelegramQueueJob the logger already carries the job context.
   const log = options.logger ?? defaultWorkerLogger.child(buildJobLogContext(job, correlationId));
-  const policy = options.intakePolicy ?? defaultIntakePolicy;
+  const policy: JobPolicy = options.intakePolicy ?? registryIntakePolicyFor(db);
+  if (policy.refresh) await policy.refresh();
 
   // Gate 1 - approved chat. Runs before ANY write or downstream work: no jobs row, source, message, signal, instrument,
   // market request or validation exists for a chat that is not approved. The job completes (it is not retried).
@@ -559,12 +610,14 @@ export async function processTelegramJob(
     log.warn("worker.intake.chat_rejected", { reason: queuedChatId === null ? "chat_id_unusable" : "chat_not_approved", chatId: queuedChatId });
     return { outcome: "chat_not_approved", reasonCodes: [queuedChatId === null ? "chat.id_unusable" : "chat.not_approved"] };
   }
+  // ADR-030: what the channel is for. A NEWS channel never reaches the signal parser (and the options-only gate, which is about signals, does not apply to it).
+  const purpose = policy.purposeOf ? policy.purposeOf(queuedChatId) : "SIGNAL";
 
   // Gate 2 - explicit options-only mode (fail closed). Only a message the options path will handle may proceed; an
   // equity-style directive, an equity-ambiguous message, a message with no directive or an unusable text is blocked here,
   // before ingestion, so it can never reach the equity signal / instrument / market-data pipeline. This is a parser
   // classification only: it verifies nothing about an options contract or premium.
-  if (policy.optionsOnly) {
+  if (policy.optionsOnly && purpose !== "NEWS") {
     const text = queuedMessage?.rawText;
     const analysis = typeof text === "string" ? analyzeTelegramText(text) : undefined;
     const optionsFlow = analysis !== undefined && (analysis.kind === "options_claim" || analysis.kind === "options_unsupported" || (analysis.kind === "ambiguous" && analysis.optionsRelated === true));
@@ -700,6 +753,25 @@ export async function processTelegramJob(
   const ownState = revisionStates.find((r) => r.id === telegramRow.id);
   log.info("worker.revision.state", { state: ownState?.state ?? "unknown", reason: ownState?.reason ?? "n/a" });
 
+  // ADR-030: a NEWS channel's message becomes news EVIDENCE (one row per version), annotated with entities and its event; it is never parsed as a signal.
+  if (purpose === "NEWS") {
+    const username = await registeredUsernameOf(db, queuedChatId as string);
+    const rp = (normalizedMessage as { rawPayload?: { message?: unknown } }).rawPayload, msg = rp && typeof rp === "object" && rp.message && typeof rp.message === "object" ? rp.message : {};
+    const raw = msg as Record<string, unknown>; // the captured message's own fields (media METADATA, forward origin); never re-read from text
+    const news = await recordTelegramNewsEvidence(db as never, {
+      chatId: queuedChatId as string, username, messageId: String(normalizedMessage.originMessageId ?? normalizedMessage.externalMessageId), text: normalizedMessage.rawText,
+      publishedAt: normalizedMessage.messageTimestamp, editedAt: normalizedMessage.editDate ?? null, telegramMessageId: telegramRow.id,
+      ...(raw["forward"] !== undefined ? { forward: raw["forward"] } : {}), ...(raw["media"] !== undefined ? { media: raw["media"] } : {}),
+    });
+    if (news.outcome === "SKIPPED") { log.info("worker.news.skipped", { reason: news.reason }); return { outcome: "news_evidence_skipped", reasonCodes: [`news.${news.reason.toLowerCase()}`] }; }
+    let annotated = false;
+    if (news.outcome === "INSERTED") {
+      try { await annotateNewsEvidence(db as never, news.evidenceId); annotated = true; } catch (e) { log.warn("worker.news.annotate_failed", { ...describeErrorSafely(e) }); } // the evidence is stored either way; the backfill retries it
+    }
+    log.info("worker.news.recorded", { outcome: news.outcome, annotated, edited: normalizedMessage.editDate != null, versionOf: news.versionOf !== null });
+    return { outcome: news.outcome === "INSERTED" ? "news_evidence_recorded" : "news_evidence_duplicate" };
+  }
+
   // Step 2 — Canonical signal for (message, parser version). The unique index is
   // the correctness boundary: concurrent or repeated callers all receive the same
   // signal id (created: false / reused: true for the losers). Re-running after a
@@ -798,7 +870,9 @@ export async function processTelegramJob(
   // data to work with. Failures here are non-blocking: the validation pipeline
   // will proceed with whatever context is already in the DB (it handles missing
   // data gracefully per spec section 2).
-  try {
+  const marketRefresh = options.marketRefresh ?? defaultSignalMarketRefresh;
+  if (marketRefresh !== "yahoo") log.info("worker.market_context.refresh_disabled", { signalId, setting: SIGNAL_MARKET_REFRESH_ENV });
+  else try {
     const [signal] = await db
       .select({ instrumentId: schema.signals.instrumentId })
       .from(schema.signals)
@@ -924,6 +998,9 @@ if (process.env["NODE_ENV"] !== "test") {
   ).finally(() => void startRedis.quit().catch(() => undefined));
 }
 
+// R3: progress (not liveness) for the process heartbeat: every worker event and interval-loop tick is counted, and event-loop blocking is measured (./reliability.ts)
+export const workerProgress = new ProgressTracker(process.env["NODE_ENV"] !== "test");
+
 // In test environment, do not start active BullMQ worker event loops unless explicitly triggered
 export const signalWorker: Worker<SignalQueueJobPayload> =
   process.env["NODE_ENV"] === "test"
@@ -935,7 +1012,8 @@ export const signalWorker: Worker<SignalQueueJobPayload> =
         withIntakeGate((job: Job<SignalQueueJobPayload>) => processSignalQueueJob(job), () => signalWorker, { logger: defaultWorkerLogger }),
         {
           connection: createWorkerRedis(),
-          concurrency: 2,
+          // R3: explicit lock / stall settings and their reasons: ./reliability.ts (QUEUE_POLICIES)
+          ...workerOptionsFor("signal_queue"),
         },
       );
 
@@ -950,7 +1028,8 @@ export const marketWorker =
         },
         {
           connection: createWorkerRedis(),
-          concurrency: 4,
+          // R3: explicit lock / stall settings and their reasons: ./reliability.ts (QUEUE_POLICIES)
+          ...workerOptionsFor("market_queue"),
         },
       );
 
@@ -962,14 +1041,16 @@ export const opportunityWorker =
     : new Worker<{ jobType: "opportunity_cycle"; slotKey: string }>(
         "opportunity_queue",
         async (job) => {
+          // "Scan now" (a slot the feed owner asked for by hand) is a request for that moment: one that waited too long is skipped, never run late. Scheduler slots are not affected.
+          if (manualScanExpired(job.data.slotKey, new Date())) { defaultWorkerLogger.warn("opportunity.manual_scan.expired", { slotKey: String(job.data.slotKey).slice(0, 40) }); return; }
           const report = await runOpportunityCycle(job.data.slotKey, {
             db: workerDb.db, config: opportunityConfig, ohlc: opportunityProviders?.ohlcProvider ?? null, lastPrice: opportunityProviders?.lastPriceProvider ?? null, regime: null,
-            registry: agentRegistryFor(workerDb.db), agentConfig: agentEngineConfig, log: (event, fields) => defaultWorkerLogger.info(event, fields),
+            registry: agentRegistryFor(workerDb.db), agentConfig: agentRunConfig, log: (event, fields) => defaultWorkerLogger.info(event, fields),
           });
           if (evaluationConfig.enabled) {
             // the portfolio is the PAPER portfolio (open paper positions and today's paper result); quotes, strategy performance and the live regime have no source yet (G-16, G-23): they are null, so their inputs are reported missing / restricted, never assumed
-            const ev = await runEvaluationCycle({ db: workerDb.db, config: evaluationConfig, specs: specProvider, regime: null, portfolio: paperPortfolioProvider(workerDb.db), quotes: null, strategy: null, log: (event, fields) => defaultWorkerLogger.info(event, fields) });
-            defaultWorkerLogger.info("planning.cycle.done", { evaluated: ev.evaluated, failed: ev.failed, haltCheckFailed: ev.haltCheckFailed, haltConfigFault: ev.haltConfigFault, verdicts: ev.verdicts, skipped: ev.skipped });
+            const ev = await runEvaluationCycle({ db: workerDb.db, config: evaluationConfig, distribution: { policies: () => distributionPolicies(workerDb.db), dflt: distributionDefault, record: (userId, x) => recordDistribution(workerDb.db, userId, { candidateId: x.candidateId, outcome: x.outcome, reason: x.reason, policyVersion: x.policyVersion }), withdrawn: (userId, candidateId) => withdrawnFrom(workerDb.db, userId, candidateId) }, marketDataUsers: (u: string) => mayUseMarketData(marketFeedScope, u), specs: specProvider, regime: null, portfolio: paperPortfolioProvider(workerDb.db), quotes: null, strategy: null, log: (event, fields) => defaultWorkerLogger.info(event, fields) });
+            defaultWorkerLogger.info("planning.cycle.done", { distributed: ev.distributed, withheld: ev.withheld, evaluated: ev.evaluated, failed: ev.failed, haltCheckFailed: ev.haltCheckFailed, haltConfigFault: ev.haltConfigFault, verdicts: ev.verdicts, skipped: ev.skipped });
             // Fail-closed escalation (risk-control hardening): accounts whose halt state could not be established were NOT evaluated. A configuration fault (the runtime role cannot call the halt door) alerts at once; a transient one after two consecutive cycles.
             if (ev.haltCheckFailed > 0) {
               planningHaltFailureStreak++;
@@ -980,17 +1061,22 @@ export const opportunityWorker =
             } else planningHaltFailureStreak = 0;
           }
           if (decisionConfig.enabled) {
-            const dr = await runDecisionCycle({ db: workerDb.db, config: decisionConfig, specs: specProvider, regime: null, portfolio: paperPortfolioProvider(workerDb.db), quotes: null, strategy: null, log: (event, fields) => defaultWorkerLogger.info(event, fields) });
-            // approval requests are CONTRACTS: delivery to a person needs the Stage 10 notification integration, so only the ids are logged
+            // R5: every decision carries the strategy-validation finding for its candidate. ENFORCE (the default) keeps an independent candidate research-only unless a validated or approved strategy version with an unexpired PASS report stands behind its setup.
+            const dr = await runDecisionCycle({ withdrawn: (userId: string, candidateId: string) => withdrawnFrom(workerDb.db, userId, candidateId), db: workerDb.db, config: decisionConfig, marketDataUsers: (u: string) => mayUseMarketData(marketFeedScope, u), specs: specProvider, regime: null, portfolio: paperPortfolioProvider(workerDb.db), quotes: null, strategy: null, ...(quantStrategyGate ? { strategyGate: quantStrategyGate } : {}), log: (event, fields) => defaultWorkerLogger.info(event, fields) });
+            // approval requests go to each trader's own inbox (migration 0086), recorded in that trader's bound transaction; external channels (Telegram bot, WhatsApp, e-mail) have no live adapter,
+            // so each is recorded SKIPPED_NOT_CONFIGURED and nothing is sent outside TWINS
             for (const n of dr.notifications) defaultWorkerLogger.info("decision.approval_requested", { decisionId: n.decisionId, dedupeKey: n.dedupeKey });
+            if (dr.notifications.length > 0) { const ds = await dispatchApprovalNotifications({ db: workerDb.db, log: (event, fields) => defaultWorkerLogger.info(event, fields) }, dr.notifications); defaultWorkerLogger.info("inbox.dispatch.done", { ...ds }); }
+            { const rs = await retryInboxDeliveries({ db: workerDb.db, log: (event, fields) => defaultWorkerLogger.info(event, fields) }); if (rs.examined > 0) defaultWorkerLogger.info("inbox.retry.done", { ...rs }); } // 0088: due retries; with no live adapter every due one is dead-lettered, nothing is sent
             defaultWorkerLogger.info("decision.cycle.done", { created: dr.created, superseded: dr.superseded, expired: dr.expired, invalidated: dr.invalidated, outcomes: dr.outcomes, failed: dr.failed });
           }
           defaultWorkerLogger.info("opportunity.cycle.done", { slotKey: report.slotKey, skipped: report.skipped, scanStatus: report.scan?.status ?? null, created: report.scan?.created ?? 0, researched: report.research?.researched ?? 0 });
           return report;
         },
-        { connection: createWorkerRedis(), concurrency: 1 },
+        { connection: createWorkerRedis(), ...workerOptionsFor("opportunity_queue") }, // R3: explicit lock / stall settings (./reliability.ts)
       );
 if (opportunityWorker) {
+  workerProgress.attach(opportunityWorker, "opportunity_queue");
   opportunityWorker.on("failed", (job, err) => {
     defaultWorkerLogger.warn("worker.queue.job_failed", { queue: "opportunity_queue", jobId: job?.id, attemptsMade: job?.attemptsMade, maxAttempts: job?.opts?.attempts, ...describeErrorSafely(err) });
   });
@@ -1000,12 +1086,14 @@ if (opportunityWorker) {
 let managementTimer: ReturnType<typeof setInterval> | null = null;
 if (process.env["NODE_ENV"] !== "test" && executionConfig.managementEnabled) {
   const rules = agentRules ?? (() => { try { return loadAgentRulesConfig(); } catch { return null; } })();
-  const prices = rules ? priceProviderFrom(resolveOhlcProviders(rules).lastPriceProvider ?? { name: "none", price: async () => null }, "FIXTURE") : null;
+  // option positions are priced on their own contract's premium, from the option-quote source the research agents already read; with none configured an option has no price and nothing is filled or exited on a guess
+  const prices = rules ? priceProviderFrom(resolveOhlcProviders(rules).lastPriceProvider ?? { name: "none", price: async () => null }, "FIXTURE", resolveQuoteProviders(rules).optionsQuoteProvider) : null;
   const mgmtDeps = { eval: { db: workerDb.db, specs: specProvider, regime: null, portfolio: paperPortfolioProvider(workerDb.db), quotes: null, strategy: null }, prices, config: executionConfig,
     alert: (a: AlertEvent) => { try { (marketAlerter ?? alerterFromEnv(process.env, "worker", defaultWorkerLogger)).alert({ event: `trade.${a.kind.toLowerCase()}`, severity: a.severity, code: a.kind.toLowerCase(), summary: a.detail.slice(0, 300), details: { positionId: a.positionId, decisionId: a.decisionId, mode: "PAPER" }, dedupeKey: a.dedupeKey }); } catch { defaultWorkerLogger.warn("management.alert_failed", { kind: a.kind }); } },
     log: (event: string, fields: Record<string, unknown>) => defaultWorkerLogger.info(event, fields) };
   let running = false;
-  managementTimer = setInterval(() => { if (running) return; running = true; void (async () => { try { await advanceOpenOrders(mgmtDeps); const m = await monitorPositions(mgmtDeps); if (m.positions > 0) defaultWorkerLogger.info("management.tick", { positions: m.positions, monitored: m.monitored, unmonitored: m.unmonitored, exits: m.exits, closed: m.closed, alerts: m.alerts }); } catch (e) { defaultWorkerLogger.warn("management.tick_failed", { errorName: e instanceof Error ? e.name : "Error" }); } finally { running = false; } })(); }, Number(process.env["TWINS_MANAGEMENT_INTERVAL_MS"] ?? "15000"));
+  const managementIntervalMs = Number(process.env["TWINS_MANAGEMENT_INTERVAL_MS"] ?? "15000");
+  managementTimer = setInterval(() => { if (running) return; running = true; void workerProgress.tick("management", managementIntervalMs, async () => { try { await advanceOpenOrders(mgmtDeps); const m = await monitorPositions(mgmtDeps); if (m.positions > 0) defaultWorkerLogger.info("management.tick", { positions: m.positions, monitored: m.monitored, unmonitored: m.unmonitored, exits: m.exits, closed: m.closed, alerts: m.alerts }); } catch (e) { defaultWorkerLogger.warn("management.tick_failed", { errorName: e instanceof Error ? e.name : "Error" }); throw e; } }).finally(() => { running = false; }); }, managementIntervalMs);
 }
 
 // Outcome learning (Stage 08): ONE bounded, leased job that attributes closed paper positions to their decisions, computes analytics from stored outcomes only (no market feed needed), detects drift, writes insights and the
@@ -1014,7 +1102,25 @@ const learningConfig = observeConfigLoad(defaultWorkerLogger, "outcome-learning"
 let learningTimer: ReturnType<typeof setInterval> | null = null;
 if (process.env["NODE_ENV"] !== "test" && learningConfig.enabled) {
   let learningRunning = false;
-  learningTimer = setInterval(() => { if (learningRunning) return; learningRunning = true; void runLearningCycle({ db: workerDb.db, config: learningConfig, log: (event, fields) => defaultWorkerLogger.info(event, fields) }).then((r) => defaultWorkerLogger.info("learning.cycle.done", { skipped: r.skipped, users: r.users, usersFailed: r.usersFailed, ingested: r.ingested, insightsCreated: r.insightsCreated, calibration: r.calibration, failed: r.failed })).catch((e: unknown) => defaultWorkerLogger.warn("learning.cycle_error", { errorName: e instanceof Error ? e.name : "Error" })).finally(() => { learningRunning = false; }); }, learningConfig.intervalMs);
+  learningTimer = setInterval(() => { if (learningRunning) return; learningRunning = true; void workerProgress.tick("outcome_learning", learningConfig.intervalMs, () => runLearningCycle({ db: workerDb.db, config: learningConfig, log: (event, fields) => defaultWorkerLogger.info(event, fields) }).then((r) => defaultWorkerLogger.info("learning.cycle.done", { skipped: r.skipped, users: r.users, usersFailed: r.usersFailed, ingested: r.ingested, insightsCreated: r.insightsCreated, calibration: r.calibration, failed: r.failed })).catch((e: unknown) => { defaultWorkerLogger.warn("learning.cycle_error", { errorName: e instanceof Error ? e.name : "Error" }); throw e; })).finally(() => { learningRunning = false; }); }, learningConfig.intervalMs);
+}
+
+// R5 quantitative research: ONE bounded cycle that runs QUEUED backtests (at most a few per tick) for users with an active account. It reads research datasets and WRITES only the run's own trades,
+// statistics, status and validation report (and the waiting strategy's verdict). It cannot decide, size, approve or execute anything: no order, fill, position, decision or approval table is touched.
+// A run is leased; a worker that dies mid-run leaves a lease that expires, and the run is re-run from the start by the next cycle. Off by default (TWINS_QUANT_BACKTESTS_ENABLED=true).
+const quantConfig = observeConfigLoad(defaultWorkerLogger, "quant-backtests", () => loadBacktestCycleConfig());
+const quantPolicy = observeConfigLoad(defaultWorkerLogger, "quant-validation-policy", () => loadValidationPolicy());
+const quantLearningConfig = observeConfigLoad(defaultWorkerLogger, "quant-learning", () => loadLearningCycleConfig());
+// R5 learning: reads attributed paper outcomes and WRITES findings and proposals only. It never moves a strategy, edits a version or touches a decision: a person reviews every proposal.
+let quantLearningTimer: ReturnType<typeof setInterval> | null = null;
+if (process.env["NODE_ENV"] !== "test" && quantLearningConfig.enabled) {
+  let learningRunning = false;
+  quantLearningTimer = setInterval(() => { if (learningRunning) return; learningRunning = true; void workerProgress.tick("quant_learning", quantLearningConfig.intervalMs, () => runStrategyLearningCycle({ db: workerDb.db, config: quantLearningConfig }).then((r) => { if (r.findings + r.proposals + r.failed > 0) defaultWorkerLogger.info("quant.learning.done", { users: r.users, strategies: r.strategies, findings: r.findings, proposals: r.proposals, failed: r.failed }); })).finally(() => { learningRunning = false; }); }, quantLearningConfig.intervalMs);
+}
+let quantTimer: ReturnType<typeof setInterval> | null = null;
+if (process.env["NODE_ENV"] !== "test" && quantConfig.enabled) {
+  let quantRunning = false;
+  quantTimer = setInterval(() => { if (quantRunning) return; quantRunning = true; void workerProgress.tick("quant_backtests", quantConfig.intervalMs, () => runBacktestCycle({ db: workerDb.db, config: quantConfig, policy: quantPolicy }).then((r) => { if (r.completed + r.failed + r.cancelled > 0) defaultWorkerLogger.info("quant.cycle.done", { users: r.users, completed: r.completed, failed: r.failed, cancelled: r.cancelled }); }).catch((e: unknown) => { defaultWorkerLogger.warn("quant.cycle_error", { errorName: e instanceof Error ? e.name : "Error" }); throw e; })).finally(() => { quantRunning = false; }); }, quantConfig.intervalMs);
 }
 
 // Telegram claim -> candidate cycle (Stage 03, G-19): ONE bounded batch per run turns parsed Telegram claims into NEW candidates (or records why not) for the SHARED research dispatch. It writes only candidates and its append-only
@@ -1023,7 +1129,36 @@ const telegramCandidateConfig = observeConfigLoad(defaultWorkerLogger, "telegram
 let telegramCandidateTimer: ReturnType<typeof setInterval> | null = null;
 if (process.env["NODE_ENV"] !== "test" && telegramCandidateConfig.enabled) {
   let telegramCandidateRunning = false;
-  telegramCandidateTimer = setInterval(() => { if (telegramCandidateRunning) return; telegramCandidateRunning = true; void runTelegramCandidateCycle({ db: workerDb.db, config: telegramCandidateConfig, allowed: () => currentRuntimeState().isIntakeEnabled(), log: (event, fields) => defaultWorkerLogger.info(event, fields) }).then((r) => defaultWorkerLogger.info("telegram.candidate.cycle.done", { skipped: r.skipped, examined: r.examined, created: r.created, superseded: r.superseded, failed: r.failed, byOutcome: r.byOutcome })).catch((e) => defaultWorkerLogger.error("telegram.candidate.cycle.failed", { errorName: e instanceof Error ? e.name : "Error" })).finally(() => { telegramCandidateRunning = false; }); }, telegramCandidateConfig.intervalMs);
+  telegramCandidateTimer = setInterval(() => { if (telegramCandidateRunning) return; telegramCandidateRunning = true; void workerProgress.tick("telegram_candidates", telegramCandidateConfig.intervalMs, () => runTelegramCandidateCycle({ db: workerDb.db, config: telegramCandidateConfig, allowed: () => currentRuntimeState().isIntakeEnabled(), log: (event, fields) => defaultWorkerLogger.info(event, fields) }).then((r) => defaultWorkerLogger.info("telegram.candidate.cycle.done", { skipped: r.skipped, examined: r.examined, created: r.created, superseded: r.superseded, failed: r.failed, byOutcome: r.byOutcome })).catch((e) => { defaultWorkerLogger.error("telegram.candidate.cycle.failed", { errorName: e instanceof Error ? e.name : "Error" }); throw e; })).finally(() => { telegramCandidateRunning = false; }); }, telegramCandidateConfig.intervalMs);
+}
+
+// Phase 3 (Part D): the built-in financial reference (exchanges, India macro, NSE sector groups: facts only, no company list) is seeded once at start, idempotently, so new evidence can be
+// annotated with entities. Companies come only from the owner's constituents file (scripts/ops/entities-reference.ts). A failure is logged; evidence collection does not depend on it.
+if (process.env["NODE_ENV"] !== "test") void seedFinancialReference(workerDb.db as never).then((r) => defaultWorkerLogger.info("entities.reference_seeded", { builtIn: r.builtIn, aliases: r.aliases }), (e: unknown) => defaultWorkerLogger.warn("entities.reference_seed_failed", { ...describeErrorSafely(e) }));
+
+// Phase 2.1 (migration 0081): the security monitor. Read-only checks plus ops alerts and log lines (./securityMonitor.ts). Runs whenever the worker runs (not in tests); TWINS_SECURITY_MONITOR_MS sets the
+// interval (default 60 s, 10 s minimum; 0 switches it off). It never changes a protection.
+const securityIntervalMs = ((): number => { const n = Number(process.env["TWINS_SECURITY_MONITOR_MS"] ?? 60_000); return Number.isFinite(n) && n === 0 ? 0 : Number.isFinite(n) && n >= 10_000 ? n : 60_000; })();
+let securityTimer: ReturnType<typeof setInterval> | null = null;
+if (process.env["NODE_ENV"] !== "test" && securityIntervalMs > 0) {
+  const securityTick = createSecurityMonitor({ db: workerDb.db, logger: defaultWorkerLogger });
+  let securityRunning = false;
+  const runSecurity = (): void => { if (securityRunning) return; securityRunning = true; void securityTick().catch((e: unknown) => defaultWorkerLogger.warn("security.monitor_failed", { ...describeErrorSafely(e) })).finally(() => { securityRunning = false; }); };
+  setTimeout(runSecurity, 5_000).unref(); securityTimer = setInterval(runSecurity, securityIntervalMs); securityTimer.unref();
+}
+
+// Web Intelligence (Crawlee, 20 Nov 2026): crawl jobs from the durable web_crawl_jobs table (outbox pattern) and ONE loop that schedules due sources and re-offers lost or orphaned jobs. OFF unless
+// TWINS_WEB_CRAWL_ENABLED=true; both stand still while intake is disabled or the kill switch is active. Every request goes through the egress policy of @twins/webintel (see ./webCrawl.ts).
+const webCrawlConfig = observeConfigLoad(defaultWorkerLogger, "web-crawl", () => loadWebCrawlConfig());
+const webCrawlQueue = process.env["NODE_ENV"] !== "test" && webCrawlConfig.enabled ? new Queue(WEB_CRAWL_QUEUE, { connection: createWorkerRedis() }) : null;
+export const webCrawlWorker = process.env["NODE_ENV"] === "test" || !webCrawlConfig.enabled
+  ? (null as unknown as Worker<WebCrawlJobData>)
+  : new Worker<WebCrawlJobData>(WEB_CRAWL_QUEUE, async (job) => processWebCrawlJob(job.data, { db: workerDb.db, logger: defaultWorkerLogger, limits: { jobTimeoutMs: webCrawlConfig.jobTimeoutMs }, browser: webCrawlConfig.browser }),
+      { connection: createWorkerRedis(), ...workerOptionsFor("web_crawl_queue"), concurrency: webCrawlConfig.concurrency }); // R3: explicit lock / stall settings (./reliability.ts)
+const webCrawlLoop = webCrawlQueue ? startWebCrawlLoop({ db: workerDb.db, logger: defaultWorkerLogger, queue: webCrawlQueue, intervalMs: webCrawlConfig.intervalMs, tick: (name, ms, fn) => workerProgress.tick(name, ms, fn) }) : null;
+if (webCrawlWorker) {
+  workerProgress.attach(webCrawlWorker, WEB_CRAWL_QUEUE);
+  webCrawlWorker.on("failed", (job, err) => { defaultWorkerLogger.warn("worker.queue.job_failed", { queue: WEB_CRAWL_QUEUE, jobId: job?.id, ...describeErrorSafely(err) }); });
 }
 
 // Outbox reconciler (Stage 2 / Task 2): re-enqueues outbox rows whose Redis job was never created or was lost, and recovers rows orphaned by a dead worker.
@@ -1042,9 +1177,12 @@ const outboxReconciler = outboxQueue
       queue: outboxQueue,
       intervalMs: positiveMs("TWINS_OUTBOX_RECONCILE_INTERVAL_MS", 10_000),
       leaseMs: positiveMs("TWINS_OUTBOX_LEASE_MS", 300_000),
+      tick: (name, ms, fn) => workerProgress.tick(name, ms, fn),
     })
   : null;
 
+if (signalWorker) workerProgress.attach(signalWorker, "signal_queue");
+if (marketWorker) workerProgress.attach(marketWorker, "market_queue");
 if (signalWorker) {
   // Per-attempt detail is logged by processTelegramQueueJob; this reports the queue-level result
   // without the error message (which may embed row values).
@@ -1086,22 +1224,37 @@ if (process.env["NODE_ENV"] !== "test") {
   }
 }
 
+// R3: the worker's heartbeat (ops_process_heartbeats): its own row every TWINS_HEARTBEAT_INTERVAL_MS (default 15 s) with the per-queue and per-loop progress above. Health is judged from THIS progress, never from the
+// process existing or Redis answering (packages/shared/src/ops/health.ts).
+const heartbeatIntervalMs = positiveMs("TWINS_HEARTBEAT_INTERVAL_MS", 15_000);
+const workerHeartbeat = process.env["NODE_ENV"] === "test" ? null : startHeartbeat({ db: workerDb.db, component: "worker", intervalMs: heartbeatIntervalMs, version: process.env["TWINS_BUILD"] ?? process.env["TWINS_IMAGE_TAG"] ?? null,
+  collect: () => workerProgress.details(heartbeatIntervalMs), log: (event, fields) => defaultWorkerLogger.warn(event, fields) });
+
 export async function shutdown(signal: string): Promise<void> {
   console.log(`[worker] received ${signal}, shutting down gracefully`);
+  await workerHeartbeat?.beatNow("DRAINING");
   paperLoop?.stop();
   if (managementTimer) clearInterval(managementTimer);
   if (learningTimer) clearInterval(learningTimer);
+  if (quantTimer) clearInterval(quantTimer);
+  if (quantLearningTimer) clearInterval(quantLearningTimer);
   if (telegramCandidateTimer) clearInterval(telegramCandidateTimer);
+  if (securityTimer) clearInterval(securityTimer);
   outboxReconciler?.stop();
+  webCrawlLoop?.stop();
   const closers: Array<Promise<unknown>> = [];
   if (outboxQueue) closers.push(outboxQueue.close());
   if (signalWorker) closers.push(signalWorker.close());
   if (marketWorker) closers.push(marketWorker.close());
   if (opportunityWorker) closers.push(opportunityWorker.close());
+  if (webCrawlWorker) closers.push(webCrawlWorker.close());
+  if (webCrawlQueue) closers.push(webCrawlQueue.close());
   for (const r of await Promise.allSettled(closers)) {
     if (r.status === "rejected") console.error(`[worker] close failed: ${String(r.reason)}`);
   }
   await Promise.allSettled(workerRedisClients.map((c) => c.quit().catch(() => c.disconnect())));
+  await workerHeartbeat?.stop("STOPPED");
+  workerProgress.stop();
   await workerDb.close();
   process.exit(0);
 }

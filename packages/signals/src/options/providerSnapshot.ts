@@ -9,11 +9,14 @@ import { SUPPORTED_UNDERLYINGS, type OptionType } from "./types";
  */
 export const SNAPSHOT_SCHEMA_VERSION = "provider-snapshot-v1";
 export const DHAN_IMPORTER_VERSION = "dhan-importer-v1";
+/** 26 Nov 2026: the Kite instruments dump (Kite Connect v3 `GET /instruments`, CSV) as a second provider snapshot. */
+export const KITE_IMPORTER_VERSION = "kite-importer-v1";
+export type SnapshotProvider = "dhan" | "kite";
 export const PROVIDER_LISTED_STATEMENT =
   "Provider-listed only: this snapshot records what the provider's instrument file listed. It is NOT exchange-independent verification, NOT live entitlement and NOT proof that a contract is currently tradable.";
 
 export interface ProviderContractRow {
-  provider: "dhan";
+  provider: SnapshotProvider;
   exchange: string;
   segment: string;
   instrument: string;
@@ -35,7 +38,7 @@ export interface ProviderContractRow {
 
 export interface ProviderSnapshotFile {
   referenceKind: "provider_instrument_snapshot";
-  provider: "dhan";
+  provider: SnapshotProvider;
   snapshotSchemaVersion: string;
   importerVersion: string;
   synthetic: boolean;
@@ -66,7 +69,8 @@ export function parseProviderSnapshotFile(raw: unknown): ProviderSnapshotFile {
   if (typeof raw !== "object" || raw === null) throw new ProviderSnapshotError("not an object");
   const o = raw as Record<string, unknown>;
   if (o["referenceKind"] !== "provider_instrument_snapshot") throw new ProviderSnapshotError('referenceKind must be "provider_instrument_snapshot"');
-  if (o["provider"] !== "dhan") throw new ProviderSnapshotError('provider must be "dhan"');
+  if (o["provider"] !== "dhan" && o["provider"] !== "kite") throw new ProviderSnapshotError('provider must be "dhan" or "kite"');
+  const provider = o["provider"] as SnapshotProvider;
   if (o["snapshotSchemaVersion"] !== SNAPSHOT_SCHEMA_VERSION) throw new ProviderSnapshotError(`snapshotSchemaVersion must be "${SNAPSHOT_SCHEMA_VERSION}"`);
   if (!str(o["importerVersion"])) throw new ProviderSnapshotError("importerVersion is required");
   if (o["liveMarketData"] !== false) throw new ProviderSnapshotError("liveMarketData must be false");
@@ -87,7 +91,7 @@ export function parseProviderSnapshotFile(raw: unknown): ProviderSnapshotFile {
   const contracts = o["contracts"].map((c: unknown, i): ProviderContractRow => {
     const e = (typeof c === "object" && c !== null ? c : {}) as Record<string, unknown>;
     const bad = (f: string): never => { throw new ProviderSnapshotError(`contracts[${i}].${f} is invalid`); };
-    if (e["provider"] !== "dhan") bad("provider");
+    if (e["provider"] !== provider) bad("provider"); // every contract must come from the file's own provider: snapshots are never merged
     if (!str(e["exchange"])) bad("exchange");
     if (!str(e["segment"])) bad("segment");
     if (!str(e["instrument"])) bad("instrument");
@@ -101,7 +105,7 @@ export function parseProviderSnapshotFile(raw: unknown): ProviderSnapshotFile {
     return e as unknown as ProviderContractRow;
   });
   return {
-    referenceKind: "provider_instrument_snapshot", provider: "dhan", snapshotSchemaVersion: SNAPSHOT_SCHEMA_VERSION, importerVersion: o["importerVersion"], synthetic: o["synthetic"],
+    referenceKind: "provider_instrument_snapshot", provider, snapshotSchemaVersion: SNAPSHOT_SCHEMA_VERSION, importerVersion: o["importerVersion"], synthetic: o["synthetic"],
     liveMarketData: false, statement: o["statement"], importedAt: o["importedAt"],
     source: { sourceUrl, retrievedAt: src["retrievedAt"], retrievalTimeSource: src["retrievalTimeSource"], contentSha256: src["contentSha256"], csvFormat: src["csvFormat"] as string, columnsSeen: Array.isArray(src["columnsSeen"]) ? (src["columnsSeen"] as string[]) : [] },
     counts: o["counts"] as ProviderSnapshotFile["counts"],

@@ -18,25 +18,30 @@ import { PRODUCTION_AGENT_IDS } from "../../../packages/agents/src/index";
 import { DEFAULT_PAPER_CONFIG, getPaperSwitch, listPaperSwitchEvents, runPaperCycle, setPaperSwitch, type PriceSource } from "../../../packages/paper/src/index";
 import { configureRuntimeState, inMemoryStateSource } from "../../../packages/runtime-state/src/index";
 import { requireTestDatabaseUrl } from "../targetConfig";
+import { dbAs, dropRoles, roleFromScripts } from "../support/rolePools";
 
 const DATABASE_URL = requireTestDatabaseUrl();
 const pool = new pg.Pool({ connectionString: DATABASE_URL, max: 3 });
 let handle: BoundedDbHandle;
 const db = () => handle.db;
+// R2 closure D-R2-1: every route below is a shared-service-key / admin-key route, so it runs as the REAL platform role (platform-role.sql); seeding and assertions use the owner connection
+const PLATFORM = `r2c_plat_sf_${process.pid}`;
+let plat: ReturnType<typeof dbAs> | null = null;
+const pdb = () => plat!.db;
 const READ = { authorization: "Bearer read-token" }, ADMIN = { authorization: "Bearer admin-token-0123456789abcdef0123456789" };
 const q = async (sql: string, p: unknown[] = []) => (await pool.query(sql, p)).rows as Array<Record<string, ReturnType<typeof JSON.parse>>>;
 
 function app() {
   const a = Fastify();
-  registerPaperRoutes(a, { db: db(), authorized: (h) => h === READ.authorization });
-  registerAgentsRoutes(a, { db: db(), authorized: (h) => h === READ.authorization });
-  registerNotificationsRoutes(a, { db: db(), authorized: (h) => h === READ.authorization });
-  registerSystemRoutes(a, { db: db(), authorized: (h) => h === READ.authorization, readSafety: () => ({ tradingEnabled: false, intakeEnabled: true, killSwitchActive: false, versions: { TRADING_ENABLED: 1, INTAKE_ENABLED: 1, KILL_SWITCH_ACTIVE: 1 } }) });
-  registerAdminRoutes(a, { db: db(), adminAuthorized: (h) => h === ADMIN.authorization });
+  registerPaperRoutes(a, { db: pdb(), authorized: (h) => h === READ.authorization });
+  registerAgentsRoutes(a, { db: pdb(), authorized: (h) => h === READ.authorization });
+  registerNotificationsRoutes(a, { db: pdb(), authorized: (h) => h === READ.authorization });
+  registerSystemRoutes(a, { db: pdb(), authorized: (h) => h === READ.authorization, readSafety: () => ({ tradingEnabled: false, intakeEnabled: true, killSwitchActive: false, versions: { TRADING_ENABLED: 1, INTAKE_ENABLED: 1, KILL_SWITCH_ACTIVE: 1 } }) });
+  registerAdminRoutes(a, { db: pdb(), adminAuthorized: (h) => h === ADMIN.authorization });
   return a;
 }
-beforeAll(() => { handle = createBoundedDb(DATABASE_URL, { max: 3, idleTimeoutMillis: 10_000 }); configureRuntimeState({ source: inMemoryStateSource(), ttlMs: 0, failureTtlMs: 0 }); });
-afterAll(async () => { await setPaperSwitch(db(), { enabled: false, actor: "service:test", reason: "restore OFF after the switch test" }).catch(() => undefined); await handle?.close(); await pool.end(); });
+beforeAll(async () => { handle = createBoundedDb(DATABASE_URL, { max: 3, idleTimeoutMillis: 10_000 }); configureRuntimeState({ source: inMemoryStateSource(), ttlMs: 0, failureTtlMs: 0 }); const c = await pool.connect(); try { await roleFromScripts(c as never, PLATFORM, ["platform"]); } finally { c.release(); } plat = dbAs(PLATFORM, 3); });
+afterAll(async () => { await setPaperSwitch(db(), { enabled: false, actor: "service:test", reason: "restore OFF after the switch test" }).catch(() => undefined); await plat?.pool.end(); const c = await pool.connect(); try { await dropRoles(c as never, [PLATFORM]); } finally { c.release(); } await handle?.close(); await pool.end(); });
 
 describe("paper switch", () => {
   it("is seeded OFF with a seed event, and only the audited function can change it", async () => {
@@ -90,8 +95,8 @@ describe("admin route (real database)", () => {
 describe("feeds", () => {
   it("notifications: newest first, bounded, includes the switch changes, masks actors, and never leaks credentials", async () => {
     await setPaperSwitch(db(), { enabled: true, actor: "operator:abcdef12", reason: "notification test on" }); await setPaperSwitch(db(), { enabled: false, actor: "operator:abcdef12", reason: "notification test off" });
-    const { notifications: list, unavailableSources } = await collectNotifications(db(), 200); // the paper tests use a future fake clock, so their events sort first; look at a wide window
-    expect(unavailableSources).toEqual([]); expect(list.length).toBeLessThanOrEqual(200); expect((await collectNotifications(db(), 7)).notifications.length).toBeLessThanOrEqual(7); expect(list.map((n) => n.at)).toEqual([...list.map((n) => n.at)].sort().reverse());
+    const { notifications: list, unavailableSources } = await collectNotifications(pdb(), 200); // the paper tests use a future fake clock, so their events sort first; look at a wide window
+    expect(unavailableSources).toEqual([]); expect(list.length).toBeLessThanOrEqual(200); expect((await collectNotifications(pdb(), 7)).notifications.length).toBeLessThanOrEqual(7); expect(list.map((n) => n.at)).toEqual([...list.map((n) => n.at)].sort().reverse());
     const sw = list.find((n) => n.kind === "paper_switch"); expect(sw).toBeTruthy(); expect(sw!.title).toMatch(/OFF|ON/); expect(sw!.title).not.toContain("abcdef12"); expect(sw!.title).toContain("***ef12");
     expect(JSON.stringify(list)).not.toMatch(/password|secret|bearer|token/i);
     const res = await app().inject({ method: "GET", url: "/notifications?limit=5", headers: READ }); expect(res.statusCode).toBe(200); expect(res.json().notifications.length).toBeLessThanOrEqual(5);
@@ -121,7 +126,7 @@ describe("feeds", () => {
 describe("live data routes (real database)", () => {
   const NOW = new Date("2026-11-05T09:00:00.000Z"); // Thursday 14:30 IST: the market is open
   const snap = (complete: boolean) => { const d = mkdtempSync(join(tmpdir(), "live-int-")); const w = (f: string, o: unknown) => writeFileSync(join(d, f), JSON.stringify(o)); w(".snapshot-generation.json", { status: complete ? "complete" : "building", generation: "g" }); w("last-price.json", { format: "twins-last-price-v1", as_of: "2026-11-05T08:59:30.000Z", prices: { "NSE:NIFTY": { price: 24450, as_of: "2026-11-05T08:59:30.000Z" } } }); w("ohlc.json", { format: "twins-ohlc-v1", as_of: "2026-11-05T06:00:00.000Z", series: { "NSE:NIFTY": { bars: [{ t: "2026-11-04T00:00:00+05:30", o: 24060, h: 24300, l: 24000, c: 24200 }] } } }); return d; };
-  const appFor = (o: { dir: string; admin: boolean; safety?: unknown }) => { const a = Fastify(); registerLiveRoutes(a, { db: db(), authorized: (h) => h === READ.authorization, snapshotDir: o.dir, providersDir: join(o.dir, "none"), adminConfigured: o.admin, readSafety: () => ("safety" in o ? o.safety : { tradingEnabled: false, intakeEnabled: true, killSwitchActive: false }), now: () => NOW }); return a; };
+  const appFor = (o: { dir: string; admin: boolean; safety?: unknown }) => { const a = Fastify(); registerLiveRoutes(a, { db: pdb(), authorized: (h) => h === READ.authorization, snapshotDir: o.dir, providersDir: join(o.dir, "none"), adminConfigured: o.admin, readSafety: () => ("safety" in o ? o.safety : { tradingEnabled: false, intakeEnabled: true, killSwitchActive: false }), now: () => NOW }); return a; };
   it("intake status: counts, bounded recent rows, masked channels, no payload or message text", async () => {
     const r = (await appFor({ dir: snap(true), admin: true }).inject({ method: "GET", url: "/intake/status?limit=5", headers: READ })).json();
     expect(typeof r.total).toBe("number"); expect(r.recent.length).toBeLessThanOrEqual(5);

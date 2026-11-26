@@ -21,7 +21,13 @@ export interface CapitalProfileResponse { accountId: Uuid; isolation: "PER_USER_
 /** `StoredRiskPolicy` (planningStore.ts:36-37). */
 export interface RiskPolicyView { id: Uuid; accountId: Uuid; version: number; riskPercent: DecimalString; maxRiskPerTrade: DecimalString | null; maxDailyLoss: DecimalString; maxConcurrentPositions: number; maxLots: number; minRewardToRisk: DecimalString; allowedUnderlyings: string[]; maxDrawdownPct: DecimalString | null; maxPortfolioExposurePct: DecimalString | null; maxCorrelatedRiskPct: DecimalString | null; effectiveFrom: IsoTimestamp; createdBy: string }
 /** GET /risk/policy?accountId (userApi.ts:87-91). */
-export interface RiskPolicyResponse { accountId: Uuid; policy: RiskPolicyView | null }
+/** The platform's ceilings a trader's own policy must stay within (D5): from the operator's sizing setting and the platform defaults. */
+export interface RiskCeilingsView { maxRiskPct: number; maxRiskAmount: number | null; maxExposurePct: number; maxGroupRiskPct: number }
+export interface RiskPolicyResponse { accountId: Uuid; policy: RiskPolicyView | null; ceilings: RiskCeilingsView }
+/** The trader's own paper account: opened now (`created`) or the one already open. */
+export interface PaperAccountResponse { accountId: Uuid; created: boolean; tradingMode: "paper" }
+/** D5: a trader's own capital profile or risk policy was saved as this new version. */
+export interface SettingSavedResponse { accountId: Uuid; version: number }
 /** `ActiveControlRow` (planningStore.ts:124; `ControlRef` at :112). GET /risk/controls (userApi.ts:98). */
 export interface ActiveControlView { id: Uuid; userId: string | null; scope: "USER" | "MARKET" | "SOURCE" | "STRATEGY"; scopeKey: string | null; kind: "RESTRICTION" | "DAILY_LOSS_HALT" | "DRAWDOWN_HALT" | "KILL_SWITCH"; reason: string; setAt: string; expiresAt: string | null }
 export interface RiskControlsResponse { controls: ActiveControlView[] }
@@ -29,7 +35,9 @@ export interface RiskControlsResponse { controls: ActiveControlView[] }
 /** `AccountPortfolioFacts` (planningStore.ts:144). Contains NO unrealised P&L, mark price or live balance: none exists in the backend. */
 export interface PortfolioFacts { accountId: Uuid; openPositions: number; allocatedNotional: DecimalString; realizedPnl: DecimalString; totalCapital: DecimalString | null; availableCapital: DecimalString | null; unallocatedCapital: DecimalString | null; capitalProfileVersion: number | null }
 /** GET /portfolio?accountId (userApi.ts:92-97). `facts` is typed nullable because the store can return null; the route passes it through verbatim. */
-export interface PortfolioResponse { accountId: Uuid; mode: "PAPER"; isolation: "PER_USER_ACCOUNT"; facts: PortfolioFacts | null; notes: string[] }
+/** Open positions of the account, valued only from a fresh price (the same rule as /execution/positions); the total covers marked positions only. */
+export interface PortfolioOpenMarks { positions: number; marked: number; unmarked: number; unrealizedPnl: string | null; oldestMarkAt: string | null; sources: string[] }
+export interface PortfolioResponse { accountId: Uuid; mode: "PAPER"; isolation: "PER_USER_ACCOUNT"; facts: PortfolioFacts | null; open: PortfolioOpenMarks; notes: string[] }
 
 /** `permittedSize` from the decision engine (packages/decision/src/engine.ts:29): strings for money, numbers for counts and ratios. */
 export interface PermittedSize { lots: number; quantity: number; maxLossAtStop: DecimalString; riskPerLot: DecimalString; grossExposure: DecimalString; sizeMultiplier: number; binding: string }
@@ -40,7 +48,8 @@ export interface DecisionView {
   validFrom: IsoTimestamp; validUntil: IsoTimestamp; supersedesId: Uuid | null; createdAt: IsoTimestamp;
   invalidated: { reasonCode: string; at: IsoTimestamp } | null; simulationId: unknown; riskAssessmentId: unknown;
 }
-export interface DecisionsResponse { decisions: DecisionView[] }
+/** R2-E: `nextCursor` is the opaque position after the last row (pass it back as `?cursor=`); null on the last page. Absent from responses of servers older than R2. */
+export interface DecisionsResponse { decisions: DecisionView[]; nextCursor?: string | null }
 /** Pending items carry the server's verdict on expiry and on whether the action is available; the interface must follow it and never recompute it. */
 export interface PendingApprovalView extends DecisionView { expired: boolean; action: { available: boolean } }
 /** GET /approvals (userApi.ts:113-118). */
@@ -53,9 +62,21 @@ export interface ComparablesResponse { decisionId: Uuid; comparables: unknown }
 
 /** POST approve / reject -> 200 (userApi.ts:128-132 area): `status` is present only when the operation returned one. */
 export interface ApprovalActionResponse { decisionId: Uuid; status?: string }
+/** POST /decisions/:id/execute -> 200: PAPER only, simulated. `status` is the order state after the one fill attempt (ORDER_OPEN = accepted, no fill yet, e.g. no fresh price). A refusal is a 4xx platform error, never a 200. */
+export interface ExecuteResponse { decisionId: Uuid; mode: "PAPER"; simulated: true; status: "ORDER_OPEN" | "PARTIALLY_FILLED" | "FILLED"; requestId: Uuid; orderId: Uuid; duplicate: boolean; filledQuantity: string; reason?: string }
+/** GET /decisions/:id/execution-preview: display only, the authoritative checks run when the request is made. */
+export interface ExecutionPreviewResponse { decisionId: Uuid; mode: "PAPER"; simulated: true; approved: boolean; invalidated: boolean; expired: boolean; executionEnabled: boolean; instrument: string; exchange: string; side: "BUY" | "SELL"; quantity: string | null; lots: number | null; orderType: "MARKET"; maxLossAtStop: string | null; slippageBps: number; maxPriceAgeSeconds: number; fillFraction: number; priceSource: { name: string; dataSource: "FIXTURE" | "LIVE" | "HISTORICAL" } | null; requestState: string | null }
+/** POST /execution/positions/:id/exit -> 200 (PAPER, simulated). A retry with the same key returns the stored order with `duplicate: true`. */
+export interface ExitResponse { mode: "PAPER"; simulated: true; positionId: Uuid; orderId: Uuid; status: "FILLED" | "PARTIALLY_FILLED" | "ORDER_OPEN"; quantity: DecimalString; filledQuantity: DecimalString; duplicate: boolean; positionStatus: "OPEN" | "CLOSED"; remainingQuantity: DecimalString; price: { value: DecimalString; source: "FIXTURE" | "LIVE" | "HISTORICAL" } | null }
+/** POST /execution/positions/:id/stop -> 200: a stop can only be tightened; `changed` is false when the stop already had that value. */
+export interface StopMoveResponse { mode: "PAPER"; simulated: true; positionId: Uuid; stopLoss: DecimalString; previousStopLoss: DecimalString; changed: boolean }
+/** POST /execution/orders/:id/cancel -> 200: only an open ENTRY order; a partial fill keeps its position. */
+export interface OrderCancelResponse { mode: "PAPER"; simulated: true; orderId: Uuid; status: string; filledQuantity: DecimalString; changed: boolean; positionKept: boolean }
 /** POST cancel -> 200. */
 export interface CancelResponse { decisionId: Uuid; result: string }
 /** POST watch / unwatch -> 200 (userApi.ts:140-146). A watch is a private bookmark and never an approval. */
+/** GET / POST /alerts/read-marker -> 200. The time up to which this user has acknowledged their alerts, kept on the server (null: nothing acknowledged yet). It carries no alert content. */
+export interface AlertReadMarkerResponse { scope: "TRADER_ALERTS"; seenThrough: IsoTimestamp | null }
 export interface WatchResponse { decisionId: Uuid; status: "RECORDED" | "DUPLICATE"; watching: boolean; grantsApproval: false }
 
 /** Request bodies (userApi.ts: `body(req, allowed, required)`); unknown keys are refused with 422. */
@@ -68,19 +89,29 @@ export interface ChangePasswordRequest { currentPassword: string; newPassword: s
 
 /** `PaperOrderRow` (packages/database/src/stores/executionStore.ts:33), returned verbatim by GET /execution/orders. */
 export interface PaperOrderView { id: Uuid; decisionId: Uuid; accountId: Uuid; positionId: Uuid | null; purpose: "ENTRY" | "EXIT"; exitReason: string | null; instrument: string; exchange: string; side: "BUY" | "SELL"; orderType: string; quantity: DecimalString; limitPrice: DecimalString | null; filledQuantity: DecimalString; avgFillPrice: DecimalString | null; status: string; stateReason: string | null; createdAt: IsoTimestamp }
-export interface OrdersResponse { orders: PaperOrderView[] }
+export interface OrdersResponse { orders: PaperOrderView[]; nextCursor?: string | null }
 /** `listPaperFills` (executionStore.ts:82). */
 export interface PaperFillView { id: Uuid; quantity: DecimalString; price: DecimalString; costs: DecimalString; priceSource: string; filledAt: IsoTimestamp }
 export interface FillsResponse { fills: PaperFillView[] }
 /** `PaperPositionRow` (executionStore.ts:86), returned verbatim by GET /execution/positions. */
-export interface PaperPositionView { id: Uuid; userId: Uuid; accountId: Uuid; decisionId: Uuid; instrument: string; exchange: string; side: "BUY" | "SELL"; quantity: DecimalString; initialQuantity: DecimalString; avgEntryPrice: DecimalString; initialStop: DecimalString; stopLoss: DecimalString; targets: DecimalString[]; rules: Record<string, unknown>; realizedPnl: DecimalString; realizedCosts: DecimalString; status: "OPEN" | "CLOSED"; exitReason: string | null; openedAt: IsoTimestamp; closedAt: IsoTimestamp | null }
-export interface PositionsResponse { positions: PaperPositionView[] }
+export interface PaperPositionView { id: Uuid; userId: Uuid; accountId: Uuid; decisionId: Uuid; instrument: string; exchange: string; side: "BUY" | "SELL"; quantity: DecimalString; initialQuantity: DecimalString; avgEntryPrice: DecimalString; initialStop: DecimalString; stopLoss: DecimalString; targets: DecimalString[]; rules: Record<string, unknown>; realizedPnl: DecimalString; realizedCosts: DecimalString; status: "OPEN" | "CLOSED"; exitReason: string | null; openedAt: IsoTimestamp; closedAt: IsoTimestamp | null;
+  /** Read-time mark for an OPEN position from the configured price source (declared by `source`), or null when no fresh price exists. `unrealizedPnl` derives from it; realised P&L is separate and stored. */
+  mark: { price: DecimalString; asOf: IsoTimestamp; source: "FIXTURE" | "LIVE" | "HISTORICAL" } | null; unrealizedPnl: DecimalString | null }
+export interface PositionsResponse { positions: PaperPositionView[]; nextCursor?: string | null }
 /** `listPositionEvents` (executionStore.ts:175). `payload` is not contract-guaranteed. */
 export interface PositionEventView { kind: string; payload: unknown; at: IsoTimestamp }
 export interface PositionEventsResponse { events: PositionEventView[] }
 
 /** GET /auth/me and the `user` of login (`PublicUser`, packages/auth/src/service.ts:14). A single role; NO permission list. */
 export interface PublicUser { id: Uuid; email: string; displayName: string | null; role: "TRADER" | "ADMIN"; isActive: boolean }
-export interface MeResponse { user: PublicUser }
+/** D34: the signed-in person's own public facts: their Trader ID (traders), whether their e-mail is verified, and whether they are the platform owner. */
+/** D43: a trader signs in with an Access Code ("ACCESS_CODE"); an administrator, and a trader from before D43 who has not been issued a code, with e-mail and password ("EMAIL"). */
+export interface AccountProfile { traderId: string | null; adminId: string | null; traderAdminId: string | null; emailVerified: boolean; superAdmin: boolean; signIn: "EMAIL" | "ACCESS_CODE" }
+export interface MeResponse { user: PublicUser; profile?: AccountProfile }
 /** POST /auth/login (authApi.ts:48-52). The BFF consumes `token`; it must never reach browser JavaScript. */
 export interface LoginResponse { token: string; expiresAt: IsoTimestamp; user: PublicUser }
+/** D22: the option contracts a person may choose for a scanner candidate on an index (only those the latest option-data press quoted, bought in the setup's direction). */
+export interface ContractChoicesResponse { candidateId: Uuid; underlying: string; setupSide: "BUY" | "SELL"; optionType: "CE" | "PE"; available: boolean; reason: string | null; quotesAsOf: string | null; contracts: Array<{ exchange: string; underlying: string; expiry: string; strike: number; optionType: "CE" | "PE"; premium: number | null; bid: number | null; ask: number | null; asOf: string }>; note: string }
+/** D22: the person's choice became this new candidate; the index candidate is superseded by it. */
+export interface ContractChosenResponse { candidateId: Uuid; parentCandidateId: Uuid; contract: { expiry: string; strike: number; optionType: "CE" | "PE" }; levels: { entry: number; stopLoss: number; targets: number[]; basis: "premium" }; note: string }
+

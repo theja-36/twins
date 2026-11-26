@@ -1,13 +1,31 @@
-/** Minimal stroke icons (24x24), decorative: always aria-hidden, the label beside them carries the meaning. */
-const PATHS: Record<string, React.ReactNode> = {
-  desk: <><path d="M3 11l9-7 9 7" /><path d="M5 10v10h14V10" /><path d="M10 20v-6h4v6" /></>,
-  decide: <><circle cx="12" cy="12" r="9" /><path d="M8 12.5l2.7 2.7L16 9.5" /></>,
-  understand: <><circle cx="12" cy="12" r="9" /><path d="M15.5 8.5l-2 5-5 2 2-5z" /></>,
-  control: <><path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" /></>,
-  review: <><path d="M4 19V5M4 19h16" /><path d="M8 15l3-4 3 2 4-6" /></>,
-  operate: <><circle cx="12" cy="12" r="3" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" /></>,
-  sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4" /></>,
-  bell: <><path d="M6 17h12l-1.5-2V11a4.5 4.5 0 10-9 0v4z" /><path d="M10 20h4" /></>,
-  menu: <><path d="M4 7h16M4 12h16M4 17h16" /></>,
+/**
+ * Line icons (design system v5): Lucide (lucide-react 1.33.0, ISC licence, tree-shaken per icon) behind the project's own small vocabulary, so screens keep naming icons by meaning
+ * ("pulse", "wallet") and the set can change in one place. Decorative only: always aria-hidden; the text beside an icon carries the meaning. Size and stroke come from the stylesheet.
+ */
+import type { LucideIcon } from "lucide-react";
+import {
+  Activity, ArrowRight, Bell, Blocks, BookOpen, ChartCandlestick, ChartColumn, ChartLine, ChartPie, Check, CircleCheck, Clock, Compass, Cpu, Crosshair, Database, FileClock, FileText, FlaskConical,
+  Funnel, Gauge, Globe, History, House, KeyRound, Layers, LifeBuoy, Lightbulb, ListOrdered, LogOut, Maximize2, Menu, Moon, Newspaper, PanelLeftClose, Plug, RefreshCw, Search, Send, Settings,
+  ShieldCheck, ShoppingBag, SlidersHorizontal, Sun, Table, Ticket, TrendingUp, TriangleAlert, User, Users, Wallet, X,
+} from "lucide-react";
+
+const ICONS: Record<string, LucideIcon> = {
+  // workspace-level keys (the registry's own vocabulary; the phone bar and the fallback)
+  desk: House, decide: CircleCheck, understand: Compass, control: SlidersHorizontal, review: ChartLine, operate: Settings, bell: Bell, queue: ListOrdered, audit: FileClock, source: Database,
+  // chrome
+  sun: Sun, moon: Moon, menu: Menu, close: X, collapse: PanelLeftClose, user: User, logout: LogOut, refresh: RefreshCw, expand: Maximize2, arrow: ArrowRight,
+  // destinations and figures
+  target: Crosshair, search: Search, book: BookOpen, pulse: Activity, plug: Plug, bulb: Lightbulb, flask: FlaskConical, shield: ShieldCheck, ticket: Ticket, pie: ChartPie, history: History,
+  bars: ChartColumn, blocks: Blocks, gauge: Gauge, users: Users, layers: Layers, news: Newspaper, chip: Cpu, lifebuoy: LifeBuoy, bag: ShoppingBag, table: Table, candles: ChartCandlestick,
+  wallet: Wallet, trend: TrendingUp, clock: Clock, doc: FileText, check: Check, alert: TriangleAlert, filter: Funnel, globe: Globe, send: Send, key: KeyRound,
 };
-export function Icon({ name }: { name: string }) { return <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">{PATHS[name]}</svg>; }
+/** One icon per destination. A path with no entry keeps its workspace icon, so a new screen is never without one. */
+const BY_PATH: Record<string, string> = {
+  "/": "desk", "/signals": "pulse", "/approvals": "decide", "/opportunities": "target", "/research": "search", "/strategies": "book", "/market": "trend", "/providers": "plug", "/insights": "layers", "/quant": "flask", "/settings": "operate", "/channels": "send",
+  "/capital-risk": "shield", "/paper": "candles", "/portfolio": "pie", "/decisions": "history", "/performance": "bars", "/integrations": "blocks", "/alerts": "bell", "/account": "user",
+  "/admin/system": "gauge", "/admin/users": "key", "/admin/alerts": "bell", "/admin/operations": "pulse", "/admin/observability": "queue", "/admin/traders": "users", "/admin/distribution": "send", "/admin/audit": "audit", "/admin/data-sources": "source",
+  "/admin/news-approvals": "news", "/admin/ai": "chip", "/admin/experts": "lifebuoy", "/admin/marketplace": "bag", "/admin/datasets": "table",
+};
+export const iconFor = (path: string, fallback: string): string => BY_PATH[path] ?? fallback;
+/** An unknown name still renders a decorative icon (the compass), so a new screen is never without one. */
+export function Icon({ name }: { name: string }) { const C = ICONS[name] ?? Compass; return <C aria-hidden="true" focusable="false" />; }

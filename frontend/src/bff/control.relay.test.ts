@@ -42,8 +42,8 @@ describe("paper and portfolio through the relay", () => {
     expect((await run("/execution/orders", () => ({ status: 404, body: { error: "NOT_FOUND", message: "not found", reasons: [] } }))).res.status).toBe(404);
     const boom = await run("/execution/positions", () => ({ status: 500, body: { internal: "stack trace" } })); expect(boom.res.status).toBe(502); expect(await boom.res.text()).not.toMatch(/stack trace/);
   });
-  it("only the backend's own parameters are accepted: no account filter, offset, cursor or page; portfolio needs accountId; nothing reaches the backend", async () => {
-    for (const p of [`/execution/orders?accountId=${ACC}`, "/execution/orders?offset=10", "/execution/orders?cursor=x", "/execution/orders?page=2", "/execution/positions?offset=10", `/execution/positions?decisionId=${ID(500)}`, `/execution/positions/${ID(611)}/events?x=1`, "/portfolio", `/portfolio?accountId=${ACC}&x=1`]) {
+  it("only the backend's own parameters are accepted (positions may be filtered by decision): no account filter, offset, cursor or page; portfolio needs accountId; nothing reaches the backend", async () => {
+    for (const p of [`/execution/orders?accountId=${ACC}`, "/execution/orders?offset=10", "/execution/orders?cursor=x", "/execution/orders?page=2", "/execution/positions?offset=10", "/execution/positions?accountId=x", `/execution/positions/${ID(611)}/events?x=1`, "/portfolio", `/portfolio?accountId=${ACC}&x=1`]) {
       const { res, f } = await run(p); expect(res.status, p).toBe(422); expect(f.seen, p).toHaveLength(0);
     }
   });

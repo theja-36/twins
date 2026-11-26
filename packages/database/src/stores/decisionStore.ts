@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import type { ApprovalAction } from "@twins/types";
 import type { Db } from "../client";
 import { withUser } from "../withUser";
+import { pageOf, tsOf, usOf, type KeysetCursor, type Page } from "./keyset";
 
 /**
  * Persistence for decisions and approvals (Stage 07). The runtime role cannot write user_decisions directly: every change goes through the SECURITY DEFINER doors of migration 0038, each of which acts only for the
@@ -50,14 +51,25 @@ export async function listDecisions(db: Pick<Db, "transaction">, userId: string,
     return r.rows.map((q) => fromRow(q as Record<string, unknown>));
   });
 }
+/** R2-E keyset page of the same list, in the same order (created_at DESC, id ASC): the next page holds strictly older rows, or rows of the same instant with a greater id. Served by user_decisions_user_created_idx (0058). */
+export async function pageDecisions(db: Pick<Db, "transaction">, userId: string, o: { accountId?: string; states?: readonly string[]; limit: number; after?: KeysetCursor | null }): Promise<Page<StoredDecision>> {
+  const lim = Math.min(Math.max(o.limit, 1), 200);
+  return withUser(db, userId, async (tx) => {
+    const acc = o.accountId ? sql`and d.account_id = ${o.accountId}::uuid` : sql``;
+    const st = o.states?.length ? sql`and d.workflow_state in (${sql.join(o.states.map((s) => sql`${s}`), sql`, `)})` : sql``;
+    const aft = o.after ? sql`and (d.created_at < ${tsOf(o.after)} or (d.created_at = ${tsOf(o.after)} and d.id > ${o.after.id}::uuid))` : sql``;
+    const r = await x(tx).execute(sql`select ${COLS}, ${usOf(sql`d.created_at`)} as cursor_us from user_decisions d left join decision_invalidations i on i.decision_id = d.id where d.user_id = ${userId}::uuid ${acc} ${st} ${aft} order by d.created_at desc, d.id limit ${lim + 1}`);
+    return pageOf(r.rows as Array<Record<string, unknown>>, lim, fromRow);
+  });
+}
 export async function listDecisionEvents(db: Pick<Db, "transaction">, userId: string, decisionId: string): Promise<Array<{ fromState: string | null; toState: string; actor: string; reason: string | null; at: Date }>> {
   return withUser(db, userId, async (tx) => { const r = await x(tx).execute(sql`select from_state, to_state, actor, reason, at from user_decision_events where user_id = ${userId}::uuid and decision_id = ${decisionId}::uuid order by at, id`); return r.rows.map((q) => { const w = q as Record<string, unknown>; return { fromState: (w["from_state"] ?? null) as string | null, toState: w["to_state"] as string, actor: w["actor"] as string, reason: (w["reason"] ?? null) as string | null, at: new Date(w["at"] as string) }; }); });
 }
 export async function hasPaperPermission(db: Pick<Db, "transaction">, userId: string, accountId: string): Promise<boolean> {
   return withUser(db, userId, async (tx) => { const r = await x(tx).execute(sql`select 1 from user_execution_permissions where user_id = ${userId}::uuid and account_id = ${accountId}::uuid and mode = 'PAPER' and enabled limit 1`); return r.rows.length > 0; });
 }
-export async function getApproval(db: Pick<Db, "transaction">, userId: string, decisionId: string): Promise<{ action: string; revalidation: unknown; createdAt: Date; approverUserId: string } | null> {
-  return withUser(db, userId, async (tx) => { const r = await x(tx).execute(sql`select action, revalidation, created_at, approver_user_id from decision_approvals where user_id = ${userId}::uuid and decision_id = ${decisionId}::uuid`); const w = r.rows[0] as Record<string, unknown> | undefined; return w ? { action: w["action"] as string, revalidation: w["revalidation"], createdAt: new Date(w["created_at"] as string), approverUserId: w["approver_user_id"] as string } : null; });
+export async function getApproval(db: Pick<Db, "transaction">, userId: string, decisionId: string): Promise<{ action: string; revalidation: unknown; createdAt: Date; approverUserId: string; idempotencyKey: string } | null> {
+  return withUser(db, userId, async (tx) => { const r = await x(tx).execute(sql`select action, revalidation, created_at, approver_user_id, idempotency_key from decision_approvals where user_id = ${userId}::uuid and decision_id = ${decisionId}::uuid`); const w = r.rows[0] as Record<string, unknown> | undefined; return w ? { action: w["action"] as string, revalidation: w["revalidation"], createdAt: new Date(w["created_at"] as string), approverUserId: w["approver_user_id"] as string, idempotencyKey: String(w["idempotency_key"]) } : null; });
 }
 
 /**

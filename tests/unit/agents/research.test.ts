@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildResearchPackage, candidateToAgentInputs, createProductionRegistry, DEFAULT_AGENT_RULES, EXTRA_SPECIALISTS, findContradictions, loadAgentEngineConfig, orchestrate, PRODUCTION_AGENT_IDS,
-  roleCoverage, roleOfAgent, runCandidateResearch, type ResearchPackageSink, SPEC_ROLE_MAP, SPEC_ROLES, toResearchPackageRow, toSpecAgentReport, type AgentRunResult, type ResearchCandidate, type SpecAgentReport,
+  requiredAgentsFor, roleCoverage, roleOfAgent, runCandidateResearch, type ResearchPackageSink, SPEC_ROLE_MAP, SPEC_ROLES, toResearchPackageRow, toSpecAgentReport, type AgentRunResult, type ResearchCandidate, type SpecAgentReport,
 } from "../../../packages/agents/src/index";
 
 const NOW = new Date("2026-11-09T04:30:00Z");
@@ -68,9 +68,10 @@ describe("candidate research path: one infrastructure for both pipelines", () =>
     const a = await research(cand()), b = await research(cand()), c = await research(cand({ id: "cccccccc-3333-4333-8333-333333333333" }));
     expect(a.pkg.packageSha256).toBe(b.pkg.packageSha256); expect(a.pkg.packageSha256).not.toBe(c.pkg.packageSha256);
   });
-  it("candidate inputs hold parsed fields only and mark an unvalidated stop-loss as absent, never valid", () => {
+  it("candidate inputs hold parsed fields only, and carry the mandatory stop-loss rule applied to the candidate's own levels (never assumed valid)", () => {
     const inp = candidateToAgentInputs(cand()) as Record<string, Record<string, unknown> | null>;
-    expect(inp["stop_loss_validation"]).toBeNull(); expect(inp["risk_decision"]).toMatchObject({ instrumentType: "option", entryPrice: 120, stopLossBasis: "premium", symbol: "NIFTY" });
+    expect(inp["stop_loss_validation"]).toMatchObject({ result: "VALID", reasonCode: null }); expect(String(inp["stop_loss_validation"]?.["id"])).toMatch(/^candidate-stop:/);
+    const wrong = candidateToAgentInputs(cand({ stopLoss: 130 })) as Record<string, Record<string, unknown> | null>; expect(wrong["stop_loss_validation"]?.["result"]).not.toBe("VALID"); // a stop above a long entry is reported, not repaired expect(inp["risk_decision"]).toMatchObject({ instrumentType: "option", entryPrice: 120, stopLossBasis: "premium", symbol: "NIFTY" });
     expect(inp["signal_context"]).toMatchObject({ messageLinked: true });
     expect((candidateToAgentInputs(cand({ source: "INDEPENDENT" })) as Record<string, Record<string, unknown>>)["signal_context"]).toMatchObject({ messageLinked: false });
     expect(JSON.stringify(inp)).not.toMatch(/raw|messageText/);
@@ -99,6 +100,30 @@ describe("runCandidateResearch", () => {
     expect(i).toMatchObject({ version: 1, research: { candidateSource: "INDEPENDENT" } });
     expect(again).toMatchObject({ version: 2, research: { version: 2 } });
     expect(saved[2]?.row.agentResults.version).toBe(2); expect(saved[2]?.row.version).toBe(2);
+  });
+  it("D17b: a candidate the scanner made by itself has no signal, so Signal Integrity is not REQUIRED for it; it still runs and is recorded; a Telegram candidate keeps the configured list", async () => {
+    expect(cfg.requiredAgents).toContain("signal-integrity-v1");
+    expect(requiredAgentsFor({ source: "TELEGRAM" }, cfg)).toBe(cfg); // unchanged, the very same object
+    const ind = requiredAgentsFor({ source: "INDEPENDENT" }, cfg);
+    expect(ind.requiredAgents).toEqual(cfg.requiredAgents.filter((a) => a !== "signal-integrity-v1")); expect(ind.requiredAgents).toHaveLength(cfg.requiredAgents.length - 1); expect(cfg.requiredAgents).toContain("signal-integrity-v1"); // the shared configuration is not mutated
+    expect(ind.waivedAgents).toEqual(["signal-integrity-v1"]); // and waived as a dependency, so the challenger does not wait for it
+    const { waivedAgents: _w, ...rest } = ind; void _w; expect({ ...rest, requiredAgents: cfg.requiredAgents }).toEqual(cfg); // nothing else differs: thresholds, halt rules, weights and disabled agents are the configured ones
+    const custom = { ...cfg, requiredAgents: ["liquidity-v1"] }; expect(requiredAgentsFor({ source: "INDEPENDENT" }, custom)).toBe(custom); // a list that never required it is left alone
+
+    const { sink, saved } = memorySink();
+    const t = await runCandidateResearch(cand(), { ...base(), sink });
+    const i = await runCandidateResearch(cand({ id: "bbbbbbbb-2222-4222-8222-222222222222", source: "INDEPENDENT" }), { ...base(), sink });
+    if (t.skipped || i.skipped) throw new Error("not researched");
+    // since 19 November 2026 Signal Integrity receives the stop-loss rule's result, so it RUNS for both; for a Telegram candidate it is required, for a scanner candidate it is not
+    expect(t.research.missingRequired).not.toContain("signal-integrity-v1"); expect(i.research.missingRequired).not.toContain("signal-integrity-v1");
+    expect(i.research.missingRequired).toEqual(t.research.missingRequired); // nothing else was dropped from the required list
+    // it STILL ran and its outcome is STILL in the package and in the stored per-agent records
+    const runs = (saved[1]?.row as unknown as { agentRuns?: Array<{ agentId: string; status: string }> }).agentRuns ?? [];
+    expect(JSON.stringify(saved[1]?.row)).toContain("signal-integrity-v1"); if (runs.length) expect(runs.find((r) => r.agentId === "signal-integrity-v1")?.status).toBe("COMPLETED");
+    // fail closed is intact: the independent package is still not complete (the challenger and the agents with no data source are still required)
+    expect(i.research.assessment).toBe("RESEARCH_INCOMPLETE"); expect(i.research.missingRequired).toContain("independent-challenger-v1"); expect(i.research.grantsApproval).toBe(false);
+    // the two runs have different identities: the required list is part of what a run is
+    expect((saved[0]?.row as unknown as { runKey: string }).runKey).not.toBe((saved[1]?.row as unknown as { runKey: string }).runKey);
   });
   it("a disabled engine does nothing; an expired candidate is not researched; a failing safety check stops everything before any agent runs", async () => {
     const { sink, saved } = memorySink();

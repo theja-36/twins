@@ -19,3 +19,4 @@ export * from "./channelNewsFeed";
 export * from "./channelNewsSummary";
 export * from "./regime";
 export * from "./research/index";
+export * from "./ledgerNews";

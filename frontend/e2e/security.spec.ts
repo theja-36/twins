@@ -1,4 +1,4 @@
-import { TRADER, expect, signIn, test } from "./fixtures";
+import { TRADER, expect, signIn, test, WEB_ORIGIN } from "./fixtures";
 
 test.describe("security headers and CSP", () => {
   test("pages carry a nonce-based CSP, frame and sniffing protection; the API is never cached", async ({ page }) => {
@@ -16,7 +16,7 @@ test.describe("security headers and CSP", () => {
   });
   test("the page loads nothing from another origin", async ({ page }) => {
     const origins = new Set<string>(); page.on("request", (r) => origins.add(new URL(r.url()).origin)); await signIn(page, TRADER); await page.goto("/design-system"); await page.waitForLoadState("networkidle");
-    expect([...origins]).toEqual(["http://127.0.0.1:3100"]);
+    expect([...origins]).toEqual([WEB_ORIGIN]);
   });
   test("the design gallery is on only when explicitly enabled (it is, for this run)", async ({ page }) => { await signIn(page, TRADER); const r = await page.goto("/design-system"); expect(r?.status()).toBe(200); await expect(page.getByRole("heading", { name: "Components and states" })).toBeVisible(); });
 });

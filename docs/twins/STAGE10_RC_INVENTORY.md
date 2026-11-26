@@ -1,0 +1,494 @@
+# Stage 10 release candidate — exact working-tree inventory
+
+Generated 2026-11-14 from `git status --porcelain --untracked-files=all` on branch `feat/master-build` at HEAD `ef028ec`. Nothing listed here is committed. Ignored generated directories (`node_modules/`, `frontend/.next/`, `frontend/test-results/`, `apps/api/dist/`, `packages/*/dist/`, `.local-demo/`) are not listed.
+
+Total: 450 entries (76 modified tracked files, 374 untracked files).
+
+| Group | Modified | Untracked | Total |
+|---|---|---|---|
+| Backend | 20 | 54 | 74 |
+| Frontend | 17 | 58 | 75 |
+| Database and migrations | 2 | 8 | 10 |
+| Infrastructure | 3 | 0 | 3 |
+| Tests | 29 | 64 | 93 |
+| Documentation | 2 | 168 | 170 |
+| Demo and operational tooling | 1 | 3 | 4 |
+| Repository root | 2 | 0 | 2 |
+| Owner files (excluded, never touched) | 0 | 19 | 19 |
+
+## Backend
+
+- `M ` apps/api/package.json
+- `??` apps/api/src/adminObservability.ts
+- `??` apps/api/src/adminReads.ts
+- `??` apps/api/src/ai/aiService.ts
+- `??` apps/api/src/ai/tasks.ts
+- `??` apps/api/src/aiApi.ts
+- `M ` apps/api/src/authApi.ts
+- `??` apps/api/src/experts/registry.ts
+- `??` apps/api/src/experts/service.ts
+- `??` apps/api/src/experts/tools.ts
+- `??` apps/api/src/expertsApi.ts
+- `??` apps/api/src/fred/fredService.ts
+- `M ` apps/api/src/index.ts
+- `??` apps/api/src/integrations/adapters/aiProviders.ts
+- `??` apps/api/src/integrations/adapters/apify.ts
+- `??` apps/api/src/integrations/adapters/dhan.ts
+- `??` apps/api/src/integrations/adapters/fred.ts
+- `??` apps/api/src/integrations/adapters/http.ts
+- `??` apps/api/src/integrations/adapters/kite.ts
+- `??` apps/api/src/integrations/adapters/mock.ts
+- `??` apps/api/src/integrations/adapters/newsFeed.ts
+- `??` apps/api/src/integrations/adapters/telegramBot.ts
+- `??` apps/api/src/integrations/catalogue.ts
+- `??` apps/api/src/integrations/contract.ts
+- `??` apps/api/src/integrations/lifecycle.ts
+- `??` apps/api/src/integrations/marketData.ts
+- `??` apps/api/src/integrations/safeUrl.ts
+- `??` apps/api/src/integrations/secretCipher.ts
+- `??` apps/api/src/integrations/service.ts
+- `??` apps/api/src/integrationsApi.ts
+- `??` apps/api/src/marketplace/artifacts.ts
+- `??` apps/api/src/marketplace/catalogue.ts
+- `??` apps/api/src/marketplace/moduleInterface.ts
+- `??` apps/api/src/marketplace/referenceModule.ts
+- `??` apps/api/src/marketplace/runner/dockerDriver.ts
+- `??` apps/api/src/marketplace/runner/runner.ts
+- `??` apps/api/src/marketplace/service.ts
+- `??` apps/api/src/marketplace/tar.ts
+- `??` apps/api/src/marketplaceApi.ts
+- `??` apps/api/src/news/feedFetch.ts
+- `??` apps/api/src/news/feedParser.ts
+- `??` apps/api/src/news/pipeline.ts
+- `??` apps/api/src/news/sourceCatalogue.ts
+- `??` apps/api/src/news/sourceService.ts
+- `??` apps/api/src/newsSourcesApi.ts
+- `M ` apps/api/src/openapiSession.ts
+- `??` apps/api/src/providerPanelsApi.ts
+- `??` apps/api/src/providerRegistry.ts
+- `??` apps/api/src/providerStatus.ts
+- `??` apps/api/src/telegram/connectionService.ts
+- `M ` apps/api/src/userApi.ts
+- `M ` apps/api/src/userOps.ts
+- `M ` apps/api/tsconfig.json
+- `M ` packages/api-contracts/src/catalogue.ts
+- `M ` packages/api-contracts/src/roles.ts
+- `M ` packages/api-contracts/src/wire.ts
+- `??` packages/database/src/stores/aiGovernanceStore.ts
+- `M ` packages/database/src/stores/aiUsageStore.ts
+- `M ` packages/database/src/stores/decisionStore.ts
+- `M ` packages/database/src/stores/executionStore.ts
+- `??` packages/database/src/stores/expertStore.ts
+- `M ` packages/database/src/stores/index.ts
+- `??` packages/database/src/stores/integrationStore.ts
+- `??` packages/database/src/stores/marketplaceStore.ts
+- `??` packages/database/src/stores/newsSourceStore.ts
+- `??` packages/database/src/stores/telegramConnectionStore.ts
+- `M ` packages/database/src/withUser.ts
+- `M ` packages/decision/src/approval.ts
+- `M ` packages/execution/src/index.ts
+- `??` packages/execution/src/manual.ts
+- `M ` packages/kite/src/index.ts
+- `??` packages/kite/src/runtimeStatus.ts
+- `M ` packages/outcomes/src/snapshot.ts
+- `M ` packages/types/src/platform/auth.ts
+
+## Frontend
+
+- `M ` frontend/eslint.config.mjs
+- `??` frontend/src/api/adminHooks.ts
+- `??` frontend/src/api/adminTypes.ts
+- `??` frontend/src/api/aiHooks.ts
+- `??` frontend/src/api/aiTypes.ts
+- `??` frontend/src/api/approvalHooks.ts
+- `??` frontend/src/api/capitalHooks.ts
+- `??` frontend/src/api/capitalTypes.ts
+- `??` frontend/src/api/executionHooks.ts
+- `??` frontend/src/api/expertHooks.ts
+- `??` frontend/src/api/expertTypes.ts
+- `??` frontend/src/api/integrationHooks.ts
+- `??` frontend/src/api/integrationTypes.ts
+- `??` frontend/src/api/marketplaceHooks.ts
+- `??` frontend/src/api/marketplaceTypes.ts
+- `??` frontend/src/api/newsHooks.ts
+- `??` frontend/src/api/newsTypes.ts
+- `??` frontend/src/api/panelHooks.ts
+- `??` frontend/src/api/panelTypes.ts
+- `??` frontend/src/api/providerHooks.ts
+- `??` frontend/src/api/providerTypes.ts
+- `??` frontend/src/api/tradeHooks.ts
+- `M ` frontend/src/app/(shell)/[[...slug]]/page.tsx
+- `M ` frontend/src/app/api/session/[...path]/route.ts
+- `M ` frontend/src/app/layout.tsx
+- `M ` frontend/src/bff/allowlist.ts
+- `M ` frontend/src/bff/handlers.ts
+- `??` frontend/src/bff/schemas.admin.ts
+- `??` frontend/src/bff/schemas.ai.ts
+- `??` frontend/src/bff/schemas.approval.ts
+- `??` frontend/src/bff/schemas.capital.ts
+- `M ` frontend/src/bff/schemas.control.ts
+- `M ` frontend/src/bff/schemas.decisions.ts
+- `??` frontend/src/bff/schemas.experts.ts
+- `??` frontend/src/bff/schemas.integrations.ts
+- `??` frontend/src/bff/schemas.marketplace.ts
+- `??` frontend/src/bff/schemas.news.ts
+- `??` frontend/src/bff/schemas.panels.ts
+- `??` frontend/src/bff/schemas.providers.ts
+- `M ` frontend/src/bff/schemas.ts
+- `M ` frontend/src/bff/throttle.ts
+- `??` frontend/src/components/admin/AdminAiScreen.tsx
+- `??` frontend/src/components/admin/AdminAlertsScreen.tsx
+- `??` frontend/src/components/admin/AdminAuditScreen.tsx
+- `??` frontend/src/components/admin/AdminDataSourcesScreen.tsx
+- `??` frontend/src/components/admin/AdminExpertsScreen.tsx
+- `??` frontend/src/components/admin/AdminMarketplaceScreen.tsx
+- `??` frontend/src/components/admin/AdminNewsApprovalsScreen.tsx
+- `??` frontend/src/components/admin/AdminObservabilityScreen.tsx
+- `??` frontend/src/components/admin/AdminSystemScreen.tsx
+- `??` frontend/src/components/admin/AdminUsersScreen.tsx
+- `??` frontend/src/components/alerts/AlertList.tsx
+- `??` frontend/src/components/alerts/AlertsScreen.tsx
+- `??` frontend/src/components/control/CapitalRiskScreen.tsx
+- `??` frontend/src/components/control/ManagePositionPanel.tsx
+- `M ` frontend/src/components/control/PaperTradingScreen.tsx
+- `??` frontend/src/components/decisions/ApprovalCenterScreen.tsx
+- `??` frontend/src/components/decisions/DecisionActions.tsx
+- `M ` frontend/src/components/decisions/DecisionDetail.tsx
+- `??` frontend/src/components/decisions/ExecutionPanel.tsx
+- `M ` frontend/src/components/desk/OverviewScreen.tsx
+- `??` frontend/src/components/desk/WorkflowStrip.tsx
+- `??` frontend/src/components/integrations/AiWorkspace.tsx
+- `??` frontend/src/components/integrations/ExpertCentre.tsx
+- `??` frontend/src/components/integrations/IntegrationHubScreen.tsx
+- `??` frontend/src/components/integrations/Marketplace.tsx
+- `??` frontend/src/components/integrations/ProviderPanels.tsx
+- `??` frontend/src/components/integrations/SourceManager.tsx
+- `??` frontend/src/components/providers/DataProvidersScreen.tsx
+- `??` frontend/src/lib/failureGuide.ts
+- `??` frontend/src/lib/seenMarker.ts
+- `M ` frontend/src/nav/registry.ts
+- `M ` frontend/src/styles/desk.css
+- `M ` frontend/src/ui/dialog.tsx
+- `M ` frontend/src/ui/icons.tsx
+
+## Database and migrations
+
+- `??` packages/database/drizzle/0050_integration_control_plane.sql
+- `??` packages/database/drizzle/0051_news_source_management.sql
+- `??` packages/database/drizzle/0052_news_platform_budget.sql
+- `??` packages/database/drizzle/0053_telegram_connections.sql
+- `??` packages/database/drizzle/0054_ai_governance.sql
+- `??` packages/database/drizzle/0055_integration_experts.sql
+- `??` packages/database/drizzle/0056_marketplace_runtime.sql
+- `??` packages/database/drizzle/0057_integration_doors_and_runner_leases.sql
+- `M ` packages/database/drizzle/meta/_journal.json
+- `M ` packages/database/src/schema/aiUsage.ts
+
+## Infrastructure
+
+- `M ` infrastructure/staging/README.md
+- `M ` infrastructure/staging/app-role.sql
+- `M ` infrastructure/staging/system-role.sql
+
+## Tests
+
+- `??` frontend/e2e/aiGovernance.spec.ts
+- `??` frontend/e2e/alerts-observability.spec.ts
+- `??` frontend/e2e/approvals.spec.ts
+- `M ` frontend/e2e/control.spec.ts
+- `??` frontend/e2e/experts.spec.ts
+- `??` frontend/e2e/integrations.spec.ts
+- `??` frontend/e2e/marketplace.spec.ts
+- `??` frontend/e2e/providerPanels.spec.ts
+- `??` frontend/e2e/providers.spec.ts
+- `M ` frontend/e2e/responsive-a11y.spec.ts
+- `M ` frontend/e2e/roles.spec.ts
+- `??` frontend/e2e/sources.spec.ts
+- `M ` frontend/e2e/strategies.spec.ts
+- `M ` frontend/e2e/stubBackend.mjs
+- `??` frontend/e2e/trade-management.spec.ts
+- `??` frontend/src/bff/admin.observability.relay.test.ts
+- `??` frontend/src/bff/admin.relay.test.ts
+- `??` frontend/src/bff/ai.relay.test.ts
+- `M ` frontend/src/bff/allowlist.test.ts
+- `??` frontend/src/bff/capital.relay.test.ts
+- `??` frontend/src/bff/experts.relay.test.ts
+- `M ` frontend/src/bff/handlers.test.ts
+- `??` frontend/src/bff/integrations.relay.test.ts
+- `??` frontend/src/bff/marketplace.relay.test.ts
+- `??` frontend/src/bff/news.relay.test.ts
+- `M ` frontend/src/bff/security.test.ts
+- `??` frontend/src/bff/writes.relay.test.ts
+- `M ` frontend/src/components/Shell.test.tsx
+- `??` frontend/src/components/alerts/AlertList.test.tsx
+- `??` frontend/src/components/control/ManagePositionPanel.test.tsx
+- `M ` frontend/src/components/control/control.test.tsx
+- `??` frontend/src/components/decisions/DecisionActions.test.tsx
+- `??` frontend/src/components/decisions/ExecutionPanel.test.tsx
+- `M ` frontend/src/components/decisions/strategies.test.tsx
+- `??` frontend/src/components/desk/WorkflowStrip.test.tsx
+- `??` frontend/src/components/integrations/AiWorkspace.test.tsx
+- `??` frontend/src/components/integrations/ExpertCentre.test.tsx
+- `??` frontend/src/components/integrations/IntegrationHubScreen.test.tsx
+- `??` frontend/src/components/integrations/Marketplace.test.tsx
+- `??` frontend/src/components/integrations/ProviderPanels.test.tsx
+- `??` frontend/src/components/integrations/SourceManager.test.tsx
+- `??` frontend/src/components/providers/DataProvidersScreen.test.tsx
+- `??` frontend/src/lib/failureGuide.test.ts
+- `M ` frontend/src/nav/registry.test.ts
+- `M ` frontend/src/ui/ui.test.tsx
+- `??` tests/dev/demo-clock.mjs
+- `??` tests/dev/demo-journey.mjs
+- `??` tests/dev/demo-monitor.ts
+- `??` tests/dev/seed-local-demo.ts
+- `??` tests/integration/api-contracts/adminObservability.test.ts
+- `??` tests/integration/api-contracts/adminReads.test.ts
+- `M ` tests/integration/api-contracts/paperAndControlShapes.test.ts
+- `??` tests/integration/api-contracts/providerStatus.test.ts
+- `??` tests/integration/auth/aiGovernance.test.ts
+- `??` tests/integration/auth/approvalWorkflow.test.ts
+- `??` tests/integration/auth/integrationControlPlane.test.ts
+- `??` tests/integration/auth/integrationExperts.test.ts
+- `??` tests/integration/auth/newsSourceManager.test.ts
+- `??` tests/integration/auth/paperExecutionApi.test.ts
+- `??` tests/integration/auth/platformBudget.test.ts
+- `??` tests/integration/auth/telegramFredConnections.test.ts
+- `??` tests/integration/auth/tradeManagementApi.test.ts
+- `M ` tests/integration/auth/userRoutes.test.ts
+- `M ` tests/integration/backup/offhostBackup.test.ts
+- `M ` tests/integration/database/definerExecute.test.ts
+- `??` tests/integration/database/integrationDoors.test.ts
+- `??` tests/integration/database/migrationUpgrade0057.test.ts
+- `M ` tests/integration/database/userBinding.test.ts
+- `??` tests/integration/marketplace/hostileModules.test.ts
+- `??` tests/integration/marketplace/marketplaceLifecycle.test.ts
+- `??` tests/integration/marketplace/runnerRecovery.test.ts
+- `M ` tests/integration/support/tradingPipeline.ts
+- `M ` tests/support/contractHarness.ts
+- `M ` tests/unit/api-contracts/catalogueParity.test.ts
+- `M ` tests/unit/api-contracts/errorsParity.test.ts
+- `M ` tests/unit/api-contracts/requestRules.test.ts
+- `M ` tests/unit/api/openapiSession.test.ts
+- `??` tests/unit/api/providerRegistry.test.ts
+- `M ` tests/unit/database/masterBuildMigration.test.ts
+- `M ` tests/unit/ingestion/intakeOutbox.test.ts
+- `??` tests/unit/integrations/aiProviders.test.ts
+- `??` tests/unit/integrations/experts.test.ts
+- `??` tests/unit/integrations/lifecycleAndContract.test.ts
+- `??` tests/unit/integrations/marketDataAdapters.test.ts
+- `??` tests/unit/integrations/newsSources.test.ts
+- `??` tests/unit/integrations/secretCipher.test.ts
+- `??` tests/unit/integrations/telegramFred.test.ts
+- `??` tests/unit/kite/runtimeStatus.test.ts
+- `??` tests/unit/marketplace/marketplace.test.ts
+- `??` tests/unit/marketplace/runnerCli.test.ts
+- `M ` tests/unit/rehearsal/targetConfig.test.ts
+- `M ` tests/unit/safety/runtimeStateCoverage.test.ts
+- `M ` tests/unit/trading/boundaries.test.ts
+
+## Documentation
+
+- `M ` docs/api/openapi-session.json
+- `??` docs/frontend/stage09-5-capital-admin.md
+- `??` docs/frontend/stage09-5/A-desktop-account.png
+- `??` docs/frontend/stage09-5/A-desktop-approvals.png
+- `??` docs/frontend/stage09-5/A-desktop-capitalrisk.png
+- `??` docs/frontend/stage09-5/A-desktop-decisions.png
+- `??` docs/frontend/stage09-5/A-desktop-insights.png
+- `??` docs/frontend/stage09-5/A-desktop-market.png
+- `??` docs/frontend/stage09-5/A-desktop-opportunities.png
+- `??` docs/frontend/stage09-5/A-desktop-overview.png
+- `??` docs/frontend/stage09-5/A-desktop-paper.png
+- `??` docs/frontend/stage09-5/A-desktop-performance.png
+- `??` docs/frontend/stage09-5/A-desktop-portfolio.png
+- `??` docs/frontend/stage09-5/A-desktop-research.png
+- `??` docs/frontend/stage09-5/A-desktop-strategies.png
+- `??` docs/frontend/stage09-5/A-mobile-capitalrisk.png
+- `??` docs/frontend/stage09-5/A-mobile-overview.png
+- `??` docs/frontend/stage09-5/ADM-desktop-adminsystem.png
+- `??` docs/frontend/stage09-5/ADM-desktop-adminusers.png
+- `??` docs/frontend/stage09-5/ADM-desktop-opportunities.png
+- `??` docs/frontend/stage09-5/ADM-desktop-research.png
+- `??` docs/frontend/stage09-5/ADM-mobile-adminusers.png
+- `??` docs/frontend/stage09-5/B-desktop-approvals.png
+- `??` docs/frontend/stage09-5/B-desktop-capitalrisk.png
+- `??` docs/frontend/stage09-5/B-desktop-portfolio.png
+- `??` docs/frontend/stage09-6-alerts-observability.md
+- `??` docs/frontend/stage09-6/A-dark-desktop-_alerts.png
+- `??` docs/frontend/stage09-6/A-dark-mobile-_alerts.png
+- `??` docs/frontend/stage09-6/A-light-desktop-_alerts.png
+- `??` docs/frontend/stage09-6/A-light-mobile-_alerts.png
+- `??` docs/frontend/stage09-6/ADM-dark-desktop-_admin_alerts.png
+- `??` docs/frontend/stage09-6/ADM-dark-desktop-_admin_audit.png
+- `??` docs/frontend/stage09-6/ADM-dark-desktop-_admin_data_sources.png
+- `??` docs/frontend/stage09-6/ADM-dark-desktop-_admin_observability.png
+- `??` docs/frontend/stage09-6/ADM-dark-mobile-_admin_alerts.png
+- `??` docs/frontend/stage09-6/ADM-dark-mobile-_admin_audit.png
+- `??` docs/frontend/stage09-6/ADM-dark-mobile-_admin_data_sources.png
+- `??` docs/frontend/stage09-6/ADM-dark-mobile-_admin_observability.png
+- `??` docs/frontend/stage09-6/ADM-light-desktop-_admin_alerts.png
+- `??` docs/frontend/stage09-6/ADM-light-desktop-_admin_audit.png
+- `??` docs/frontend/stage09-6/ADM-light-desktop-_admin_data_sources.png
+- `??` docs/frontend/stage09-6/ADM-light-desktop-_admin_observability.png
+- `??` docs/frontend/stage09-6/ADM-light-mobile-_admin_alerts.png
+- `??` docs/frontend/stage09-6/ADM-light-mobile-_admin_audit.png
+- `??` docs/frontend/stage09-6/ADM-light-mobile-_admin_data_sources.png
+- `??` docs/frontend/stage09-6/ADM-light-mobile-_admin_observability.png
+- `??` docs/frontend/stage09-7-approval-workflow.md
+- `??` docs/frontend/stage09-8-paper-execution.md
+- `??` docs/frontend/stage09-8/09.8-confirm.png
+- `??` docs/frontend/stage09-8/09.8-filled.png
+- `??` docs/frontend/stage09-8/09.8-open-unfilled.png
+- `??` docs/frontend/stage09-8/09.8-phone-confirm.png
+- `??` docs/frontend/stage09-8/09.8-preview.png
+- `??` docs/frontend/stage09-8/09.8-refused.png
+- `??` docs/frontend/stage09-8/1-approved-with-preview.png
+- `??` docs/frontend/stage09-8/2-confirm-request.png
+- `??` docs/frontend/stage09-8/3-after-request.png
+- `??` docs/frontend/stage09-8/4-linked-activity.png
+- `??` docs/frontend/stage09-8/5-paper-trading.png
+- `??` docs/frontend/stage09-8/6-portfolio.png
+- `??` docs/frontend/stage09-8/7-outcomes.png
+- `??` docs/frontend/stage09-8/8-capital-risk.png
+- `??` docs/frontend/stage09-9-trade-management.md
+- `??` docs/frontend/stage09-9/09.9-closed.png
+- `??` docs/frontend/stage09-9/09.9-invalid-quantity.png
+- `??` docs/frontend/stage09-9/09.9-manage-open.png
+- `??` docs/frontend/stage09-9/09.9-no-price.png
+- `??` docs/frontend/stage09-9/09.9-order-cancelled.png
+- `??` docs/frontend/stage09-9/09.9-orders-cancel.png
+- `??` docs/frontend/stage09-9/09.9-partial-exit.png
+- `??` docs/frontend/stage09-9/09.9-phone-dialog.png
+- `??` docs/frontend/stage09-9/09.9-phone-manage.png
+- `??` docs/frontend/stage09-9/09.9-stop-refused.png
+- `??` docs/frontend/stage09-9/1-manage-open.png
+- `??` docs/frontend/stage09-9/2-stop-refused.png
+- `??` docs/frontend/stage09-9/3-stop-moved.png
+- `??` docs/frontend/stage09-9/4-invalid-quantity.png
+- `??` docs/frontend/stage09-9/5-partial-exit.png
+- `??` docs/frontend/stage09-9/6-closed.png
+- `??` docs/frontend/stage09-9/m1-manage-open.png
+- `??` docs/frontend/stage09-9/m2-stop-refused.png
+- `??` docs/frontend/stage09-9/m3-stop-moved.png
+- `??` docs/frontend/stage09-9/m4-invalid-quantity.png
+- `??` docs/frontend/stage09-9/m5-partial-exit.png
+- `??` docs/frontend/stage09-9/m6-closed.png
+- `??` docs/frontend/stage10-1/10-1-kite-detail.png
+- `??` docs/frontend/stage10-1/10-provider-detail-phone.png
+- `??` docs/frontend/stage10-1/10-providers-phone.png
+- `??` docs/frontend/stage10-1/10-providers.png
+- `??` docs/frontend/stage10-1/real-mr1-providers.png
+- `??` docs/frontend/stage10-1/real-mr2-kite-detail.png
+- `??` docs/frontend/stage10-1/real-r1-providers.png
+- `??` docs/frontend/stage10-1/real-r2-kite-detail.png
+- `??` docs/frontend/stage10-2/10-2-catalogue.png
+- `??` docs/frontend/stage10-2/10-2-confirm-disconnect.png
+- `??` docs/frontend/stage10-2/10-2-enabled-simulated.png
+- `??` docs/frontend/stage10-2/10-2-history.png
+- `??` docs/frontend/stage10-2/10-2-how-to-connect.png
+- `??` docs/frontend/stage10-2/10-2-no-secret-store.png
+- `??` docs/frontend/stage10-2/10-2-phone-hub.png
+- `??` docs/frontend/stage10-2/10-2-phone-manage.png
+- `??` docs/frontend/stage10-2/10-2-phone-wizard.png
+- `??` docs/frontend/stage10-2/10-2-test-failed.png
+- `??` docs/frontend/stage10-2/10-2-wizard-created.png
+- `??` docs/frontend/stage10-2/real-1-hub.png
+- `??` docs/frontend/stage10-2/real-2-test-failed.png
+- `??` docs/frontend/stage10-2/real-3-enabled.png
+- `??` docs/frontend/stage10-data-providers.md
+- `??` docs/frontend/stage10-integration-control-plane.md
+- `??` docs/frontend/stage10-redesign.md
+- `??` docs/frontend/stage10-redesign/A-dark-desktop-_.png
+- `??` docs/frontend/stage10-redesign/A-dark-desktop-_approvals.png
+- `??` docs/frontend/stage10-redesign/A-dark-desktop-_capital_risk.png
+- `??` docs/frontend/stage10-redesign/A-dark-desktop-_opportunities.png
+- `??` docs/frontend/stage10-redesign/A-dark-desktop-_paper.png
+- `??` docs/frontend/stage10-redesign/A-dark-desktop-_performance.png
+- `??` docs/frontend/stage10-redesign/A-dark-desktop-_research_detail.png
+- `??` docs/frontend/stage10-redesign/A-dark-tablet-_.png
+- `??` docs/frontend/stage10-redesign/A-dark-tablet-_paper.png
+- `??` docs/frontend/stage10-redesign/A-light-desktop-_.png
+- `??` docs/frontend/stage10-redesign/A-light-desktop-_account.png
+- `??` docs/frontend/stage10-redesign/A-light-desktop-_approvals.png
+- `??` docs/frontend/stage10-redesign/A-light-desktop-_capital_risk.png
+- `??` docs/frontend/stage10-redesign/A-light-desktop-_decisions.png
+- `??` docs/frontend/stage10-redesign/A-light-desktop-_decisions_detail.png
+- `??` docs/frontend/stage10-redesign/A-light-desktop-_insights.png
+- `??` docs/frontend/stage10-redesign/A-light-desktop-_market.png
+- `??` docs/frontend/stage10-redesign/A-light-desktop-_opportunities.png
+- `??` docs/frontend/stage10-redesign/A-light-desktop-_paper.png
+- `??` docs/frontend/stage10-redesign/A-light-desktop-_performance.png
+- `??` docs/frontend/stage10-redesign/A-light-desktop-_portfolio.png
+- `??` docs/frontend/stage10-redesign/A-light-desktop-_research.png
+- `??` docs/frontend/stage10-redesign/A-light-desktop-_research_detail.png
+- `??` docs/frontend/stage10-redesign/A-light-desktop-_strategies.png
+- `??` docs/frontend/stage10-redesign/A-light-mobile-_.png
+- `??` docs/frontend/stage10-redesign/A-light-mobile-_approvals.png
+- `??` docs/frontend/stage10-redesign/A-light-mobile-_capital_risk.png
+- `??` docs/frontend/stage10-redesign/A-light-mobile-_paper.png
+- `??` docs/frontend/stage10-redesign/A-light-mobile-_performance.png
+- `??` docs/frontend/stage10-redesign/ADM-dark-desktop-_admin_system.png
+- `??` docs/frontend/stage10-redesign/ADM-dark-desktop-_admin_users.png
+- `??` docs/frontend/stage10-redesign/ADM-dark-desktop-_opportunities.png
+- `??` docs/frontend/stage10-redesign/ADM-dark-desktop-_research.png
+- `??` docs/frontend/stage10-redesign/ADM-light-desktop-_admin_system.png
+- `??` docs/frontend/stage10-redesign/ADM-light-desktop-_admin_users.png
+- `??` docs/frontend/stage10-redesign/ADM-light-desktop-_opportunities.png
+- `??` docs/frontend/stage10-redesign/ADM-light-desktop-_research.png
+- `??` docs/frontend/stage10-redesign/ADM-light-mobile-_admin_users.png
+- `??` docs/frontend/stage10-redesign/B-light-desktop-_.png
+- `??` docs/frontend/stage10-redesign/B-light-desktop-_approvals.png
+- `??` docs/frontend/stage10-redesign/B-light-desktop-_capital_risk.png
+- `??` docs/frontend/stage10-redesign/B-light-desktop-_paper.png
+- `??` docs/frontend/stage10-redesign/B-light-desktop-_portfolio.png
+- `??` docs/frontend/stage10/10-provider-detail-phone.png
+- `??` docs/frontend/stage10/10-providers-phone.png
+- `??` docs/frontend/stage10/10-providers.png
+- `??` docs/frontend/stage10/mr1-providers.png
+- `??` docs/frontend/stage10/mr2-kite-detail.png
+- `??` docs/frontend/stage10/r1-providers.png
+- `??` docs/frontend/stage10/r2-kite-detail.png
+- `M ` docs/product/ARCHITECTURE_DECISIONS.md
+- `??` docs/twins/F5_STAGING_RUNBOOK.md
+- `??` docs/twins/STAGE10_10_ACCEPTANCE.md
+- `??` docs/twins/STAGE10_4_NEWS_SOURCES.md
+- `??` docs/twins/STAGE10_5_TELEGRAM_FRED.md
+- `??` docs/twins/STAGE10_6_AI_GOVERNANCE.md
+- `??` docs/twins/STAGE10_7_INTEGRATION_EXPERTS.md
+- `??` docs/twins/STAGE10_8_MARKETPLACE.md
+- `??` docs/twins/STAGE10_9_RELIABILITY.md
+- `??` docs/twins/STAGE10_ARCHITECTURE.md
+
+## Demo and operational tooling
+
+- `??` scripts/ops/kite-status.ts
+- `M ` scripts/ops/kite-ticker.ts
+- `??` scripts/ops/marketplace-runner.ts
+- `??` tools/local-demo.sh
+
+## Repository root
+
+- `M ` .gitignore
+- `M ` package-lock.json
+
+## Owner files (excluded, never touched)
+
+- `??` .vscode/settings.json
+- `??` TWINS_MASTER_SPEC.md
+- `??` TWINS_Planning_Pack/00_START_HERE.md
+- `??` TWINS_Planning_Pack/01_PRODUCT_SCOPE.md
+- `??` TWINS_Planning_Pack/02_AUDIT_REMEDIATION.md
+- `??` TWINS_Planning_Pack/03_ARCHITECTURE.md
+- `??` TWINS_Planning_Pack/04_DATA_CONTRACTS.md
+- `??` TWINS_Planning_Pack/05_MARKET_DATA_AND_BROKERS.md
+- `??` TWINS_Planning_Pack/06_INTELLIGENCE_AND_PROBABILITY.md
+- `??` TWINS_Planning_Pack/07_RISK_APPROVAL_EXECUTION.md
+- `??` TWINS_Planning_Pack/08_TELEGRAM_AND_DASHBOARD.md
+- `??` TWINS_Planning_Pack/09_GITHUB_AND_LICENSES.md
+- `??` TWINS_Planning_Pack/10_PAID_REQUIREMENTS.md
+- `??` TWINS_Planning_Pack/11_ROADMAP_AND_BACKLOG.md
+- `??` TWINS_Planning_Pack/12_TESTING_AND_RELEASE.md
+- `??` TWINS_Planning_Pack/13_DEPLOYMENT_RUNBOOK.md
+- `??` TWINS_Planning_Pack/14_AGENT_MASTER_PROMPT.md
+- `??` TWINS_Planning_Pack/15_OWNER_CHECKLIST.md
+- `??` TWINS_Planning_Pack/16_SOURCES_AND_DECISIONS.md

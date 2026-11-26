@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { AuthService, memoryAuthStore } from "@twins/auth";
 import { registerAuthRoutes } from "../../../apps/api/src/authApi";
 import { registerOpportunityRoutes, type OpportunityOps } from "../../../apps/api/src/opportunityApi";
+import { traderSession } from "../../support/traderSession";
 
 /** Opportunity read API: session-protected, read-only, shared data, both sources distinguishable. Fake operations; the research-status derivation is the real code. */
 const PW = "correct horse battery staple", ID = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`, T = new Date("2026-11-09T04:30:00Z");
@@ -19,11 +20,12 @@ const ops: OpportunityOps = {
   async latestPackage() { return pkg; },
   async scans(o) { calls.push(`scans:${o.limit}:${o.offset}`); return [{ id: ID(50), scanKind: "TECHNICAL_UNIVERSE", slotKey: "slot", status: "COMPLETED", dataSource: "FIXTURE", detectorVersion: "opportunity-setups-v1", universeSize: 2, candidateCount: 1, errorKind: null, skipped: [{ underlying: "BBB", reason: "NO_DATA" }], parameters: { minRewardRisk: 1.5 }, startedAt: T, completedAt: T }]; },
 };
-async function build() {
-  const store = memoryAuthStore(), auth = new AuthService({ store, audit: async () => undefined, config: { scrypt: { N: 2 ** 10, r: 8, p: 1 }, registrationOpen: true } });
-  const app = Fastify(); registerAuthRoutes(app, { auth }); registerOpportunityRoutes(app, { auth, ops });
-  await auth.register({ email: "t@example.com", password: PW }); const token = (await auth.login({ email: "t@example.com", password: PW })).token;
-  return { token, app, get: (u: string, t?: string) => app.inject({ method: "GET", url: u, headers: t ? { authorization: `Bearer ${t}` } : {} }) };
+async function build(traderMay?: (userId: string, candidateId: string) => Promise<boolean>) {
+  const store = memoryAuthStore(), auth = new AuthService({ store, audit: async () => undefined, config: { scrypt: { N: 2 ** 10, r: 8, p: 1 } } });
+  const app = Fastify(); registerAuthRoutes(app, { auth }); registerOpportunityRoutes(app, { auth, ops, ...(traderMay ? { traderMay } : {}) });
+  await auth.bootstrapAdmin({ email: "t@example.com", password: PW }); const token = (await auth.login({ email: "t@example.com", password: PW })).token; // D33: shared intelligence is read by an administrator
+  const trader = (await traderSession(store, "tr@example.com")).token;
+  return { token, trader, app, get: (u: string, t?: string) => app.inject({ method: "GET", url: u, headers: t ? { authorization: `Bearer ${t}` } : {} }) };
 }
 const URLS = ["/opportunities/candidates", `/opportunities/candidates/${ID(1)}`, "/opportunities/scans"];
 
@@ -76,6 +78,16 @@ describe("the opportunity API can create nothing", () => {
   it("registers only GET routes and imports no execution, paper, planning, decision, risk-sizing or broker code", () => {
     expect(src).not.toMatch(/app\.(post|put|patch|delete)\b/); expect(src).not.toMatch(/@twins\/(execution|paper|planning|decision|adapter|providers)/);
     expect(src).not.toMatch(/\b(insert|update|delete)\(|storeResearchPackage|beginScan|insertScanCandidates|withdrawCandidate|applyRevalidation/);
+  });
+});
+
+describe("D33: candidate lists are the administrator's; a trader reads one candidate only when it was distributed to them", () => {
+  it("lists and scans answer a trader 404 without reading; an undistributed candidate is 404; a distributed one is served", async () => {
+    const b = await build(async (_u, c) => c === ID(1)); calls.length = 0;
+    for (const u of ["/opportunities/candidates", "/opportunities/scans"]) expect((await b.get(u, b.trader)).statusCode, u).toBe(404);
+    expect((await b.get(`/opportunities/candidates/${ID(2)}`, b.trader)).statusCode).toBe(404); expect(calls).toEqual([]);
+    expect((await b.get(`/opportunities/candidates/${ID(1)}`, b.trader)).statusCode).toBe(200);
+    expect((await b.get("/opportunities/candidates", b.token)).statusCode).toBe(200); // the administrator still reads the lists
   });
 });
 

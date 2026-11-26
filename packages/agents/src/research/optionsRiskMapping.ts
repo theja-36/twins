@@ -121,6 +121,22 @@ export function mapOptionsRisk(i: MappingInput): OptionsRiskMapping {
   return finish(verified ? "MAPPED_VERIFIED" : "MAPPED_UNVERIFIED");
 }
 
+/**
+ * WHAT THE OPTIONS SPECIALIST OF THIS RUN ACTUALLY READ, as the mapping's two timed values. Found on real data (19 November 2026): the package's mapping said OPTION_QUOTE_MISSING and UNDERLYING_PRICE_MISSING
+ * for a contract whose option quote the specialist in the SAME package had just read, because nothing handed the mapping those times. Nothing new is fetched here and nothing is inferred:
+ *   - the option quote's time is the one in the specialist's own evidence reference (`option_quote:<provider>@<time>`), and only when it COMPLETED on an applicable contract;
+ *   - the underlying price's time is that same time ONLY when the specialist took the price from the quote itself (`underlyingSource: "quote"`); from a chain or price bars its time is not recorded, so it stays MISSING;
+ *   - greeks count as supplied only when the specialist found all of them (no GREEKS_INCOMPLETE finding).
+ * The mapping still judges freshness by its own limit, and still never prices anything.
+ */
+export function optionEvidenceFromSpecialist(r: AgentRunResult | undefined): Pick<MappingInput, "optionQuote" | "underlyingQuote"> {
+  if (!r || r.status !== "COMPLETED" || r.outputSnapshot["applicable"] !== true) return {};
+  const ref = r.evidence.find((e) => e.kind === "option_quote")?.ref ?? "", at = ref.slice(ref.lastIndexOf("@") + 1);
+  if (!ref.includes("@") || !Number.isFinite(Date.parse(at))) return {};
+  const asOf = new Date(Date.parse(at)).toISOString(), greeks = typeof r.outputSnapshot["delta"] === "number" && !r.findings.some((f) => f.code === "GREEKS_INCOMPLETE");
+  return { optionQuote: { asOf, ...(greeks ? { greeks: { suppliedBy: "provider" } } : {}) }, ...(r.outputSnapshot["underlyingSource"] === "quote" ? { underlyingQuote: { asOf } } : {}) };
+}
+
 /** How the findings of `options-risk-v1` group into market risk, liquidity risk and contract risk, for the package and the future screens. Unknown codes are reported as UNCLASSIFIED, never dropped. */
 export const OPTIONS_FINDING_CATEGORY: Readonly<Record<string, "MARKET_RISK" | "LIQUIDITY_RISK" | "CONTRACT_RISK">> = {
   EXPIRY_IMMINENT: "MARKET_RISK", EXPIRY_WITHIN_DAY: "MARKET_RISK", EXPIRY_NEAR: "MARKET_RISK", EXPIRY_DISTANT: "MARKET_RISK",

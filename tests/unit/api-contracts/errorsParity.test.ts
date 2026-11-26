@@ -30,7 +30,7 @@ describe("approval action errors (approve and reject)", () => {
     it(`${verb}: ${code} -> ${APPROVAL_ERROR_HTTP[code].status} state ${APPROVAL_ERROR_HTTP[code].state}`, async () => {
       const failed = code === "REVALIDATION_FAILED" ? ["STOP_LOSS_VALID", "RISK_BUDGET"] : [];
       const h = await build({ approveError: { code: code as ApprovalErrorCode, ...(failed.length ? { failedChecks: failed } : {}) } }), t = await h.trader();
-      const res = await h.call("POST", `/decisions/${DECISION}/${verb}`, t.token, { idempotencyKey: "key-0000001" });
+      const res = await h.call("POST", `/decisions/${DECISION}/${verb}`, t.token, verb === "reject" ? { idempotencyKey: "key-0000001", reason: "owner declined" } : { idempotencyKey: "key-0000001" });
       const body = res.json() as Record<string, unknown>;
       expect(res.statusCode).toBe(APPROVAL_ERROR_HTTP[code].status);
       expect(Object.keys(body).sort()).toEqual(["error", "message", "reasons", "state"]);

@@ -9,6 +9,7 @@
     "@twins/agents": "*",
     "@twins/database": "*",
     "@twins/risk": "*",
-    "@twins/signals": "*"
+    "@twins/signals": "*",
+    "@twins/stop-loss": "*"
   }
 }

@@ -43,7 +43,7 @@ export interface SnapshotHashes { evidenceHash: string; inputHash: string; confi
 const asDb = (tx: unknown): Db => tx as Db;
 /** Runs `fn` against ONE consistent, read-only database snapshot for `userId`. The user is bound first (a bind writes the identity row, which a read-only transaction cannot do), then the transaction is made READ ONLY before any data is read; REPEATABLE READ takes its snapshot at the bind statement. */
 async function consistently<T>(db: Db, userId: string, fn: (tx: Db) => Promise<T>): Promise<T> {
-  return withUser(db, userId, async (tx) => { await makeTransactionReadOnly(tx); return fn(asDb(tx)); }, { isolationLevel: "repeatable read" });
+  return withUser(db, userId, async (tx) => { await makeTransactionReadOnly(tx); return fn(asDb(tx)); }, { isolationLevel: "repeatable read", retryOnSerializationFailure: true }); // a pure read-only snapshot: running it again after a rollback is safe
 }
 async function readPipeline(tx: Db): Promise<Pipeline> { return { claims: await claimFunnelCounts(tx), telegram: await candidateFunnelCounts(tx, "TELEGRAM"), independent: await candidateFunnelCounts(tx, "INDEPENDENT") }; }
 export function hashesOf(fp: EvidenceFingerprint, pipeline: Pipeline, config: OutcomeLearningConfig): SnapshotHashes {

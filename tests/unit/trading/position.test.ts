@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyEntryFill, DEFAULT_RULES_BASE, evaluatePosition, exitPnl, freshPrice, loadExecutionConfig, priceProviderFrom, unrealizedPnl, type PositionRules, type PositionView } from "../../../packages/execution/src/index";
+import { applyEntryFill, DEFAULT_RULES_BASE, evaluatePosition, exitPnl, freshPrice, loadExecutionConfig, priceProviderFrom, priceQueryFor, unrealizedPnl, type PositionRules, type PositionView } from "../../../packages/execution/src/index";
 import { dec, str } from "../../../packages/planning/src/index";
 
 const NOW = new Date("2031-01-06T05:00:00Z"); // 10:30 IST
@@ -75,6 +75,51 @@ describe("price provider: missing or stale prices are failures, never prices", (
     expect((await freshPrice(null, q, NOW, 60))).toMatchObject({ ok: false, reason: "NO_PROVIDER" });
     const boom = priceProviderFrom({ name: "x", price: async () => { throw new Error("SECRET"); } }, "FIXTURE");
     expect(JSON.stringify(await freshPrice(boom, q, NOW, 60))).not.toContain("SECRET");
+  });
+});
+
+describe("an option is priced on its own contract's premium, never on the underlying", () => {
+  const asOf = new Date(NOW.getTime() - 5000).toISOString();
+  // the underlying's last price (an index level) and one option contract's quote
+  const underlying = { name: "last-price", price: async () => ({ price: 24_500, asOf }) };
+  const seen: unknown[] = [];
+  const optionQuotes = { name: "option-quotes", quote: async (q: { market: string; symbol: string; instrumentType: "option"; expiry: string; strike: number; optionType: "CE" | "PE" }) => { seen.push(q); return q.strike === 24_500 && q.optionType === "CE" && q.expiry === "2031-01-30" ? { premium: 117, bid: 118, ask: 120, asOf } : q.strike === 24_600 ? { premium: 80, bid: null, ask: null, asOf } : q.strike === 24_700 ? { premium: null, bid: 60, ask: null, asOf } : null; } };
+  const OPT = { instrumentKind: "option" as const, expiry: "2031-01-30", strike: 24_500, optionType: "CE" };
+
+  it("the query for an option names the full contract; for an equity it is the symbol alone", () => {
+    expect(priceQueryFor("NSE", "NIFTY", OPT)).toEqual({ exchange: "NSE", symbol: "NIFTY", contract: { expiry: "2031-01-30", strike: 24_500, optionType: "CE" } });
+    expect(priceQueryFor("NSE", "ACME", { instrumentKind: "equity" })).toEqual({ exchange: "NSE", symbol: "ACME" });
+    expect(priceQueryFor("NSE", "ACME", { instrumentKind: "equity", strike: 100, optionType: "CE", expiry: "2031-01-30" })).toEqual({ exchange: "NSE", symbol: "ACME" }); // the kind decides, not stray fields
+  });
+  it.each([
+    ["no expiry", { ...OPT, expiry: null }], ["a malformed expiry", { ...OPT, expiry: "30-01-2031" }], ["no strike", { ...OPT, strike: null }], ["a zero strike", { ...OPT, strike: 0 }], ["no option type", { ...OPT, optionType: null }],
+    ["an unknown option type", { ...OPT, optionType: "XX" }], ["a position opened before contracts were recorded", { instrumentKind: "option" as const, expiry: "2031-01-30" }],
+  ])("an option with %s has NO price query, and that is a failure with its own reason", async (_n, c) => {
+    expect(priceQueryFor("NSE", "NIFTY", c)).toBeNull();
+    const withEverything = priceProviderFrom(underlying, "FIXTURE", optionQuotes);
+    expect(await freshPrice(withEverything, priceQueryFor("NSE", "NIFTY", c), NOW, 60)).toEqual({ ok: false, reason: "CONTRACT_UNKNOWN", provider: "last-price", ageSeconds: null });
+  });
+  it("with an option-quote source: the mid of a two-sided quote, else the last premium, for exactly the contract asked", async () => {
+    const p = priceProviderFrom(underlying, "FIXTURE", optionQuotes);
+    expect(await freshPrice(p, priceQueryFor("NSE", "NIFTY", OPT), NOW, 60)).toMatchObject({ ok: true, price: 119, source: "FIXTURE" }); // (118 + 120) / 2, not 24 500 and not the last trade of 117
+    expect(seen.at(-1)).toEqual({ market: "NSE", symbol: "NIFTY", instrumentType: "option", expiry: "2031-01-30", strike: 24_500, optionType: "CE" });
+    expect(await freshPrice(p, priceQueryFor("NSE", "NIFTY", { ...OPT, strike: 24_600 }), NOW, 60)).toMatchObject({ ok: true, price: 80 }); // one-sided or no market: the last premium
+    expect(await freshPrice(p, priceQueryFor("NSE", "NIFTY", { ...OPT, strike: 24_700 }), NOW, 60)).toMatchObject({ ok: false, reason: "NO_PRICE" }); // a bid alone is not a price
+    expect(await freshPrice(p, priceQueryFor("NSE", "NIFTY", { ...OPT, strike: 25_000 }), NOW, 60)).toMatchObject({ ok: false, reason: "NO_PRICE" }); // no quote for that contract
+    expect(await freshPrice(p, priceQueryFor("NSE", "NIFTY", { ...OPT, optionType: "PE" }), NOW, 60)).toMatchObject({ ok: false, reason: "NO_PRICE" }); // the put is a different contract
+    expect(await freshPrice(p, { exchange: "NSE", symbol: "NIFTY" }, NOW, 60)).toMatchObject({ ok: true, price: 24_500 }); // the underlying itself is still priced by its symbol
+  });
+  it("WITHOUT an option-quote source an option has no price: the underlying's 24 500 is never returned for it", async () => {
+    const p = priceProviderFrom(underlying, "FIXTURE");
+    const r = await freshPrice(p, priceQueryFor("NSE", "NIFTY", OPT), NOW, 60);
+    expect(r).toEqual({ ok: false, reason: "NO_PRICE", provider: "last-price", ageSeconds: null });
+  });
+  it("a stale or failing option quote is a failure like any other price", async () => {
+    const stale = priceProviderFrom(underlying, "FIXTURE", { name: "o", quote: async () => ({ premium: 119, bid: 118, ask: 120, asOf: new Date(NOW.getTime() - 3_600_000).toISOString() }) });
+    expect(await freshPrice(stale, priceQueryFor("NSE", "NIFTY", OPT), NOW, 60)).toMatchObject({ ok: false, reason: "STALE" });
+    const boom = priceProviderFrom(underlying, "FIXTURE", { name: "o", quote: async () => { throw new Error("SECRET"); } });
+    const r = await freshPrice(boom, priceQueryFor("NSE", "NIFTY", OPT), NOW, 60);
+    expect(r).toMatchObject({ ok: false, reason: "PROVIDER_ERROR" }); expect(JSON.stringify(r)).not.toContain("SECRET");
   });
 });
 

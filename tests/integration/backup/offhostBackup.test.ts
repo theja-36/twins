@@ -4,6 +4,7 @@
  * database, exact row-count / chain-head comparison and the real audit-chain verifier on the restored copy.
  * PostgreSQL client tools: local `pg_dump`/`pg_restore` (CI installs postgresql-client), or `docker exec` into the named container when TWINS_BACKUP_TEST_PG_CONTAINER is set.
  */
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import pg from "pg";
@@ -16,6 +17,8 @@ import { files, keypair, tmp } from "../../unit/backup/helpers";
 import { DATABASE_URL } from "../runtime/harness";
 
 const container = process.env["TWINS_BACKUP_TEST_PG_CONTAINER"];
+// the exact number of migrations in the repository journal (a hard-coded count went stale as migrations were added: Stage 10.11 D-06)
+const MIGRATIONS = (JSON.parse(readFileSync("packages/database/drizzle/meta/_journal.json", "utf8")) as { entries: unknown[] }).entries.length;
 const tools: PgTools = container ? dockerPgTools(container) : localPgTools(DATABASE_URL);
 let root: string;
 let pool: pg.Pool;
@@ -54,7 +57,7 @@ describe("real database -> encrypted bundle -> object store -> scratch restore",
       expect(head).toBe("age-encryption.org/v1");
     }
     const manifest = JSON.parse(await readFile(join(root, "manifest.jsonl"), "utf8")) as { snapshot: { migrations: number; tableCounts: Record<string, number>; chainHeads: Record<string, unknown> } };
-    expect(manifest.snapshot.migrations).toBe(50);
+    expect(manifest.snapshot.migrations).toBe(MIGRATIONS);
     expect(Object.keys(manifest.snapshot.chainHeads).sort()).toEqual(["agent_definitions", "agent_evidence_references", "agent_findings", "agent_orchestrator_runs", "agent_orchestrator_syntheses", "agent_runs", "audit_events", "circuit_breaker_events", "event_blackout_windows", "historical_confidence_estimates", "historical_confidence_runs", "historical_datasets", "historical_evaluation_events", "historical_evaluation_runs", "historical_outcome_labels", "historical_pattern_definitions", "historical_pattern_runs", "historical_pattern_snapshots", "historical_scorecard_events", "historical_scorecard_metrics", "historical_scorecard_runs", "historical_source_records", "historical_source_registry", "historical_trust_tiers", "loss_events", "options_claims", "risk_approvals", "risk_decisions", "signal_validations", "stop_loss_validations", "system_control_events", "telegram_messages"]);
     expect(manifest.snapshot.tableCounts["audit_events"]).toBeGreaterThan(0);
 
@@ -63,11 +66,11 @@ describe("real database -> encrypted bundle -> object store -> scratch restore",
       store, environment: "ci", identityFile, statusDir, workDir: join(root, "drill"), log, now: () => new Date(), hostFingerprint: "ci-recovery-host", runnerLabel: "ci-runner-scratch-database",
       createScratch: databaseScratch(DATABASE_URL, hooks, container ? { dockerContainer: container } : {}),
     });
-    expect(drill.checks).toMatchObject({ encrypted_sha256: "match", decrypt: "ok", dump_sha256: "match", restore: "ok", migrations: "50" });
+    expect(drill.checks).toMatchObject({ encrypted_sha256: "match", decrypt: "ok", dump_sha256: "match", restore: "ok", migrations: String(MIGRATIONS) });
     expect(drill.checks["row_counts"]).toMatch(/tables match/);
     expect(drill.checks["chain_heads"]).toBe("32 chains match");
     expect(drill.checks["audit_chain"]).toMatch(/PASS/);
-    expect(drill.checks["verify_migrations"]).toMatch(/50 migrations/);
+    expect(drill.checks["verify_migrations"]).toMatch(new RegExp(`${MIGRATIONS} migrations`));
     expect(drill.crossHost).toBe(true);
     expect((await readStatus(statusDir, "drill", new Date(), 100)).ok).toBe(true);
     // the scratch database is gone and no plaintext is left behind

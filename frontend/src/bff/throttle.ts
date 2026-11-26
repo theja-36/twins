@@ -27,3 +27,8 @@ export function clientKey(req: Request, header: string | null): string {
 }
 export const loginAttempts = new WindowCounter({ max: 30, windowMs: 10 * 60_000 });
 export const loginFailures = new WindowCounter({ max: 5, windowMs: 10 * 60_000 });
+/** D34-D38 public onboarding and recovery calls (setup, registration, e-mail code, forgot, reset): one source, at most 40 in ten minutes. The backend has its own per-address and per-invitation limits. */
+export const onboardingAttempts = new WindowCounter({ max: 40, windowMs: 10 * 60_000 });
+
+/** Browser writes (approve, reject, cancel): one source, at most 30 in a minute. A genuine reviewer never approaches it; a script does. */
+export const writeAttempts = new WindowCounter({ max: 30, windowMs: 60_000 });

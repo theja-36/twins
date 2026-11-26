@@ -2,6 +2,7 @@ node_modules/
 dist/
 build/
 .next/
+.next-preview/
 coverage/
 *.log
 .DS_Store
@@ -56,3 +57,4 @@ backup.json
 
 # agent engine provider snapshots (local exports, never committed)
 data/agent-snapshots/
+.local-demo/

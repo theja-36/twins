@@ -3,6 +3,7 @@
  * The archive is built by the real import and the real outcome evaluator from SYNTHETIC messages and bars (no provider, no Telegram, no network).
  */
 import { randomUUID } from "node:crypto";
+import { writeFileSync } from "node:fs";
 import Fastify from "fastify";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -76,7 +77,7 @@ const app = Fastify(); let token = "";
 beforeAll(async () => {
   registerAuthRoutes(app, { auth }); const ops = buildTelegramIntelOps(handle.db);
   registerHistoryIntelRoutes(app, { auth, ops }); registerTelegramIntelRoutes(app, { auth, ops, now: () => NOW });
-  await auth.register({ email: "t@example.com", password: "correct horse battery staple" }); token = (await auth.login({ email: "t@example.com", password: "correct horse battery staple" })).token;
+  await auth.bootstrapAdmin({ email: "t@example.com", password: "correct horse battery staple" }); token = (await auth.login({ email: "t@example.com", password: "correct horse battery staple" })).token; // D33: Telegram intelligence is the administrator's
 });
 // `null` means "send no credentials". (A default parameter would silently turn an explicit `undefined` into the session token, which made the unauthenticated checks run authenticated.)
 const get = (url: string, t: string | null = token) => app.inject({ method: "GET", url, headers: t ? { authorization: `Bearer ${t}` } : {} });
@@ -157,3 +158,18 @@ describe("playbook, performance and archive reads", () => {
     for (const s of j.scorecards) { expect(Date.parse(s.asOf)).not.toBeNaN(); for (const w of s.windows) expect(w.sampleSize).toBeGreaterThanOrEqual(0); }
   });
 });
+
+describe("real service output for the browser tests", () => {
+  it("captures the Telegram channel, claim, history, performance, archive, pipeline and candidate responses (only when R6_CAPTURE is set): synthetic content", async () => {
+    if (!process.env["R6_CAPTURE"]) return;
+    await buildArchive(); const claim = await liveClaimAt("2024-06-03T00:00:00Z", liveClaim({ expiry: { status: "full", day: 20, month: 6, year: 2024, raw: "20 JUN 2024" } }));
+    const ch = (await q("select m.telegram_source_id as s from options_claims c join telegram_messages m on m.id = c.telegram_message_id where c.id = $1", [claim]))[0]!["s"] as string;
+    const j = async (u: string) => { const r = await get(u); expect(r.statusCode, u).toBe(200); return r.json(); };
+    const out = { channelId: ch, claimId: claim,
+      channels: await j("/intelligence/channels?limit=50"), channel: await j(`/intelligence/channels/${ch}`), performance: await j(`/intelligence/channels/${ch}/performance`),
+      claims: await j(`/intelligence/claims?channelId=${ch}&limit=50`), claim: await j(`/intelligence/claims/${claim}`), matches: await j(`/intelligence/claims/${claim}/historical-matches`),
+      archive: await j("/intelligence/archive/channels?limit=20"), pipeline: await j("/intelligence/pipeline"), candidates: await j("/intelligence/candidates?limit=50") };
+    writeFileSync(process.env["R6_CAPTURE"], `${JSON.stringify(out, null, 1)}\n`);
+  });
+});
+

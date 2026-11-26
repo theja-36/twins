@@ -179,15 +179,19 @@ export async function reconcileOutbox(db: Db, options: ReconcilerOptions): Promi
 }
 
 /** Runs reconcileOutbox on an interval until stopped. A failing pass is logged and the next one still runs. */
-export function startOutboxReconciler(db: Db, options: ReconcilerOptions & { intervalMs?: number }): { stop: () => void } {
+export function startOutboxReconciler(db: Db, options: ReconcilerOptions & { intervalMs?: number; tick?: <T>(name: string, intervalMs: number, fn: () => Promise<T>) => Promise<T | undefined> }): { stop: () => void } {
   let running = false;
+  const intervalMs = options.intervalMs ?? 10_000;
+  // R3: the optional tick wrapper only COUNTS the pass (ticks, failures, last success) for the process heartbeat; the pass itself is unchanged
+  const tick = options.tick ?? (<T>(_n: string, _i: number, fn: () => Promise<T>) => fn());
   const timer = setInterval(() => {
     if (running) return;
     running = true;
-    reconcileOutbox(db, options)
-      .catch((error: unknown) => options.logger.error("outbox.reconcile_failed", describeErrorSafely(error)))
+    void tick("outbox_reconciler", intervalMs, () => reconcileOutbox(db, options)
+      .catch((error: unknown) => { options.logger.error("outbox.reconcile_failed", describeErrorSafely(error)); throw error; }))
+      .catch(() => undefined)
       .finally(() => { running = false; });
-  }, options.intervalMs ?? 10_000);
+  }, intervalMs);
   timer.unref();
   return { stop: () => clearInterval(timer) };
 }

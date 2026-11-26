@@ -29,7 +29,7 @@ function composeEntries(): Record<string, string> {
 const entries = composeEntries();
 
 /** Runnable entry points that are not compose services. Each must enforce the guard too. */
-const EXTRA_ENTRIES = ["tools/t1-feasibility/t1_check.py", "apps/web/src/server.ts", "scripts/options-preview.ts", "scripts/options-import-dhan.ts", "scripts/options-demo.ts"];
+const EXTRA_ENTRIES = ["tools/t1-feasibility/t1_check.py", "apps/web/src/server.ts", "scripts/options-preview.ts", "scripts/options-import-dhan.ts", "scripts/options-import-kite.ts", "scripts/options-demo.ts"];
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
 const isPython = (p: string) => p.endsWith(".py");
 
@@ -119,6 +119,7 @@ const STARTS: Array<{ name: string; cmd: string; args: string[]; control?: { env
   { name: "options viewer", cmd: "node", args: ["--import", "tsx", join(ROOT, "apps/web/src/server.ts")] },
   { name: "options-preview", cmd: "node", args: ["--import", "tsx", "scripts/options-preview.ts"] },
   { name: "options-import-dhan", cmd: "node", args: ["--import", "tsx", "scripts/options-import-dhan.ts"] },
+  { name: "options-import-kite", cmd: "node", args: ["--import", "tsx", "scripts/options-import-kite.ts"] },
   { name: "options-demo", cmd: "node", args: ["--import", "tsx", "scripts/options-demo.ts"] },
   { name: "safety-control", cmd: "node", args: ["--import", "tsx", join(ROOT, "scripts/ops/safety-control.ts"), "status"], control: { notStatus: 81 } },
   { name: "audit-verify", cmd: "node", args: ["--import", "tsx", join(ROOT, "scripts/ops/verify-audit-chain.ts")], control: { notStatus: 81 } },

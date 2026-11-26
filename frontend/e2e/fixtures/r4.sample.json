@@ -1,0 +1,1236 @@
+{
+ "_note": "Captured from IntegrationService (real PostgreSQL, real runtime role) by tests/integration/integrations/r4MarketDataChecks.test.ts with R4_CAPTURE=1. Providers were OFFLINE fakes: every price and time is SYNTHETIC, not market data.",
+ "readiness": [
+  {
+   "id": "kite",
+   "name": "Zerodha Kite Connect",
+   "hubProviderIds": [
+    "kite"
+   ],
+   "adapter": "IMPLEMENTED",
+   "adapterPath": "packages/kite, apps/api/src/integrations/adapters/kite.ts",
+   "docs": {
+    "url": "https://kite.trade/docs/connect/v3/",
+    "checked": "2026-11-15",
+    "notes": "Quote `timestamp` is documented as the exchange timestamp of the quote packet; /quote/ltp and /quote/ohlc carry no timestamp. Rate limits: quote 1/s, historical 3/s, other 10/s. Tokens expire at 06:00 the next day."
+   },
+   "authentication": "Sign in from the hub (R4.1): Zerodha login -> request_token -> POST /session/token (SHA-256 checksum); or paste today's access token",
+   "credentials": [
+    "api_key (configuration; public)",
+    "api_secret",
+    "access_token (issued by the sign-in)",
+    "plan"
+   ],
+   "subscription": "Market data, WebSocket and historical candles need the paid Connect plan (vendor plan page read 2026-10-31); the Personal plan has none.",
+   "connectionTest": "GET /user/profile (authentication), then on the Connect plan one GET /quote for NSE:NIFTY 50 judged by its exchange timestamp",
+   "capabilities": [
+    {
+     "name": "Sign-in from the hub",
+     "state": "AVAILABLE",
+     "reason": "R4.1: the one-time request_token is exchanged on the server; the token is stored encrypted and expires at 06:00 IST"
+    },
+    {
+     "name": "Profile / session check",
+     "state": "AVAILABLE",
+     "reason": "GET /user/profile"
+    },
+    {
+     "name": "Full quote with exchange timestamp",
+     "state": "REQUIRES_PLAN",
+     "reason": "Connect plan; refused locally on Personal"
+    },
+    {
+     "name": "Historical candles",
+     "state": "REQUIRES_PLAN",
+     "reason": "Connect plan; 3 requests/s"
+    },
+    {
+     "name": "WebSocket ticks",
+     "state": "REQUIRES_PLAN",
+     "reason": "Connect plan; decoding verified for two layouts only (2026-10-31)"
+    },
+    {
+     "name": "Instrument master",
+     "state": "AVAILABLE",
+     "reason": "CSV dump; parser reconciled with the real dump of 2026-10-31"
+    },
+    {
+     "name": "LTP / day OHLC as a price",
+     "state": "DISABLED",
+     "reason": "No upstream timestamp: TWINS refuses to treat them as a dated price"
+    },
+    {
+     "name": "Orders, GTT, positions changes",
+     "state": "DISABLED",
+     "reason": "Read-only by design: the client has no write method"
+    }
+   ],
+   "rateLimits": "Quote 1/s, historical 3/s, all other 10/s (exceptions page)",
+   "pricing": "Connect plan INR 500/month (vendor page read 2026-10-31); not re-verified",
+   "provenance": "LIVE when fresh; STALE/UNVERIFIED otherwise; historical candles HISTORICAL",
+   "health": "Hub test + quote freshness; feed runtime status file; R3 heartbeats for the feed process",
+   "budget": "No per-call cost (subscription)",
+   "paidCalls": "None per call",
+   "verification": {
+    "level": "HISTORICAL_EVIDENCE_ONLY",
+    "note": "One read-only run on 2026-10-31 (closed market, all values stale): authentication, instruments, REST, historical and WebSocket decoding passed. That is past evidence, not current verification."
+   },
+   "you": {
+    "connections": 1,
+    "credentialMissing": false,
+    "summary": "DISABLED",
+    "provenance": "UNAVAILABLE",
+    "auth": "AUTHENTICATED",
+    "connectivity": "CONNECTED",
+    "ingestion": "RECEIVING",
+    "lastSuccessfulTestAt": "2026-11-15T21:12:13.015Z",
+    "lastDataAt": "2026-11-15T21:12:13.022Z",
+    "dataFreshness": "NOT_RECENT",
+    "lastErrorCode": null,
+    "evidence": {
+     "plan": "connect",
+     "quoteTimestamp": "EXCHANGE"
+    },
+    "lastCheckAt": "2026-11-15T21:12:13.140Z",
+    "lastCheckVerdict": "NOT_COMPARABLE",
+    "hubSupport": "FULL"
+   }
+  },
+  {
+   "id": "dhan",
+   "name": "DhanHQ",
+   "hubProviderIds": [
+    "dhan"
+   ],
+   "adapter": "IMPLEMENTED",
+   "adapterPath": "apps/api/src/integrations/adapters/dhan.ts, packages/providers/src/dhanOptionChain.ts",
+   "docs": {
+    "url": "https://dhanhq.co/docs/v2/",
+    "checked": "2026-11-15",
+    "notes": "Only /marketfeed/quote has `last_trade_time`, with an undefined format (example \"01/01/1980 00:00:00\"). Profile `tokenValidity` has no stated zone; `dataPlan` reports the Data API subscription. Quote APIs 1/s; data APIs 5/s, 100 000/day."
+   },
+   "authentication": "Access token from the Dhan web console (24 h) or the API key/secret consent flow; headers access-token + client-id",
+   "credentials": [
+    "client_id",
+    "access_token"
+   ],
+   "subscription": "Market data needs Dhan's Data API plan (the profile reports `dataPlan`)",
+   "connectionTest": "GET /v2/profile: token validity (read conservatively as IST and recorded as the credential's expiry), client id match, data-plan status as evidence",
+   "capabilities": [
+    {
+     "name": "Profile / token validity",
+     "state": "AVAILABLE",
+     "reason": "GET /v2/profile"
+    },
+    {
+     "name": "Quote freshness",
+     "state": "DISABLED",
+     "reason": "No documented exchange timestamp: receivingData stays null and Dhan quotes never count as fresh"
+    },
+    {
+     "name": "Option chain import (file)",
+     "state": "AVAILABLE",
+     "reason": "Owner-run import; provider-reported Greeks and IV labelled as Dhan's"
+    },
+    {
+     "name": "Hub market-data verification",
+     "state": "NOT_IMPLEMENTED",
+     "reason": "No exchange timestamp and the index security-id mapping is not verified"
+    },
+    {
+     "name": "Orders",
+     "state": "DISABLED",
+     "reason": "Never: read-only use only"
+    }
+   ],
+   "rateLimits": "Quote 1/s; data 5/s and 100 000/day; non-trading 20/s (docs index)",
+   "pricing": "UNKNOWN (not stated on the pages read)",
+   "provenance": "UNVERIFIED (no exchange time)",
+   "health": "Hub test (profile)",
+   "budget": "No per-call cost tracked",
+   "paidCalls": "None",
+   "verification": {
+    "level": "OFFLINE_CONTRACT_TESTS",
+    "note": "No real Dhan response has been received in this repository's records."
+   },
+   "you": {
+    "connections": 1,
+    "credentialMissing": false,
+    "summary": "AUTHENTICATION_PENDING",
+    "provenance": "UNAVAILABLE",
+    "auth": "PENDING",
+    "connectivity": "UNKNOWN",
+    "ingestion": "NONE",
+    "lastSuccessfulTestAt": null,
+    "lastDataAt": null,
+    "dataFreshness": "NEVER",
+    "lastErrorCode": null,
+    "evidence": null,
+    "lastCheckAt": null,
+    "lastCheckVerdict": null,
+    "hubSupport": "FULL"
+   }
+  },
+  {
+   "id": "upstox",
+   "name": "Upstox",
+   "hubProviderIds": [
+    "upstox"
+   ],
+   "adapter": "IMPLEMENTED",
+   "adapterPath": "apps/api/src/integrations/adapters/upstox.ts (R4)",
+   "docs": {
+    "url": "https://upstox.com/developer/api-documentation/",
+    "checked": "2026-11-15",
+    "notes": "OAuth 2.0 code flow; token expires 03:30 the next day. Quote `timestamp` and candle times are documented inconsistently (described as ms/number, shown as ISO-8601 +05:30): only the unambiguous forms are accepted. Standard APIs 50/s, 500/min, 2000/30 min."
+   },
+   "authentication": "Sign in from the hub (R4.1): OAuth 2.0 authorization code; or paste a dashboard-generated token. Bearer access token",
+   "credentials": [
+    "client_id + redirect_uri (configuration)",
+    "client_secret",
+    "access_token (issued by the sign-in)"
+   ],
+   "subscription": "Not stated on the pages read; UNKNOWN",
+   "connectionTest": "GET /v2/user/profile (is_active only). The index quote that would measure data flow is NOT requested until the index keys are confirmed (R4.1)",
+   "capabilities": [
+    {
+     "name": "Sign-in from the hub",
+     "state": "AVAILABLE",
+     "reason": "R4.1: the one-time code is exchanged on the server; the token is stored encrypted and expires at 03:30 IST"
+    },
+    {
+     "name": "Profile / account active",
+     "state": "AVAILABLE",
+     "reason": "GET /v2/user/profile; personal fields are discarded"
+    },
+    {
+     "name": "Index quotes from the hub",
+     "state": "DISABLED",
+     "reason": "R4.1: OFF until the index keys are confirmed against Upstox's instrument master; refused before any request"
+    },
+    {
+     "name": "Full quote",
+     "state": "AVAILABLE",
+     "reason": "GET /v2/market-quote/quotes; identity checked by instrument_token (implemented; not offered for indices yet)"
+    },
+    {
+     "name": "Historical candles (v3)",
+     "state": "AVAILABLE",
+     "reason": "Client and series validation implemented; not offered in the hub yet"
+    },
+    {
+     "name": "Instrument master parsing",
+     "state": "AVAILABLE",
+     "reason": "Identity checks on decompressed records"
+    },
+    {
+     "name": "Index instrument keys",
+     "state": "UNKNOWN",
+     "reason": "Format documented; exact index symbols not confirmed against the master"
+    },
+    {
+     "name": "WebSocket market feed",
+     "state": "NOT_IMPLEMENTED",
+     "reason": "Protobuf v3 feed; not implemented in R4"
+    },
+    {
+     "name": "Orders",
+     "state": "DISABLED",
+     "reason": "Never: no order path exists"
+    }
+   ],
+   "rateLimits": "Other standard APIs 50/s, 500/min, 2000/30 min per user per API (market-quote APIs not named)",
+   "pricing": "UNKNOWN",
+   "provenance": "LIVE when fresh by last_trade_time; otherwise STALE/UNVERIFIED",
+   "health": "Hub test (authentication); market-data verification once the index keys are confirmed",
+   "budget": "No per-call cost tracked",
+   "paidCalls": "None",
+   "verification": {
+    "level": "OFFLINE_CONTRACT_TESTS",
+    "note": "Implemented in R4 and R4.1 against the documentation; no real Upstox response yet."
+   },
+   "you": {
+    "connections": 1,
+    "credentialMissing": false,
+    "summary": "AUTHENTICATION_PENDING",
+    "provenance": "UNAVAILABLE",
+    "auth": "PENDING",
+    "connectivity": "UNKNOWN",
+    "ingestion": "NONE",
+    "lastSuccessfulTestAt": null,
+    "lastDataAt": null,
+    "dataFreshness": "NEVER",
+    "lastErrorCode": null,
+    "evidence": null,
+    "lastCheckAt": "2026-11-15T21:12:13.140Z",
+    "lastCheckVerdict": "NOT_COMPARABLE",
+    "hubSupport": "FULL"
+   }
+  },
+  {
+   "id": "apify",
+   "name": "Apify",
+   "hubProviderIds": [
+    "apify"
+   ],
+   "adapter": "IMPLEMENTED",
+   "adapterPath": "apps/api/src/integrations/adapters/apify.ts",
+   "docs": {
+    "url": "https://docs.apify.com/api/v2",
+    "checked": "2026-11-15",
+    "notes": "Bearer token recommended over the query parameter. 250 000 requests/min per user; 60/s per resource; 429 with exponential back-off from 500 ms. /users/me returns profile, e-mail, plan and a proxy password: TWINS reads only `username` and stores nothing from it."
+   },
+   "authentication": "API token (Bearer)",
+   "credentials": [
+    "api_token"
+   ],
+   "subscription": "Apify account; actor runs are billed per usage",
+   "connectionTest": "GET /v2/users/me only: never starts a run",
+   "capabilities": [
+    {
+     "name": "Token check",
+     "state": "AVAILABLE",
+     "reason": "GET /users/me"
+    },
+    {
+     "name": "Actor metadata",
+     "state": "AVAILABLE",
+     "reason": "GET /acts/{id}"
+    },
+    {
+     "name": "Run status / dataset items",
+     "state": "AVAILABLE",
+     "reason": "Bounded reads"
+    },
+    {
+     "name": "Run actor",
+     "state": "DISABLED",
+     "reason": "PAID: only an administrator-approved actor, a frozen input, a cost cap, a timeout, a budget reservation and an idempotency key; never retried"
+    }
+   ],
+   "rateLimits": "250 000/min per user; 60/s per resource",
+   "pricing": "Provider-reported `usageTotalUsd` per run; ESTIMATED until reported",
+   "provenance": "News items: provider-collected, publisher terms apply",
+   "health": "Hub test; R3 budget reconciliation for uncertain runs",
+   "budget": "Worst-case reservation per run (R2/R3)",
+   "paidCalls": "Actor runs need separate explicit approval",
+   "verification": {
+    "level": "OFFLINE_CONTRACT_TESTS",
+    "note": "No real Apify response in this repository's records."
+   },
+   "you": {
+    "connections": 0,
+    "credentialMissing": false,
+    "summary": null,
+    "provenance": null,
+    "auth": null,
+    "connectivity": null,
+    "ingestion": null,
+    "lastSuccessfulTestAt": null,
+    "lastDataAt": null,
+    "dataFreshness": "NEVER",
+    "lastErrorCode": null,
+    "evidence": null,
+    "lastCheckAt": null,
+    "lastCheckVerdict": null,
+    "hubSupport": "NONE"
+   }
+  },
+  {
+   "id": "news-rss",
+   "name": "News / RSS feeds",
+   "hubProviderIds": [
+    "news-feed"
+   ],
+   "adapter": "IMPLEMENTED",
+   "adapterPath": "apps/api/src/news, apps/api/src/integrations/adapters/newsFeed.ts",
+   "docs": {
+    "url": "https://www.rssboard.org/rss-specification",
+    "checked": "2026-11-15",
+    "notes": "Each source's licence is the publisher's; an administrator approves each connection. Google News discovery is never presented as a direct publisher feed."
+   },
+   "authentication": "None",
+   "credentials": [],
+   "subscription": "None; publisher terms",
+   "connectionTest": "One bounded feed fetch under the controlled egress; at least one item with a valid publication time",
+   "capabilities": [
+    {
+     "name": "Feed collection",
+     "state": "AVAILABLE",
+     "reason": "Catalogue sources restricted to their own hosts; redirects refused"
+    },
+    {
+     "name": "Publisher timestamps",
+     "state": "AVAILABLE",
+     "reason": "Items without a valid publication time are not dated by TWINS"
+    },
+    {
+     "name": "Duplicate detection",
+     "state": "AVAILABLE",
+     "reason": "Existing news pipeline"
+    },
+    {
+     "name": "Unapproved sources",
+     "state": "DISABLED",
+     "reason": "Administrator approval required before enable"
+    }
+   ],
+   "rateLimits": "Per-source minimum frequency (catalogue)",
+   "pricing": "Free to fetch; content licence is the publisher's",
+   "provenance": "PUBLISHER item; AI summaries are AI-DERIVED",
+   "health": "Hub test; per-source health reports",
+   "budget": "None",
+   "paidCalls": "None",
+   "verification": {
+    "level": "OFFLINE_CONTRACT_TESTS",
+    "note": "Fetching a real feed is an external call and is not made without authorisation."
+   },
+   "you": {
+    "connections": 0,
+    "credentialMissing": false,
+    "summary": null,
+    "provenance": null,
+    "auth": null,
+    "connectivity": null,
+    "ingestion": null,
+    "lastSuccessfulTestAt": null,
+    "lastDataAt": null,
+    "dataFreshness": "NEVER",
+    "lastErrorCode": null,
+    "evidence": null,
+    "lastCheckAt": null,
+    "lastCheckVerdict": null,
+    "hubSupport": "NONE"
+   }
+  },
+  {
+   "id": "telegram",
+   "name": "Telegram Bot API",
+   "hubProviderIds": [
+    "telegram-intake"
+   ],
+   "adapter": "IMPLEMENTED",
+   "adapterPath": "adapters/telegram, apps/api/src/integrations/adapters/telegramBot.ts, apps/api/src/telegram",
+   "docs": {
+    "url": "https://core.telegram.org/bots/api",
+    "checked": "2026-11-15",
+    "notes": "Webhook needs HTTPS on 443/80/88/8443; secret_token 1-256 chars [A-Za-z0-9_-] echoed in X-Telegram-Bot-Api-Secret-Token; undelivered updates kept at most 24 h; getUpdates does not work while a webhook is set."
+   },
+   "authentication": "Bot token (path)",
+   "credentials": [
+    "bot_token",
+    "chat_ids"
+   ],
+   "subscription": "Free",
+   "connectionTest": "getMe proves the bot token only; message delivery needs a verified webhook delivery from an approved chat",
+   "capabilities": [
+    {
+     "name": "getMe / getWebhookInfo",
+     "state": "AVAILABLE",
+     "reason": "Idempotent reads"
+    },
+    {
+     "name": "Webhook with constant-time secret check",
+     "state": "AVAILABLE",
+     "reason": "Existing intake; approved chats only"
+    },
+    {
+     "name": "Edited messages and duplicate updates",
+     "state": "AVAILABLE",
+     "reason": "Revision ids and update-id dedupe in the existing intake"
+    },
+    {
+     "name": "Sending messages",
+     "state": "DISABLED",
+     "reason": "No unsolicited messages; approval-bot replies only in its own flow"
+    }
+   ],
+   "rateLimits": "Not documented as fixed numbers on the page read",
+   "pricing": "Free",
+   "provenance": "UNTRUSTED evidence (Telegram intake)",
+   "health": "Capture gap and restart-loop alerts; R3 heartbeats",
+   "budget": "None",
+   "paidCalls": "None",
+   "verification": {
+    "level": "OFFLINE_CONTRACT_TESTS",
+    "note": "No real getMe or webhook delivery is recorded for R4; delivery needs an authorised, controlled test chat."
+   },
+   "you": {
+    "connections": 0,
+    "credentialMissing": false,
+    "summary": null,
+    "provenance": null,
+    "auth": null,
+    "connectivity": null,
+    "ingestion": null,
+    "lastSuccessfulTestAt": null,
+    "lastDataAt": null,
+    "dataFreshness": "NEVER",
+    "lastErrorCode": null,
+    "evidence": null,
+    "lastCheckAt": null,
+    "lastCheckVerdict": null,
+    "hubSupport": "STATUS_ONLY"
+   }
+  },
+  {
+   "id": "fred",
+   "name": "FRED (St. Louis Fed)",
+   "hubProviderIds": [
+    "fred-macro"
+   ],
+   "adapter": "IMPLEMENTED",
+   "adapterPath": "apps/api/src/integrations/adapters/fred.ts, apps/api/src/fred",
+   "docs": {
+    "url": "https://fred.stlouisfed.org/docs/api/fred/series_observations.html",
+    "checked": "2026-11-15",
+    "notes": "api_key is 32 lowercase alphanumerics; output_type 1-4 (4 = initial release only); realtime_start/end describe the vintage window, NOT a release date; the page does not state how a missing value is written."
+   },
+   "authentication": "API key (query parameter)",
+   "credentials": [
+    "api_key"
+   ],
+   "subscription": "Free key",
+   "connectionTest": "One observation (limit 1) of the first tracked series",
+   "capabilities": [
+    {
+     "name": "Series search / metadata / observations",
+     "state": "AVAILABLE",
+     "reason": "Bounded reads"
+    },
+    {
+     "name": "Missing values kept missing",
+     "state": "AVAILABLE",
+     "reason": "Any non-numeric value is MISSING, never filled"
+    },
+    {
+     "name": "Vintages (initial release)",
+     "state": "AVAILABLE",
+     "reason": "output_type 4"
+    },
+    {
+     "name": "Release dates",
+     "state": "UNKNOWN",
+     "reason": "Not returned by the observations endpoint; never claimed"
+    }
+   ],
+   "rateLimits": "429 above the documented per-minute limit (adapter retries once with Retry-After)",
+   "pricing": "Free",
+   "provenance": "OFFICIAL macro series; dated by observation date",
+   "health": "Hub test; frequency-aware freshness",
+   "budget": "None",
+   "paidCalls": "None",
+   "verification": {
+    "level": "OFFLINE_CONTRACT_TESTS",
+    "note": "No real FRED response in this repository's records."
+   },
+   "you": {
+    "connections": 0,
+    "credentialMissing": false,
+    "summary": null,
+    "provenance": null,
+    "auth": null,
+    "connectivity": null,
+    "ingestion": null,
+    "lastSuccessfulTestAt": null,
+    "lastDataAt": null,
+    "dataFreshness": "NEVER",
+    "lastErrorCode": null,
+    "evidence": null,
+    "lastCheckAt": null,
+    "lastCheckVerdict": null,
+    "hubSupport": "STATUS_ONLY"
+   }
+  },
+  {
+   "id": "openai",
+   "name": "OpenAI",
+   "hubProviderIds": [
+    "openai"
+   ],
+   "adapter": "IMPLEMENTED",
+   "adapterPath": "apps/api/src/integrations/adapters/aiProviders.ts, apps/api/src/ai",
+   "docs": {
+    "url": "https://platform.openai.com/docs/api-reference",
+    "checked": "2026-11-15",
+    "notes": "The reference pages answered HTTP 403 to an automated read on 2026-11-15; the adapter keeps the long-documented /v1/models and chat completions shapes."
+   },
+   "authentication": "API key (Bearer)",
+   "credentials": [
+    "api_key"
+   ],
+   "subscription": "Pay as you go",
+   "connectionTest": "GET /v1/models only (no completion)",
+   "capabilities": [
+    {
+     "name": "Model catalogue",
+     "state": "AVAILABLE",
+     "reason": "id and owner only: no context window or price is exposed"
+    },
+    {
+     "name": "Completion",
+     "state": "DISABLED",
+     "reason": "PAID: admin-approved model and task, budget reservation, at most once, output AI-DERIVED"
+    }
+   ],
+   "rateLimits": "Per account; 429 handled with Retry-After",
+   "pricing": "Not reported per request: ESTIMATED only from an administrator-recorded price",
+   "provenance": "AI-DERIVED",
+   "health": "Hub test; AI governance",
+   "budget": "Worst-case reservation (twins_ai_guard)",
+   "paidCalls": "Separate explicit approval",
+   "verification": {
+    "level": "OFFLINE_CONTRACT_TESTS",
+    "note": "No real OpenAI response in this repository's records."
+   },
+   "you": {
+    "connections": 0,
+    "credentialMissing": false,
+    "summary": null,
+    "provenance": null,
+    "auth": null,
+    "connectivity": null,
+    "ingestion": null,
+    "lastSuccessfulTestAt": null,
+    "lastDataAt": null,
+    "dataFreshness": "NEVER",
+    "lastErrorCode": null,
+    "evidence": null,
+    "lastCheckAt": null,
+    "lastCheckVerdict": null,
+    "hubSupport": "NONE"
+   }
+  },
+  {
+   "id": "anthropic",
+   "name": "Anthropic",
+   "hubProviderIds": [
+    "anthropic"
+   ],
+   "adapter": "IMPLEMENTED",
+   "adapterPath": "apps/api/src/integrations/adapters/aiProviders.ts, apps/api/src/ai",
+   "docs": {
+    "url": "https://platform.claude.com/docs/en/api/models-list",
+    "checked": "2026-11-15",
+    "notes": "GET /v1/models: limit 1-1000, after_id/before_id, has_more/last_id; each model has lifecycle (active/deprecated/retired), max_input_tokens, max_tokens and a capabilities map. The current example uses `Authorization: Bearer` and anthropic-version 2026-10-21; the adapter sends x-api-key with 2023-06-01 (to confirm at the first authorised test)."
+   },
+   "authentication": "API key",
+   "credentials": [
+    "api_key"
+   ],
+   "subscription": "Pay as you go",
+   "connectionTest": "GET /v1/models only (no message)",
+   "capabilities": [
+    {
+     "name": "Model catalogue with limits and capabilities",
+     "state": "AVAILABLE",
+     "reason": "As reported"
+    },
+    {
+     "name": "Messages",
+     "state": "DISABLED",
+     "reason": "PAID: as for OpenAI"
+    }
+   ],
+   "rateLimits": "Per organisation; 429 handled with Retry-After",
+   "pricing": "Not reported per request: ESTIMATED only",
+   "provenance": "AI-DERIVED",
+   "health": "Hub test; AI governance",
+   "budget": "Worst-case reservation",
+   "paidCalls": "Separate explicit approval",
+   "verification": {
+    "level": "OFFLINE_CONTRACT_TESTS",
+    "note": "No real Anthropic response in this repository's records."
+   },
+   "you": {
+    "connections": 0,
+    "credentialMissing": false,
+    "summary": null,
+    "provenance": null,
+    "auth": null,
+    "connectivity": null,
+    "ingestion": null,
+    "lastSuccessfulTestAt": null,
+    "lastDataAt": null,
+    "dataFreshness": "NEVER",
+    "lastErrorCode": null,
+    "evidence": null,
+    "lastCheckAt": null,
+    "lastCheckVerdict": null,
+    "hubSupport": "NONE"
+   }
+  },
+  {
+   "id": "openrouter",
+   "name": "OpenRouter",
+   "hubProviderIds": [
+    "openrouter"
+   ],
+   "adapter": "IMPLEMENTED",
+   "adapterPath": "apps/api/src/integrations/adapters/aiProviders.ts, apps/api/src/ai",
+   "docs": {
+    "url": "https://openrouter.ai/docs/api-reference/list-available-models",
+    "checked": "2026-11-15",
+    "notes": "/api/v1/models is a public catalogue (auth optional); price strings' unit is not stated on that page (-1 = dynamic router, 0 = free): a non-numeric or negative price stays UNKNOWN. GET /api/v1/key reports limit, usage and usage_daily."
+   },
+   "authentication": "API key (Bearer)",
+   "credentials": [
+    "api_key"
+   ],
+   "subscription": "Prepaid credits",
+   "connectionTest": "GET /api/v1/key (R4: the model catalogue is public, so before R4 a wrong key could pass the test; /key requires the key)",
+   "capabilities": [
+    {
+     "name": "Key check",
+     "state": "AVAILABLE",
+     "reason": "GET /api/v1/key; the usage figures are not stored"
+    },
+    {
+     "name": "Model catalogue with prices",
+     "state": "AVAILABLE",
+     "reason": "Prices are estimates until a response reports its cost"
+    },
+    {
+     "name": "Completion",
+     "state": "DISABLED",
+     "reason": "PAID: provider reports per-request cost (ACTUAL)"
+    }
+   ],
+   "rateLimits": "Free models 20/min; per-IP burst limits (unquantified)",
+   "pricing": "Per-request `usage.cost` reported (ACTUAL)",
+   "provenance": "AI-DERIVED",
+   "health": "Hub test; AI governance",
+   "budget": "Worst-case reservation",
+   "paidCalls": "Separate explicit approval",
+   "verification": {
+    "level": "OFFLINE_CONTRACT_TESTS",
+    "note": "No real OpenRouter response in this repository's records."
+   },
+   "you": {
+    "connections": 0,
+    "credentialMissing": false,
+    "summary": null,
+    "provenance": null,
+    "auth": null,
+    "connectivity": null,
+    "ingestion": null,
+    "lastSuccessfulTestAt": null,
+    "lastDataAt": null,
+    "dataFreshness": "NEVER",
+    "lastErrorCode": null,
+    "evidence": null,
+    "lastCheckAt": null,
+    "lastCheckVerdict": null,
+    "hubSupport": "NONE"
+   }
+  },
+  {
+   "id": "notifications",
+   "name": "External notifications (alert relay / webhook)",
+   "hubProviderIds": [],
+   "adapter": "IMPLEMENTED",
+   "adapterPath": "packages/alerting (relay, Telegram sender)",
+   "docs": {
+    "url": "https://core.telegram.org/bots/api#sendmessage",
+    "checked": "2026-11-15",
+    "notes": "Operational alerts are delivered through the configured relay or bot; delivery is claimed only on the provider's confirmation (R3)."
+   },
+   "authentication": "Deployment-level secret (relay token / bot token)",
+   "credentials": [
+    "TWINS_ALERT_RELAY_URL + TWINS_ALERT_RELAY_TOKEN, or TWINS_ALERT_WEBHOOK_URL + TWINS_ALERT_WEBHOOK_SECRET"
+   ],
+   "subscription": "Depends on the destination",
+   "connectionTest": "None from the hub: deployment-level configuration",
+   "capabilities": [
+    {
+     "name": "In-app alerts",
+     "state": "AVAILABLE",
+     "reason": "Operations Centre (R3)"
+    },
+    {
+     "name": "External delivery with confirmation",
+     "state": "AVAILABLE",
+     "reason": "Delivered only on 2xx from the destination"
+    },
+    {
+     "name": "Hub configuration",
+     "state": "DISABLED",
+     "reason": "Deployment-level secrets are never entered in the browser"
+    }
+   ],
+   "rateLimits": "Destination-specific",
+   "pricing": "Destination-specific",
+   "provenance": "TWINS operational alert",
+   "health": "R3 alert delivery state",
+   "budget": "None",
+   "paidCalls": "None",
+   "verification": {
+    "level": "NONE",
+    "note": "No external destination is configured in this environment (R3: NOT_CONFIGURED)."
+   },
+   "you": {
+    "connections": 0,
+    "credentialMissing": false,
+    "summary": null,
+    "provenance": null,
+    "auth": null,
+    "connectivity": null,
+    "ingestion": null,
+    "lastSuccessfulTestAt": null,
+    "lastDataAt": null,
+    "dataFreshness": "NEVER",
+    "lastErrorCode": null,
+    "evidence": null,
+    "lastCheckAt": null,
+    "lastCheckVerdict": null,
+    "hubSupport": "NONE"
+   }
+  }
+ ],
+ "checks": [
+  {
+   "id": "7ae46cfe-8315-4373-ba18-a3ba487eb689",
+   "instrument": "NSE:NIFTY 50",
+   "observationType": "QUOTE",
+   "providers": [
+    "kite",
+    "upstox"
+   ],
+   "verdict": "NOT_COMPARABLE",
+   "observations": [
+    {
+     "ok": true,
+     "provider": "kite",
+     "latencyMs": 0,
+     "instanceId": "021f1730-2dcc-4f56-bbad-09c6f72c1746",
+     "observation": {
+      "type": "QUOTE",
+      "issues": [],
+      "symbol": "NIFTY 50",
+      "values": {
+       "ask": null,
+       "bid": null,
+       "low": null,
+       "high": null,
+       "last": "24350.15",
+       "open": null,
+       "close": null,
+       "volume": null,
+       "openInterest": null
+      },
+      "quality": "VALID",
+      "segment": "INDEX",
+      "currency": "INR",
+      "exchange": "NSE",
+      "interval": null,
+      "provider": "kite",
+      "ingestedAt": "2026-11-16T05:00:00.000Z",
+      "provenance": "LIVE",
+      "responseRef": null,
+      "exchangeTimestamp": "2026-11-16T04:59:58.000Z",
+      "providerTimestamp": null,
+      "providerInstrumentId": "NSE:NIFTY 50",
+      "canonicalInstrumentId": "NSE:NIFTY 50"
+     }
+    },
+    {
+     "ok": false,
+     "provider": "upstox",
+     "errorCode": "CREDENTIAL_EXPIRED",
+     "latencyMs": 1,
+     "instanceId": "bee5b781-4c67-4afb-8132-f6b631014dac"
+    }
+   ],
+   "issues": [
+    {
+     "code": "PROVIDER_ERROR",
+     "detail": "CREDENTIAL_EXPIRED",
+     "provider": "upstox"
+    }
+   ],
+   "toleranceBps": null,
+   "differenceBps": null,
+   "createdAt": "2026-11-15T21:12:13.140Z"
+  },
+  {
+   "id": "7f72cc57-2cd0-4a7d-ba83-2c92021dd0e5",
+   "instrument": "NSE:NIFTY 50",
+   "observationType": "QUOTE",
+   "providers": [
+    "kite"
+   ],
+   "verdict": "STALE",
+   "observations": [
+    {
+     "ok": true,
+     "provider": "kite",
+     "latencyMs": 1,
+     "instanceId": "021f1730-2dcc-4f56-bbad-09c6f72c1746",
+     "observation": {
+      "type": "QUOTE",
+      "issues": [
+       {
+        "code": "STALE",
+        "field": "exchangeTimestamp",
+        "detail": "241201s"
+       }
+      ],
+      "symbol": "NIFTY 50",
+      "values": {
+       "ask": null,
+       "bid": null,
+       "low": null,
+       "high": null,
+       "last": "24350.15",
+       "open": null,
+       "close": null,
+       "volume": null,
+       "openInterest": null
+      },
+      "quality": "STALE",
+      "segment": "INDEX",
+      "currency": "INR",
+      "exchange": "NSE",
+      "interval": null,
+      "provider": "kite",
+      "ingestedAt": "2026-11-16T05:00:00.000Z",
+      "provenance": "LIVE",
+      "responseRef": null,
+      "exchangeTimestamp": "2026-11-13T09:59:59.000Z",
+      "providerTimestamp": null,
+      "providerInstrumentId": "NSE:NIFTY 50",
+      "canonicalInstrumentId": "NSE:NIFTY 50"
+     }
+    }
+   ],
+   "issues": [
+    {
+     "code": "STALE",
+     "detail": "exchangeTimestamp",
+     "provider": "kite"
+    }
+   ],
+   "toleranceBps": null,
+   "differenceBps": null,
+   "createdAt": "2026-11-15T21:12:13.123Z"
+  },
+  {
+   "id": "f593f01b-98a2-422d-9d06-f6dd303e7075",
+   "instrument": "NSE:NIFTY 50",
+   "observationType": "QUOTE",
+   "providers": [
+    "kite"
+   ],
+   "verdict": "VALID",
+   "observations": [
+    {
+     "ok": true,
+     "provider": "kite",
+     "latencyMs": 1,
+     "instanceId": "021f1730-2dcc-4f56-bbad-09c6f72c1746",
+     "observation": {
+      "type": "QUOTE",
+      "issues": [],
+      "symbol": "NIFTY 50",
+      "values": {
+       "ask": null,
+       "bid": null,
+       "low": null,
+       "high": null,
+       "last": "24350.15",
+       "open": null,
+       "close": null,
+       "volume": null,
+       "openInterest": null
+      },
+      "quality": "VALID",
+      "segment": "INDEX",
+      "currency": "INR",
+      "exchange": "NSE",
+      "interval": null,
+      "provider": "kite",
+      "ingestedAt": "2026-11-16T05:00:00.000Z",
+      "provenance": "LIVE",
+      "responseRef": null,
+      "exchangeTimestamp": "2026-11-16T04:59:58.000Z",
+      "providerTimestamp": null,
+      "providerInstrumentId": "NSE:NIFTY 50",
+      "canonicalInstrumentId": "NSE:NIFTY 50"
+     }
+    }
+   ],
+   "issues": [],
+   "toleranceBps": null,
+   "differenceBps": null,
+   "createdAt": "2026-11-15T21:12:13.106Z"
+  },
+  {
+   "id": "be46dd75-d6d3-4066-a06a-e336290e61c0",
+   "instrument": "NSE:NIFTY 50",
+   "observationType": "QUOTE",
+   "providers": [
+    "kite",
+    "upstox"
+   ],
+   "verdict": "CONFLICT",
+   "observations": [
+    {
+     "ok": true,
+     "provider": "kite",
+     "latencyMs": 1,
+     "instanceId": "021f1730-2dcc-4f56-bbad-09c6f72c1746",
+     "observation": {
+      "type": "QUOTE",
+      "issues": [],
+      "symbol": "NIFTY 50",
+      "values": {
+       "ask": null,
+       "bid": null,
+       "low": null,
+       "high": null,
+       "last": "24350.15",
+       "open": null,
+       "close": null,
+       "volume": null,
+       "openInterest": null
+      },
+      "quality": "VALID",
+      "segment": "INDEX",
+      "currency": "INR",
+      "exchange": "NSE",
+      "interval": null,
+      "provider": "kite",
+      "ingestedAt": "2026-11-16T05:00:00.000Z",
+      "provenance": "LIVE",
+      "responseRef": null,
+      "exchangeTimestamp": "2026-11-16T04:59:58.000Z",
+      "providerTimestamp": null,
+      "providerInstrumentId": "NSE:NIFTY 50",
+      "canonicalInstrumentId": "NSE:NIFTY 50"
+     }
+    },
+    {
+     "ok": true,
+     "provider": "upstox",
+     "latencyMs": 0,
+     "instanceId": "bee5b781-4c67-4afb-8132-f6b631014dac",
+     "observation": {
+      "type": "QUOTE",
+      "issues": [],
+      "symbol": "NIFTY 50",
+      "values": {
+       "ask": null,
+       "bid": null,
+       "low": null,
+       "high": null,
+       "last": "24600",
+       "open": null,
+       "close": null,
+       "volume": null,
+       "openInterest": null
+      },
+      "quality": "VALID",
+      "segment": "INDEX",
+      "currency": "INR",
+      "exchange": "NSE",
+      "interval": null,
+      "provider": "upstox",
+      "ingestedAt": "2026-11-16T05:00:00.000Z",
+      "provenance": "LIVE",
+      "responseRef": null,
+      "exchangeTimestamp": "2026-11-16T04:59:59.000Z",
+      "providerTimestamp": null,
+      "providerInstrumentId": "NSE_INDEX|Nifty 50",
+      "canonicalInstrumentId": "NSE:NIFTY 50"
+     }
+    }
+   ],
+   "issues": [
+    {
+     "code": "RECONCILIATION",
+     "detail": "difference_exceeds_50bps"
+    }
+   ],
+   "toleranceBps": 50,
+   "differenceBps": "102.6071",
+   "createdAt": "2026-11-15T21:12:13.088Z"
+  },
+  {
+   "id": "19a50a98-93d4-4580-85c5-df8a73ba3164",
+   "instrument": "NSE:NIFTY 50",
+   "observationType": "QUOTE",
+   "providers": [
+    "kite",
+    "upstox"
+   ],
+   "verdict": "AGREE",
+   "observations": [
+    {
+     "ok": true,
+     "provider": "kite",
+     "latencyMs": 1,
+     "instanceId": "021f1730-2dcc-4f56-bbad-09c6f72c1746",
+     "observation": {
+      "type": "QUOTE",
+      "issues": [],
+      "symbol": "NIFTY 50",
+      "values": {
+       "ask": null,
+       "bid": null,
+       "low": null,
+       "high": null,
+       "last": "24350.15",
+       "open": null,
+       "close": null,
+       "volume": null,
+       "openInterest": null
+      },
+      "quality": "VALID",
+      "segment": "INDEX",
+      "currency": "INR",
+      "exchange": "NSE",
+      "interval": null,
+      "provider": "kite",
+      "ingestedAt": "2026-11-16T05:00:00.000Z",
+      "provenance": "LIVE",
+      "responseRef": null,
+      "exchangeTimestamp": "2026-11-16T04:59:58.000Z",
+      "providerTimestamp": null,
+      "providerInstrumentId": "NSE:NIFTY 50",
+      "canonicalInstrumentId": "NSE:NIFTY 50"
+     }
+    },
+    {
+     "ok": true,
+     "provider": "upstox",
+     "latencyMs": 1,
+     "instanceId": "bee5b781-4c67-4afb-8132-f6b631014dac",
+     "observation": {
+      "type": "QUOTE",
+      "issues": [],
+      "symbol": "NIFTY 50",
+      "values": {
+       "ask": null,
+       "bid": null,
+       "low": null,
+       "high": null,
+       "last": "24351",
+       "open": null,
+       "close": null,
+       "volume": null,
+       "openInterest": null
+      },
+      "quality": "VALID",
+      "segment": "INDEX",
+      "currency": "INR",
+      "exchange": "NSE",
+      "interval": null,
+      "provider": "upstox",
+      "ingestedAt": "2026-11-16T05:00:00.000Z",
+      "provenance": "LIVE",
+      "responseRef": null,
+      "exchangeTimestamp": "2026-11-16T04:59:59.000Z",
+      "providerTimestamp": null,
+      "providerInstrumentId": "NSE_INDEX|Nifty 50",
+      "canonicalInstrumentId": "NSE:NIFTY 50"
+     }
+    }
+   ],
+   "issues": [],
+   "toleranceBps": 50,
+   "differenceBps": "0.3490",
+   "createdAt": "2026-11-15T21:12:13.052Z"
+  }
+ ],
+ "conflict": {
+  "id": "be46dd75-d6d3-4066-a06a-e336290e61c0",
+  "instrument": "NSE:NIFTY 50",
+  "observationType": "QUOTE",
+  "providers": [
+   "kite",
+   "upstox"
+  ],
+  "verdict": "CONFLICT",
+  "observations": [
+   {
+    "ok": true,
+    "provider": "kite",
+    "latencyMs": 1,
+    "instanceId": "021f1730-2dcc-4f56-bbad-09c6f72c1746",
+    "observation": {
+     "type": "QUOTE",
+     "issues": [],
+     "symbol": "NIFTY 50",
+     "values": {
+      "ask": null,
+      "bid": null,
+      "low": null,
+      "high": null,
+      "last": "24350.15",
+      "open": null,
+      "close": null,
+      "volume": null,
+      "openInterest": null
+     },
+     "quality": "VALID",
+     "segment": "INDEX",
+     "currency": "INR",
+     "exchange": "NSE",
+     "interval": null,
+     "provider": "kite",
+     "ingestedAt": "2026-11-16T05:00:00.000Z",
+     "provenance": "LIVE",
+     "responseRef": null,
+     "exchangeTimestamp": "2026-11-16T04:59:58.000Z",
+     "providerTimestamp": null,
+     "providerInstrumentId": "NSE:NIFTY 50",
+     "canonicalInstrumentId": "NSE:NIFTY 50"
+    }
+   },
+   {
+    "ok": true,
+    "provider": "upstox",
+    "latencyMs": 0,
+    "instanceId": "bee5b781-4c67-4afb-8132-f6b631014dac",
+    "observation": {
+     "type": "QUOTE",
+     "issues": [],
+     "symbol": "NIFTY 50",
+     "values": {
+      "ask": null,
+      "bid": null,
+      "low": null,
+      "high": null,
+      "last": "24600",
+      "open": null,
+      "close": null,
+      "volume": null,
+      "openInterest": null
+     },
+     "quality": "VALID",
+     "segment": "INDEX",
+     "currency": "INR",
+     "exchange": "NSE",
+     "interval": null,
+     "provider": "upstox",
+     "ingestedAt": "2026-11-16T05:00:00.000Z",
+     "provenance": "LIVE",
+     "responseRef": null,
+     "exchangeTimestamp": "2026-11-16T04:59:59.000Z",
+     "providerTimestamp": null,
+     "providerInstrumentId": "NSE_INDEX|Nifty 50",
+     "canonicalInstrumentId": "NSE:NIFTY 50"
+    }
+   }
+  ],
+  "issues": [
+   {
+    "code": "RECONCILIATION",
+    "detail": "difference_exceeds_50bps"
+   }
+  ],
+  "toleranceBps": 50,
+  "differenceBps": "102.6071",
+  "createdAt": "2026-11-15T21:12:13.088Z"
+ }
+}

@@ -1,8 +1,8 @@
-import { advanceOrderStatus, addMonitoringEvent, addPositionEvent, createPaperOrder, fillTotalsForDecision, listDecisionsNeedingPositionSync, getCandidate, getDecision, getExecutionRequest, getPaperOrder, listActiveAccounts, listPaperOrders, listPaperPositions, moveStopLoss, type PaperPositionRow } from "@twins/database";
+import { advanceOrderStatus, addMonitoringEvent, addPositionEvent, createPaperOrder, fillTotalsForDecision, listDecisionsNeedingPositionSync, getCandidate, getDecision, getExecutionRequest, eachPaperOrder, eachPaperPosition, getPaperOrder, getPaperPosition, getPositionForDecision, listActiveAccounts, listPaperOrders, moveStopLoss, type PaperPositionRow } from "@twins/database";
 import { dec, div, str, ZERO, type FeeSchedule } from "@twins/planning";
 import { fillOrder, healEntryFill, syncPosition, type AlertEvent, type ExecutionDeps } from "./execute";
 import { evaluatePosition, unrealizedPnl, type PositionAction, type PositionRules } from "./position";
-import { freshPrice } from "./prices";
+import { freshPrice, priceQueryFor } from "./prices";
 
 /**
  * Trade management and monitoring (Module 14). For each open paper position: observe a FRESH price through the explicit provider, ask the pure rules what is required, and act. A missing or stale price is recorded and escalated
@@ -18,10 +18,10 @@ export async function monitorPositions(d: ExecutionDeps): Promise<MonitorReport>
   const alert = (a: AlertEvent): void => { r.alerts++; d.alert?.(a); };
   const users = [...new Set((await listActiveAccounts(db)).map((a) => a.userId))];
   for (const userId of users) {
-    for (const pos of await listPaperPositions(db, userId, { status: "OPEN", limit: 200 })) {
+    for await (const pos of eachPaperPosition(db, userId, { status: "OPEN" })) { // R2-D01: every OPEN position in bounded pages (was the oldest 200 only)
       r.positions++;
       try {
-        const rules = rulesOf(pos), base = { exchange: pos.exchange, symbol: pos.instrument };
+        const rules = rulesOf(pos), base = priceQueryFor(pos.exchange, pos.instrument, rules);
         const px = await freshPrice(d.prices, base, t, d.config.maxPriceAgeSeconds);
         if (!px.ok) {
           r.unmonitored++;
@@ -65,7 +65,7 @@ export async function monitorPositions(d: ExecutionDeps): Promise<MonitorReport>
 /** Compares the position with its fills and orders. A difference is recorded as RECONCILIATION_MISMATCH (and escalated by the caller); an agreement as RECONCILED. With `repair`, the position is re-derived from the fills. */
 export async function reconcilePosition(d: ExecutionDeps, userId: string, positionId: string, o: { repair?: boolean } = {}): Promise<{ ok: boolean; differences: string[] } | null> {
   const db = d.eval.db;
-  const pos = (await listPaperPositions(db, userId, { limit: 500 })).find((p) => p.id === positionId);
+  const pos = await getPaperPosition(db, userId, positionId); // R2-D02: exact look-up (was a scan of the oldest 500 positions)
   if (!pos) return null;
   const tot = await fillTotalsForDecision(db, userId, pos.decisionId), diffs: string[] = [];
   const eq = dec(tot.entryQty), xq = dec(tot.exitQty), open = eq - xq;
@@ -83,18 +83,19 @@ export async function advanceOpenOrders(d: ExecutionDeps): Promise<{ examined: n
   const db = d.eval.db, t = (d.eval.now ?? (() => new Date()))(), r = { examined: 0, filled: 0, expired: 0, cancelled: 0, waiting: 0, healed: 0 };
   for (const userId of [...new Set((await listActiveAccounts(db)).map((a) => a.userId))]) {
     r.healed += await healCommittedFills(d, userId, t); // first: repair what a worker that died after a fill commit left behind (G-47)
-    for (const order of await listPaperOrders(db, userId, { statuses: ["ACCEPTED", "PARTIALLY_FILLED"], limit: 200 })) {
+    for await (const order of eachPaperOrder(db, userId, { statuses: ["ACCEPTED", "PARTIALLY_FILLED"] })) { // R2-D01: every working order in bounded pages (was the oldest 200 only)
       r.examined++;
       const dec1 = await getDecision(db, userId, order.decisionId); if (!dec1) continue;
       if (order.purpose === "ENTRY" && dec1.invalidated) { if (await advanceOrderStatus(db, userId, order.id, ["ACCEPTED", "PARTIALLY_FILLED"], "CANCELLED", `decision invalidated: ${dec1.invalidated.reasonCode}`)) r.cancelled++; await syncIfFilled(d, userId, dec1, order.id); continue; }
+      if (order.purpose === "ENTRY" && dec1.validUntil instanceof Date && dec1.validUntil.getTime() <= t.getTime()) { if (await advanceOrderStatus(db, userId, order.id, ["ACCEPTED", "PARTIALLY_FILLED"], "EXPIRED", "decision validity window passed")) r.expired++; await syncIfFilled(d, userId, dec1, order.id); continue; } // Phase 2: an entry (a resting limit especially) never outlives its approval
       if (t.getTime() - order.createdAt.getTime() > d.config.orderTtlMinutes * 60_000) { if (await advanceOrderStatus(db, userId, order.id, ["ACCEPTED", "PARTIALLY_FILLED"], "EXPIRED", "order time-to-live passed")) r.expired++; await syncIfFilled(d, userId, dec1, order.id); continue; }
       const cand = await getCandidate(db, dec1.candidateId); const rq = await getExecutionRequest(db, userId, dec1.id, "PAPER");
-      const pos = await listPaperPositions(db, userId, { limit: 500 }).then((x) => x.find((p) => p.decisionId === dec1.id));
-      const fees = (pos ? (rulesOf(pos).fees as FeeSchedule | null) : null) ?? (cand && d.eval.specs ? await (async () => { const sp = await d.eval.specs!.instrument({ exchange: cand.exchange, underlying: cand.underlying, instrumentType: cand.strike !== null && cand.optionType !== null ? "option" : "equity", at: t }).catch(() => null); return sp ? d.eval.specs!.fees({ segment: sp.segment, at: t }).catch(() => null) : null; })() : null);
+      const pos = await getPositionForDecision(db, userId, dec1.id);
+      const fees = (pos ? (rulesOf(pos).fees as FeeSchedule | null) : null) ?? (cand && d.eval.specs ? await (async () => { const sp = await d.eval.specs!.instrument({ exchange: cand.exchange, underlying: cand.underlying, instrumentType: cand.strike !== null && cand.optionType !== null ? "option" : "equity", at: t, userId }).catch(() => null); return sp ? d.eval.specs!.fees({ segment: sp.segment, at: t, userId }).catch(() => null) : null; })() : null);
       if (!fees || !cand || !rq) { r.waiting++; continue; }
-      const lot = pos ? rulesOf(pos).lotSize : (await d.eval.specs?.instrument({ exchange: cand.exchange, underlying: cand.underlying, instrumentType: cand.strike !== null && cand.optionType !== null ? "option" : "equity", at: t }).catch(() => null))?.lotSize;
+      const lot = pos ? rulesOf(pos).lotSize : (await d.eval.specs?.instrument({ exchange: cand.exchange, underlying: cand.underlying, instrumentType: cand.strike !== null && cand.optionType !== null ? "option" : "equity", at: t, userId }).catch(() => null))?.lotSize;
       if (!lot) { r.waiting++; continue; }
-      const rules = pos ? rulesOf(pos) : ({ ...(await import("./position")).DEFAULT_RULES_BASE, ladder: d.config.ladder, trailAfterR: d.config.trailAfterR, sessionCloseExitMinutes: d.config.sessionCloseExitMinutes, instrumentKind: cand.strike !== null && cand.optionType !== null ? "option" : "equity", stopBasis: cand.strike !== null && cand.optionType !== null ? "premium" : "price", lotSize: lot, expiry: cand.expiry, fees } as PositionRules);
+      const rules = pos ? rulesOf(pos) : ({ ...(await import("./position")).DEFAULT_RULES_BASE, ladder: d.config.ladder, trailAfterR: d.config.trailAfterR, sessionCloseExitMinutes: d.config.sessionCloseExitMinutes, instrumentKind: cand.strike !== null && cand.optionType !== null ? "option" : "equity", stopBasis: cand.strike !== null && cand.optionType !== null ? "premium" : "price", lotSize: lot, expiry: cand.expiry, strike: cand.strike, optionType: cand.optionType, fees } as PositionRules);
       const res = await fillOrder(d, { userId, orderId: order.id, fees, lotSize: lot, decision: dec1, rules });
       if (res.status === "FILLED") r.filled++; else r.waiting++;
     }
@@ -113,12 +114,12 @@ async function healCommittedFills(d: ExecutionDeps, userId: string, t: Date): Pr
       const dec1 = await getDecision(db, userId, decisionId); if (!dec1) continue;
       const cand = await getCandidate(db, dec1.candidateId); if (!cand || !d.eval.specs) continue;
       const kind = cand.strike !== null && cand.optionType !== null ? "option" : "equity";
-      const sp = await d.eval.specs.instrument({ exchange: cand.exchange, underlying: cand.underlying, instrumentType: kind, at: t }).catch(() => null);
-      const pos = await listPaperPositions(db, userId, { limit: 500 }).then((x) => x.find((p) => p.decisionId === dec1.id));
-      const fees = (pos ? (rulesOf(pos).fees as FeeSchedule | null) : null) ?? (sp ? await d.eval.specs.fees({ segment: sp.segment, at: t }).catch(() => null) : null);
+      const sp = await d.eval.specs.instrument({ exchange: cand.exchange, underlying: cand.underlying, instrumentType: kind, at: t, userId }).catch(() => null);
+      const pos = await getPositionForDecision(db, userId, dec1.id);
+      const fees = (pos ? (rulesOf(pos).fees as FeeSchedule | null) : null) ?? (sp ? await d.eval.specs.fees({ segment: sp.segment, at: t, userId }).catch(() => null) : null);
       const lot = pos ? rulesOf(pos).lotSize : sp?.lotSize;
       if (!fees || !lot) continue;
-      const rules = pos ? rulesOf(pos) : ({ ...(await import("./position")).DEFAULT_RULES_BASE, ladder: d.config.ladder, trailAfterR: d.config.trailAfterR, sessionCloseExitMinutes: d.config.sessionCloseExitMinutes, instrumentKind: kind, stopBasis: kind === "option" ? "premium" : "price", lotSize: lot, expiry: cand.expiry, fees } as PositionRules);
+      const rules = pos ? rulesOf(pos) : ({ ...(await import("./position")).DEFAULT_RULES_BASE, ladder: d.config.ladder, trailAfterR: d.config.trailAfterR, sessionCloseExitMinutes: d.config.sessionCloseExitMinutes, instrumentKind: kind, stopBasis: kind === "option" ? "premium" : "price", lotSize: lot, expiry: cand.expiry, strike: cand.strike, optionType: cand.optionType, fees } as PositionRules);
       const entry = (await listPaperOrders(db, userId, { decisionId: dec1.id, limit: 20 })).find((x) => x.purpose === "ENTRY");
       if (!entry) continue;
       await healEntryFill(d, { userId, orderId: entry.id, decision: dec1, rules });
@@ -130,7 +131,7 @@ async function healCommittedFills(d: ExecutionDeps, userId: string, t: Date): Pr
 }
 async function syncIfFilled(d: ExecutionDeps, userId: string, dec1: NonNullable<Awaited<ReturnType<typeof getDecision>>>, orderId: string): Promise<void> {
   const o = await getPaperOrder(d.eval.db, userId, orderId);
-  if (o && dec(o.filledQuantity) > ZERO) { const pos = await listPaperPositions(d.eval.db, userId, { limit: 500 }).then((x) => x.find((p) => p.decisionId === dec1.id)); if (pos) await syncPosition(d, { userId, decision: dec1, rules: rulesOf(pos) }); }
+  if (o && dec(o.filledQuantity) > ZERO) { const pos = await getPositionForDecision(d.eval.db, userId, dec1.id); if (pos) await syncPosition(d, { userId, decision: dec1, rules: rulesOf(pos) }); }
 }
 /** Mark-to-market view of a position for display (never stored): unrealised P&L at a given price. */
 export const markToMarket = (p: PaperPositionRow, price: number): { unrealizedPnl: string } => ({ unrealizedPnl: str(unrealizedPnl(p.side, dec(p.avgEntryPrice), dec(p.quantity), dec(price))) });

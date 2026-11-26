@@ -4,6 +4,7 @@ const WEB = 3100, STUB = 4010;
 // Locally set PW_CHANNEL=chrome to use the installed Chrome; CI installs Playwright's chromium instead.
 export default defineConfig({
   testDir: "e2e",
+  testIgnore: ["visual/**"], // the visual capture harness has its own config (playwright.visual.config.ts)
   timeout: 45_000,
   fullyParallel: false,
   workers: 1,

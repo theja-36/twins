@@ -2,6 +2,7 @@ import { and, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import { schema } from "@twins/database";
 import type { Db } from "./db";
 import { classifyEventType } from "./eventClassification";
+import { scoreNewsRelevance } from "./newsRelevance";
 import { getRelatedEntities, linkEntities } from "./relationships";
 
 export interface ClusterOptions {
@@ -112,11 +113,14 @@ export async function clusterNewsIntoEvent(
     eventId = Array.from(candidateEventIds)[0]!;
   } else {
     const eventType = classifyEventType(`${article.headline} ${article.bodyExcerpt ?? ""}`);
+    // 26 Nov 2026: is this item about markets at all (./newsRelevance.ts, documented scale)? Written once, when the event is created.
+    const relevance = scoreNewsRelevance(`${article.headline} ${article.bodyExcerpt ?? ""}`, { eventType, linkedEntities: mentionedEntities.length });
     const [inserted] = await db
       .insert(schema.newsEvents)
       .values({
         title: article.headline,
         eventType,
+        relevanceScore: String(relevance.score),
         firstSeenAt: article.sourceTimestamp,
         eventTime: article.sourceTimestamp,
       })

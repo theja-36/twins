@@ -113,9 +113,11 @@ export async function orchestrate(plan: ExecutionPlan, config: AgentEngineConfig
   // plan.agents is ordered level by level, so every dependency's promise already exists when a dependent is started
   for (const def of plan.agents) {
     promises.set(def.contract.agentId, (async () => {
-      const dependencies = await Promise.all(def.contract.dependsOn.map((d) => promises.get(d) as Promise<AgentRunResult>));
+      // a dependency WAIVED for this run (config.waivedAgents, see requiredAgentsFor) is treated exactly like a soft one
+      const waived = new Set(config.waivedAgents ?? []), hardDeps = def.contract.dependsOn.filter((d) => !waived.has(d)), softDeps = [...(def.contract.softDependsOn ?? []), ...def.contract.dependsOn.filter((d) => waived.has(d))];
+      const dependencies = await Promise.all(hardDeps.map((d) => promises.get(d) as Promise<AgentRunResult>));
       // soft dependencies: awaited for ordering, passed on only when COMPLETED, never a reason to skip
-      const soft = (await Promise.all((def.contract.softDependsOn ?? []).filter((d) => promises.has(d)).map((d) => promises.get(d) as Promise<AgentRunResult>))).filter((r) => r.status === "COMPLETED");
+      const soft = (await Promise.all(softDeps.filter((d) => promises.has(d)).map((d) => promises.get(d) as Promise<AgentRunResult>))).filter((r) => r.status === "COMPLETED");
       try {
         return await runAgent(def, dependencies, soft);
       } catch (error) { // defence in depth: an unexpected orchestrator-side fault is recorded for THIS agent only

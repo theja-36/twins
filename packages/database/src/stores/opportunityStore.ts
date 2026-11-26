@@ -59,6 +59,37 @@ export async function insertScanCandidates(db: Pick<Db, "transaction">, scanId: 
   });
 }
 
+/**
+ * D22: the person's chosen contract becomes a NEW scanner candidate (same scan, underlying, exchange, setup, side BUY, data source and expiry time as its parent), naming the contract and
+ * carrying the person's own premium levels. The parent, which named only the index, is SUPERSEDED by it. Both changes and the audit row are written in ONE transaction; the parent is
+ * re-read under a row lock, so two choices made at the same moment cannot both win. The rules (which contract, which levels) are checked by the caller BEFORE this (`checkContractChoice`).
+ */
+export async function insertChosenContractCandidate(db: Pick<Db, "transaction">, o: {
+  parentId: string; chooserId: string; contract: { expiry: string; strike: number; optionType: "CE" | "PE" }; levels: { entry: number; stopLoss: number; targets: number[] };
+  quote: { premium: number | null; bid: number | null; ask: number | null; asOf: string }; now: Date;
+}): Promise<{ status: "CREATED"; candidateId: string } | { status: "PARENT_NOT_AVAILABLE" }> {
+  return db.transaction(async (tx) => {
+    const x = tx as unknown as Pick<Db, "execute">;
+    const pr = await x.execute(sql`select id, scan_id, underlying, exchange, setup, data_source, rank_score, correlation_id, expires_at, evidence from opportunity_candidates
+      where id = ${o.parentId}::uuid and source = 'INDEPENDENT' and strike is null and option_type is null and state in ('NEW', 'IN_RESEARCH', 'READY_FOR_DECISION') and expires_at > ${iso(o.now)}::timestamptz for update`);
+    const p = pr.rows[0] as Record<string, unknown> | undefined;
+    if (!p) return { status: "PARENT_NOT_AVAILABLE" };
+    const c = o.contract, key = `contract:${o.parentId}:${c.expiry}:${c.strike}:${c.optionType}:${o.chooserId.slice(0, 8)}:${o.now.getTime()}`;
+    const evidence = [...(Array.isArray(p["evidence"]) ? (p["evidence"] as unknown[]) : []), {
+      kind: "CONTRACT_CHOSEN_BY_PERSON", rule: "D22 you pick it", parentCandidateId: o.parentId, chosenBy: `user:${o.chooserId}`, chosenAt: iso(o.now), contract: c,
+      levels: { ...o.levels, basis: "premium", enteredBy: "person" }, quoteAtChoice: o.quote,
+    }];
+    const ins = await x.execute(sql`insert into opportunity_candidates (id, source, state, scan_id, underlying, exchange, strike, option_type, expiry, side, entry_kind, entry_low, entry_high, stop_loss, targets, setup, evidence, data_source, correlation_id, created_at, expires_at, dedupe_key, rank_score)
+      values (gen_random_uuid(), 'INDEPENDENT', 'NEW', ${p["scan_id"] as string}::uuid, ${p["underlying"] as string}, ${p["exchange"] as string}, ${String(c.strike)}, ${c.optionType}, ${c.expiry}, 'BUY', 'at', ${String(o.levels.entry)}, ${String(o.levels.entry)}, ${String(o.levels.stopLoss)},
+        ${JSON.stringify(o.levels.targets)}::jsonb, ${p["setup"] as string | null}, ${JSON.stringify(evidence)}::jsonb, ${p["data_source"] as string}, ${p["correlation_id"] as string | null}, ${iso(o.now)}::timestamptz, ${iso(new Date(p["expires_at"] as string | Date))}::timestamptz, ${key}, ${p["rank_score"] as string | null})
+      returning id`);
+    const candidateId = String((ins.rows[0] as { id: unknown }).id);
+    await x.execute(sql`update opportunity_candidates set state = 'SUPERSEDED', superseded_by = ${candidateId}::uuid, state_reason = 'CONTRACT_CHOSEN_BY_PERSON', updated_at = ${iso(o.now)}::timestamptz where id = ${o.parentId}::uuid`);
+    await x.execute(sql`insert into audit_events (id, event_type, entity_type, entity_id, actor_type, actor_id, metadata) values (gen_random_uuid(), 'candidate.contract_chosen', 'opportunity_candidate', ${candidateId}::uuid, 'user', ${o.chooserId}, ${JSON.stringify({ parentCandidateId: o.parentId, contract: c, levels: o.levels, quoteAtChoice: o.quote })}::jsonb)`);
+    return { status: "CREATED", candidateId };
+  });
+}
+
 export interface StoredCandidate {
   id: string; source: "TELEGRAM" | "INDEPENDENT"; state: string; underlying: string; exchange: string; strike: number | null; optionType: "CE" | "PE" | null; expiry: string | null; side: "BUY" | "SELL";
   entryKind: "above" | "below" | "at" | "range" | "market"; entryLow: number | null; entryHigh: number | null; stopLoss: number | null; targets: number[]; dataSource: "FIXTURE" | "LIVE" | "HISTORICAL";

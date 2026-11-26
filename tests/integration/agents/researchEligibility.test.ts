@@ -20,6 +20,7 @@ import { runCli } from "../../../scripts/ops/agent-engine-control";
 import { validIntelligence } from "../../support/intelligenceFixtures";
 import { requireTestDatabaseUrl } from "../targetConfig";
 import { must } from "../runtime/harness";
+import { dbAs, dropRoles, roleFromScripts } from "../support/rolePools";
 import { healthy, OPEN_NOW, syntheticProvider } from "../risk/gates";
 
 const DATABASE_URL = requireTestDatabaseUrl();
@@ -420,12 +421,33 @@ describe("HB-04: runtime-role grants and the start-up probe", () => {
     await setEngine(true);
     expect(await probeResearchAccess(roleDb, research())).toMatchObject({ ok: true });
   });
-  it("the staging role script grants exactly these relations explicitly", async () => {
+  it("R2 closure D-R2-1: the probe's relations are granted to the roles that RUN it - the worker's system role and the API's platform role - and no longer to the session runtime role", async () => {
     const { readFileSync } = await import("node:fs");
-    const sqlText = readFileSync(new URL("../../../infrastructure/staging/app-role.sql", import.meta.url), "utf8");
-    for (const rel of RELS) expect(sqlText, rel).toMatch(new RegExp(`GRANT SELECT ON [^;]*\\b${rel}\\b`));
-    expect(sqlText).toMatch(/read_only text\[\][^;]*'agent_engine_state'/);
-    expect(sqlText).toMatch(/none_for_runtime text\[\][^;]*'agent_engine_state_events'/);
+    const read = (f: string) => readFileSync(new URL(`../../../infrastructure/staging/${f}`, import.meta.url), "utf8");
+    const app = read("app-role.sql"), sys = read("system-role.sql"), platform = read("platform-role.sql");
+    for (const rel of RELS.filter((r) => r !== "agent_engine_state")) {
+      expect(app, `app ${rel}`).toMatch(new RegExp(`none_for_runtime text\\[\\][^;]*'${rel}'`));
+      expect(sys, `system ${rel}`).toMatch(new RegExp(`book text\\[\\] := ARRAY\\[[^\\]]*'${rel}'`));
+      expect(platform, `platform ${rel}`).toMatch(new RegExp(`GRANT SELECT ON [^;]*\\b${rel}\\b`));
+    }
+    expect(app).toMatch(/read_only text\[\][^;]*'agent_engine_state'/); expect(platform).toMatch(/GRANT SELECT ON [^;]*\bagent_engine_state\b/);
+    expect(app).toMatch(/none_for_runtime text\[\][^;]*'agent_engine_state_events'/);
+    expect(sys).toMatch(/GRANT EXECUTE ON FUNCTION twins_research_assessment\(uuid, uuid, integer\), twins_agent_evidence_fp\(uuid, text\) TO :"system_role";/);
+    expect(platform).toMatch(/twins_research_assessment\(uuid, uuid, integer\)/);
+  });
+  it("R2 closure D-R2-1: the REAL start-up probe passes as roles built from the actual system-role.sql and platform-role.sql, and fails closed as the session runtime role", async () => {
+    const sfx = Math.random().toString(16).slice(2, 8), names = { sys: `r2c_probe_sys_${sfx}`, plat: `r2c_probe_plat_${sfx}`, app: `r2c_probe_app_${sfx}` };
+    const c = await pool.connect();
+    try { await roleFromScripts(c as never, names.sys, ["app", "system"]); await roleFromScripts(c as never, names.plat, ["platform"]); await roleFromScripts(c as never, names.app, ["app"]); } finally { c.release(); }
+    const handles = [dbAs(names.sys), dbAs(names.plat), dbAs(names.app)];
+    try {
+      expect(await probeResearchAccess(handles[0]!.db, research({ engineEnabled: false }))).toMatchObject({ ok: true });
+      expect(await probeResearchAccess(handles[1]!.db, research({ engineEnabled: false }))).toMatchObject({ ok: true });
+      expect(await probeResearchAccess(handles[2]!.db, research({ engineEnabled: false }))).toMatchObject({ ok: false, code: "research_access_denied" });
+    } finally {
+      for (const h of handles) await h.pool.end().catch(() => undefined);
+      const d = await pool.connect(); try { await dropRoles(d as never, Object.values(names)); } finally { d.release(); }
+    }
   });
 });
 

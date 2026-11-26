@@ -1,4 +1,4 @@
-import { endDecision, getDecision, invalidateDecision, recordDecisionApproval, type StoredDecision } from "@twins/database";
+import { endDecision, getApproval, getDecision, invalidateDecision, recordDecisionApproval, type StoredDecision } from "@twins/database";
 import { ACTION_APPROVE, ACTION_REJECT, mayEnterApproval, type ApprovalAction, type DecisionOutcome } from "@twins/types";
 import type { EvaluationDeps } from "@twins/planning";
 import { revalidateDecision, type Revalidation } from "./revalidate";
@@ -33,6 +33,9 @@ async function load(d: EvaluationDeps, userId: string, decisionId: string): Prom
 }
 export async function approveDecision(d: EvaluationDeps, o: { userId: string; decisionId: string; idempotencyKey: string; reason?: string }): Promise<{ status: "APPROVED"; revalidation: Revalidation }> {
   const dec = await load(d, o.userId, o.decisionId), now = (d.now ?? (() => new Date()))();
+  // An EXACT retry (same decision, same action, same idempotency key) returns the stored outcome: a lost response or a double click never turns into a conflict, and never records a second approval.
+  const prior = await getApproval(d.db, o.userId, dec.id);
+  if (prior && prior.action === ACTION_APPROVE && prior.idempotencyKey === o.idempotencyKey) return { status: "APPROVED", revalidation: prior.revalidation as Revalidation };
   if (!mayEnterApproval(dec.outcome as DecisionOutcome)) throw new ApprovalError("NOT_QUALIFIED", `a ${dec.outcome} decision cannot be approved`);
   if (dec.workflowState !== "PENDING") throw new ApprovalError(dec.workflowState === "APPROVED" || dec.workflowState === "REJECTED" ? "ALREADY_ACTIONED" : "NOT_PENDING", `the decision is ${dec.workflowState}`);
   if (now.getTime() > dec.validUntil.getTime()) { await endDecision(d.db, o.userId, dec.id, "EXPIRED", "approval-service", "expired before approval"); throw new ApprovalError("EXPIRED", "the decision has expired"); }
@@ -44,6 +47,8 @@ export async function approveDecision(d: EvaluationDeps, o: { userId: string; de
 }
 export async function rejectDecision(d: EvaluationDeps, o: { userId: string; decisionId: string; idempotencyKey: string; reason?: string }): Promise<{ status: "REJECTED" }> {
   const dec = await load(d, o.userId, o.decisionId);
+  const prior = await getApproval(d.db, o.userId, dec.id);
+  if (prior && prior.action === ACTION_REJECT && prior.idempotencyKey === o.idempotencyKey) return { status: "REJECTED" }; // an exact retry returns the stored outcome
   if (dec.workflowState !== "PENDING") throw new ApprovalError(dec.workflowState === "APPROVED" || dec.workflowState === "REJECTED" ? "ALREADY_ACTIONED" : "NOT_PENDING", `the decision is ${dec.workflowState}`);
   const now = (d.now ?? (() => new Date()))();
   try { await recordDecisionApproval(d.db, o.userId, { decisionId: dec.id, action: ACTION_REJECT, revalidation: { passed: false, at: now.toISOString(), checks: [], note: "rejected by the owner" }, idempotencyKey: o.idempotencyKey, reason: o.reason ?? "rejected by the owner" }); }

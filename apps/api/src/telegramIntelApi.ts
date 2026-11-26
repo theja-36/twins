@@ -1,5 +1,6 @@
+import { NO_FEED_REASON, mayUseMarketData, type MarketFeedScope } from "@twins/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { PlatformError, authorize, toErrorBody, type Permission } from "@twins/types";
+import { CANDIDATE_SCOPED_SHARED_PATHS, PlatformError, authorize, toErrorBody, type Permission } from "@twins/types";
 import type { AuthService } from "@twins/auth";
 import { assessChannelHealth, TELEGRAM_CANDIDACY_POLICY_VERSION } from "@twins/signals";
 import { getChannelFunnel, getClaimView, getPlaybookDetail, listArchiveScorecards, listChannelOverview, listClaimViews, listHistoricalCaseRows, listPlaybooks, listTelegramCandidates, telegramPipelineStatus, type ChannelOverview, type ClaimView, type Db } from "@twins/database";
@@ -34,14 +35,28 @@ const CANDIDATE_STATES = ["NEW", "IN_RESEARCH", "READY_FOR_DECISION", "EXPIRED",
 const KINDS = ["claim", "ambiguous", "unsupported"];
 
 /** A session-protected GET registrar for SHARED intelligence: authenticate, then the shared permission, then the handler; every error is a fixed code. */
-export function sharedGet(app: FastifyInstance, auth: AuthService) {
+/**
+ * `gate` (optional) runs after authentication and the permission check, with the signed-in user's id; it refuses by throwing. The market-derived routes pass the market-feed gate (decision D3), so
+ * one account holder's broker data is never served to another user.
+ */
+/** Who is reading a shared route: their id and whether they are an administrator. A non-administrator reaches a handler only on a candidate-scoped path (D33), which must then check the candidate. */
+export interface SharedReader { userId: string; admin: boolean }
+export function sharedGet(app: FastifyInstance, auth: AuthService, gate?: (userId: string) => void) {
   const send = (reply: FastifyReply, e: unknown): FastifyReply => { const { status, body } = toErrorBody(e); return reply.code(status).send(body); };
-  return <P = Record<string, string>>(path: string, perm: Permission, h: (req: FastifyRequest<{ Params: P; Querystring: Record<string, string> }>) => Promise<unknown>): void => {
+  return <P = Record<string, string>>(path: string, perm: Permission, h: (req: FastifyRequest<{ Params: P; Querystring: Record<string, string> }>, who: SharedReader) => Promise<unknown>): void => {
+    const traderReadable = CANDIDATE_SCOPED_SHARED_PATHS.includes(path);
     app.get<{ Params: P; Querystring: Record<string, string> }>(path, async (req, reply) => {
-      try { const a = await auth.authenticate(bearerSessionToken(req.headers.authorization)); authorize(a.principal, perm); return await h(req); } catch (e) { return send(reply, e); }
+      try {
+        const a = await auth.authenticate(bearerSessionToken(req.headers.authorization)); authorize(a.principal, perm);
+        const admin = a.principal.kind === "user" && a.principal.roles.includes("ADMIN");
+        if (!admin && !traderReadable) throw new PlatformError("NOT_FOUND", "not found"); // D33: shared intelligence lists are the administrator's; a trader receives what distribution sends them
+        gate?.(a.user.id); return await h(req, { userId: a.user.id, admin });
+      } catch (e) { return send(reply, e); }
     });
   };
 }
+/** The market-feed gate for `sharedGet`: with a feed owner configured, everyone else is refused with a fixed reason and nothing is read for them. */
+export const marketFeedGate = (scope: MarketFeedScope) => (userId: string): void => { if (!mayUseMarketData(scope, userId)) throw new PlatformError("FORBIDDEN", "market-derived data is licensed to another account", [NO_FEED_REASON]); };
 export const offsetOf = (v: string | undefined): number => { const x = v === undefined ? 0 : Number(v); if (!Number.isInteger(x) || x < 0 || x > 100_000) throw new PlatformError("VALIDATION", "offset must be an integer between 0 and 100000"); return x; };
 export function registerTelegramIntelRoutes(app: FastifyInstance, deps: { auth: AuthService; ops: TelegramIntelOps; now?: () => Date }): void {
   const { auth, ops } = deps, now = deps.now ?? (() => new Date());

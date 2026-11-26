@@ -15,7 +15,7 @@ import { loadAgentRulesConfig } from "../../packages/agents/src/agents/rules";
 import { loadSnapshotConfig } from "../../packages/agents/src/snapshots";
 import { enforceLiveTradingGuard } from "../../packages/config/src/liveGuard";
 import {
-  DEFAULT_FEED, KiteClient, KiteError, KiteFeedService, KiteTicker, KiteTokenStore, Session, SUPPORTED_UNDERLYINGS, builtinWebSocketFactory, getCandles, loadKiteConfig, loadKitePlan,
+  DEFAULT_FEED, KiteClient, KiteRuntimeRecorder, assessKiteReadiness, emptyRuntime, writeRuntimeStatus, KiteError, KiteFeedService, KiteTicker, KiteTokenStore, Session, SUPPORTED_UNDERLYINGS, builtinWebSocketFactory, getCandles, loadKiteConfig, loadKitePlan,
   loadKiteWiringConfig, loadMarketHours, marketState, runFeedLoop, sleepUnlessStopped, websocketSource,
   type FeedLoopDeps, type KiteInstrument, type KiteUnderlying, type LoopEnd, type QuoteSource, type WsFactory,
 } from "../../packages/kite/src/index";
@@ -52,7 +52,9 @@ export async function main(argv: string[], deps: TickerDeps): Promise<number> {
   const [cmd, ...rest] = argv;
   if ((cmd !== "check-config" && cmd !== "run") || rest.length > 0) { deps.err(USAGE); return EXIT.config; }
   const now = deps.now ?? (() => new Date());
-  const log = deps.log ?? (() => undefined);
+  const baseLog = deps.log ?? (() => undefined);
+  let recorder: KiteRuntimeRecorder | null = null; // Stage 10.1: the feed's own events also fold into the runtime status file the API reads; a failure to record never affects the feed
+  const log = (e: string, f?: Record<string, unknown>): void => { baseLog(e, f); try { recorder?.handle(e, f); } catch { /* the status file is evidence, never a dependency */ } };
   let cfg, plan, hours, wiring, snapshotCfg, underlyings, optionExpiries, intervalSeconds, store;
   try {
     cfg = loadKiteConfig(deps.env);
@@ -67,6 +69,10 @@ export async function main(argv: string[], deps: TickerDeps): Promise<number> {
     store = new KiteTokenStore(deps.env["TWINS_KITE_TOKEN_FILE"] || DEFAULT_TOKEN_FILE, now);
   } catch (e) { deps.err(JSON.stringify({ failed: true, stage: "configuration", code: e instanceof KiteError ? e.code : "ERROR" })); return EXIT.config; }
 
+  if (cmd === "run") {
+    const rt = deps.env["TWINS_KITE_RUNTIME_FILE"] || (deps.env["TWINS_PROVIDERS_DIR"] ? `${deps.env["TWINS_PROVIDERS_DIR"]}/kite-runtime.json` : null);
+    if (rt && rt.startsWith("/")) { const ready = assessKiteReadiness({ env: deps.env, token: store.status() }); recorder = new KiteRuntimeRecorder(now, (d) => writeRuntimeStatus(rt, d), emptyRuntime(now(), ready)); try { writeRuntimeStatus(rt, recorder.current); } catch { recorder = null; } }
+  }
   if (plan !== "connect") { log("kite.feed.plan_restricted", { plan }); deps.err(JSON.stringify({ failed: true, code: "PLAN_RESTRICTED", plan })); return EXIT.plan; }
   const status = store.status();
   const stored = status.present && !status.advisoryExpired ? store.load(cfg.apiKey) : null;

@@ -47,14 +47,19 @@ const wrap = (ui: React.ReactElement) => render(<QueryClientProvider client={new
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); query = ""; replace.mockReset(); });
 
 describe("Research Workspace: real package, honestly shown", () => {
-  it("shows the real INCOMPLETE package: evidence-not-approval banners, halted, no approval granted, unavailable agents with their error codes, nothing invented", async () => {
+  it("shows the real INCOMPLETE package: a plain summary first, then (under Technical details) halted, no approval granted, halted, no approval granted, unavailable agents with their error codes, nothing invented", async () => {
     serve(); wrap(<ResearchWorkspace id={ID(1)} />);
-    expect(await screen.findByText("Package overview")).toBeTruthy(); expect(screen.getByText(/Research is evidence\. An assessment such as/)).toBeTruthy(); expect(screen.getByText("GRANTS NO APPROVAL")).toBeTruthy();
-    expect(screen.getByText("RESEARCH INCOMPLETE")).toBeTruthy(); expect(screen.getByText(/Yes — HALT REQUIRED AGENT MISSING/)).toBeTruthy(); expect(screen.getByText(/This package is incomplete/)).toBeTruthy();
+    expect(await screen.findByText("Package overview")).toBeTruthy(); expect(screen.getByText(/Research is evidence, not approval/)).toBeTruthy(); // one line in the summary (the separate banner was removed: repeated warning) expect(screen.getByText("GRANTS NO APPROVAL")).toBeTruthy();
+    expect(screen.getByText("RESEARCH INCOMPLETE")).toBeTruthy(); expect(screen.getByText(/Yes — HALT REQUIRED AGENT MISSING/)).toBeTruthy(); expect(screen.queryByText(/This package is incomplete/)).toBeNull(); // said once, in the summary ("Research is incomplete")
     const table = screen.getByRole("table", { name: "Agent reports" }); expect(within(table).getAllByRole("row")).toHaveLength(14); expect(within(table).getAllByText("INCOMPLETE").length).toBeGreaterThan(8); expect(within(table).getAllByText("PATTERN_PROVIDER_NOT_CONFIGURED").length).toBeGreaterThan(0);
     expect(within(table).getAllByText("Not computed").length).toBeGreaterThan(8); // confidence of agents that did not run is not a number
     expect(screen.getByText("historical-pattern-v1", { selector: "li" })).toBeTruthy(); // missing required agent listed
     expect(screen.getByText(/No contradictions recorded between completed agents/)).toBeTruthy();
+    // the trader summary: the verdict in words, why it was found, and the missing evidence explained in plain sentences; the technical view is folded
+    expect(screen.getByTestId("research-verdict").textContent).toBe("Research is incomplete");
+    expect(screen.getByTestId("research-why").textContent).toMatch(/Why it was found/);
+    expect(within(screen.getByTestId("research-missing")).getByText(/historical pattern source is connected/)).toBeTruthy();
+    expect((screen.getByTestId("research-technical") as HTMLDetailsElement).open).toBe(false);
   });
   it("shows asOf only when the package has one, and says so when it does not", async () => {
     serve(); const a = wrap(<ResearchWorkspace id={ID(1)} />); await screen.findByText("Package overview"); expect(screen.queryByText(/not recorded for this package/)).toBeNull(); a.unmount(); cleanup();
@@ -86,6 +91,12 @@ describe("phone cards carry the same reports as the table", () => {
     expect(cards.children).toHaveLength(13); expect(within(table).getAllByRole("row")).toHaveLength(14);
     const first = within(cards.children[0] as HTMLElement); expect(first.getByText("historical-pattern-v1")).toBeTruthy(); expect(first.getByText("INCOMPLETE")).toBeTruthy(); expect(first.getByText("UNAVAILABLE")).toBeTruthy(); expect(first.getByText("PATTERN_PROVIDER_NOT_CONFIGURED")).toBeTruthy(); expect(first.getByText("Not computed")).toBeTruthy(); expect(first.getByText(/Did not complete/)).toBeTruthy();
     expect(within(cards).queryAllByRole("button")).toHaveLength(0);
+  });
+  it("an agent that did not run shows its code AND one plain sentence saying what is missing, in the table and in the card", async () => {
+    serve(); wrap(<ResearchWorkspace id={ID(1)} />); await screen.findByText("Package overview"); const cards = screen.getByRole("list", { name: "Agent reports (cards)" }), table = screen.getByRole("table", { name: "Agent reports" });
+    const why = "No historical pattern source is connected on this server, so this check has no evidence.";
+    expect(within(cards.children[0] as HTMLElement).getByText("PATTERN_PROVIDER_NOT_CONFIGURED")).toBeTruthy(); expect(within(cards.children[0] as HTMLElement).getByText(why)).toBeTruthy();
+    expect(within(table).getByText("PATTERN_PROVIDER_NOT_CONFIGURED")).toBeTruthy(); expect(within(table).getByText(why)).toBeTruthy();
   });
 });
 

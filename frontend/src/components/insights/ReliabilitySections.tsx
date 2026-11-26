@@ -3,6 +3,7 @@ import { useCalibration, useDataQuality, useDrift } from "@/api/analyticsHooks";
 import { formatDecimal } from "@/lib/format";
 import { DataTable } from "@/ui/table";
 import { CountsList, NOT_COMPUTED, Section, SectionFrame, Unavailable, upperWords, words } from "./shared";
+import { Explain } from "@/ui/primitives";
 
 const frac = (v: number | null): string => (v === null ? NOT_COMPUTED : formatDecimal(v));
 
@@ -12,7 +13,7 @@ export function DriftSection() {
     <SectionFrame what="drift analysis" q={q} env={env}>
       {d && <>
         <Section id="dr-h" title="Drift findings">
-          <p className="small muted">Drift compares a recent window of paper outcomes with an earlier baseline. A finding with too few outcomes says “insufficient data”: that is not the same as “no drift”.</p>
+          <Explain className="small muted">Drift compares a recent window of paper outcomes with an earlier baseline. A finding with too few outcomes says “insufficient data”: that is not the same as “no drift”.</Explain>
           <dl className="kv"><dt>Findings with a drift warning</dt><dd className="num">{detected.length}</dd><dt>Findings</dt><dd className="num">{d.findings.length}</dd><dt>Subjects with insufficient data</dt><dd className="num">{d.insufficient}</dd></dl>
           {d.findings.length === 0 ? <Unavailable title="No drift findings">No subject has outcomes to compare yet.</Unavailable> : <DataTable caption="Drift findings" rows={d.findings} rowKey={(f) => `${f.subjectKind}:${f.subject}`} columns={[
             { key: "s", header: "Subject", render: (f) => <b>{f.subject}</b> }, { key: "k", header: "Kind", hideOnMobile: true, render: (f) => upperWords(f.subjectKind) }, { key: "n", header: "Outcomes (n)", align: "right", render: (f) => <span className="num">{f.n}</span> },
@@ -53,7 +54,7 @@ export function CalibrationSection() {
     <SectionFrame what="calibration" q={q} env={env}>
       {d && <Section id="ca-h" title="Confidence calibration">
         <p><span className="badge b-neutral">{upperWords(d.status)}</span></p><p className="small">{d.note}</p>
-        {d.reasons.length > 0 && <><b className="small">Why</b><ul style={{ margin: "4px 0 10px", paddingLeft: 18 }}>{d.reasons.map((r) => <li key={r}>{r}</li>)}</ul></>}
+        {d.reasons.length > 0 && <><b className="small">Why</b><ul className="bullets mt-1 mb-2.5">{d.reasons.map((r) => <li key={r}>{r}</li>)}</ul></>}
         <dl className="kv"><dt>Fit sample</dt><dd className="num">{d.fitSize === null ? NOT_COMPUTED : d.fitSize}</dd><dt>Holdout sample</dt><dd className="num">{d.holdoutSize === null ? NOT_COMPUTED : d.holdoutSize}</dd></dl>
         <CountsList caption="Records excluded from calibration" counts={d.excluded} />
         <Unavailable title="Calibration curve and probability buckets">The backend provides no calibration curve, reliability diagram or probability estimate. Confidence is a strength score, not a probability.</Unavailable>

@@ -1,0 +1,4319 @@
+{
+ "channelId": "7730bd2a-42c0-4788-873d-41d823889f0b",
+ "claimId": "5c6be377-f8fb-407d-8087-a901d98eb677",
+ "channels": {
+  "channels": [
+   {
+    "id": "7730bd2a-42c0-4788-873d-41d823889f0b",
+    "channel": "***feb9",
+    "name": null,
+    "messages": 1,
+    "messages24h": 0,
+    "claims": {
+     "claim": 1,
+     "ambiguous": 0,
+     "unsupported": 0
+    },
+    "candidates": {},
+    "firstMessageAt": "2024-06-03T00:00:00.000Z",
+    "lastMessageAt": "2024-06-03T00:00:00.000Z",
+    "health": {
+     "status": "SILENT",
+     "lastMessageAgeSeconds": 208069200,
+     "messages24h": 0,
+     "capture": "NO_DATA",
+     "reasons": [
+      "NO_MESSAGE_FOR_DAYS"
+     ],
+     "reliability": "NOT_AVAILABLE"
+    }
+   },
+   {
+    "id": "2e19beea-69f8-40ad-bc8a-569a6ce54f89",
+    "channel": "***42f2",
+    "name": null,
+    "messages": 1,
+    "messages24h": 1,
+    "claims": {
+     "claim": 1,
+     "ambiguous": 0,
+     "unsupported": 0
+    },
+    "candidates": {
+     "READY_FOR_DECISION": 1
+    },
+    "firstMessageAt": "2031-01-06T04:55:00.000Z",
+    "lastMessageAt": "2031-01-06T04:55:00.000Z",
+    "health": {
+     "status": "ACTIVE",
+     "lastMessageAgeSeconds": 300,
+     "messages24h": 1,
+     "capture": "TIMELY",
+     "reasons": [],
+     "reliability": "NOT_AVAILABLE"
+    }
+   },
+   {
+    "id": "80bb9a6e-58e2-408f-a73b-881282cd1cd9",
+    "channel": "***1390",
+    "name": null,
+    "messages": 1,
+    "messages24h": 0,
+    "claims": {
+     "claim": 0,
+     "ambiguous": 0,
+     "unsupported": 0
+    },
+    "candidates": {},
+    "firstMessageAt": "2026-11-19T23:00:25.668Z",
+    "lastMessageAt": "2026-11-19T23:00:25.668Z",
+    "health": {
+     "status": "SILENT",
+     "lastMessageAgeSeconds": 130312774,
+     "messages24h": 0,
+     "capture": "NO_DATA",
+     "reasons": [
+      "NO_MESSAGE_FOR_DAYS"
+     ],
+     "reliability": "NOT_AVAILABLE"
+    }
+   },
+   {
+    "id": "6f002739-5624-4c95-b01f-ab4ad52ad604",
+    "channel": "***5458",
+    "name": null,
+    "messages": 1,
+    "messages24h": 0,
+    "claims": {
+     "claim": 0,
+     "ambiguous": 0,
+     "unsupported": 0
+    },
+    "candidates": {},
+    "firstMessageAt": "2026-11-19T23:00:25.728Z",
+    "lastMessageAt": "2026-11-19T23:00:25.728Z",
+    "health": {
+     "status": "SILENT",
+     "lastMessageAgeSeconds": 130312774,
+     "messages24h": 0,
+     "capture": "NO_DATA",
+     "reasons": [
+      "NO_MESSAGE_FOR_DAYS"
+     ],
+     "reliability": "NOT_AVAILABLE"
+    }
+   },
+   {
+    "id": "ee63b9d8-25aa-4ab9-b856-493794f6cde4",
+    "channel": "***1899",
+    "name": null,
+    "messages": 1,
+    "messages24h": 0,
+    "claims": {
+     "claim": 0,
+     "ambiguous": 0,
+     "unsupported": 0
+    },
+    "candidates": {},
+    "firstMessageAt": "2026-11-19T23:00:25.812Z",
+    "lastMessageAt": "2026-11-19T23:00:25.812Z",
+    "health": {
+     "status": "SILENT",
+     "lastMessageAgeSeconds": 130312774,
+     "messages24h": 0,
+     "capture": "NO_DATA",
+     "reasons": [
+      "NO_MESSAGE_FOR_DAYS"
+     ],
+     "reliability": "NOT_AVAILABLE"
+    }
+   },
+   {
+    "id": "7322a506-d3a2-4786-a072-d32d276e8204",
+    "channel": "***0267",
+    "name": null,
+    "messages": 1,
+    "messages24h": 0,
+    "claims": {
+     "claim": 0,
+     "ambiguous": 0,
+     "unsupported": 0
+    },
+    "candidates": {},
+    "firstMessageAt": "2026-11-19T23:00:25.866Z",
+    "lastMessageAt": "2026-11-19T23:00:25.866Z",
+    "health": {
+     "status": "SILENT",
+     "lastMessageAgeSeconds": 130312774,
+     "messages24h": 0,
+     "capture": "NO_DATA",
+     "reasons": [
+      "NO_MESSAGE_FOR_DAYS"
+     ],
+     "reliability": "NOT_AVAILABLE"
+    }
+   },
+   {
+    "id": "f829ea3d-6f63-4e6a-9fc9-9fe04c9eeecf",
+    "channel": "***3540",
+    "name": null,
+    "messages": 1,
+    "messages24h": 0,
+    "claims": {
+     "claim": 0,
+     "ambiguous": 0,
+     "unsupported": 0
+    },
+    "candidates": {},
+    "firstMessageAt": "2026-11-19T23:00:25.939Z",
+    "lastMessageAt": "2026-11-19T23:00:25.939Z",
+    "health": {
+     "status": "SILENT",
+     "lastMessageAgeSeconds": 130312774,
+     "messages24h": 0,
+     "capture": "NO_DATA",
+     "reasons": [
+      "NO_MESSAGE_FOR_DAYS"
+     ],
+     "reliability": "NOT_AVAILABLE"
+    }
+   },
+   {
+    "id": "7bc95371-ea91-4dda-b765-a4f324cbf77b",
+    "channel": "***0373",
+    "name": null,
+    "messages": 1,
+    "messages24h": 0,
+    "claims": {
+     "claim": 0,
+     "ambiguous": 0,
+     "unsupported": 0
+    },
+    "candidates": {},
+    "firstMessageAt": "2026-11-19T23:00:26.004Z",
+    "lastMessageAt": "2026-11-19T23:00:26.004Z",
+    "health": {
+     "status": "SILENT",
+     "lastMessageAgeSeconds": 130312774,
+     "messages24h": 0,
+     "capture": "NO_DATA",
+     "reasons": [
+      "NO_MESSAGE_FOR_DAYS"
+     ],
+     "reliability": "NOT_AVAILABLE"
+    }
+   },
+   {
+    "id": "d3642d4b-ded6-433c-aa62-a4d20cb5628e",
+    "channel": "***2702",
+    "name": null,
+    "messages": 1,
+    "messages24h": 0,
+    "claims": {
+     "claim": 0,
+     "ambiguous": 0,
+     "unsupported": 0
+    },
+    "candidates": {},
+    "firstMessageAt": "2026-11-19T23:00:26.055Z",
+    "lastMessageAt": "2026-11-19T23:00:26.055Z",
+    "health": {
+     "status": "SILENT",
+     "lastMessageAgeSeconds": 130312774,
+     "messages24h": 0,
+     "capture": "NO_DATA",
+     "reasons": [
+      "NO_MESSAGE_FOR_DAYS"
+     ],
+     "reliability": "NOT_AVAILABLE"
+    }
+   },
+   {
+    "id": "a231f8d4-0c35-4315-b292-63e02d43f26e",
+    "channel": "***2399",
+    "name": null,
+    "messages": 1,
+    "messages24h": 0,
+    "claims": {
+     "claim": 0,
+     "ambiguous": 0,
+     "unsupported": 0
+    },
+    "candidates": {},
+    "firstMessageAt": "2026-11-19T23:00:26.124Z",
+    "lastMessageAt": "2026-11-19T23:00:26.124Z",
+    "health": {
+     "status": "SILENT",
+     "lastMessageAgeSeconds": 130312774,
+     "messages24h": 0,
+     "capture": "NO_DATA",
+     "reasons": [
+      "NO_MESSAGE_FOR_DAYS"
+     ],
+     "reliability": "NOT_AVAILABLE"
+    }
+   }
+  ],
+  "reliabilityNote": "Channel reliability needs resolved real outcomes and is not available yet."
+ },
+ "channel": {
+  "channel": {
+   "id": "7730bd2a-42c0-4788-873d-41d823889f0b",
+   "channel": "***feb9",
+   "name": null,
+   "messages": 1,
+   "messages24h": 0,
+   "claims": {
+    "claim": 1,
+    "ambiguous": 0,
+    "unsupported": 0
+   },
+   "candidates": {},
+   "firstMessageAt": "2024-06-03T00:00:00.000Z",
+   "lastMessageAt": "2024-06-03T00:00:00.000Z",
+   "health": {
+    "status": "SILENT",
+    "lastMessageAgeSeconds": 208069200,
+    "messages24h": 0,
+    "capture": "NO_DATA",
+    "reasons": [
+     "NO_MESSAGE_FOR_DAYS"
+    ],
+    "reliability": "NOT_AVAILABLE"
+   }
+  },
+  "recentClaims": [
+   {
+    "id": "5c6be377-f8fb-407d-8087-a901d98eb677",
+    "resultKind": "claim",
+    "parserVersion": "itest",
+    "channelId": "7730bd2a-42c0-4788-873d-41d823889f0b",
+    "messageTimestamp": "2024-06-03T00:00:00.000Z",
+    "capturedAt": "2026-11-20T00:10:41.205Z",
+    "captureMethod": "bot_webhook",
+    "claim": {
+     "action": "buy",
+     "underlying": "NIFTY",
+     "strike": 24500,
+     "optionType": "CE",
+     "entry": {
+      "type": "at",
+      "price": 100,
+      "low": null,
+      "high": null
+     },
+     "stopLoss": 80,
+     "targets": [
+      120,
+      140
+     ],
+     "levelBasis": "premium",
+     "levelBasisInferred": false,
+     "levelBasisConflict": false,
+     "expiry": {
+      "status": "full",
+      "day": 20,
+      "month": 6,
+      "year": 2024
+     }
+    },
+    "classification": null,
+    "candidacy": null,
+    "candidate": null
+   }
+  ]
+ },
+ "performance": {
+  "channel": {
+   "id": "7730bd2a-42c0-4788-873d-41d823889f0b",
+   "channel": "***feb9",
+   "name": null
+  },
+  "funnel": {
+   "claims": {
+    "claim": 1,
+    "ambiguous": 0,
+    "unsupported": 0
+   },
+   "candidacy": {},
+   "candidates": {},
+   "firstClaimAt": "2024-06-03T00:00:00.000Z",
+   "lastClaimAt": "2024-06-03T00:00:00.000Z"
+  },
+  "outcomes": {
+   "status": "NOT_AVAILABLE",
+   "reason": "no resolved real outcome is linked to this channel; counts above describe what was claimed and what the pipeline did with it, never how good the calls were"
+  },
+  "reliability": "NOT_AVAILABLE",
+  "archive": {
+   "linked": false,
+   "note": "imported-history score tables are keyed by the archive's own channel label and are not linked to live channels; see /intelligence/archive/channels"
+  }
+ },
+ "claims": {
+  "claims": [
+   {
+    "id": "5c6be377-f8fb-407d-8087-a901d98eb677",
+    "resultKind": "claim",
+    "parserVersion": "itest",
+    "channelId": "7730bd2a-42c0-4788-873d-41d823889f0b",
+    "messageTimestamp": "2024-06-03T00:00:00.000Z",
+    "capturedAt": "2026-11-20T00:10:41.205Z",
+    "captureMethod": "bot_webhook",
+    "claim": {
+     "action": "buy",
+     "underlying": "NIFTY",
+     "strike": 24500,
+     "optionType": "CE",
+     "entry": {
+      "type": "at",
+      "price": 100,
+      "low": null,
+      "high": null
+     },
+     "stopLoss": 80,
+     "targets": [
+      120,
+      140
+     ],
+     "levelBasis": "premium",
+     "levelBasisInferred": false,
+     "levelBasisConflict": false,
+     "expiry": {
+      "status": "full",
+      "day": 20,
+      "month": 6,
+      "year": 2024
+     }
+    },
+    "classification": null,
+    "candidacy": null,
+    "candidate": null
+   }
+  ]
+ },
+ "claim": {
+  "claim": {
+   "id": "5c6be377-f8fb-407d-8087-a901d98eb677",
+   "resultKind": "claim",
+   "parserVersion": "itest",
+   "channelId": "7730bd2a-42c0-4788-873d-41d823889f0b",
+   "messageTimestamp": "2024-06-03T00:00:00.000Z",
+   "capturedAt": "2026-11-20T00:10:41.205Z",
+   "captureMethod": "bot_webhook",
+   "claim": {
+    "action": "buy",
+    "underlying": "NIFTY",
+    "strike": 24500,
+    "optionType": "CE",
+    "entry": {
+     "type": "at",
+     "price": 100,
+     "low": null,
+     "high": null
+    },
+    "stopLoss": 80,
+    "targets": [
+     120,
+     140
+    ],
+    "levelBasis": "premium",
+    "levelBasisInferred": false,
+    "levelBasisConflict": false,
+    "expiry": {
+     "status": "full",
+     "day": 20,
+     "month": 6,
+     "year": 2024
+    }
+   },
+   "classification": null,
+   "candidacy": null,
+   "candidate": null
+  }
+ },
+ "matches": {
+  "claimId": "5c6be377-f8fb-407d-8087-a901d98eb677",
+  "asOf": "2024-06-03T00:00:00.000Z",
+  "source": "ARCHIVE_IMPORT",
+  "state": "INSUFFICIENT_EVIDENCE",
+  "casesConsidered": 12,
+  "targetDimensions": {
+   "instrument": "NIFTY",
+   "entryType": "at",
+   "timeOfDay": "OUTSIDE_SESSION",
+   "stopDistance": "STOP_GE_20",
+   "rewardRisk": "RR_1_2",
+   "expiryProximity": "EXP_8_30D"
+  },
+  "result": {
+   "version": "signal-similarity-v1",
+   "aggregate": {
+    "considered": 12,
+    "resolved": 7,
+    "wins": 7,
+    "losses": 0,
+    "breakeven": 0,
+    "unresolved": 5,
+    "winRate": 1,
+    "winRateInterval": {
+     "lower": 0.645661,
+     "upper": 1
+    },
+    "avgR": null,
+    "status": "INSUFFICIENT_EVIDENCE"
+   },
+   "matches": [
+    {
+     "caseId": "131afe38-181c-4d3e-bb4c-9f7adff44ec9",
+     "similarity": 1,
+     "coverage": 0.5357,
+     "matched": [
+      "instrument",
+      "timeOfDay",
+      "expiryProximity",
+      "entryType",
+      "stopDistance",
+      "rewardRisk"
+     ],
+     "differing": [],
+     "unknown": [
+      "setup",
+      "horizon",
+      "regime",
+      "volatility"
+     ],
+     "outcome": "WIN",
+     "rMultiple": null,
+     "observedAt": "2024-03-04T00:00:00.000Z"
+    },
+    {
+     "caseId": "2dbbb238-5d90-49d5-890d-628218abd39a",
+     "similarity": 1,
+     "coverage": 0.5357,
+     "matched": [
+      "instrument",
+      "timeOfDay",
+      "expiryProximity",
+      "entryType",
+      "stopDistance",
+      "rewardRisk"
+     ],
+     "differing": [],
+     "unknown": [
+      "setup",
+      "horizon",
+      "regime",
+      "volatility"
+     ],
+     "outcome": "UNRESOLVED",
+     "rMultiple": null,
+     "observedAt": "2024-03-04T00:00:00.000Z"
+    },
+    {
+     "caseId": "5aecc1f1-c69c-4718-b63b-8cf60213503d",
+     "similarity": 1,
+     "coverage": 0.5357,
+     "matched": [
+      "instrument",
+      "timeOfDay",
+      "expiryProximity",
+      "entryType",
+      "stopDistance",
+      "rewardRisk"
+     ],
+     "differing": [],
+     "unknown": [
+      "setup",
+      "horizon",
+      "regime",
+      "volatility"
+     ],
+     "outcome": "WIN",
+     "rMultiple": null,
+     "observedAt": "2024-03-04T00:00:00.000Z"
+    },
+    {
+     "caseId": "79437245-aad6-4513-bf87-4312803d4cae",
+     "similarity": 1,
+     "coverage": 0.5357,
+     "matched": [
+      "instrument",
+      "timeOfDay",
+      "expiryProximity",
+      "entryType",
+      "stopDistance",
+      "rewardRisk"
+     ],
+     "differing": [],
+     "unknown": [
+      "setup",
+      "horizon",
+      "regime",
+      "volatility"
+     ],
+     "outcome": "WIN",
+     "rMultiple": null,
+     "observedAt": "2024-03-04T00:00:00.000Z"
+    },
+    {
+     "caseId": "7f9dbdae-29ad-4152-b367-1b4d053602f3",
+     "similarity": 1,
+     "coverage": 0.5357,
+     "matched": [
+      "instrument",
+      "timeOfDay",
+      "expiryProximity",
+      "entryType",
+      "stopDistance",
+      "rewardRisk"
+     ],
+     "differing": [],
+     "unknown": [
+      "setup",
+      "horizon",
+      "regime",
+      "volatility"
+     ],
+     "outcome": "WIN",
+     "rMultiple": null,
+     "observedAt": "2024-03-04T00:00:00.000Z"
+    },
+    {
+     "caseId": "a550556a-84ef-4c94-96cc-d70d75907468",
+     "similarity": 1,
+     "coverage": 0.5357,
+     "matched": [
+      "instrument",
+      "timeOfDay",
+      "expiryProximity",
+      "entryType",
+      "stopDistance",
+      "rewardRisk"
+     ],
+     "differing": [],
+     "unknown": [
+      "setup",
+      "horizon",
+      "regime",
+      "volatility"
+     ],
+     "outcome": "UNRESOLVED",
+     "rMultiple": null,
+     "observedAt": "2024-03-04T00:00:00.000Z"
+    },
+    {
+     "caseId": "b70c728f-6349-438f-96d4-1ffaf12fcb97",
+     "similarity": 1,
+     "coverage": 0.5357,
+     "matched": [
+      "instrument",
+      "timeOfDay",
+      "expiryProximity",
+      "entryType",
+      "stopDistance",
+      "rewardRisk"
+     ],
+     "differing": [],
+     "unknown": [
+      "setup",
+      "horizon",
+      "regime",
+      "volatility"
+     ],
+     "outcome": "WIN",
+     "rMultiple": null,
+     "observedAt": "2024-03-04T00:00:00.000Z"
+    },
+    {
+     "caseId": "ba5a2aa9-055f-41f9-8808-bebff44de868",
+     "similarity": 1,
+     "coverage": 0.5357,
+     "matched": [
+      "instrument",
+      "timeOfDay",
+      "expiryProximity",
+      "entryType",
+      "stopDistance",
+      "rewardRisk"
+     ],
+     "differing": [],
+     "unknown": [
+      "setup",
+      "horizon",
+      "regime",
+      "volatility"
+     ],
+     "outcome": "WIN",
+     "rMultiple": null,
+     "observedAt": "2024-03-04T00:00:00.000Z"
+    },
+    {
+     "caseId": "c93b798c-a95c-4076-849d-00ea4fb0d6ba",
+     "similarity": 1,
+     "coverage": 0.5357,
+     "matched": [
+      "instrument",
+      "timeOfDay",
+      "expiryProximity",
+      "entryType",
+      "stopDistance",
+      "rewardRisk"
+     ],
+     "differing": [],
+     "unknown": [
+      "setup",
+      "horizon",
+      "regime",
+      "volatility"
+     ],
+     "outcome": "UNRESOLVED",
+     "rMultiple": null,
+     "observedAt": "2024-03-04T00:00:00.000Z"
+    },
+    {
+     "caseId": "d42ea04f-8e77-406c-8f59-c7364dab9134",
+     "similarity": 1,
+     "coverage": 0.5357,
+     "matched": [
+      "instrument",
+      "timeOfDay",
+      "expiryProximity",
+      "entryType",
+      "stopDistance",
+      "rewardRisk"
+     ],
+     "differing": [],
+     "unknown": [
+      "setup",
+      "horizon",
+      "regime",
+      "volatility"
+     ],
+     "outcome": "UNRESOLVED",
+     "rMultiple": null,
+     "observedAt": "2024-03-04T00:00:00.000Z"
+    },
+    {
+     "caseId": "de07319e-fdfe-4de3-a5ce-254038a1197b",
+     "similarity": 1,
+     "coverage": 0.5357,
+     "matched": [
+      "instrument",
+      "timeOfDay",
+      "expiryProximity",
+      "entryType",
+      "stopDistance",
+      "rewardRisk"
+     ],
+     "differing": [],
+     "unknown": [
+      "setup",
+      "horizon",
+      "regime",
+      "volatility"
+     ],
+     "outcome": "WIN",
+     "rMultiple": null,
+     "observedAt": "2024-03-04T00:00:00.000Z"
+    },
+    {
+     "caseId": "f4c4db14-8576-4641-ac06-a0c870678b14",
+     "similarity": 1,
+     "coverage": 0.5357,
+     "matched": [
+      "instrument",
+      "timeOfDay",
+      "expiryProximity",
+      "entryType",
+      "stopDistance",
+      "rewardRisk"
+     ],
+     "differing": [],
+     "unknown": [
+      "setup",
+      "horizon",
+      "regime",
+      "volatility"
+     ],
+     "outcome": "UNRESOLVED",
+     "rMultiple": null,
+     "observedAt": "2024-03-04T00:00:00.000Z"
+    }
+   ],
+   "excluded": {
+    "future": 0,
+    "sameId": 0,
+    "lowCoverage": 0,
+    "lowSimilarity": 0
+   },
+   "temporal": {
+    "sameGroup": 0,
+    "duplicateRevision": 0,
+    "outcomeNotYetKnown": 0,
+    "unknownResolutionTime": 0
+   },
+   "notes": [
+    "historical association only: not a prediction and not a probability of success",
+    "only 7 resolved comparable case(s); at least 30 are needed before the rates mean anything"
+   ]
+  },
+  "limitations": [
+   "historical association only: not a prediction and not a probability of success",
+   "only archived cases dated before the claim, whose outcome was already known at the claim's time, count as resolved",
+   "archived cases do not carry setup, regime or volatility, so those dimensions are unknown and never match"
+  ]
+ },
+ "archive": {
+  "source": "ARCHIVE_IMPORT",
+  "state": "OK",
+  "scorecards": [
+   {
+    "sourceId": "8b3aaca7-b0b8-435f-975e-349463e9b308",
+    "channelLabel": "@sc-x-02d70a88",
+    "asOf": "2026-10-30T10:00:00.000Z",
+    "algorithmVersion": "source-scorecard-v2+trust-tier-v1",
+    "trustTier": {
+     "tier": "A",
+     "label": "HIGH_TRUST"
+    },
+    "windows": [
+     {
+      "windowType": "ALL_TIME",
+      "windowStart": "1970-01-01T00:00:00.000Z",
+      "windowEnd": "2026-10-30T10:00:00.000Z",
+      "sampleSize": 60,
+      "metrics": {
+       "wins": 36,
+       "losses": 24,
+       "totalR": 48,
+       "winsT1": 0,
+       "winsT2": 36,
+       "winsT3": 0,
+       "entered": 60,
+       "invalid": 0,
+       "noEntry": 0,
+       "winRate": 0.6,
+       "lossRate": 0.4,
+       "evaluable": 60,
+       "slHitRate": 0.4,
+       "t1HitRate": 0.6,
+       "t2HitRate": 0.6,
+       "t3HitRate": 0,
+       "deleteRate": null,
+       "invalidRate": 0,
+       "noEntryRate": 0,
+       "maxDrawdownR": 1,
+       "profitFactor": 3,
+       "unverifiable": 0,
+       "averageLoserR": -1,
+       "averageWinnerR": 2,
+       "lateSignalRate": null,
+       "netExpectancyR": 0.75,
+       "totalEvaluated": 60,
+       "winRateEntered": 0.6,
+       "dataQualityScore": 1,
+       "grossExpectancyR": 0.8,
+       "importedMessages": 60,
+       "slDisciplineRate": 1,
+       "unverifiableRate": 0,
+       "editedMessageRate": 0,
+       "expiredAfterEntry": 0,
+       "normalizedSignals": 60,
+       "revisionFrequency": 0,
+       "maxConsecutiveLosses": 1,
+       "revisionConflictRate": 0,
+       "entryReachabilityRate": 1,
+       "evidenceConflictCount": 0,
+       "expiredAfterEntryRate": 0,
+       "adverseSlRevisionCount": 0,
+       "evaluationCoverageScore": 1,
+       "hindsightSuspicionScore": 0
+      },
+      "caveats": [
+       {
+        "code": "LATE_SIGNAL_RATE_NOT_MEASURABLE"
+       },
+       {
+        "code": "DELETIONS_NOT_MEASURED"
+       }
+      ]
+     },
+     {
+      "windowType": "CALENDAR_MONTH",
+      "windowStart": "2024-03-01T00:00:00.000Z",
+      "windowEnd": "2024-04-01T00:00:00.000Z",
+      "sampleSize": 28,
+      "metrics": {
+       "wins": 17,
+       "losses": 11,
+       "totalR": 23,
+       "winsT1": 0,
+       "winsT2": 17,
+       "winsT3": 0,
+       "entered": 28,
+       "invalid": 0,
+       "noEntry": 0,
+       "winRate": 0.607143,
+       "lossRate": 0.392857,
+       "evaluable": 28,
+       "slHitRate": 0.392857,
+       "t1HitRate": 0.607143,
+       "t2HitRate": 0.607143,
+       "t3HitRate": 0,
+       "deleteRate": null,
+       "invalidRate": 0,
+       "noEntryRate": 0,
+       "maxDrawdownR": 1,
+       "profitFactor": 3.090909,
+       "unverifiable": 0,
+       "averageLoserR": -1,
+       "averageWinnerR": 2,
+       "lateSignalRate": null,
+       "netExpectancyR": 0.771429,
+       "totalEvaluated": 28,
+       "winRateEntered": 0.607143,
+       "dataQualityScore": 1,
+       "grossExpectancyR": 0.821429,
+       "importedMessages": 28,
+       "slDisciplineRate": 1,
+       "unverifiableRate": 0,
+       "editedMessageRate": 0,
+       "expiredAfterEntry": 0,
+       "normalizedSignals": 28,
+       "revisionFrequency": 0,
+       "maxConsecutiveLosses": 1,
+       "revisionConflictRate": 0,
+       "entryReachabilityRate": 1,
+       "evidenceConflictCount": 0,
+       "expiredAfterEntryRate": 0,
+       "adverseSlRevisionCount": 0,
+       "evaluationCoverageScore": 1,
+       "hindsightSuspicionScore": 0
+      },
+      "caveats": [
+       {
+        "code": "LATE_SIGNAL_RATE_NOT_MEASURABLE"
+       },
+       {
+        "code": "DELETIONS_NOT_MEASURED"
+       },
+       {
+        "code": "SMALL_SAMPLE",
+        "detail": "28"
+       }
+      ]
+     },
+     {
+      "windowType": "CALENDAR_MONTH",
+      "windowStart": "2024-04-01T00:00:00.000Z",
+      "windowEnd": "2024-05-01T00:00:00.000Z",
+      "sampleSize": 30,
+      "metrics": {
+       "wins": 18,
+       "losses": 12,
+       "totalR": 24,
+       "winsT1": 0,
+       "winsT2": 18,
+       "winsT3": 0,
+       "entered": 30,
+       "invalid": 0,
+       "noEntry": 0,
+       "winRate": 0.6,
+       "lossRate": 0.4,
+       "evaluable": 30,
+       "slHitRate": 0.4,
+       "t1HitRate": 0.6,
+       "t2HitRate": 0.6,
+       "t3HitRate": 0,
+       "deleteRate": null,
+       "invalidRate": 0,
+       "noEntryRate": 0,
+       "maxDrawdownR": 1,
+       "profitFactor": 3,
+       "unverifiable": 0,
+       "averageLoserR": -1,
+       "averageWinnerR": 2,
+       "lateSignalRate": null,
+       "netExpectancyR": 0.75,
+       "totalEvaluated": 30,
+       "winRateEntered": 0.6,
+       "dataQualityScore": 1,
+       "grossExpectancyR": 0.8,
+       "importedMessages": 30,
+       "slDisciplineRate": 1,
+       "unverifiableRate": 0,
+       "editedMessageRate": 0,
+       "expiredAfterEntry": 0,
+       "normalizedSignals": 30,
+       "revisionFrequency": 0,
+       "maxConsecutiveLosses": 1,
+       "revisionConflictRate": 0,
+       "entryReachabilityRate": 1,
+       "evidenceConflictCount": 0,
+       "expiredAfterEntryRate": 0,
+       "adverseSlRevisionCount": 0,
+       "evaluationCoverageScore": 1,
+       "hindsightSuspicionScore": 0
+      },
+      "caveats": [
+       {
+        "code": "LATE_SIGNAL_RATE_NOT_MEASURABLE"
+       },
+       {
+        "code": "DELETIONS_NOT_MEASURED"
+       }
+      ]
+     },
+     {
+      "windowType": "CALENDAR_MONTH",
+      "windowStart": "2024-05-01T00:00:00.000Z",
+      "windowEnd": "2024-06-01T00:00:00.000Z",
+      "sampleSize": 2,
+      "metrics": {
+       "wins": 1,
+       "losses": 1,
+       "totalR": 1,
+       "winsT1": 0,
+       "winsT2": 1,
+       "winsT3": 0,
+       "entered": 2,
+       "invalid": 0,
+       "noEntry": 0,
+       "winRate": 0.5,
+       "lossRate": 0.5,
+       "evaluable": 2,
+       "slHitRate": 0.5,
+       "t1HitRate": 0.5,
+       "t2HitRate": 0.5,
+       "t3HitRate": 0,
+       "deleteRate": null,
+       "invalidRate": 0,
+       "noEntryRate": 0,
+       "maxDrawdownR": 1,
+       "profitFactor": 2,
+       "unverifiable": 0,
+       "averageLoserR": -1,
+       "averageWinnerR": 2,
+       "lateSignalRate": null,
+       "netExpectancyR": 0.45,
+       "totalEvaluated": 2,
+       "winRateEntered": 0.5,
+       "dataQualityScore": 1,
+       "grossExpectancyR": 0.5,
+       "importedMessages": 2,
+       "slDisciplineRate": 1,
+       "unverifiableRate": 0,
+       "editedMessageRate": 0,
+       "expiredAfterEntry": 0,
+       "normalizedSignals": 2,
+       "revisionFrequency": 0,
+       "maxConsecutiveLosses": 1,
+       "revisionConflictRate": 0,
+       "entryReachabilityRate": 1,
+       "evidenceConflictCount": 0,
+       "expiredAfterEntryRate": 0,
+       "adverseSlRevisionCount": 0,
+       "evaluationCoverageScore": 1,
+       "hindsightSuspicionScore": 0
+      },
+      "caveats": [
+       {
+        "code": "LATE_SIGNAL_RATE_NOT_MEASURABLE"
+       },
+       {
+        "code": "DELETIONS_NOT_MEASURED"
+       },
+       {
+        "code": "SMALL_SAMPLE",
+        "detail": "2"
+       }
+      ]
+     },
+     {
+      "windowType": "LAST_180D",
+      "windowStart": "2026-05-03T10:00:00.000Z",
+      "windowEnd": "2026-10-30T10:00:00.000Z",
+      "sampleSize": 0,
+      "metrics": {
+       "wins": 0,
+       "losses": 0,
+       "totalR": 0,
+       "winsT1": 0,
+       "winsT2": 0,
+       "winsT3": 0,
+       "entered": 0,
+       "invalid": 0,
+       "noEntry": 0,
+       "winRate": null,
+       "lossRate": null,
+       "evaluable": 0,
+       "slHitRate": null,
+       "t1HitRate": null,
+       "t2HitRate": null,
+       "t3HitRate": null,
+       "deleteRate": null,
+       "invalidRate": null,
+       "noEntryRate": null,
+       "maxDrawdownR": 0,
+       "profitFactor": null,
+       "unverifiable": 0,
+       "averageLoserR": null,
+       "averageWinnerR": null,
+       "lateSignalRate": null,
+       "netExpectancyR": null,
+       "totalEvaluated": 0,
+       "winRateEntered": null,
+       "dataQualityScore": null,
+       "grossExpectancyR": null,
+       "importedMessages": 0,
+       "slDisciplineRate": null,
+       "unverifiableRate": null,
+       "editedMessageRate": null,
+       "expiredAfterEntry": 0,
+       "normalizedSignals": 0,
+       "revisionFrequency": null,
+       "maxConsecutiveLosses": 0,
+       "revisionConflictRate": null,
+       "entryReachabilityRate": null,
+       "evidenceConflictCount": 0,
+       "expiredAfterEntryRate": null,
+       "adverseSlRevisionCount": 0,
+       "evaluationCoverageScore": null,
+       "hindsightSuspicionScore": null
+      },
+      "caveats": [
+       {
+        "code": "LATE_SIGNAL_RATE_NOT_MEASURABLE"
+       },
+       {
+        "code": "DELETIONS_NOT_MEASURED"
+       },
+       {
+        "code": "SMALL_SAMPLE",
+        "detail": "0"
+       },
+       {
+        "code": "NO_EVALUABLE_OUTCOMES"
+       }
+      ]
+     },
+     {
+      "windowType": "LAST_30D",
+      "windowStart": "2026-09-30T10:00:00.000Z",
+      "windowEnd": "2026-10-30T10:00:00.000Z",
+      "sampleSize": 0,
+      "metrics": {
+       "wins": 0,
+       "losses": 0,
+       "totalR": 0,
+       "winsT1": 0,
+       "winsT2": 0,
+       "winsT3": 0,
+       "entered": 0,
+       "invalid": 0,
+       "noEntry": 0,
+       "winRate": null,
+       "lossRate": null,
+       "evaluable": 0,
+       "slHitRate": null,
+       "t1HitRate": null,
+       "t2HitRate": null,
+       "t3HitRate": null,
+       "deleteRate": null,
+       "invalidRate": null,
+       "noEntryRate": null,
+       "maxDrawdownR": 0,
+       "profitFactor": null,
+       "unverifiable": 0,
+       "averageLoserR": null,
+       "averageWinnerR": null,
+       "lateSignalRate": null,
+       "netExpectancyR": null,
+       "totalEvaluated": 0,
+       "winRateEntered": null,
+       "dataQualityScore": null,
+       "grossExpectancyR": null,
+       "importedMessages": 0,
+       "slDisciplineRate": null,
+       "unverifiableRate": null,
+       "editedMessageRate": null,
+       "expiredAfterEntry": 0,
+       "normalizedSignals": 0,
+       "revisionFrequency": null,
+       "maxConsecutiveLosses": 0,
+       "revisionConflictRate": null,
+       "entryReachabilityRate": null,
+       "evidenceConflictCount": 0,
+       "expiredAfterEntryRate": null,
+       "adverseSlRevisionCount": 0,
+       "evaluationCoverageScore": null,
+       "hindsightSuspicionScore": null
+      },
+      "caveats": [
+       {
+        "code": "LATE_SIGNAL_RATE_NOT_MEASURABLE"
+       },
+       {
+        "code": "DELETIONS_NOT_MEASURED"
+       },
+       {
+        "code": "SMALL_SAMPLE",
+        "detail": "0"
+       },
+       {
+        "code": "NO_EVALUABLE_OUTCOMES"
+       }
+      ]
+     },
+     {
+      "windowType": "LAST_365D",
+      "windowStart": "2025-10-30T10:00:00.000Z",
+      "windowEnd": "2026-10-30T10:00:00.000Z",
+      "sampleSize": 0,
+      "metrics": {
+       "wins": 0,
+       "losses": 0,
+       "totalR": 0,
+       "winsT1": 0,
+       "winsT2": 0,
+       "winsT3": 0,
+       "entered": 0,
+       "invalid": 0,
+       "noEntry": 0,
+       "winRate": null,
+       "lossRate": null,
+       "evaluable": 0,
+       "slHitRate": null,
+       "t1HitRate": null,
+       "t2HitRate": null,
+       "t3HitRate": null,
+       "deleteRate": null,
+       "invalidRate": null,
+       "noEntryRate": null,
+       "maxDrawdownR": 0,
+       "profitFactor": null,
+       "unverifiable": 0,
+       "averageLoserR": null,
+       "averageWinnerR": null,
+       "lateSignalRate": null,
+       "netExpectancyR": null,
+       "totalEvaluated": 0,
+       "winRateEntered": null,
+       "dataQualityScore": null,
+       "grossExpectancyR": null,
+       "importedMessages": 0,
+       "slDisciplineRate": null,
+       "unverifiableRate": null,
+       "editedMessageRate": null,
+       "expiredAfterEntry": 0,
+       "normalizedSignals": 0,
+       "revisionFrequency": null,
+       "maxConsecutiveLosses": 0,
+       "revisionConflictRate": null,
+       "entryReachabilityRate": null,
+       "evidenceConflictCount": 0,
+       "expiredAfterEntryRate": null,
+       "adverseSlRevisionCount": 0,
+       "evaluationCoverageScore": null,
+       "hindsightSuspicionScore": null
+      },
+      "caveats": [
+       {
+        "code": "LATE_SIGNAL_RATE_NOT_MEASURABLE"
+       },
+       {
+        "code": "DELETIONS_NOT_MEASURED"
+       },
+       {
+        "code": "SMALL_SAMPLE",
+        "detail": "0"
+       },
+       {
+        "code": "NO_EVALUABLE_OUTCOMES"
+       }
+      ]
+     },
+     {
+      "windowType": "LAST_90D",
+      "windowStart": "2026-08-01T10:00:00.000Z",
+      "windowEnd": "2026-10-30T10:00:00.000Z",
+      "sampleSize": 0,
+      "metrics": {
+       "wins": 0,
+       "losses": 0,
+       "totalR": 0,
+       "winsT1": 0,
+       "winsT2": 0,
+       "winsT3": 0,
+       "entered": 0,
+       "invalid": 0,
+       "noEntry": 0,
+       "winRate": null,
+       "lossRate": null,
+       "evaluable": 0,
+       "slHitRate": null,
+       "t1HitRate": null,
+       "t2HitRate": null,
+       "t3HitRate": null,
+       "deleteRate": null,
+       "invalidRate": null,
+       "noEntryRate": null,
+       "maxDrawdownR": 0,
+       "profitFactor": null,
+       "unverifiable": 0,
+       "averageLoserR": null,
+       "averageWinnerR": null,
+       "lateSignalRate": null,
+       "netExpectancyR": null,
+       "totalEvaluated": 0,
+       "winRateEntered": null,
+       "dataQualityScore": null,
+       "grossExpectancyR": null,
+       "importedMessages": 0,
+       "slDisciplineRate": null,
+       "unverifiableRate": null,
+       "editedMessageRate": null,
+       "expiredAfterEntry": 0,
+       "normalizedSignals": 0,
+       "revisionFrequency": null,
+       "maxConsecutiveLosses": 0,
+       "revisionConflictRate": null,
+       "entryReachabilityRate": null,
+       "evidenceConflictCount": 0,
+       "expiredAfterEntryRate": null,
+       "adverseSlRevisionCount": 0,
+       "evaluationCoverageScore": null,
+       "hindsightSuspicionScore": null
+      },
+      "caveats": [
+       {
+        "code": "LATE_SIGNAL_RATE_NOT_MEASURABLE"
+       },
+       {
+        "code": "DELETIONS_NOT_MEASURED"
+       },
+       {
+        "code": "SMALL_SAMPLE",
+        "detail": "0"
+       },
+       {
+        "code": "NO_EVALUABLE_OUTCOMES"
+       }
+      ]
+     }
+    ],
+    "snapshot": {
+     "authors": [],
+     "markets": [
+      "NSE"
+     ],
+     "windows": 8,
+     "lastSeen": "2024-05-02T00:00:00.000Z",
+     "evaluable": 60,
+     "firstSeen": "2024-03-04T00:00:00.000Z",
+     "memberLabels": [
+      "@sc-x-02d70a88"
+     ],
+     "unverifiable": 0,
+     "revisionRecords": 0,
+     "importedMessages": 60,
+     "normalizedSignals": 60
+    }
+   },
+   {
+    "sourceId": "aa3f5647-5772-47ec-9418-9bbbf583c2a5",
+    "channelLabel": "canary-ddbb13ed",
+    "asOf": "2026-10-30T10:00:00.000Z",
+    "algorithmVersion": "source-scorecard-v2+trust-tier-v1",
+    "trustTier": {
+     "tier": "UNKNOWN",
+     "label": "INSUFFICIENT_EVIDENCE"
+    },
+    "windows": [
+     {
+      "windowType": "ALL_TIME",
+      "windowStart": "1970-01-01T00:00:00.000Z",
+      "windowEnd": "2026-10-30T10:00:00.000Z",
+      "sampleSize": 0,
+      "metrics": {
+       "wins": 0,
+       "losses": 0,
+       "totalR": 0,
+       "winsT1": 0,
+       "winsT2": 0,
+       "winsT3": 0,
+       "entered": 0,
+       "invalid": 0,
+       "noEntry": 0,
+       "winRate": null,
+       "lossRate": null,
+       "evaluable": 0,
+       "slHitRate": null,
+       "t1HitRate": null,
+       "t2HitRate": null,
+       "t3HitRate": null,
+       "deleteRate": null,
+       "invalidRate": null,
+       "noEntryRate": null,
+       "maxDrawdownR": 0,
+       "profitFactor": null,
+       "unverifiable": 0,
+       "averageLoserR": null,
+       "averageWinnerR": null,
+       "lateSignalRate": null,
+       "netExpectancyR": null,
+       "totalEvaluated": 0,
+       "winRateEntered": null,
+       "dataQualityScore": null,
+       "grossExpectancyR": null,
+       "importedMessages": 1,
+       "slDisciplineRate": 1,
+       "unverifiableRate": null,
+       "editedMessageRate": 0,
+       "expiredAfterEntry": 0,
+       "normalizedSignals": 1,
+       "revisionFrequency": 0,
+       "maxConsecutiveLosses": 0,
+       "revisionConflictRate": 0,
+       "entryReachabilityRate": null,
+       "evidenceConflictCount": 0,
+       "expiredAfterEntryRate": null,
+       "adverseSlRevisionCount": 0,
+       "evaluationCoverageScore": 0,
+       "hindsightSuspicionScore": 0
+      },
+      "caveats": [
+       {
+        "code": "LATE_SIGNAL_RATE_NOT_MEASURABLE"
+       },
+       {
+        "code": "DELETIONS_NOT_MEASURED"
+       },
+       {
+        "code": "SMALL_SAMPLE",
+        "detail": "0"
+       },
+       {
+        "code": "PARTIAL_EVALUATION_COVERAGE"
+       },
+       {
+        "code": "NO_EVALUABLE_OUTCOMES"
+       }
+      ]
+     },
+     {
+      "windowType": "CALENDAR_MONTH",
+      "windowStart": "2024-03-01T00:00:00.000Z",
+      "windowEnd": "2024-04-01T00:00:00.000Z",
+      "sampleSize": 0,
+      "metrics": {
+       "wins": 0,
+       "losses": 0,
+       "totalR": 0,
+       "winsT1": 0,
+       "winsT2": 0,
+       "winsT3": 0,
+       "entered": 0,
+       "invalid": 0,
+       "noEntry": 0,
+       "winRate": null,
+       "lossRate": null,
+       "evaluable": 0,
+       "slHitRate": null,
+       "t1HitRate": null,
+       "t2HitRate": null,
+       "t3HitRate": null,
+       "deleteRate": null,
+       "invalidRate": null,
+       "noEntryRate": null,
+       "maxDrawdownR": 0,
+       "profitFactor": null,
+       "unverifiable": 0,
+       "averageLoserR": null,
+       "averageWinnerR": null,
+       "lateSignalRate": null,
+       "netExpectancyR": null,
+       "totalEvaluated": 0,
+       "winRateEntered": null,
+       "dataQualityScore": null,
+       "grossExpectancyR": null,
+       "importedMessages": 1,
+       "slDisciplineRate": 1,
+       "unverifiableRate": null,
+       "editedMessageRate": 0,
+       "expiredAfterEntry": 0,
+       "normalizedSignals": 1,
+       "revisionFrequency": 0,
+       "maxConsecutiveLosses": 0,
+       "revisionConflictRate": 0,
+       "entryReachabilityRate": null,
+       "evidenceConflictCount": 0,
+       "expiredAfterEntryRate": null,
+       "adverseSlRevisionCount": 0,
+       "evaluationCoverageScore": 0,
+       "hindsightSuspicionScore": 0
+      },
+      "caveats": [
+       {
+        "code": "LATE_SIGNAL_RATE_NOT_MEASURABLE"
+       },
+       {
+        "code": "DELETIONS_NOT_MEASURED"
+       },
+       {
+        "code": "SMALL_SAMPLE",
+        "detail": "0"
+       },
+       {
+        "code": "PARTIAL_EVALUATION_COVERAGE"
+       },
+       {
+        "code": "NO_EVALUABLE_OUTCOMES"
+       }
+      ]
+     },
+     {
+      "windowType": "LAST_180D",
+      "windowStart": "2026-05-03T10:00:00.000Z",
+      "windowEnd": "2026-10-30T10:00:00.000Z",
+      "sampleSize": 0,
+      "metrics": {
+       "wins": 0,
+       "losses": 0,
+       "totalR": 0,
+       "winsT1": 0,
+       "winsT2": 0,
+       "winsT3": 0,
+       "entered": 0,
+       "invalid": 0,
+       "noEntry": 0,
+       "winRate": null,
+       "lossRate": null,
+       "evaluable": 0,
+       "slHitRate": null,
+       "t1HitRate": null,
+       "t2HitRate": null,
+       "t3HitRate": null,
+       "deleteRate": null,
+       "invalidRate": null,
+       "noEntryRate": null,
+       "maxDrawdownR": 0,
+       "profitFactor": null,
+       "unverifiable": 0,
+       "averageLoserR": null,
+       "averageWinnerR": null,
+       "lateSignalRate": null,
+       "netExpectancyR": null,
+       "totalEvaluated": 0,
+       "winRateEntered": null,
+       "dataQualityScore": null,
+       "grossExpectancyR": null,
+       "importedMessages": 0,
+       "slDisciplineRate": null,
+       "unverifiableRate": null,
+       "editedMessageRate": null,
+       "expiredAfterEntry": 0,
+       "normalizedSignals": 0,
+       "revisionFrequency": null,
+       "maxConsecutiveLosses": 0,
+       "revisionConflictRate": null,
+       "entryReachabilityRate": null,
+       "evidenceConflictCount": 0,
+       "expiredAfterEntryRate": null,
+       "adverseSlRevisionCount": 0,
+       "evaluationCoverageScore": null,
+       "hindsightSuspicionScore": null
+      },
+      "caveats": [
+       {
+        "code": "LATE_SIGNAL_RATE_NOT_MEASURABLE"
+       },
+       {
+        "code": "DELETIONS_NOT_MEASURED"
+       },
+       {
+        "code": "SMALL_SAMPLE",
+        "detail": "0"
+       },
+       {
+        "code": "NO_EVALUABLE_OUTCOMES"
+       }
+      ]
+     },
+     {
+      "windowType": "LAST_30D",
+      "windowStart": "2026-09-30T10:00:00.000Z",
+      "windowEnd": "2026-10-30T10:00:00.000Z",
+      "sampleSize": 0,
+      "metrics": {
+       "wins": 0,
+       "losses": 0,
+       "totalR": 0,
+       "winsT1": 0,
+       "winsT2": 0,
+       "winsT3": 0,
+       "entered": 0,
+       "invalid": 0,
+       "noEntry": 0,
+       "winRate": null,
+       "lossRate": null,
+       "evaluable": 0,
+       "slHitRate": null,
+       "t1HitRate": null,
+       "t2HitRate": null,
+       "t3HitRate": null,
+       "deleteRate": null,
+       "invalidRate": null,
+       "noEntryRate": null,
+       "maxDrawdownR": 0,
+       "profitFactor": null,
+       "unverifiable": 0,
+       "averageLoserR": null,
+       "averageWinnerR": null,
+       "lateSignalRate": null,
+       "netExpectancyR": null,
+       "totalEvaluated": 0,
+       "winRateEntered": null,
+       "dataQualityScore": null,
+       "grossExpectancyR": null,
+       "importedMessages": 0,
+       "slDisciplineRate": null,
+       "unverifiableRate": null,
+       "editedMessageRate": null,
+       "expiredAfterEntry": 0,
+       "normalizedSignals": 0,
+       "revisionFrequency": null,
+       "maxConsecutiveLosses": 0,
+       "revisionConflictRate": null,
+       "entryReachabilityRate": null,
+       "evidenceConflictCount": 0,
+       "expiredAfterEntryRate": null,
+       "adverseSlRevisionCount": 0,
+       "evaluationCoverageScore": null,
+       "hindsightSuspicionScore": null
+      },
+      "caveats": [
+       {
+        "code": "LATE_SIGNAL_RATE_NOT_MEASURABLE"
+       },
+       {
+        "code": "DELETIONS_NOT_MEASURED"
+       },
+       {
+        "code": "SMALL_SAMPLE",
+        "detail": "0"
+       },
+       {
+        "code": "NO_EVALUABLE_OUTCOMES"
+       }
+      ]
+     },
+     {
+      "windowType": "LAST_365D",
+      "windowStart": "2025-10-30T10:00:00.000Z",
+      "windowEnd": "2026-10-30T10:00:00.000Z",
+      "sampleSize": 0,
+      "metrics": {
+       "wins": 0,
+       "losses": 0,
+       "totalR": 0,
+       "winsT1": 0,
+       "winsT2": 0,
+       "winsT3": 0,
+       "entered": 0,
+       "invalid": 0,
+       "noEntry": 0,
+       "winRate": null,
+       "lossRate": null,
+       "evaluable": 0,
+       "slHitRate": null,
+       "t1HitRate": null,
+       "t2HitRate": null,
+       "t3HitRate": null,
+       "deleteRate": null,
+       "invalidRate": null,
+       "noEntryRate": null,
+       "maxDrawdownR": 0,
+       "profitFactor": null,
+       "unverifiable": 0,
+       "averageLoserR": null,
+       "averageWinnerR": null,
+       "lateSignalRate": null,
+       "netExpectancyR": null,
+       "totalEvaluated": 0,
+       "winRateEntered": null,
+       "dataQualityScore": null,
+       "grossExpectancyR": null,
+       "importedMessages": 0,
+       "slDisciplineRate": null,
+       "unverifiableRate": null,
+       "editedMessageRate": null,
+       "expiredAfterEntry": 0,
+       "normalizedSignals": 0,
+       "revisionFrequency": null,
+       "maxConsecutiveLosses": 0,
+       "revisionConflictRate": null,
+       "entryReachabilityRate": null,
+       "evidenceConflictCount": 0,
+       "expiredAfterEntryRate": null,
+       "adverseSlRevisionCount": 0,
+       "evaluationCoverageScore": null,
+       "hindsightSuspicionScore": null
+      },
+      "caveats": [
+       {
+        "code": "LATE_SIGNAL_RATE_NOT_MEASURABLE"
+       },
+       {
+        "code": "DELETIONS_NOT_MEASURED"
+       },
+       {
+        "code": "SMALL_SAMPLE",
+        "detail": "0"
+       },
+       {
+        "code": "NO_EVALUABLE_OUTCOMES"
+       }
+      ]
+     },
+     {
+      "windowType": "LAST_90D",
+      "windowStart": "2026-08-01T10:00:00.000Z",
+      "windowEnd": "2026-10-30T10:00:00.000Z",
+      "sampleSize": 0,
+      "metrics": {
+       "wins": 0,
+       "losses": 0,
+       "totalR": 0,
+       "winsT1": 0,
+       "winsT2": 0,
+       "winsT3": 0,
+       "entered": 0,
+       "invalid": 0,
+       "noEntry": 0,
+       "winRate": null,
+       "lossRate": null,
+       "evaluable": 0,
+       "slHitRate": null,
+       "t1HitRate": null,
+       "t2HitRate": null,
+       "t3HitRate": null,
+       "deleteRate": null,
+       "invalidRate": null,
+       "noEntryRate": null,
+       "maxDrawdownR": 0,
+       "profitFactor": null,
+       "unverifiable": 0,
+       "averageLoserR": null,
+       "averageWinnerR": null,
+       "lateSignalRate": null,
+       "netExpectancyR": null,
+       "totalEvaluated": 0,
+       "winRateEntered": null,
+       "dataQualityScore": null,
+       "grossExpectancyR": null,
+       "importedMessages": 0,
+       "slDisciplineRate": null,
+       "unverifiableRate": null,
+       "editedMessageRate": null,
+       "expiredAfterEntry": 0,
+       "normalizedSignals": 0,
+       "revisionFrequency": null,
+       "maxConsecutiveLosses": 0,
+       "revisionConflictRate": null,
+       "entryReachabilityRate": null,
+       "evidenceConflictCount": 0,
+       "expiredAfterEntryRate": null,
+       "adverseSlRevisionCount": 0,
+       "evaluationCoverageScore": null,
+       "hindsightSuspicionScore": null
+      },
+      "caveats": [
+       {
+        "code": "LATE_SIGNAL_RATE_NOT_MEASURABLE"
+       },
+       {
+        "code": "DELETIONS_NOT_MEASURED"
+       },
+       {
+        "code": "SMALL_SAMPLE",
+        "detail": "0"
+       },
+       {
+        "code": "NO_EVALUABLE_OUTCOMES"
+       }
+      ]
+     }
+    ],
+    "snapshot": {
+     "authors": [
+      "canary_author"
+     ],
+     "markets": [],
+     "windows": 6,
+     "lastSeen": "2024-03-04T04:00:00.000Z",
+     "evaluable": 0,
+     "firstSeen": "2024-03-04T04:00:00.000Z",
+     "memberLabels": [
+      "canary-ddbb13ed"
+     ],
+     "unverifiable": 0,
+     "revisionRecords": 0,
+     "importedMessages": 1,
+     "normalizedSignals": 1
+    }
+   },
+   {
+    "sourceId": "25cc1425-de7b-4d2c-98e0-58c9acf38009",
+    "channelLabel": "hist-0e8b926f",
+    "asOf": "2026-10-30T10:00:00.000Z",
+    "algorithmVersion": "source-scorecard-v2+trust-tier-v1",
+    "trustTier": {
+     "tier": "UNKNOWN",
+     "label": "INSUFFICIENT_EVIDENCE"
+    },
+    "windows": [
+     {
+      "windowType": "ALL_TIME",
+      "windowStart": "1970-01-01T00:00:00.000Z",
+      "windowEnd": "2026-10-30T10:00:00.000Z",
+      "sampleSize": 0,
+      "metrics": {
+       "wins": 0,
+       "losses": 0,
+       "totalR": 0,
+       "winsT1": 0,
+       "winsT2": 0,
+       "winsT3": 0,
+       "entered": 0,
+       "invalid": 0,
+       "noEntry": 0,
+       "winRate": null,
+       "lossRate": null,
+       "evaluable": 0,
+       "slHitRate": null,
+       "t1HitRate": null,
+       "t2HitRate": null,
+       "t3HitRate": null,
+       "deleteRate": null,
+       "invalidRate": null,
+       "noEntryRate": null,
+       "maxDrawdownR": 0,
+       "profitFactor": null,
+       "unverifiable": 0,
+       "averageLoserR": null,
+       "averageWinnerR": null,
+       "lateSignalRate": null,
+       "netExpectancyR": null,
+       "totalEvaluated": 0,
+       "winRateEntered": null,
+       "dataQualityScore": null,
+       "grossExpectancyR": null,
+       "importedMessages": 1,
+       "slDisciplineRate": 0,
+       "unverifiableRate": null,
+       "editedMessageRate": 1,
+       "expiredAfterEntry": 0,
+       "normalizedSignals": 1,
+       "revisionFrequency": 1,
+       "maxConsecutiveLosses": 0,
+       "revisionConflictRate": 1,
+       "entryReachabilityRate": null,
+       "evidenceConflictCount": 0,
+       "expiredAfterEntryRate": null,
+       "adverseSlRevisionCount": 1,
+       "evaluationCoverageScore": 0,
+       "hindsightSuspicionScore": 0
+      },
+      "caveats": [
+       {
+        "code": "LATE_SIGNAL_RATE_NOT_MEASURABLE"
+       },
+       {
+        "code": "DELETIONS_NOT_MEASURED"
+       },
+       {
+        "code": "SMALL_SAMPLE",
+        "detail": "0"
+       },
+       {
+        "code": "PARTIAL_EVALUATION_COVERAGE"
+       },
+       {
+        "code": "NO_EVALUABLE_OUTCOMES"
+       }
+      ]
+     },
+     {
+      "windowType": "CALENDAR_MONTH",
+      "windowStart": "2024-03-01T00:00:00.000Z",
+      "windowEnd": "2024-04-01T00:00:00.000Z",
+      "sampleSize": 0,
+      "metrics": {
+       "wins": 0,
+       "losses": 0,
+       "totalR": 0,
+       "winsT1": 0,
+       "winsT2": 0,
+       "winsT3": 0,
+       "entered": 0,
+       "invalid": 0,
+       "noEntry": 0,
+       "winRate": null,
+       "lossRate": null,
+       "evaluable": 0,
+       "slHitRate": null,
+       "t1HitRate": null,
+       "t2HitRate": null,
+       "t3HitRate": null,
+       "deleteRate": null,
+       "invalidRate": null,
+       "noEntryRate": null,
+       "maxDrawdownR": 0,
+       "profitFactor": null,
+       "unverifiable": 0,
+       "averageLoserR": null,
+       "averageWinnerR": null,
+       "lateSignalRate": null,
+       "netExpectancyR": null,
+       "totalEvaluated": 0,
+       "winRateEntered": null,
+       "dataQualityScore": null,
+       "grossExpectancyR": null,
+       "importedMessages": 1,
+       "slDisciplineRate": 0,
+       "unverifiableRate": null,
+       "editedMessageRate": 1,
+       "expiredAfterEntry": 0,
+       "normalizedSignals": 1,
+       "revisionFrequency": 1,
+       "maxConsecutiveLosses": 0,
+       "revisionConflictRate": 1,
+       "entryReachabilityRate": null,
+       "evidenceConflictCount": 0,
+       "expiredAfterEntryRate": null,
+       "adverseSlRevisionCount": 1,
+       "evaluationCoverageScore": 0,
+       "hindsightSuspicionScore": 0
+      },
+      "caveats": [
+       {
+        "code": "LATE_SIGNAL_RATE_NOT_MEASURABLE"
+       },
+       {
+        "code": "DELETIONS_NOT_MEASURED"
+       },
+       {
+        "code": "SMALL_SAMPLE",
+        "detail": "0"
+       },
+       {
+        "code": "PARTIAL_EVALUATION_COVERAGE"
+       },
+       {
+        "code": "NO_EVALUABLE_OUTCOMES"
+       }
+      ]
+     },
+     {
+      "windowType": "LAST_180D",
+      "windowStart": "2026-05-03T10:00:00.000Z",
+      "windowEnd": "2026-10-30T10:00:00.000Z",
+      "sampleSize": 0,
+      "metrics": {
+       "wins": 0,
+       "losses": 0,
+       "totalR": 0,
+       "winsT1": 0,
+       "winsT2": 0,
+       "winsT3": 0,
+       "entered": 0,
+       "invalid": 0,
+       "noEntry": 0,
+       "winRate": null,
+       "lossRate": null,
+       "evaluable": 0,
+       "slHitRate": null,
+       "t1HitRate": null,
+       "t2HitRate": null,
+       "t3HitRate": null,
+       "deleteRate": null,
+       "invalidRate": null,
+       "noEntryRate": null,
+       "maxDrawdownR": 0,
+       "profitFactor": null,
+       "unverifiable": 0,
+       "averageLoserR": null,
+       "averageWinnerR": null,
+       "lateSignalRate": null,
+       "netExpectancyR": null,
+       "totalEvaluated": 0,
+       "winRateEntered": null,
+       "dataQualityScore": null,
+       "grossExpectancyR": null,
+       "importedMessages": 0,
+       "slDisciplineRate": null,
+       "unverifiableRate": null,
+       "editedMessageRate": null,
+       "expiredAfterEntry": 0,
+       "normalizedSignals": 0,
+       "revisionFrequency": null,
+       "maxConsecutiveLosses": 0,
+       "revisionConflictRate": null,
+       "entryReachabilityRate": null,
+       "evidenceConflictCount": 0,
+       "expiredAfterEntryRate": null,
+       "adverseSlRevisionCount": 0,
+       "evaluationCoverageScore": null,
+       "hindsightSuspicionScore": null
+      },
+      "caveats": [
+       {
+        "code": "LATE_SIGNAL_RATE_NOT_MEASURABLE"
+       },
+       {
+        "code": "DELETIONS_NOT_MEASURED"
+       },
+       {
+        "code": "SMALL_SAMPLE",
+        "detail": "0"
+       },
+       {
+        "code": "NO_EVALUABLE_OUTCOMES"
+       }
+      ]
+     },
+     {
+      "windowType": "LAST_30D",
+      "windowStart": "2026-09-30T10:00:00.000Z",
+      "windowEnd": "2026-10-30T10:00:00.000Z",
+      "sampleSize": 0,
+      "metrics": {
+       "wins": 0,
+       "losses": 0,
+       "totalR": 0,
+       "winsT1": 0,
+       "winsT2": 0,
+       "winsT3": 0,
+       "entered": 0,
+       "invalid": 0,
+       "noEntry": 0,
+       "winRate": null,
+       "lossRate": null,
+       "evaluable": 0,
+       "slHitRate": null,
+       "t1HitRate": null,
+       "t2HitRate": null,
+       "t3HitRate": null,
+       "deleteRate": null,
+       "invalidRate": null,
+       "noEntryRate": null,
+       "maxDrawdownR": 0,
+       "profitFactor": null,
+       "unverifiable": 0,
+       "averageLoserR": null,
+       "averageWinnerR": null,
+       "lateSignalRate": null,
+       "netExpectancyR": null,
+       "totalEvaluated": 0,
+       "winRateEntered": null,
+       "dataQualityScore": null,
+       "grossExpectancyR": null,
+       "importedMessages": 0,
+       "slDisciplineRate": null,
+       "unverifiableRate": null,
+       "editedMessageRate": null,
+       "expiredAfterEntry": 0,
+       "normalizedSignals": 0,
+       "revisionFrequency": null,
+       "maxConsecutiveLosses": 0,
+       "revisionConflictRate": null,
+       "entryReachabilityRate": null,
+       "evidenceConflictCount": 0,
+       "expiredAfterEntryRate": null,
+       "adverseSlRevisionCount": 0,
+       "evaluationCoverageScore": null,
+       "hindsightSuspicionScore": null
+      },
+      "caveats": [
+       {
+        "code": "LATE_SIGNAL_RATE_NOT_MEASURABLE"
+       },
+       {
+        "code": "DELETIONS_NOT_MEASURED"
+       },
+       {
+        "code": "SMALL_SAMPLE",
+        "detail": "0"
+       },
+       {
+        "code": "NO_EVALUABLE_OUTCOMES"
+       }
+      ]
+     },
+     {
+      "windowType": "LAST_365D",
+      "windowStart": "2025-10-30T10:00:00.000Z",
+      "windowEnd": "2026-10-30T10:00:00.000Z",
+      "sampleSize": 0,
+      "metrics": {
+       "wins": 0,
+       "losses": 0,
+       "totalR": 0,
+       "winsT1": 0,
+       "winsT2": 0,
+       "winsT3": 0,
+       "entered": 0,
+       "invalid": 0,
+       "noEntry": 0,
+       "winRate": null,
+       "lossRate": null,
+       "evaluable": 0,
+       "slHitRate": null,
+       "t1HitRate": null,
+       "t2HitRate": null,
+       "t3HitRate": null,
+       "deleteRate": null,
+       "invalidRate": null,
+       "noEntryRate": null,
+       "maxDrawdownR": 0,
+       "profitFactor": null,
+       "unverifiable": 0,
+       "averageLoserR": null,
+       "averageWinnerR": null,
+       "lateSignalRate": null,
+       "netExpectancyR": null,
+       "totalEvaluated": 0,
+       "winRateEntered": null,
+       "dataQualityScore": null,
+       "grossExpectancyR": null,
+       "importedMessages": 0,
+       "slDisciplineRate": null,
+       "unverifiableRate": null,
+       "editedMessageRate": null,
+       "expiredAfterEntry": 0,
+       "normalizedSignals": 0,
+       "revisionFrequency": null,
+       "maxConsecutiveLosses": 0,
+       "revisionConflictRate": null,
+       "entryReachabilityRate": null,
+       "evidenceConflictCount": 0,
+       "expiredAfterEntryRate": null,
+       "adverseSlRevisionCount": 0,
+       "evaluationCoverageScore": null,
+       "hindsightSuspicionScore": null
+      },
+      "caveats": [
+       {
+        "code": "LATE_SIGNAL_RATE_NOT_MEASURABLE"
+       },
+       {
+        "code": "DELETIONS_NOT_MEASURED"
+       },
+       {
+        "code": "SMALL_SAMPLE",
+        "detail": "0"
+       },
+       {
+        "code": "NO_EVALUABLE_OUTCOMES"
+       }
+      ]
+     },
+     {
+      "windowType": "LAST_90D",
+      "windowStart": "2026-08-01T10:00:00.000Z",
+      "windowEnd": "2026-10-30T10:00:00.000Z",
+      "sampleSize": 0,
+      "metrics": {
+       "wins": 0,
+       "losses": 0,
+       "totalR": 0,
+       "winsT1": 0,
+       "winsT2": 0,
+       "winsT3": 0,
+       "entered": 0,
+       "invalid": 0,
+       "noEntry": 0,
+       "winRate": null,
+       "lossRate": null,
+       "evaluable": 0,
+       "slHitRate": null,
+       "t1HitRate": null,
+       "t2HitRate": null,
+       "t3HitRate": null,
+       "deleteRate": null,
+       "invalidRate": null,
+       "noEntryRate": null,
+       "maxDrawdownR": 0,
+       "profitFactor": null,
+       "unverifiable": 0,
+       "averageLoserR": null,
+       "averageWinnerR": null,
+       "lateSignalRate": null,
+       "netExpectancyR": null,
+       "totalEvaluated": 0,
+       "winRateEntered": null,
+       "dataQualityScore": null,
+       "grossExpectancyR": null,
+       "importedMessages": 0,
+       "slDisciplineRate": null,
+       "unverifiableRate": null,
+       "editedMessageRate": null,
+       "expiredAfterEntry": 0,
+       "normalizedSignals": 0,
+       "revisionFrequency": null,
+       "maxConsecutiveLosses": 0,
+       "revisionConflictRate": null,
+       "entryReachabilityRate": null,
+       "evidenceConflictCount": 0,
+       "expiredAfterEntryRate": null,
+       "adverseSlRevisionCount": 0,
+       "evaluationCoverageScore": null,
+       "hindsightSuspicionScore": null
+      },
+      "caveats": [
+       {
+        "code": "LATE_SIGNAL_RATE_NOT_MEASURABLE"
+       },
+       {
+        "code": "DELETIONS_NOT_MEASURED"
+       },
+       {
+        "code": "SMALL_SAMPLE",
+        "detail": "0"
+       },
+       {
+        "code": "NO_EVALUABLE_OUTCOMES"
+       }
+      ]
+     }
+    ],
+    "snapshot": {
+     "authors": [],
+     "markets": [],
+     "windows": 6,
+     "lastSeen": "2024-03-04T04:00:00.000Z",
+     "evaluable": 0,
+     "firstSeen": "2024-03-04T04:00:00.000Z",
+     "memberLabels": [
+      "hist-0e8b926f"
+     ],
+     "unverifiable": 0,
+     "revisionRecords": 1,
+     "importedMessages": 1,
+     "normalizedSignals": 1
+    }
+   },
+   {
+    "sourceId": "dd5136a9-84b7-4367-a4f7-a8da70329be0",
+    "channelLabel": "hist-48c5fb9d",
+    "asOf": "2026-10-30T10:00:00.000Z",
+    "algorithmVersion": "source-scorecard-v2+trust-tier-v1",
+    "trustTier": {
+     "tier": "UNKNOWN",
+     "label": "INSUFFICIENT_EVIDENCE"
+    },
+    "windows": [
+     {
+      "windowType": "ALL_TIME",
+      "windowStart": "1970-01-01T00:00:00.000Z",
+      "windowEnd": "2026-10-30T10:00:00.000Z",
+      "sampleSize": 0,
+      "metrics": {
+       "wins": 0,
+       "losses": 0,
+       "totalR": 0,
+       "winsT1": 0,
+       "winsT2": 0,
+       "winsT3": 0,
+       "entered": 0,
+       "invalid": 0,
+       "noEntry": 0,
+       "winRate": null,
+       "lossRate": null,
+       "evaluable": 0,
+       "slHitRate": null,
+       "t1HitRate": null,
+       "t2HitRate": null,
+       "t3HitRate": null,
+       "deleteRate": null,
+       "invalidRate": null,
+       "noEntryRate": null,
+       "maxDrawdownR": 0,
+       "profitFactor": null,
+       "unverifiable": 0,
+       "averageLoserR": null,
+       "averageWinnerR": null,
+       "lateSignalRate": null,
+       "netExpectancyR": null,
+       "totalEvaluated": 0,
+       "winRateEntered": null,
+       "dataQualityScore": null,
+       "grossExpectancyR": null,
+       "importedMessages": 1,
+       "slDisciplineRate": 0,
+       "unverifiableRate": null,
+       "editedMessageRate": 1,
+       "expiredAfterEntry": 0,
+       "normalizedSignals": 1,
+       "revisionFrequency": 1,
+       "maxConsecutiveLosses": 0,
+       "revisionConflictRate": 1,
+       "entryReachabilityRate": null,
+       "evidenceConflictCount": 0,
+       "expiredAfterEntryRate": null,
+       "adverseSlRevisionCount": 1,
+       "evaluationCoverageScore": 0,
+       "hindsightSuspicionScore": 0
+      },
+      "caveats": [
+       {
+        "code": "LATE_SIGNAL_RATE_NOT_MEASURABLE"
+       },
+       {
+        "code": "DELETIONS_NOT_MEASURED"
+       },
+       {
+        "code": "SMALL_SAMPLE",
+        "detail": "0"
+       },
+       {
+        "code": "PARTIAL_EVALUATION_COVERAGE"
+       },
+       {
+        "code": "NO_EVALUABLE_OUTCOMES"
+       }
+      ]
+     },
+     {
+      "windowType": "CALENDAR_MONTH",
+      "windowStart": "2024-03-01T00:00:00.000Z",
+      "windowEnd": "2024-04-01T00:00:00.000Z",
+      "sampleSize": 0,
+      "metrics": {
+       "wins": 0,
+       "losses": 0,
+       "totalR": 0,
+       "winsT1": 0,
+       "winsT2": 0,
+       "winsT3": 0,
+       "entered": 0,
+       "invalid": 0,
+       "noEntry": 0,
+       "winRate": null,
+       "lossRate": null,
+       "evaluable": 0,
+       "slHitRate": null,
+       "t1HitRate": null,
+       "t2HitRate": null,
+       "t3HitRate": null,
+       "deleteRate": null,
+       "invalidRate": null,
+       "noEntryRate": null,
+       "maxDrawdownR": 0,
+       "profitFactor": null,
+       "unverifiable": 0,
+       "averageLoserR": null,
+       "averageWinnerR": null,
+       "lateSignalRate": null,
+       "netExpectancyR": null,
+       "totalEvaluated": 0,
+       "winRateEntered": null,
+       "dataQualityScore": null,
+       "grossExpectancyR": null,
+       "importedMessages": 1,
+       "slDisciplineRate": 0,
+       "unverifiableRate": null,
+       "editedMessageRate": 1,
+       "expiredAfterEntry": 0,
+       "normalizedSignals": 1,
+       "revisionFrequency": 1,
+       "maxConsecutiveLosses": 0,
+       "revisionConflictRate": 1,
+       "entryReachabilityRate": null,
+       "evidenceConflictCount": 0,
+       "expiredAfterEntryRate": null,
+       "adverseSlRevisionCount": 1,
+       "evaluationCoverageScore": 0,
+       "hindsightSuspicionScore": 0
+      },
+      "caveats": [
+       {
+        "code": "LATE_SIGNAL_RATE_NOT_MEASURABLE"
+       },
+       {
+        "code": "DELETIONS_NOT_MEASURED"
+       },
+       {
+        "code": "SMALL_SAMPLE",
+        "detail": "0"
+       },
+       {
+        "code": "PARTIAL_EVALUATION_COVERAGE"
+       },
+       {
+        "code": "NO_EVALUABLE_OUTCOMES"
+       }
+      ]
+     },
+     {
+      "windowType": "LAST_180D",
+      "windowStart": "2026-05-03T10:00:00.000Z",
+      "windowEnd": "2026-10-30T10:00:00.000Z",
+      "sampleSize": 0,
+      "metrics": {
+       "wins": 0,
+       "losses": 0,
+       "totalR": 0,
+       "winsT1": 0,
+       "winsT2": 0,
+       "winsT3": 0,
+       "entered": 0,
+       "invalid": 0,
+       "noEntry": 0,
+       "winRate": null,
+       "lossRate": null,
+       "evaluable": 0,
+       "slHitRate": null,
+       "t1HitRate": null,
+       "t2HitRate": null,
+       "t3HitRate": null,
+       "deleteRate": null,
+       "invalidRate": null,
+       "noEntryRate": null,
+       "maxDrawdownR": 0,
+       "profitFactor": null,
+       "unverifiable": 0,
+       "averageLoserR": null,
+       "averageWinnerR": null,
+       "lateSignalRate": null,
+       "netExpectancyR": null,
+       "totalEvaluated": 0,
+       "winRateEntered": null,
+       "dataQualityScore": null,
+       "grossExpectancyR": null,
+       "importedMessages": 0,
+       "slDisciplineRate": null,
+       "unverifiableRate": null,
+       "editedMessageRate": null,
+       "expiredAfterEntry": 0,
+       "normalizedSignals": 0,
+       "revisionFrequency": null,
+       "maxConsecutiveLosses": 0,
+       "revisionConflictRate": null,
+       "entryReachabilityRate": null,
+       "evidenceConflictCount": 0,
+       "expiredAfterEntryRate": null,
+       "adverseSlRevisionCount": 0,
+       "evaluationCoverageScore": null,
+       "hindsightSuspicionScore": null
+      },
+      "caveats": [
+       {
+        "code": "LATE_SIGNAL_RATE_NOT_MEASURABLE"
+       },
+       {
+        "code": "DELETIONS_NOT_MEASURED"
+       },
+       {
+        "code": "SMALL_SAMPLE",
+        "detail": "0"
+       },
+       {
+        "code": "NO_EVALUABLE_OUTCOMES"
+       }
+      ]
+     },
+     {
+      "windowType": "LAST_30D",
+      "windowStart": "2026-09-30T10:00:00.000Z",
+      "windowEnd": "2026-10-30T10:00:00.000Z",
+      "sampleSize": 0,
+      "metrics": {
+       "wins": 0,
+       "losses": 0,
+       "totalR": 0,
+       "winsT1": 0,
+       "winsT2": 0,
+       "winsT3": 0,
+       "entered": 0,
+       "invalid": 0,
+       "noEntry": 0,
+       "winRate": null,
+       "lossRate": null,
+       "evaluable": 0,
+       "slHitRate": null,
+       "t1HitRate": null,
+       "t2HitRate": null,
+       "t3HitRate": null,
+       "deleteRate": null,
+       "invalidRate": null,
+       "noEntryRate": null,
+       "maxDrawdownR": 0,
+       "profitFactor": null,
+       "unverifiable": 0,
+       "averageLoserR": null,
+       "averageWinnerR": null,
+       "lateSignalRate": null,
+       "netExpectancyR": null,
+       "totalEvaluated": 0,
+       "winRateEntered": null,
+       "dataQualityScore": null,
+       "grossExpectancyR": null,
+       "importedMessages": 0,
+       "slDisciplineRate": null,
+       "unverifiableRate": null,
+       "editedMessageRate": null,
+       "expiredAfterEntry": 0,
+       "normalizedSignals": 0,
+       "revisionFrequency": null,
+       "maxConsecutiveLosses": 0,
+       "revisionConflictRate": null,
+       "entryReachabilityRate": null,
+       "evidenceConflictCount": 0,
+       "expiredAfterEntryRate": null,
+       "adverseSlRevisionCount": 0,
+       "evaluationCoverageScore": null,
+       "hindsightSuspicionScore": null
+      },
+      "caveats": [
+       {
+        "code": "LATE_SIGNAL_RATE_NOT_MEASURABLE"
+       },
+       {
+        "code": "DELETIONS_NOT_MEASURED"
+       },
+       {
+        "code": "SMALL_SAMPLE",
+        "detail": "0"
+       },
+       {
+        "code": "NO_EVALUABLE_OUTCOMES"
+       }
+      ]
+     },
+     {
+      "windowType": "LAST_365D",
+      "windowStart": "2025-10-30T10:00:00.000Z",
+      "windowEnd": "2026-10-30T10:00:00.000Z",
+      "sampleSize": 0,
+      "metrics": {
+       "wins": 0,
+       "losses": 0,
+       "totalR": 0,
+       "winsT1": 0,
+       "winsT2": 0,
+       "winsT3": 0,
+       "entered": 0,
+       "invalid": 0,
+       "noEntry": 0,
+       "winRate": null,
+       "lossRate": null,
+       "evaluable": 0,
+       "slHitRate": null,
+       "t1HitRate": null,
+       "t2HitRate": null,
+       "t3HitRate": null,
+       "deleteRate": null,
+       "invalidRate": null,
+       "noEntryRate": null,
+       "maxDrawdownR": 0,
+       "profitFactor": null,
+       "unverifiable": 0,
+       "averageLoserR": null,
+       "averageWinnerR": null,
+       "lateSignalRate": null,
+       "netExpectancyR": null,
+       "totalEvaluated": 0,
+       "winRateEntered": null,
+       "dataQualityScore": null,
+       "grossExpectancyR": null,
+       "importedMessages": 0,
+       "slDisciplineRate": null,
+       "unverifiableRate": null,
+       "editedMessageRate": null,
+       "expiredAfterEntry": 0,
+       "normalizedSignals": 0,
+       "revisionFrequency": null,
+       "maxConsecutiveLosses": 0,
+       "revisionConflictRate": null,
+       "entryReachabilityRate": null,
+       "evidenceConflictCount": 0,
+       "expiredAfterEntryRate": null,
+       "adverseSlRevisionCount": 0,
+       "evaluationCoverageScore": null,
+       "hindsightSuspicionScore": null
+      },
+      "caveats": [
+       {
+        "code": "LATE_SIGNAL_RATE_NOT_MEASURABLE"
+       },
+       {
+        "code": "DELETIONS_NOT_MEASURED"
+       },
+       {
+        "code": "SMALL_SAMPLE",
+        "detail": "0"
+       },
+       {
+        "code": "NO_EVALUABLE_OUTCOMES"
+       }
+      ]
+     },
+     {
+      "windowType": "LAST_90D",
+      "windowStart": "2026-08-01T10:00:00.000Z",
+      "windowEnd": "2026-10-30T10:00:00.000Z",
+      "sampleSize": 0,
+      "metrics": {
+       "wins": 0,
+       "losses": 0,
+       "totalR": 0,
+       "winsT1": 0,
+       "winsT2": 0,
+       "winsT3": 0,
+       "entered": 0,
+       "invalid": 0,
+       "noEntry": 0,
+       "winRate": null,
+       "lossRate": null,
+       "evaluable": 0,
+       "slHitRate": null,
+       "t1HitRate": null,
+       "t2HitRate": null,
+       "t3HitRate": null,
+       "deleteRate": null,
+       "invalidRate": null,
+       "noEntryRate": null,
+       "maxDrawdownR": 0,
+       "profitFactor": null,
+       "unverifiable": 0,
+       "averageLoserR": null,
+       "averageWinnerR": null,
+       "lateSignalRate": null,
+       "netExpectancyR": null,
+       "totalEvaluated": 0,
+       "winRateEntered": null,
+       "dataQualityScore": null,
+       "grossExpectancyR": null,
+       "importedMessages": 0,
+       "slDisciplineRate": null,
+       "unverifiableRate": null,
+       "editedMessageRate": null,
+       "expiredAfterEntry": 0,
+       "normalizedSignals": 0,
+       "revisionFrequency": null,
+       "maxConsecutiveLosses": 0,
+       "revisionConflictRate": null,
+       "entryReachabilityRate": null,
+       "evidenceConflictCount": 0,
+       "expiredAfterEntryRate": null,
+       "adverseSlRevisionCount": 0,
+       "evaluationCoverageScore": null,
+       "hindsightSuspicionScore": null
+      },
+      "caveats": [
+       {
+        "code": "LATE_SIGNAL_RATE_NOT_MEASURABLE"
+       },
+       {
+        "code": "DELETIONS_NOT_MEASURED"
+       },
+       {
+        "code": "SMALL_SAMPLE",
+        "detail": "0"
+       },
+       {
+        "code": "NO_EVALUABLE_OUTCOMES"
+       }
+      ]
+     }
+    ],
+    "snapshot": {
+     "authors": [],
+     "markets": [],
+     "windows": 6,
+     "lastSeen": "2024-03-04T04:00:00.000Z",
+     "evaluable": 0,
+     "firstSeen": "2024-03-04T04:00:00.000Z",
+     "memberLabels": [
+      "hist-48c5fb9d"
+     ],
+     "unverifiable": 0,
+     "revisionRecords": 1,
+     "importedMessages": 1,
+     "normalizedSignals": 1
+    }
+   },
+   {
+    "sourceId": "958c0dd1-e703-4850-829f-6b5c18f45c40",
+    "channelLabel": "hist-4ed6eab3",
+    "asOf": "2026-10-30T10:00:00.000Z",
+    "algorithmVersion": "source-scorecard-v2+trust-tier-v1",
+    "trustTier": {
+     "tier": "UNKNOWN",
+     "label": "INSUFFICIENT_EVIDENCE"
+    },
+    "windows": [
+     {
+      "windowType": "ALL_TIME",
+      "windowStart": "1970-01-01T00:00:00.000Z",
+      "windowEnd": "2026-10-30T10:00:00.000Z",
+      "sampleSize": 0,
+      "metrics": {
+       "wins": 0,
+       "losses": 0,
+       "totalR": 0,
+       "winsT1": 0,
+       "winsT2": 0,
+       "winsT3": 0,
+       "entered": 0,
+       "invalid": 0,
+       "noEntry": 0,
+       "winRate": null,
+       "lossRate": null,
+       "evaluable": 0,
+       "slHitRate": null,
+       "t1HitRate": null,
+       "t2HitRate": null,
+       "t3HitRate": null,
+       "deleteRate": null,
+       "invalidRate": null,
+       "noEntryRate": null,
+       "maxDrawdownR": 0,
+       "profitFactor": null,
+       "unverifiable": 0,
+       "averageLoserR": null,
+       "averageWinnerR": null,
+       "lateSignalRate": null,
+       "netExpectancyR": null,
+       "totalEvaluated": 0,
+       "winRateEntered": null,
+       "dataQualityScore": null,
+       "grossExpectancyR": null,
+       "importedMessages": 12,
+       "slDisciplineRate": 1,
+       "unverifiableRate": null,
+       "editedMessageRate": 0,
+       "expiredAfterEntry": 0,
+       "normalizedSignals": 8,
+       "revisionFrequency": 0,
+       "maxConsecutiveLosses": 0,
+       "revisionConflictRate": 0,
+       "entryReachabilityRate": null,
+       "evidenceConflictCount": 0,
+       "expiredAfterEntryRate": null,
+       "adverseSlRevisionCount": 0,
+       "evaluationCoverageScore": 0,
+       "hindsightSuspicionScore": 0
+      },
+      "caveats": [
+       {
+        "code": "LATE_SIGNAL_RATE_NOT_MEASURABLE"
+       },
+       {
+        "code": "DELETIONS_NOT_MEASURED"
+       },
+       {
+        "code": "SMALL_SAMPLE",
+        "detail": "0"
+       },
+       {
+        "code": "PARTIAL_EVALUATION_COVERAGE"
+       },
+       {
+        "code": "NO_EVALUABLE_OUTCOMES"
+       }
+      ]
+     },
+     {
+      "windowType": "CALENDAR_MONTH",
+      "windowStart": "2024-03-01T00:00:00.000Z",
+      "windowEnd": "2024-04-01T00:00:00.000Z",
+      "sampleSize": 0,
+      "metrics": {
+       "wins": 0,
+       "losses": 0,
+       "totalR": 0,
+       "winsT1": 0,
+       "winsT2": 0,
+       "winsT3": 0,
+       "entered": 0,
+       "invalid": 0,
+       "noEntry": 0,
+       "winRate": null,
+       "lossRate": null,
+       "evaluable": 0,
+       "slHitRate": null,
+       "t1HitRate": null,
+       "t2HitRate": null,
+       "t3HitRate": null,
+       "deleteRate": null,
+       "invalidRate": null,
+       "noEntryRate": null,
+       "maxDrawdownR": 0,
+       "profitFactor": null,
+       "unverifiable": 0,
+       "averageLoserR": null,
+       "averageWinnerR": null,
+       "lateSignalRate": null,
+       "netExpectancyR": null,
+       "totalEvaluated": 0,
+       "winRateEntered": null,
+       "dataQualityScore": null,
+       "grossExpectancyR": null,
+       "importedMessages": 12,
+       "slDisciplineRate": 1,
+       "unverifiableRate": null,
+       "editedMessageRate": 0,
+       "expiredAfterEntry": 0,
+       "normalizedSignals": 8,
+       "revisionFrequency": 0,
+       "maxConsecutiveLosses": 0,
+       "revisionConflictRate": 0,
+       "entryReachabilityRate": null,
+       "evidenceConflictCount": 0,
+       "expiredAfterEntryRate": null,
+       "adverseSlRevisionCount": 0,
+       "evaluationCoverageScore": 0,
+       "hindsightSuspicionScore": 0
+      },
+      "caveats": [
+       {
+        "code": "LATE_SIGNAL_RATE_NOT_MEASURABLE"
+       },
+       {
+        "code": "DELETIONS_NOT_MEASURED"
+       },
+       {
+        "code": "SMALL_SAMPLE",
+        "detail": "0"
+       },
+       {
+        "code": "PARTIAL_EVALUATION_COVERAGE"
+       },
+       {
+        "code": "NO_EVALUABLE_OUTCOMES"
+       }
+      ]
+     },
+     {
+      "windowType": "LAST_180D",
+      "windowStart": "2026-05-03T10:00:00.000Z",
+      "windowEnd": "2026-10-30T10:00:00.000Z",
+      "sampleSize": 0,
+      "metrics": {
+       "wins": 0,
+       "losses": 0,
+       "totalR": 0,
+       "winsT1": 0,
+       "winsT2": 0,
+       "winsT3": 0,
+       "entered": 0,
+       "invalid": 0,
+       "noEntry": 0,
+       "winRate": null,
+       "lossRate": null,
+       "evaluable": 0,
+       "slHitRate": null,
+       "t1HitRate": null,
+       "t2HitRate": null,
+       "t3HitRate": null,
+       "deleteRate": null,
+       "invalidRate": null,
+       "noEntryRate": null,
+       "maxDrawdownR": 0,
+       "profitFactor": null,
+       "unverifiable": 0,
+       "averageLoserR": null,
+       "averageWinnerR": null,
+       "lateSignalRate": null,
+       "netExpectancyR": null,
+       "totalEvaluated": 0,
+       "winRateEntered": null,
+       "dataQualityScore": null,
+       "grossExpectancyR": null,
+       "importedMessages": 0,
+       "slDisciplineRate": null,
+       "unverifiableRate": null,
+       "editedMessageRate": null,
+       "expiredAfterEntry": 0,
+       "normalizedSignals": 0,
+       "revisionFrequency": null,
+       "maxConsecutiveLosses": 0,
+       "revisionConflictRate": null,
+       "entryReachabilityRate": null,
+       "evidenceConflictCount": 0,
+       "expiredAfterEntryRate": null,
+       "adverseSlRevisionCount": 0,
+       "evaluationCoverageScore": null,
+       "hindsightSuspicionScore": null
+      },
+      "caveats": [
+       {
+        "code": "LATE_SIGNAL_RATE_NOT_MEASURABLE"
+       },
+       {
+        "code": "DELETIONS_NOT_MEASURED"
+       },
+       {
+        "code": "SMALL_SAMPLE",
+        "detail": "0"
+       },
+       {
+        "code": "NO_EVALUABLE_OUTCOMES"
+       }
+      ]
+     },
+     {
+      "windowType": "LAST_30D",
+      "windowStart": "2026-09-30T10:00:00.000Z",
+      "windowEnd": "2026-10-30T10:00:00.000Z",
+      "sampleSize": 0,
+      "metrics": {
+       "wins": 0,
+       "losses": 0,
+       "totalR": 0,
+       "winsT1": 0,
+       "winsT2": 0,
+       "winsT3": 0,
+       "entered": 0,
+       "invalid": 0,
+       "noEntry": 0,
+       "winRate": null,
+       "lossRate": null,
+       "evaluable": 0,
+       "slHitRate": null,
+       "t1HitRate": null,
+       "t2HitRate": null,
+       "t3HitRate": null,
+       "deleteRate": null,
+       "invalidRate": null,
+       "noEntryRate": null,
+       "maxDrawdownR": 0,
+       "profitFactor": null,
+       "unverifiable": 0,
+       "averageLoserR": null,
+       "averageWinnerR": null,
+       "lateSignalRate": null,
+       "netExpectancyR": null,
+       "totalEvaluated": 0,
+       "winRateEntered": null,
+       "dataQualityScore": null,
+       "grossExpectancyR": null,
+       "importedMessages": 0,
+       "slDisciplineRate": null,
+       "unverifiableRate": null,
+       "editedMessageRate": null,
+       "expiredAfterEntry": 0,
+       "normalizedSignals": 0,
+       "revisionFrequency": null,
+       "maxConsecutiveLosses": 0,
+       "revisionConflictRate": null,
+       "entryReachabilityRate": null,
+       "evidenceConflictCount": 0,
+       "expiredAfterEntryRate": null,
+       "adverseSlRevisionCount": 0,
+       "evaluationCoverageScore": null,
+       "hindsightSuspicionScore": null
+      },
+      "caveats": [
+       {
+        "code": "LATE_SIGNAL_RATE_NOT_MEASURABLE"
+       },
+       {
+        "code": "DELETIONS_NOT_MEASURED"
+       },
+       {
+        "code": "SMALL_SAMPLE",
+        "detail": "0"
+       },
+       {
+        "code": "NO_EVALUABLE_OUTCOMES"
+       }
+      ]
+     },
+     {
+      "windowType": "LAST_365D",
+      "windowStart": "2025-10-30T10:00:00.000Z",
+      "windowEnd": "2026-10-30T10:00:00.000Z",
+      "sampleSize": 0,
+      "metrics": {
+       "wins": 0,
+       "losses": 0,
+       "totalR": 0,
+       "winsT1": 0,
+       "winsT2": 0,
+       "winsT3": 0,
+       "entered": 0,
+       "invalid": 0,
+       "noEntry": 0,
+       "winRate": null,
+       "lossRate": null,
+       "evaluable": 0,
+       "slHitRate": null,
+       "t1HitRate": null,
+       "t2HitRate": null,
+       "t3HitRate": null,
+       "deleteRate": null,
+       "invalidRate": null,
+       "noEntryRate": null,
+       "maxDrawdownR": 0,
+       "profitFactor": null,
+       "unverifiable": 0,
+       "averageLoserR": null,
+       "averageWinnerR": null,
+       "lateSignalRate": null,
+       "netExpectancyR": null,
+       "totalEvaluated": 0,
+       "winRateEntered": null,
+       "dataQualityScore": null,
+       "grossExpectancyR": null,
+       "importedMessages": 0,
+       "slDisciplineRate": null,
+       "unverifiableRate": null,
+       "editedMessageRate": null,
+       "expiredAfterEntry": 0,
+       "normalizedSignals": 0,
+       "revisionFrequency": null,
+       "maxConsecutiveLosses": 0,
+       "revisionConflictRate": null,
+       "entryReachabilityRate": null,
+       "evidenceConflictCount": 0,
+       "expiredAfterEntryRate": null,
+       "adverseSlRevisionCount": 0,
+       "evaluationCoverageScore": null,
+       "hindsightSuspicionScore": null
+      },
+      "caveats": [
+       {
+        "code": "LATE_SIGNAL_RATE_NOT_MEASURABLE"
+       },
+       {
+        "code": "DELETIONS_NOT_MEASURED"
+       },
+       {
+        "code": "SMALL_SAMPLE",
+        "detail": "0"
+       },
+       {
+        "code": "NO_EVALUABLE_OUTCOMES"
+       }
+      ]
+     },
+     {
+      "windowType": "LAST_90D",
+      "windowStart": "2026-08-01T10:00:00.000Z",
+      "windowEnd": "2026-10-30T10:00:00.000Z",
+      "sampleSize": 0,
+      "metrics": {
+       "wins": 0,
+       "losses": 0,
+       "totalR": 0,
+       "winsT1": 0,
+       "winsT2": 0,
+       "winsT3": 0,
+       "entered": 0,
+       "invalid": 0,
+       "noEntry": 0,
+       "winRate": null,
+       "lossRate": null,
+       "evaluable": 0,
+       "slHitRate": null,
+       "t1HitRate": null,
+       "t2HitRate": null,
+       "t3HitRate": null,
+       "deleteRate": null,
+       "invalidRate": null,
+       "noEntryRate": null,
+       "maxDrawdownR": 0,
+       "profitFactor": null,
+       "unverifiable": 0,
+       "averageLoserR": null,
+       "averageWinnerR": null,
+       "lateSignalRate": null,
+       "netExpectancyR": null,
+       "totalEvaluated": 0,
+       "winRateEntered": null,
+       "dataQualityScore": null,
+       "grossExpectancyR": null,
+       "importedMessages": 0,
+       "slDisciplineRate": null,
+       "unverifiableRate": null,
+       "editedMessageRate": null,
+       "expiredAfterEntry": 0,
+       "normalizedSignals": 0,
+       "revisionFrequency": null,
+       "maxConsecutiveLosses": 0,
+       "revisionConflictRate": null,
+       "entryReachabilityRate": null,
+       "evidenceConflictCount": 0,
+       "expiredAfterEntryRate": null,
+       "adverseSlRevisionCount": 0,
+       "evaluationCoverageScore": null,
+       "hindsightSuspicionScore": null
+      },
+      "caveats": [
+       {
+        "code": "LATE_SIGNAL_RATE_NOT_MEASURABLE"
+       },
+       {
+        "code": "DELETIONS_NOT_MEASURED"
+       },
+       {
+        "code": "SMALL_SAMPLE",
+        "detail": "0"
+       },
+       {
+        "code": "NO_EVALUABLE_OUTCOMES"
+       }
+      ]
+     }
+    ],
+    "snapshot": {
+     "authors": [],
+     "markets": [
+      "NSE"
+     ],
+     "windows": 6,
+     "lastSeen": "2024-03-04T04:11:00.000Z",
+     "evaluable": 0,
+     "firstSeen": "2024-03-04T04:00:00.000Z",
+     "memberLabels": [
+      "hist-4ed6eab3"
+     ],
+     "unverifiable": 0,
+     "revisionRecords": 0,
+     "importedMessages": 12,
+     "normalizedSignals": 8
+    }
+   },
+   {
+    "sourceId": "f7aaf27c-6471-4665-8ef1-58093e626087",
+    "channelLabel": "hist-56f3b68d",
+    "asOf": "2026-10-30T10:00:00.000Z",
+    "algorithmVersion": "source-scorecard-v2+trust-tier-v1",
+    "trustTier": {
+     "tier": "UNKNOWN",
+     "label": "INSUFFICIENT_EVIDENCE"
+    },
+    "windows": [
+     {
+      "windowType": "ALL_TIME",
+      "windowStart": "1970-01-01T00:00:00.000Z",
+      "windowEnd": "2026-10-30T10:00:00.000Z",
+      "sampleSize": 0,
+      "metrics": {
+       "wins": 0,
+       "losses": 0,
+       "totalR": 0,
+       "winsT1": 0,
+       "winsT2": 0,
+       "winsT3": 0,
+       "entered": 0,
+       "invalid": 0,
+       "noEntry": 0,
+       "winRate": null,
+       "lossRate": null,
+       "evaluable": 0,
+       "slHitRate": null,
+       "t1HitRate": null,
+       "t2HitRate": null,
+       "t3HitRate": null,
+       "deleteRate": null,
+       "invalidRate": null,
+       "noEntryRate": null,
+       "maxDrawdownR": 0,
+       "profitFactor": null,
+       "unverifiable": 0,
+       "averageLoserR": null,
+       "averageWinnerR": null,
+       "lateSignalRate": null,
+       "netExpectancyR": null,
+       "totalEvaluated": 0,
+       "winRateEntered": null,
+       "dataQualityScore": null,
+       "grossExpectancyR": null,
+       "importedMessages": 230,
+       "slDisciplineRate": 0.75,
+       "unverifiableRate": null,
+       "editedMessageRate": 0,
+       "expiredAfterEntry": 0,
+       "normalizedSignals": 184,
+       "revisionFrequency": 0,
+       "maxConsecutiveLosses": 0,
+       "revisionConflictRate": 0,
+       "entryReachabilityRate": null,
+       "evidenceConflictCount": 0,
+       "expiredAfterEntryRate": null,
+       "adverseSlRevisionCount": 0,
+       "evaluationCoverageScore": 0,
+       "hindsightSuspicionScore": 0
+      },
+      "caveats": [
+       {
+        "code": "LATE_SIGNAL_RATE_NOT_MEASURABLE"
+       },
+       {
+        "code": "DELETIONS_NOT_MEASURED"
+       },
+       {
+        "code": "SMALL_SAMPLE",
+        "detail": "0"
+       },
+       {
+        "code": "PARTIAL_EVALUATION_COVERAGE"
+       },
+       {
+        "code": "NO_EVALUABLE_OUTCOMES"
+       }
+      ]
+     },
+     {
+      "windowType": "CALENDAR_MONTH",
+      "windowStart": "2024-03-01T00:00:00.000Z",
+      "windowEnd": "2024-04-01T00:00:00.000Z",
+      "sampleSize": 0,
+      "metrics": {
+       "wins": 0,
+       "losses": 0,
+       "totalR": 0,
+       "winsT1": 0,
+       "winsT2": 0,
+       "winsT3": 0,
+       "entered": 0,
+       "invalid": 0,
+       "noEntry": 0,
+       "winRate": null,
+       "lossRate": null,
+       "evaluable": 0,
+       "slHitRate": null,
+       "t1HitRate": null,
+       "t2HitRate": null,
+       "t3HitRate": null,
+       "deleteRate": null,
+       "invalidRate": null,
+       "noEntryRate": null,
+       "maxDrawdownR": 0,
+       "profitFactor": null,
+       "unverifiable": 0,
+       "averageLoserR": null,
+       "averageWinnerR": null,
+       "lateSignalRate": null,
+       "netExpectancyR": null,
+       "totalEvaluated": 0,
+       "winRateEntered": null,
+       "dataQualityScore": null,
+       "grossExpectancyR": null,
+       "importedMessages": 230,
+       "slDisciplineRate": 0.75,
+       "unverifiableRate": null,
+       "editedMessageRate": 0,
+       "expiredAfterEntry": 0,
+       "normalizedSignals": 184,
+       "revisionFrequency": 0,
+       "maxConsecutiveLosses": 0,
+       "revisionConflictRate": 0,
+       "entryReachabilityRate": null,
+       "evidenceConflictCount": 0,
+       "expiredAfterEntryRate": null,
+       "adverseSlRevisionCount": 0,
+       "evaluationCoverageScore": 0,
+       "hindsightSuspicionScore": 0
+      },
+      "caveats": [
+       {
+        "code": "LATE_SIGNAL_RATE_NOT_MEASURABLE"
+       },
+       {
+        "code": "DELETIONS_NOT_MEASURED"
+       },
+       {
+        "code": "SMALL_SAMPLE",
+        "detail": "0"
+       },
+       {
+        "code": "PARTIAL_EVALUATION_COVERAGE"
+       },
+       {
+        "code": "NO_EVALUABLE_OUTCOMES"
+       }
+      ]
+     },
+     {
+      "windowType": "LAST_180D",
+      "windowStart": "2026-05-03T10:00:00.000Z",
+      "windowEnd": "2026-10-30T10:00:00.000Z",
+      "sampleSize": 0,
+      "metrics": {
+       "wins": 0,
+       "losses": 0,
+       "totalR": 0,
+       "winsT1": 0,
+       "winsT2": 0,
+       "winsT3": 0,
+       "entered": 0,
+       "invalid": 0,
+       "noEntry": 0,
+       "winRate": null,
+       "lossRate": null,
+       "evaluable": 0,
+       "slHitRate": null,
+       "t1HitRate": null,
+       "t2HitRate": null,
+       "t3HitRate": null,
+       "deleteRate": null,
+       "invalidRate": null,
+       "noEntryRate": null,
+       "maxDrawdownR": 0,
+       "profitFactor": null,
+       "unverifiable": 0,
+       "averageLoserR": null,
+       "averageWinnerR": null,
+       "lateSignalRate": null,
+       "netExpectancyR": null,
+       "totalEvaluated": 0,
+       "winRateEntered": null,
+       "dataQualityScore": null,
+       "grossExpectancyR": null,
+       "importedMessages": 0,
+       "slDisciplineRate": null,
+       "unverifiableRate": null,
+       "editedMessageRate": null,
+       "expiredAfterEntry": 0,
+       "normalizedSignals": 0,
+       "revisionFrequency": null,
+       "maxConsecutiveLosses": 0,
+       "revisionConflictRate": null,
+       "entryReachabilityRate": null,
+       "evidenceConflictCount": 0,
+       "expiredAfterEntryRate": null,
+       "adverseSlRevisionCount": 0,
+       "evaluationCoverageScore": null,
+       "hindsightSuspicionScore": null
+      },
+      "caveats": [
+       {
+        "code": "LATE_SIGNAL_RATE_NOT_MEASURABLE"
+       },
+       {
+        "code": "DELETIONS_NOT_MEASURED"
+       },
+       {
+        "code": "SMALL_SAMPLE",
+        "detail": "0"
+       },
+       {
+        "code": "NO_EVALUABLE_OUTCOMES"
+       }
+      ]
+     },
+     {
+      "windowType": "LAST_30D",
+      "windowStart": "2026-09-30T10:00:00.000Z",
+      "windowEnd": "2026-10-30T10:00:00.000Z",
+      "sampleSize": 0,
+      "metrics": {
+       "wins": 0,
+       "losses": 0,
+       "totalR": 0,
+       "winsT1": 0,
+       "winsT2": 0,
+       "winsT3": 0,
+       "entered": 0,
+       "invalid": 0,
+       "noEntry": 0,
+       "winRate": null,
+       "lossRate": null,
+       "evaluable": 0,
+       "slHitRate": null,
+       "t1HitRate": null,
+       "t2HitRate": null,
+       "t3HitRate": null,
+       "deleteRate": null,
+       "invalidRate": null,
+       "noEntryRate": null,
+       "maxDrawdownR": 0,
+       "profitFactor": null,
+       "unverifiable": 0,
+       "averageLoserR": null,
+       "averageWinnerR": null,
+       "lateSignalRate": null,
+       "netExpectancyR": null,
+       "totalEvaluated": 0,
+       "winRateEntered": null,
+       "dataQualityScore": null,
+       "grossExpectancyR": null,
+       "importedMessages": 0,
+       "slDisciplineRate": null,
+       "unverifiableRate": null,
+       "editedMessageRate": null,
+       "expiredAfterEntry": 0,
+       "normalizedSignals": 0,
+       "revisionFrequency": null,
+       "maxConsecutiveLosses": 0,
+       "revisionConflictRate": null,
+       "entryReachabilityRate": null,
+       "evidenceConflictCount": 0,
+       "expiredAfterEntryRate": null,
+       "adverseSlRevisionCount": 0,
+       "evaluationCoverageScore": null,
+       "hindsightSuspicionScore": null
+      },
+      "caveats": [
+       {
+        "code": "LATE_SIGNAL_RATE_NOT_MEASURABLE"
+       },
+       {
+        "code": "DELETIONS_NOT_MEASURED"
+       },
+       {
+        "code": "SMALL_SAMPLE",
+        "detail": "0"
+       },
+       {
+        "code": "NO_EVALUABLE_OUTCOMES"
+       }
+      ]
+     },
+     {
+      "windowType": "LAST_365D",
+      "windowStart": "2025-10-30T10:00:00.000Z",
+      "windowEnd": "2026-10-30T10:00:00.000Z",
+      "sampleSize": 0,
+      "metrics": {
+       "wins": 0,
+       "losses": 0,
+       "totalR": 0,
+       "winsT1": 0,
+       "winsT2": 0,
+       "winsT3": 0,
+       "entered": 0,
+       "invalid": 0,
+       "noEntry": 0,
+       "winRate": null,
+       "lossRate": null,
+       "evaluable": 0,
+       "slHitRate": null,
+       "t1HitRate": null,
+       "t2HitRate": null,
+       "t3HitRate": null,
+       "deleteRate": null,
+       "invalidRate": null,
+       "noEntryRate": null,
+       "maxDrawdownR": 0,
+       "profitFactor": null,
+       "unverifiable": 0,
+       "averageLoserR": null,
+       "averageWinnerR": null,
+       "lateSignalRate": null,
+       "netExpectancyR": null,
+       "totalEvaluated": 0,
+       "winRateEntered": null,
+       "dataQualityScore": null,
+       "grossExpectancyR": null,
+       "importedMessages": 0,
+       "slDisciplineRate": null,
+       "unverifiableRate": null,
+       "editedMessageRate": null,
+       "expiredAfterEntry": 0,
+       "normalizedSignals": 0,
+       "revisionFrequency": null,
+       "maxConsecutiveLosses": 0,
+       "revisionConflictRate": null,
+       "entryReachabilityRate": null,
+       "evidenceConflictCount": 0,
+       "expiredAfterEntryRate": null,
+       "adverseSlRevisionCount": 0,
+       "evaluationCoverageScore": null,
+       "hindsightSuspicionScore": null
+      },
+      "caveats": [
+       {
+        "code": "LATE_SIGNAL_RATE_NOT_MEASURABLE"
+       },
+       {
+        "code": "DELETIONS_NOT_MEASURED"
+       },
+       {
+        "code": "SMALL_SAMPLE",
+        "detail": "0"
+       },
+       {
+        "code": "NO_EVALUABLE_OUTCOMES"
+       }
+      ]
+     },
+     {
+      "windowType": "LAST_90D",
+      "windowStart": "2026-08-01T10:00:00.000Z",
+      "windowEnd": "2026-10-30T10:00:00.000Z",
+      "sampleSize": 0,
+      "metrics": {
+       "wins": 0,
+       "losses": 0,
+       "totalR": 0,
+       "winsT1": 0,
+       "winsT2": 0,
+       "winsT3": 0,
+       "entered": 0,
+       "invalid": 0,
+       "noEntry": 0,
+       "winRate": null,
+       "lossRate": null,
+       "evaluable": 0,
+       "slHitRate": null,
+       "t1HitRate": null,
+       "t2HitRate": null,
+       "t3HitRate": null,
+       "deleteRate": null,
+       "invalidRate": null,
+       "noEntryRate": null,
+       "maxDrawdownR": 0,
+       "profitFactor": null,
+       "unverifiable": 0,
+       "averageLoserR": null,
+       "averageWinnerR": null,
+       "lateSignalRate": null,
+       "netExpectancyR": null,
+       "totalEvaluated": 0,
+       "winRateEntered": null,
+       "dataQualityScore": null,
+       "grossExpectancyR": null,
+       "importedMessages": 0,
+       "slDisciplineRate": null,
+       "unverifiableRate": null,
+       "editedMessageRate": null,
+       "expiredAfterEntry": 0,
+       "normalizedSignals": 0,
+       "revisionFrequency": null,
+       "maxConsecutiveLosses": 0,
+       "revisionConflictRate": null,
+       "entryReachabilityRate": null,
+       "evidenceConflictCount": 0,
+       "expiredAfterEntryRate": null,
+       "adverseSlRevisionCount": 0,
+       "evaluationCoverageScore": null,
+       "hindsightSuspicionScore": null
+      },
+      "caveats": [
+       {
+        "code": "LATE_SIGNAL_RATE_NOT_MEASURABLE"
+       },
+       {
+        "code": "DELETIONS_NOT_MEASURED"
+       },
+       {
+        "code": "SMALL_SAMPLE",
+        "detail": "0"
+       },
+       {
+        "code": "NO_EVALUABLE_OUTCOMES"
+       }
+      ]
+     }
+    ],
+    "snapshot": {
+     "authors": [],
+     "markets": [
+      "NSE"
+     ],
+     "windows": 6,
+     "lastSeen": "2024-03-04T07:49:00.000Z",
+     "evaluable": 0,
+     "firstSeen": "2024-03-04T04:00:00.000Z",
+     "memberLabels": [
+      "hist-56f3b68d"
+     ],
+     "unverifiable": 0,
+     "revisionRecords": 0,
+     "importedMessages": 230,
+     "normalizedSignals": 184
+    }
+   }
+  ],
+  "note": "Archive evidence from imported history only. Small windows carry their own caveats and are not a reliability claim."
+ },
+ "pipeline": {
+  "policyVersion": "telegram-candidacy-v1",
+  "claimsTotal": 90,
+  "claimsParsed": 81,
+  "byOutcome": {
+   "CONTRADICTORY": 1,
+   "CREATED": 24,
+   "DUPLICATE": 1,
+   "EXPIRED": 1,
+   "INCOMPLETE": 2,
+   "SUPERSEDED_REVISION": 1,
+   "UNSUPPORTED": 1
+  },
+  "candidates": {
+   "EXPIRED": 1,
+   "READY_FOR_DECISION": 21,
+   "SUPERSEDED": 1,
+   "NEW": 1
+  },
+  "oldestPendingMinutes": 3603180,
+  "note": "A candidate only enters research; research, stop-loss validation, risk, decision and approval still apply."
+ },
+ "candidates": {
+  "source": "TELEGRAM",
+  "candidates": [
+   {
+    "id": "c75e59b7-b588-425e-b301-124eb932ff29",
+    "claimId": "f18aef30-7b86-4c82-855f-1b068cf519c1",
+    "state": "READY_FOR_DECISION",
+    "underlying": "SENSEX",
+    "strike": 82000,
+    "optionType": "CE",
+    "expiry": "2031-01-30",
+    "side": "BUY",
+    "entryKind": "above",
+    "entryLow": 120,
+    "entryHigh": 120,
+    "stopLoss": 90,
+    "targets": [
+     150,
+     180
+    ],
+    "timeframe": "UNKNOWN",
+    "setup": null,
+    "thesis": "The channel claims BUY SENSEX 82000 CE; entry above 120; stop-loss 90; targets 150, 180; levels quoted on the premium basis. Unverified claim, not a recommendation.",
+    "missingInformation": [
+     "contractVerification"
+    ],
+    "validationStatus": "UNVERIFIED",
+    "candidateVersion": 1,
+    "dataSource": "LIVE",
+    "createdAt": "2031-01-06T05:00:00.000Z",
+    "expiresAt": "2031-01-06T06:25:00.000Z",
+    "stateReason": null,
+    "supersededBy": null,
+    "provenance": {
+     "flags": [],
+     "source": "TELEGRAM",
+     "claimId": "f18aef30-7b86-4c82-855f-1b068cf519c1",
+     "channelId": "2e19beea-69f8-40ad-bc8a-569a6ce54f89",
+     "messageId": "8503c393-033e-46b8-82b6-01cdd04b05ee",
+     "capturedAt": "2026-11-19T23:00:21.042Z",
+     "captureMethod": "bot_webhook",
+     "parserVersion": "telegram-regex-v3",
+     "policyVersion": "telegram-candidacy-v1",
+     "revisionState": "unknown",
+     "originMessageId": null,
+     "messageTimestamp": "2031-01-06T04:55:00.000Z",
+     "classifierVersion": "signal-classifier-v1",
+     "captureDelaySeconds": 0,
+     "impliedUnderlyingView": "bullish"
+    }
+   },
+   {
+    "id": "03037858-a2ab-4968-b899-f66d78098ffc",
+    "claimId": "4ee7820a-3afc-4844-99c8-62e45418863c",
+    "state": "READY_FOR_DECISION",
+    "underlying": "NIFTY",
+    "strike": 24500,
+    "optionType": "CE",
+    "expiry": null,
+    "side": "BUY",
+    "entryKind": "above",
+    "entryLow": 118,
+    "entryHigh": 118,
+    "stopLoss": 96,
+    "targets": [
+     140,
+     165
+    ],
+    "timeframe": "UNKNOWN",
+    "setup": null,
+    "thesis": "The channel claims BUY NIFTY 24500 CE; entry above 118; stop-loss 96; targets 140, 165; levels quoted on the premium basis. Unverified claim, not a recommendation.",
+    "missingInformation": [
+     "contractVerification",
+     "expiry"
+    ],
+    "validationStatus": "UNVERIFIED",
+    "candidateVersion": 1,
+    "dataSource": "FIXTURE",
+    "createdAt": "2026-11-19T23:02:03.354Z",
+    "expiresAt": "2026-11-20T00:17:03.354Z",
+    "stateReason": null,
+    "supersededBy": null,
+    "provenance": {
+     "flags": [
+      "DELAYED_CAPTURE"
+     ],
+     "source": "TELEGRAM",
+     "claimId": "4ee7820a-3afc-4844-99c8-62e45418863c",
+     "channelId": "a0aef0d0-a2da-4959-aa41-f5fd33a53a78",
+     "messageId": "29ddc709-1a5f-4646-8b5d-7174f8ee6fa0",
+     "capturedAt": "2026-11-19T23:02:03.466Z",
+     "captureMethod": "bot_webhook",
+     "parserVersion": "itest-90f4850f",
+     "policyVersion": "telegram-candidacy-v1",
+     "revisionState": "current",
+     "originMessageId": "111629510",
+     "messageTimestamp": "2026-11-19T22:47:03.354Z",
+     "classifierVersion": "signal-classifier-v1",
+     "captureDelaySeconds": 900,
+     "impliedUnderlyingView": "bullish"
+    }
+   },
+   {
+    "id": "0610d243-b152-41c5-9b13-6933ebcfab0b",
+    "claimId": "a191f9bf-56c0-4c59-9596-3bc6c87ca65e",
+    "state": "READY_FOR_DECISION",
+    "underlying": "NIFTY",
+    "strike": 24500,
+    "optionType": "CE",
+    "expiry": null,
+    "side": "BUY",
+    "entryKind": "above",
+    "entryLow": 118,
+    "entryHigh": 118,
+    "stopLoss": null,
+    "targets": [],
+    "timeframe": "UNKNOWN",
+    "setup": null,
+    "thesis": "The channel claims BUY NIFTY 24500 CE; entry above 118; stop-loss n/a; targets n/a; levels quoted on the unspecified basis. Unverified claim, not a recommendation.",
+    "missingInformation": [
+     "contractVerification",
+     "stopLoss",
+     "targets",
+     "expiry",
+     "levelBasis"
+    ],
+    "validationStatus": "UNVERIFIED",
+    "candidateVersion": 1,
+    "dataSource": "FIXTURE",
+    "createdAt": "2026-11-19T23:02:03.354Z",
+    "expiresAt": "2026-11-20T00:22:03.354Z",
+    "stateReason": null,
+    "supersededBy": null,
+    "provenance": {
+     "flags": [],
+     "source": "TELEGRAM",
+     "claimId": "a191f9bf-56c0-4c59-9596-3bc6c87ca65e",
+     "channelId": "97c129f5-af90-4cbe-bbe2-5bb8c0a56d76",
+     "messageId": "a2880f44-5343-475f-ac3e-d6a43ac2253a",
+     "capturedAt": "2026-11-19T23:02:03.434Z",
+     "captureMethod": "bot_webhook",
+     "parserVersion": "itest-a9a45c3b",
+     "policyVersion": "telegram-candidacy-v1",
+     "revisionState": "current",
+     "originMessageId": "514778213",
+     "messageTimestamp": "2026-11-19T22:52:03.354Z",
+     "classifierVersion": "signal-classifier-v1",
+     "captureDelaySeconds": 600,
+     "impliedUnderlyingView": "bullish"
+    }
+   },
+   {
+    "id": "0ccc78f2-6f15-49af-ac4c-8aabde5f1f08",
+    "claimId": "07415473-e486-4e6e-b500-bba90de679dc",
+    "state": "READY_FOR_DECISION",
+    "underlying": "NIFTY",
+    "strike": 24500,
+    "optionType": "CE",
+    "expiry": null,
+    "side": "BUY",
+    "entryKind": "above",
+    "entryLow": 118,
+    "entryHigh": 118,
+    "stopLoss": 96,
+    "targets": [
+     140,
+     165
+    ],
+    "timeframe": "UNKNOWN",
+    "setup": null,
+    "thesis": "The channel claims BUY NIFTY 24500 CE; entry above 118; stop-loss 96; targets 140, 165; levels quoted on the premium basis. Unverified claim, not a recommendation.",
+    "missingInformation": [
+     "contractVerification",
+     "expiry"
+    ],
+    "validationStatus": "UNVERIFIED",
+    "candidateVersion": 1,
+    "dataSource": "FIXTURE",
+    "createdAt": "2026-11-19T23:02:03.354Z",
+    "expiresAt": "2026-11-20T00:17:03.354Z",
+    "stateReason": null,
+    "supersededBy": null,
+    "provenance": {
+     "flags": [
+      "DELAYED_CAPTURE"
+     ],
+     "source": "TELEGRAM",
+     "claimId": "07415473-e486-4e6e-b500-bba90de679dc",
+     "channelId": "8e705379-81d4-4d22-850a-8f7d214943bd",
+     "messageId": "e64c4d98-2be2-4838-957b-50d618e7cd65",
+     "capturedAt": "2026-11-19T23:02:03.477Z",
+     "captureMethod": "bot_webhook",
+     "parserVersion": "itest-b2ce0d23",
+     "policyVersion": "telegram-candidacy-v1",
+     "revisionState": "current",
+     "originMessageId": "578704258",
+     "messageTimestamp": "2026-11-19T22:47:03.354Z",
+     "classifierVersion": "signal-classifier-v1",
+     "captureDelaySeconds": 900,
+     "impliedUnderlyingView": "bullish"
+    }
+   },
+   {
+    "id": "11c0d988-e4d8-4633-ae74-55c14777b5da",
+    "claimId": "e9265e58-4118-4531-a9ce-e07dd280b08a",
+    "state": "EXPIRED",
+    "underlying": "NIFTY",
+    "strike": 24500,
+    "optionType": "CE",
+    "expiry": null,
+    "side": "BUY",
+    "entryKind": "above",
+    "entryLow": 118,
+    "entryHigh": 118,
+    "stopLoss": 96,
+    "targets": [
+     140,
+     165
+    ],
+    "timeframe": "UNKNOWN",
+    "setup": null,
+    "thesis": "The channel claims BUY NIFTY 24500 CE; entry above 118; stop-loss 96; targets 140, 165; levels quoted on the premium basis. Unverified claim, not a recommendation.",
+    "missingInformation": [
+     "contractVerification",
+     "expiry"
+    ],
+    "validationStatus": "UNVERIFIED",
+    "candidateVersion": 1,
+    "dataSource": "FIXTURE",
+    "createdAt": "2026-11-19T23:02:03.354Z",
+    "expiresAt": "2026-11-19T23:07:03.354Z",
+    "stateReason": "PAST_EXPIRY",
+    "supersededBy": null,
+    "provenance": {
+     "flags": [
+      "DELAYED_CAPTURE"
+     ],
+     "source": "TELEGRAM",
+     "claimId": "e9265e58-4118-4531-a9ce-e07dd280b08a",
+     "channelId": "41e38fe0-5003-4141-b9fb-ec937954e5c1",
+     "messageId": "191d74b7-6348-436f-beea-94e7a4e1f525",
+     "capturedAt": "2026-11-19T23:02:03.590Z",
+     "captureMethod": "bot_webhook",
+     "parserVersion": "itest-9567dccf",
+     "policyVersion": "telegram-candidacy-v1",
+     "revisionState": "current",
+     "originMessageId": "891191185",
+     "messageTimestamp": "2026-11-19T21:37:03.354Z",
+     "classifierVersion": "signal-classifier-v1",
+     "captureDelaySeconds": 5100,
+     "impliedUnderlyingView": "bullish"
+    }
+   },
+   {
+    "id": "16c7b15a-fe51-406f-b912-371faf13f34c",
+    "claimId": "039e3d1d-2436-4415-a96b-dc62a6ecf9d0",
+    "state": "READY_FOR_DECISION",
+    "underlying": "NIFTY",
+    "strike": 24500,
+    "optionType": "CE",
+    "expiry": null,
+    "side": "BUY",
+    "entryKind": "above",
+    "entryLow": 118,
+    "entryHigh": 118,
+    "stopLoss": 90,
+    "targets": [
+     140,
+     165
+    ],
+    "timeframe": "UNKNOWN",
+    "setup": null,
+    "thesis": "The channel claims BUY NIFTY 24500 CE; entry above 118; stop-loss 90; targets 140, 165; levels quoted on the premium basis. Unverified claim, not a recommendation.",
+    "missingInformation": [
+     "contractVerification",
+     "expiry"
+    ],
+    "validationStatus": "UNVERIFIED",
+    "candidateVersion": 2,
+    "dataSource": "FIXTURE",
+    "createdAt": "2026-11-19T23:02:03.354Z",
+    "expiresAt": "2026-11-20T00:12:03.354Z",
+    "stateReason": null,
+    "supersededBy": null,
+    "provenance": {
+     "flags": [
+      "DELAYED_CAPTURE"
+     ],
+     "source": "TELEGRAM",
+     "claimId": "039e3d1d-2436-4415-a96b-dc62a6ecf9d0",
+     "channelId": "740366b7-ac97-40fe-a54d-21d83a649702",
+     "messageId": "625521c8-6b0a-451f-89f4-de146b4b6d09",
+     "capturedAt": "2026-11-19T23:02:03.447Z",
+     "captureMethod": "bot_webhook",
+     "parserVersion": "itest-2819da86",
+     "policyVersion": "telegram-candidacy-v1",
+     "revisionState": "current",
+     "originMessageId": "700",
+     "messageTimestamp": "2026-11-19T22:42:03.354Z",
+     "classifierVersion": "signal-classifier-v1",
+     "captureDelaySeconds": 1200,
+     "impliedUnderlyingView": "bullish"
+    }
+   },
+   {
+    "id": "27f368c5-71a2-4988-a8af-d04705af2af4",
+    "claimId": "0b637058-7b46-46c4-af17-d20cdbdce9c1",
+    "state": "READY_FOR_DECISION",
+    "underlying": "NIFTY",
+    "strike": 24700,
+    "optionType": "CE",
+    "expiry": null,
+    "side": "BUY",
+    "entryKind": "above",
+    "entryLow": 118,
+    "entryHigh": 118,
+    "stopLoss": 96,
+    "targets": [
+     140,
+     165
+    ],
+    "timeframe": "UNKNOWN",
+    "setup": null,
+    "thesis": "The channel claims BUY NIFTY 24700 CE; entry above 118; stop-loss 96; targets 140, 165; levels quoted on the premium basis. Unverified claim, not a recommendation.",
+    "missingInformation": [
+     "contractVerification",
+     "expiry"
+    ],
+    "validationStatus": "UNVERIFIED",
+    "candidateVersion": 1,
+    "dataSource": "FIXTURE",
+    "createdAt": "2026-11-19T23:02:03.354Z",
+    "expiresAt": "2026-11-20T00:06:03.354Z",
+    "stateReason": null,
+    "supersededBy": null,
+    "provenance": {
+     "flags": [
+      "DELAYED_CAPTURE"
+     ],
+     "source": "TELEGRAM",
+     "claimId": "0b637058-7b46-46c4-af17-d20cdbdce9c1",
+     "channelId": "bc965a20-5627-470f-9b71-026f0f256bb7",
+     "messageId": "3fc865ee-fc8c-4344-8d25-a5325250caa3",
+     "capturedAt": "2026-11-19T23:02:03.531Z",
+     "captureMethod": "bot_webhook",
+     "parserVersion": "itest-e56854e6",
+     "policyVersion": "telegram-candidacy-v1",
+     "revisionState": "current",
+     "originMessageId": "279170996",
+     "messageTimestamp": "2026-11-19T22:36:03.354Z",
+     "classifierVersion": "signal-classifier-v1",
+     "captureDelaySeconds": 1560,
+     "impliedUnderlyingView": "bullish"
+    }
+   },
+   {
+    "id": "495c1c00-16b1-4ba4-b7cb-1daa9d367e73",
+    "claimId": "020a8182-912f-483b-9bac-c3f3272061f4",
+    "state": "READY_FOR_DECISION",
+    "underlying": "NIFTY",
+    "strike": 24600,
+    "optionType": "CE",
+    "expiry": null,
+    "side": "BUY",
+    "entryKind": "above",
+    "entryLow": 118,
+    "entryHigh": 118,
+    "stopLoss": 96,
+    "targets": [
+     140,
+     165
+    ],
+    "timeframe": "UNKNOWN",
+    "setup": null,
+    "thesis": "The channel claims BUY NIFTY 24600 CE; entry above 118; stop-loss 96; targets 140, 165; levels quoted on the premium basis. Unverified claim, not a recommendation.",
+    "missingInformation": [
+     "contractVerification",
+     "expiry"
+    ],
+    "validationStatus": "UNVERIFIED",
+    "candidateVersion": 1,
+    "dataSource": "FIXTURE",
+    "createdAt": "2026-11-19T23:02:03.354Z",
+    "expiresAt": "2026-11-20T00:04:03.354Z",
+    "stateReason": null,
+    "supersededBy": null,
+    "provenance": {
+     "flags": [
+      "DELAYED_CAPTURE"
+     ],
+     "source": "TELEGRAM",
+     "claimId": "020a8182-912f-483b-9bac-c3f3272061f4",
+     "channelId": "bc965a20-5627-470f-9b71-026f0f256bb7",
+     "messageId": "18699da6-6986-496b-bf2c-41415f7afae5",
+     "capturedAt": "2026-11-19T23:02:03.528Z",
+     "captureMethod": "bot_webhook",
+     "parserVersion": "itest-612198d1",
+     "policyVersion": "telegram-candidacy-v1",
+     "revisionState": "current",
+     "originMessageId": "128002947",
+     "messageTimestamp": "2026-11-19T22:34:03.354Z",
+     "classifierVersion": "signal-classifier-v1",
+     "captureDelaySeconds": 1680,
+     "impliedUnderlyingView": "bullish"
+    }
+   },
+   {
+    "id": "50f2bd1a-f37a-4e59-9b70-513e55681c7e",
+    "claimId": "89d2951e-498d-492b-918d-e7a7f5ed5127",
+    "state": "READY_FOR_DECISION",
+    "underlying": "NIFTY",
+    "strike": 24550,
+    "optionType": "CE",
+    "expiry": null,
+    "side": "BUY",
+    "entryKind": "above",
+    "entryLow": 118,
+    "entryHigh": 118,
+    "stopLoss": 96,
+    "targets": [
+     140,
+     165
+    ],
+    "timeframe": "UNKNOWN",
+    "setup": null,
+    "thesis": "The channel claims BUY NIFTY 24550 CE; entry above 118; stop-loss 96; targets 140, 165; levels quoted on the premium basis. Unverified claim, not a recommendation.",
+    "missingInformation": [
+     "contractVerification",
+     "expiry"
+    ],
+    "validationStatus": "UNVERIFIED",
+    "candidateVersion": 1,
+    "dataSource": "FIXTURE",
+    "createdAt": "2026-11-19T23:02:03.354Z",
+    "expiresAt": "2026-11-20T00:03:03.354Z",
+    "stateReason": null,
+    "supersededBy": null,
+    "provenance": {
+     "flags": [
+      "DELAYED_CAPTURE"
+     ],
+     "source": "TELEGRAM",
+     "claimId": "89d2951e-498d-492b-918d-e7a7f5ed5127",
+     "channelId": "bc965a20-5627-470f-9b71-026f0f256bb7",
+     "messageId": "c41406f3-c716-479b-a972-2df487b51030",
+     "capturedAt": "2026-11-19T23:02:03.527Z",
+     "captureMethod": "bot_webhook",
+     "parserVersion": "itest-1beb3d02",
+     "policyVersion": "telegram-candidacy-v1",
+     "revisionState": "current",
+     "originMessageId": "646200394",
+     "messageTimestamp": "2026-11-19T22:33:03.354Z",
+     "classifierVersion": "signal-classifier-v1",
+     "captureDelaySeconds": 1740,
+     "impliedUnderlyingView": "bullish"
+    }
+   },
+   {
+    "id": "62e4a3ec-68ad-48ad-b8cf-615b9ff06d7a",
+    "claimId": "ffa1f432-9a17-4456-8939-24d57f762379",
+    "state": "READY_FOR_DECISION",
+    "underlying": "NIFTY",
+    "strike": 24500,
+    "optionType": "CE",
+    "expiry": null,
+    "side": "BUY",
+    "entryKind": "above",
+    "entryLow": 118,
+    "entryHigh": 118,
+    "stopLoss": 96,
+    "targets": [
+     140,
+     165
+    ],
+    "timeframe": "UNKNOWN",
+    "setup": null,
+    "thesis": "The channel claims BUY NIFTY 24500 CE; entry above 118; stop-loss 96; targets 140, 165; levels quoted on the premium basis. Unverified claim, not a recommendation.",
+    "missingInformation": [
+     "contractVerification",
+     "expiry"
+    ],
+    "validationStatus": "UNVERIFIED",
+    "candidateVersion": 1,
+    "dataSource": "FIXTURE",
+    "createdAt": "2026-11-19T23:02:03.354Z",
+    "expiresAt": "2026-11-20T00:22:03.354Z",
+    "stateReason": null,
+    "supersededBy": null,
+    "provenance": {
+     "flags": [],
+     "source": "TELEGRAM",
+     "claimId": "ffa1f432-9a17-4456-8939-24d57f762379",
+     "channelId": "086b3740-526d-44e0-aa34-8fe9c8a95c43",
+     "messageId": "9244dcea-17dd-4fa5-bc40-f7b95a57012e",
+     "capturedAt": "2026-11-19T23:02:03.370Z",
+     "captureMethod": "bot_webhook",
+     "parserVersion": "itest-ca002af6",
+     "policyVersion": "telegram-candidacy-v1",
+     "revisionState": "current",
+     "originMessageId": "462226346",
+     "messageTimestamp": "2026-11-19T22:52:03.354Z",
+     "classifierVersion": "signal-classifier-v1",
+     "captureDelaySeconds": 600,
+     "impliedUnderlyingView": "bullish"
+    }
+   },
+   {
+    "id": "64a61233-7a8c-4d13-a522-c94bbbef2d85",
+    "claimId": "2b33eb67-4688-447a-8393-7ce045272da0",
+    "state": "READY_FOR_DECISION",
+    "underlying": "NIFTY",
+    "strike": 24500,
+    "optionType": "PE",
+    "expiry": null,
+    "side": "BUY",
+    "entryKind": "above",
+    "entryLow": 118,
+    "entryHigh": 118,
+    "stopLoss": 96,
+    "targets": [
+     140,
+     165
+    ],
+    "timeframe": "UNKNOWN",
+    "setup": null,
+    "thesis": "The channel claims BUY NIFTY 24500 PE; entry above 118; stop-loss 96; targets 140, 165; levels quoted on the premium basis. Unverified claim, not a recommendation.",
+    "missingInformation": [
+     "contractVerification",
+     "expiry"
+    ],
+    "validationStatus": "UNVERIFIED",
+    "candidateVersion": 1,
+    "dataSource": "FIXTURE",
+    "createdAt": "2026-11-19T23:02:03.354Z",
+    "expiresAt": "2026-11-20T00:22:03.354Z",
+    "stateReason": null,
+    "supersededBy": null,
+    "provenance": {
+     "flags": [],
+     "source": "TELEGRAM",
+     "claimId": "2b33eb67-4688-447a-8393-7ce045272da0",
+     "channelId": "ab7aea09-09bd-48d0-8d43-6c00a746def1",
+     "messageId": "0d2343fc-d9df-4345-8746-24ac7750068c",
+     "capturedAt": "2026-11-19T23:02:03.490Z",
+     "captureMethod": "bot_webhook",
+     "parserVersion": "itest-97f00826",
+     "policyVersion": "telegram-candidacy-v1",
+     "revisionState": "current",
+     "originMessageId": "193688446",
+     "messageTimestamp": "2026-11-19T22:52:03.354Z",
+     "classifierVersion": "signal-classifier-v1",
+     "captureDelaySeconds": 600,
+     "impliedUnderlyingView": "bearish"
+    }
+   },
+   {
+    "id": "77178a20-be9d-499c-9cd6-fe57f417b781",
+    "claimId": "42313954-0008-4ec7-ba73-6f51b1003b59",
+    "state": "READY_FOR_DECISION",
+    "underlying": "NIFTY",
+    "strike": 25100,
+    "optionType": "CE",
+    "expiry": null,
+    "side": "BUY",
+    "entryKind": "above",
+    "entryLow": 118,
+    "entryHigh": 118,
+    "stopLoss": 96,
+    "targets": [
+     140,
+     165
+    ],
+    "timeframe": "UNKNOWN",
+    "setup": null,
+    "thesis": "The channel claims BUY NIFTY 25100 CE; entry above 118; stop-loss 96; targets 140, 165; levels quoted on the premium basis. Unverified claim, not a recommendation.",
+    "missingInformation": [
+     "contractVerification",
+     "expiry"
+    ],
+    "validationStatus": "UNVERIFIED",
+    "candidateVersion": 1,
+    "dataSource": "FIXTURE",
+    "createdAt": "2026-11-19T23:02:03.354Z",
+    "expiresAt": "2026-11-20T00:13:03.354Z",
+    "stateReason": null,
+    "supersededBy": null,
+    "provenance": {
+     "flags": [
+      "DELAYED_CAPTURE"
+     ],
+     "source": "TELEGRAM",
+     "claimId": "42313954-0008-4ec7-ba73-6f51b1003b59",
+     "channelId": "acb23091-b190-4a1b-bddb-7c796940ab57",
+     "messageId": "053c6118-44db-4919-9d84-a579c436cd4a",
+     "capturedAt": "2026-11-19T23:02:03.563Z",
+     "captureMethod": "bot_webhook",
+     "parserVersion": "itest-ee6032d0",
+     "policyVersion": "telegram-candidacy-v1",
+     "revisionState": "current",
+     "originMessageId": "927358086",
+     "messageTimestamp": "2026-11-19T22:43:03.354Z",
+     "classifierVersion": "signal-classifier-v1",
+     "captureDelaySeconds": 1140,
+     "impliedUnderlyingView": "bullish"
+    }
+   },
+   {
+    "id": "77d62f2e-fed3-4452-8764-f341d27bf784",
+    "claimId": "ffe3f158-5be4-44db-9c1f-28050512ca10",
+    "state": "READY_FOR_DECISION",
+    "underlying": "NIFTY",
+    "strike": 24500,
+    "optionType": "CE",
+    "expiry": null,
+    "side": "BUY",
+    "entryKind": "above",
+    "entryLow": 118,
+    "entryHigh": 118,
+    "stopLoss": 96,
+    "targets": [
+     140,
+     165
+    ],
+    "timeframe": "UNKNOWN",
+    "setup": null,
+    "thesis": "The channel claims BUY NIFTY 24500 CE; entry above 118; stop-loss 96; targets 140, 165; levels quoted on the premium basis. Unverified claim, not a recommendation.",
+    "missingInformation": [
+     "contractVerification",
+     "expiry"
+    ],
+    "validationStatus": "UNVERIFIED",
+    "candidateVersion": 1,
+    "dataSource": "FIXTURE",
+    "createdAt": "2026-11-19T23:02:03.354Z",
+    "expiresAt": "2026-11-20T00:17:03.354Z",
+    "stateReason": null,
+    "supersededBy": null,
+    "provenance": {
+     "flags": [
+      "DELAYED_CAPTURE"
+     ],
+     "source": "TELEGRAM",
+     "claimId": "ffe3f158-5be4-44db-9c1f-28050512ca10",
+     "channelId": "71638b62-8013-4b97-a78a-408132375829",
+     "messageId": "cb55f227-2325-439a-83b2-392c6fb21b5b",
+     "capturedAt": "2026-11-19T23:02:03.487Z",
+     "captureMethod": "bot_webhook",
+     "parserVersion": "itest-23bd7eac",
+     "policyVersion": "telegram-candidacy-v1",
+     "revisionState": "current",
+     "originMessageId": "341114588",
+     "messageTimestamp": "2026-11-19T22:47:03.354Z",
+     "classifierVersion": "signal-classifier-v1",
+     "captureDelaySeconds": 900,
+     "impliedUnderlyingView": "bullish"
+    }
+   },
+   {
+    "id": "84bb16d2-9268-4e29-ba94-427cd60b9ee3",
+    "claimId": "060c1f28-ce52-4801-9c03-28e28c9e0cbc",
+    "state": "READY_FOR_DECISION",
+    "underlying": "NIFTY",
+    "strike": 24500,
+    "optionType": "CE",
+    "expiry": null,
+    "side": "BUY",
+    "entryKind": "above",
+    "entryLow": 118,
+    "entryHigh": 118,
+    "stopLoss": 96,
+    "targets": [
+     140,
+     165
+    ],
+    "timeframe": "UNKNOWN",
+    "setup": null,
+    "thesis": "The channel claims BUY NIFTY 24500 CE; entry above 118; stop-loss 96; targets 140, 165; levels quoted on the premium basis. Unverified claim, not a recommendation.",
+    "missingInformation": [
+     "contractVerification",
+     "expiry"
+    ],
+    "validationStatus": "UNVERIFIED",
+    "candidateVersion": 1,
+    "dataSource": "FIXTURE",
+    "createdAt": "2026-11-19T23:02:03.354Z",
+    "expiresAt": "2026-11-20T00:22:03.354Z",
+    "stateReason": null,
+    "supersededBy": null,
+    "provenance": {
+     "flags": [],
+     "source": "TELEGRAM",
+     "claimId": "060c1f28-ce52-4801-9c03-28e28c9e0cbc",
+     "channelId": "474c7945-9922-4938-a4b6-21f236fabf90",
+     "messageId": "64b0db66-6a2a-4d0c-91e4-e687e6655907",
+     "capturedAt": "2026-11-19T23:02:03.502Z",
+     "captureMethod": "bot_webhook",
+     "parserVersion": "itest-721214c2",
+     "policyVersion": "telegram-candidacy-v1",
+     "revisionState": "current",
+     "originMessageId": "445783534",
+     "messageTimestamp": "2026-11-19T22:52:03.354Z",
+     "classifierVersion": "signal-classifier-v1",
+     "captureDelaySeconds": 600,
+     "impliedUnderlyingView": "bullish"
+    }
+   },
+   {
+    "id": "86eed4b1-5d95-477b-b0e0-1ab3bca7387a",
+    "claimId": "df68f190-7c04-4ad0-a11f-4016012a13bd",
+    "state": "SUPERSEDED",
+    "underlying": "NIFTY",
+    "strike": 24500,
+    "optionType": "CE",
+    "expiry": null,
+    "side": "BUY",
+    "entryKind": "above",
+    "entryLow": 118,
+    "entryHigh": 118,
+    "stopLoss": 96,
+    "targets": [
+     140,
+     165
+    ],
+    "timeframe": "UNKNOWN",
+    "setup": null,
+    "thesis": "The channel claims BUY NIFTY 24500 CE; entry above 118; stop-loss 96; targets 140, 165; levels quoted on the premium basis. Unverified claim, not a recommendation.",
+    "missingInformation": [
+     "contractVerification",
+     "expiry"
+    ],
+    "validationStatus": "UNVERIFIED",
+    "candidateVersion": 1,
+    "dataSource": "FIXTURE",
+    "createdAt": "2026-11-19T23:02:03.354Z",
+    "expiresAt": "2026-11-20T00:12:03.354Z",
+    "stateReason": "MESSAGE_EDITED",
+    "supersededBy": "16c7b15a-fe51-406f-b912-371faf13f34c",
+    "provenance": {
+     "flags": [
+      "DELAYED_CAPTURE"
+     ],
+     "source": "TELEGRAM",
+     "claimId": "df68f190-7c04-4ad0-a11f-4016012a13bd",
+     "channelId": "740366b7-ac97-40fe-a54d-21d83a649702",
+     "messageId": "611319b5-04db-4fdf-8e82-90cf424c1415",
+     "capturedAt": "2026-11-19T23:02:03.440Z",
+     "captureMethod": "bot_webhook",
+     "parserVersion": "itest-b48fb9a2",
+     "policyVersion": "telegram-candidacy-v1",
+     "revisionState": "current",
+     "originMessageId": "700",
+     "messageTimestamp": "2026-11-19T22:42:03.354Z",
+     "classifierVersion": "signal-classifier-v1",
+     "captureDelaySeconds": 1200,
+     "impliedUnderlyingView": "bullish"
+    }
+   }
+  ]
+ }
+}

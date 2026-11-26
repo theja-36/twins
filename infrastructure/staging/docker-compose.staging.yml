@@ -251,6 +251,10 @@ services:
       # Runtime role (Stage 1 / Task 3): can read and APPEND to the audit tables but not update, delete or truncate them (infrastructure/staging/app-role.sql).
       # The owner credential (POSTGRES_USER) is used only by migrate, safety-control and audit-verify.
       DATABASE_URL: postgresql://twins_app:${TWINS_APP_DB_PASSWORD:?set TWINS_APP_DB_PASSWORD}@twins-staging-postgres-1:5432/${POSTGRES_DB:?set POSTGRES_DB}
+      # R2 closure: the API's two dedicated pools. Authentication (sign-in, sessions, password changes; auth-role.sql, D-R2-4) and the shared-service-key routes over the legacy operator book
+      # (platform-role.sql, D-R2-1). The API refuses to start (exit 82) outside development without both, or if any pool's role crosses its boundary.
+      TWINS_AUTH_DATABASE_URL: postgresql://twins_auth:${TWINS_AUTH_DB_PASSWORD:?set TWINS_AUTH_DB_PASSWORD}@twins-staging-postgres-1:5432/${POSTGRES_DB:?set POSTGRES_DB}
+      TWINS_PLATFORM_DATABASE_URL: postgresql://twins_platform:${TWINS_PLATFORM_DB_PASSWORD:?set TWINS_PLATFORM_DB_PASSWORD}@twins-staging-postgres-1:5432/${POSTGRES_DB:?set POSTGRES_DB}
       REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@twins-staging-redis-1:6379
       HOST: 0.0.0.0              # inside the container only; the host publish below is loopback-only
       PORT: "4000"

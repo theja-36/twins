@@ -31,15 +31,13 @@ _MEMBER_OK = ("chatMemberStatusMember", "chatMemberStatusAdministrator", "chatMe
 class AuthFailure(CaptureError):
     """The session is not (or no longer) logged in. The service stops and alerts; it NEVER logs in again by itself."""
 
-    def __init__(self, reason):
-        CaptureError.__init__(self, reason)
-        self.reason = reason
+    def __init__(self, reason, tdlib_error=None, code=None):
+        CaptureError.__init__(self, reason, code, reason=reason, tdlib_error=tdlib_error)
 
 
 class ChatUnavailable(CaptureError):
     def __init__(self, reason):
-        CaptureError.__init__(self, reason)
-        self.reason = reason
+        CaptureError.__init__(self, reason, reason=reason)
 
 
 class Recoverable(CaptureError):
@@ -62,6 +60,8 @@ class Session(object):
         self._attempts = {"phone": 0, "code": 0, "password": 0}
         self._actions = collections.deque()
         self._seen_ready = False
+        self.probe = frozenset()  # ADR-030: a channel being verified or backfilled is allowed for that request alone
+        self.controller = None    # ADR-030: the control channel with TWINS (None = the allowlist only, as before)
 
     # ------------------------------------------------------------------ plumbing
     def _dispatch(self, update):
@@ -82,7 +82,7 @@ class Session(object):
             self._actions.extend(classify_update(update, self.cfg.chat_ids))
 
     def request(self, request_type, timeout=REQUEST_TIMEOUT, **fields):
-        body = req(self.cfg.chat_ids, request_type, **fields)
+        body = req(self.cfg.chat_ids | self.probe, request_type, **fields)
         self._extra += 1
         extra = "cap-%d" % self._extra
         body["@extra"] = extra
@@ -98,7 +98,7 @@ class Session(object):
                 return message
             if "@extra" not in message:
                 self._dispatch(message)
-        raise Recoverable("timed out waiting for Telegram")
+        raise Recoverable("timed out waiting for Telegram", reason="telegram_timeout")
 
     @staticmethod
     def _raise_error(message):
@@ -108,8 +108,8 @@ class Session(object):
         if code == 429 or wait or "FLOOD_WAIT" in text.upper():
             raise FloodWait(int(wait.group(1)) if wait else 3600, code or 429)
         if code == 401:
-            raise AuthFailure("session_unauthorized")
-        raise CaptureError("Telegram returned an error", code)
+            raise AuthFailure("session_unauthorized", tdlib_error=text, code=code)
+        raise CaptureError("Telegram returned an error", code, reason="telegram_error", tdlib_error=text)
 
     def pump(self, timeout):
         message = self.transport.receive(timeout)
@@ -146,7 +146,11 @@ class Session(object):
                 if self._params_sent:
                     raise AuthFailure("tdlib_parameters_asked_twice")
                 self._params_sent = True
-                self.request("setTdlibParameters", **self._tdlib_parameters())
+                self._setup_request("tdlib_parameters_refused", "setTdlibParameters", **self._tdlib_parameters())
+                if getattr(self.cfg, "socks5", None):  # ADR-030: Telegram traffic through the local egress allowlist proxy
+                    host, port = self.cfg.socks5
+                    # TDLib 1.8.68 shape: the server, port and type sit in a `proxy` object (the older flat fields are refused: 400 "Proxy must be non-empty")
+                    self._setup_request("tdlib_proxy_refused", "addProxy", proxy={"@type": "proxy", "server": host, "port": port, "type": {"@type": "proxyTypeSocks5", "username": "", "password": ""}}, enable=True)
                 self.pump(1.0)
             elif state in ("authorizationStateWaitPhoneNumber", "authorizationStateWaitCode", "authorizationStateWaitPassword"):
                 if io is None:
@@ -161,7 +165,19 @@ class Session(object):
                 raise AuthFailure("session_closing")
         raise AuthFailure("login_timeout")
 
+    def _setup_request(self, reason, request_type, **fields):
+        """A start-up setting TDLib refuses (its parameters, the egress proxy) will be refused again on every retry: a setup fault with its own reason, never a transient restart."""
+        try:
+            return self.request(request_type, **fields)
+        except (FloodWait, AuthFailure, Recoverable):
+            raise
+        except CaptureError as error:
+            raise CaptureError("TDLib refused a start-up setting", error.code, reason=reason, tdlib_error=error.tdlib_error)
+
     def _login_step(self, io, state):
+        """One answer per prompt per run. An EMPTY code or password means "I have none": typically an earlier login was interrupted (TDLib keeps waiting
+        for that code, which may have expired). Telegram is then asked for a new code by giving the phone number again (TDLib accepts that in these states),
+        at most once per run and only if the phone number was not already given in this run. A refused answer stops with Telegram's own error identifier."""
         name, request_type, prompt, field = {
             "authorizationStateWaitPhoneNumber": ("phone", "setAuthenticationPhoneNumber", io.prompt_phone, "phone_number"),
             "authorizationStateWaitCode": ("code", "checkAuthenticationCode", io.prompt_code, "code"),
@@ -169,13 +185,28 @@ class Session(object):
         }[state]
         if self._attempts[name] >= 1:
             raise AuthFailure("login_%s_not_accepted" % name)  # one attempt each per run; the owner restarts the login
-        self._attempts[name] += 1
         value = prompt()
-        self.request(request_type, **{field: value})
-        value = None
+        if name != "phone" and value == "":
+            if self._attempts["phone"] >= 1:
+                raise AuthFailure("login_%s_not_given" % name)  # the code was just requested in this run: run the login again to ask for a new one
+            self.log.log("capture.login_restart", tdlib_state=_safe_name(state))
+            name, request_type, field = "phone", "setAuthenticationPhoneNumber", "phone_number"
+            value = io.prompt_phone()
+        self._attempts[name] += 1
+        try:
+            self.request(request_type, **{field: value})
+        except (FloodWait, AuthFailure):
+            raise
+        except CaptureError as error:
+            raise AuthFailure("login_%s_not_accepted" % name, tdlib_error=error.tdlib_error, code=error.code)
+        finally:
+            value = None
         self.pump(1.0)
 
     # ------------------------------------------------------------------ the approved channels
+    def find_chat(self, chat_id):
+        return self._find_chat(chat_id)
+
     def _find_chat(self, chat_id):
         for chat_list in (CHAT_LIST_MAIN, CHAT_LIST_ARCHIVE):
             for _page in range(MAX_LOAD_PAGES):
@@ -261,10 +292,12 @@ class Session(object):
             while self._actions:
                 self._handle_action(self._actions.popleft())
             self.sink.pump()  # raises IngestFatal when the endpoint refuses us
+            if self.controller is not None:
+                self.controller.tick(self)  # ADR-030: the registry's channels and tasks (every 30 s)
             if self.auth_state != "authorizationStateReady":
                 raise AuthFailure("session_ended")  # revoked, logged out or closing: stop and alert; never log in again
             if self._not_ready_since is not None and self.clock() - self._not_ready_since > STALE_CONNECTION_SECONDS:
-                raise Recoverable("connection stale")
+                raise Recoverable("connection stale", reason="connection_stale")
 
     def close(self):
         """Graceful TDLib shutdown. `close` is only the START of closing: TDLib answers `ok` at once, then flushes its database and stops its
@@ -286,9 +319,28 @@ class Session(object):
         return False
 
 
+def check_private_dir(path, what):
+    """`what` = "session" (the TDLib database) or "state". Each lives in a private (0700) directory owned by this process's user that is not a symbolic
+    link; it is created if missing. Each refusal has its own reason, so the cause is visible (e.g. a Docker volume created root-owned 0755)."""
+    try:
+        os.makedirs(path, mode=0o700, exist_ok=True)
+        info = os.lstat(path)
+    except OSError:
+        raise CaptureError("%s directory cannot be created or read" % what, reason="%s_dir_unusable" % what)
+    if stat.S_ISLNK(info.st_mode):
+        raise CaptureError("%s directory must be a real directory, not a link" % what, reason="%s_dir_is_link" % what)
+    if not stat.S_ISDIR(info.st_mode):
+        raise CaptureError("%s directory is not a directory" % what, reason="%s_dir_unusable" % what)
+    if info.st_uid != os.getuid():
+        raise CaptureError("%s directory must be owned by the capture user" % what, reason="%s_dir_wrong_owner" % what)
+    if info.st_mode & 0o077:
+        raise CaptureError("%s directory must be private (0700)" % what, reason="%s_dir_not_private" % what)
+
+
 def check_session_dir(path):
-    """The TDLib database lives in a private (0700) directory that is not a symbolic link. It is created if missing."""
-    os.makedirs(path, mode=0o700, exist_ok=True)
-    info = os.lstat(path)
-    if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
-        raise CaptureError("session directory must be a private (0700) directory owned by this user, not a link")
+    """The TDLib database lives in a private (0700) directory owned by this user that is not a symbolic link. It is created if missing."""
+    check_private_dir(path, "session")
+
+
+def check_state_dir(path):
+    check_private_dir(path, "state")

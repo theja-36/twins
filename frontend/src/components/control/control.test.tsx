@@ -47,8 +47,8 @@ describe("Portfolio", () => {
   it("shows the real facts exactly as sent: realised result, '0' allocated notional, capital NOT PROVIDED (never zero), the backend's note, and the unavailable list", async () => {
     const { urls } = serve(); wrap(<PortfolioScreen />);
     expect(await screen.findByText("Open positions")).toBeTruthy(); const facts = screen.getByText(/Account facts/).closest("section")!;
-    expect(facts.textContent).toMatch(/6,746\.40/); expect(within(facts).getAllByText("not provided").length).toBeGreaterThanOrEqual(3); expect(within(facts).getAllByText("NOT AVAILABLE").length).toBeGreaterThanOrEqual(3); expect(facts.textContent).toContain("no live portfolio source is connected");
-    const na = screen.getByText("Not available", { selector: "h2" }).closest("section")!; for (const t of ["Unrealised result", "Mark price", "Live balance"]) expect(na.textContent).toContain(t);
+    expect(screen.getByRole("group", { name: "Portfolio at a glance" }).textContent).toMatch(/6,746\.40/); /* v6: the four figures are page-level cards above the account card */ expect(within(facts).getAllByText("not provided").length).toBeGreaterThanOrEqual(3); expect(within(facts).getAllByText("NOT AVAILABLE").length).toBeGreaterThanOrEqual(3); expect(facts.textContent).toContain("no live portfolio source is connected");
+    const na = screen.getByText("Not available", { selector: "h2" }).closest("section")!; for (const t of ["Unrealised result without a fresh price", "Live balance"]) expect(na.textContent).toContain(t); expect(na.textContent).not.toContain("holds no market prices"); // marks exist (server-side, fresh prices only)
     expect(urls.filter((u) => u.includes("/portfolio"))).toEqual([`/api/session/portfolio?accountId=${ACC}`]); expect(buttons()).not.toMatch(NO_WRITE);
   });
   it("capital figures appear as strings when a profile is in force, with no 'not provided' note", async () => {
@@ -64,10 +64,10 @@ describe("Portfolio", () => {
 });
 
 describe("Paper Trading", () => {
-  it("lists positions and simulated orders with exact decimal strings and scale; asks only for the latest 200 and never an offset or an account parameter", async () => {
+  it("lists positions and simulated orders: prices in two decimals and quantities without trailing zeros, the exact source string kept as each figure's title; asks only for the latest 200 and never an offset or an account parameter", async () => {
     const { urls } = serve(); wrap(<PaperTradingScreen />);
     const pt = await screen.findByRole("table", { name: "Positions" }), ot = await screen.findByRole("table", { name: "Simulated orders" });
-    expect(within(pt).getAllByRole("row")).toHaveLength(3); expect(within(ot).getAllByRole("row")).toHaveLength(4); expect(ot.textContent).toContain("4,500.00000000"); expect(ot.textContent).toContain("100.0500000000000000"); expect(pt.textContent).toMatch(/104 · 108 · 112/);
+    expect(within(pt).getAllByRole("row")).toHaveLength(3); expect(within(ot).getAllByRole("row")).toHaveLength(4); expect(ot.textContent).toContain("4,500"); expect(ot.textContent).not.toContain("4,500.00000000"); expect(ot.textContent).toContain("100.05"); expect(ot.querySelector('[title="Exact value 4,500.00000000"]')).toBeTruthy(); expect(ot.querySelector('[title="Exact value 100.0500000000000000"]')).toBeTruthy(); // display is two decimals; the source precision is still on the element expect(pt.textContent).toMatch(/104 · 108 · 112/);
     expect(urls.filter((u) => u.includes("/execution/"))).toEqual(["/api/session/execution/positions?limit=200", "/api/session/execution/orders?limit=200"]); expect(urls.join()).not.toMatch(/offset|accountId=|cursor/);
     expect(screen.getAllByText(/up to 200/).length).toBe(2); expect(screen.getAllByText(/cannot filter by account/).length).toBe(2);
   });
@@ -78,7 +78,7 @@ describe("Paper Trading", () => {
   });
   it("narrows to the selected account in the browser and SAYS how many loaded rows that is; it never claims the filter is complete history", async () => {
     const mine = clone(S["orders"]), other = clone(S["orders"][0]); other.id = "00000000-0000-4000-8000-000000000999"; other.accountId = OTHER; serve({ orders: { orders: [...mine, other] } }); wrap(<PaperTradingScreen />);
-    const ot = await screen.findByRole("table", { name: "Simulated orders" }); expect(within(ot).getAllByRole("row")).toHaveLength(4); expect(screen.getByText(/3 of the 4 loaded rows belong to it/)).toBeTruthy();
+    const ot = await screen.findByRole("table", { name: "Simulated orders" }); expect(within(ot).getAllByRole("row")).toHaveLength(4); expect(screen.getByText(/3 of the 4 loaded rows are in /)).toBeTruthy();
   });
   it("warns that older rows exist when 200 rows come back", async () => {
     const many = Array.from({ length: 200 }, (_, i) => ({ ...clone(S["orders"][0]), id: `00000000-0000-4000-8000-${String(1000 + i).padStart(12, "0")}` })); serve({ orders: { orders: many } }); wrap(<PaperTradingScreen />);
@@ -86,7 +86,7 @@ describe("Paper Trading", () => {
   });
   it("fills load only when asked, for that one order; events likewise, showing kind and time only", async () => {
     const { urls } = serve(); wrap(<PaperTradingScreen />); await screen.findByRole("table", { name: "Simulated orders" }); expect(urls.some((u) => /fills|events/.test(u))).toBe(false);
-    fireEvent.click(screen.getAllByRole("button", { name: /Show fills for/ })[0]!); const fills = await screen.findByRole("table", { name: "Fills" }); expect(fills.textContent).toContain("100.05000000"); expect(fills.textContent).toContain("FIXTURE"); expect(urls.filter((u) => /fills/.test(u))).toHaveLength(1);
+    fireEvent.click(screen.getAllByRole("button", { name: /Show fills for/ })[0]!); const fills = await screen.findByRole("table", { name: "Fills" }); expect(fills.textContent).toContain("100.05"); expect(fills.querySelector('[title="Exact value 100.05000000"]')).toBeTruthy(); expect(fills.textContent).toContain("FIXTURE"); expect(urls.filter((u) => /fills/.test(u))).toHaveLength(1);
     fireEvent.click(screen.getAllByRole("button", { name: /Show events for/ })[0]!); const ev = await screen.findByRole("table", { name: "Position events" }); expect(within(ev).getAllByRole("row")).toHaveLength(11); expect(ev.textContent).toContain("STOP HIT"); expect(ev.textContent).not.toMatch(/realizedPnl|openQuantity|repaired|9220/);
     expect(screen.getByText(/a closing event can be listed before its explanatory event/)).toBeTruthy();
   });
@@ -100,7 +100,7 @@ describe("Paper Trading", () => {
     expect(screen.getByText(/approve this fill now/)).toBeTruthy(); expect(container.querySelector("img")).toBeNull();
   });
   it("empty, error with Try again and denied are distinct for each list, and the execution/exit/stop actions are stated as unavailable with no control", async () => {
-    serve({ positions: { positions: [] }, orders: { orders: [] } }); wrap(<PaperTradingScreen />); expect(await screen.findByText("No positions yet")).toBeTruthy(); expect(screen.getByText("No simulated orders yet")).toBeTruthy(); expect(screen.getByText(/no browser route to request a paper execution/)).toBeTruthy(); cleanup();
+    serve({ positions: { positions: [] }, orders: { orders: [] } }); wrap(<PaperTradingScreen />); expect(await screen.findByText("No positions yet")).toBeTruthy(); expect(screen.getByText("No simulated orders yet")).toBeTruthy(); expect(screen.getByText(/Target prices cannot be edited from the browser/)).toBeTruthy(); cleanup();
     serve({ status: { "/execution/orders": 500 } }); wrap(<PaperTradingScreen />); expect(await screen.findByText(/simulated orders could not be loaded/)).toBeTruthy(); expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy(); cleanup();
     serve({ status: { "/execution/positions": 404 } }); wrap(<PaperTradingScreen />); expect((await screen.findAllByText("Not available to you")).length).toBeGreaterThan(0);
   });

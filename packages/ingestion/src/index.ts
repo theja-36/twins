@@ -12,3 +12,7 @@ export * from "./telegramRevisions";
 export * from "./captureEvents";
 export * from "./history";
 export * from "./intakeOutbox";
+export * from "./newsNormalise";
+export * from "./feedParser";
+export * from "./telegramRegistryPolicy";
+export * from "./telegramNews";

@@ -16,7 +16,7 @@
  * Security & failsafe enforcement (R0A / SEC-01 / SEC-02 / SEC-03):
  * - Fail-closed: TELEGRAM_WEBHOOK_SECRET and TWINS_API_KEY are mandatory.
  * - The webhook secret is verified in an `onRequest` hook, i.e. BEFORE Fastify reads or
- *   parses the body (Fastify v4 order: onRequest -> preParsing -> parsing -> validation ->
+ *   parses the body (Fastify order, unchanged in v5: onRequest -> preParsing -> parsing -> validation ->
  *   handler). Missing or incorrect secrets are rejected with 403 without parsing the body,
  *   enqueueing jobs or modifying storage. Authenticated requests are then body-limited (1 MB),
  *   parsed and schema-validated.
@@ -31,14 +31,53 @@
  * section 46 - queue architecture).
  */
 
-import { AuthService, sqlAuditSink, sqlAuthStore } from "@twins/auth";
+import { loadMarketFeedScope } from "@twins/shared";
+import { createKiteAdapter } from "./integrations/adapters/kite.js";
+import { createDhanAdapter } from "./integrations/adapters/dhan.js";
+import { createUpstoxAdapter } from "./integrations/adapters/upstox.js";
+import { createApifyAdapter } from "./integrations/adapters/apify.js";
+import { createNewsFeedAdapter } from "./integrations/adapters/newsFeed.js";
+import { NewsSourceService } from "./news/sourceService.js";
+import { createTelegramAdapter } from "./integrations/adapters/telegramBot.js";
+import { createFredAdapter } from "./integrations/adapters/fred.js";
+import { createWhatsAppAdapter } from "./integrations/adapters/whatsapp.js";
+import { readAuditVerification } from "./auditVerification.js";
+import { registerMarketRegimeRoute } from "./marketRegime.js";
+import { TelegramConnectionService } from "./telegram/connectionService.js";
+import { FredService } from "./fred/fredService.js";
+import { createAiAdapter } from "./integrations/adapters/aiProviders.js";
+import { AiService } from "./ai/aiService.js";
+import { AgentService } from "./ai/agents.js";
+import { registerAiRoutes } from "./aiApi.js";
+import { ExpertService } from "./experts/service.js";
+import { registerExpertRoutes } from "./expertsApi.js";
+import { MarketplaceService } from "./marketplace/service.js";
+import { registerMarketplaceRoutes } from "./marketplaceApi.js";
+import { registerProviderPanelRoutes, registerTelegramWebhookRoute } from "./providerPanelsApi.js";
+import { registerNewsSourceRoutes } from "./newsSourcesApi.js";
+import { registerWebIntelRoutes } from "./webIntelApi.js";
+import { WebIntelService, usableRuleVersion, type WebQueue } from "./web/webIntelService.js";
+import { createWebTestGuard } from "./web/fetchEligibility.js";
+import { createWebCrawlerAdapter } from "./integrations/adapters/webCrawler.js";
+import { AuthService, configurePasswordHashing, sqlAuditSink, sqlAuthStore } from "@twins/auth";
+import { LocalRateLimiter, RedisRateLimiter, type RateLimiter } from "./rateLimit/limiter.js";
+import { registerRateLimitHook } from "./rateLimit/hook.js";
 import { registerAuthRoutes } from "./authApi.js";
 import { registerSessionCredentialHook } from "./sessionCredential.js";
+import { listUsersForAdmin } from "./adminReads.js";
+import { auditTrail, dataSources, queueHealth } from "./adminObservability.js";
 import { registerUserRoutes } from "./userApi.js";
 import { buildUserOps } from "./userOps.js";
-import { buildTelegramIntelOps, registerTelegramIntelRoutes } from "./telegramIntelApi.js";
+import { buildTelegramIntelOps, marketFeedGate, registerTelegramIntelRoutes } from "./telegramIntelApi.js";
 import { registerHistoryIntelRoutes } from "./intelligenceApi.js";
 import { buildOpportunityOps, registerOpportunityRoutes } from "./opportunityApi.js";
+import { bullScanQueue, registerScanNowRoutes } from "./scanNowApi.js";
+import { readQuotedOptions, registerContractChoiceRoutes } from "./contractChoiceApi.js";
+import { registerTraderRoutes } from "./traderApi.js";
+import { buildTraderOps } from "./traderOps.js";
+import { loadMailTransport } from "./mail/transport.js";
+import { accessCodeInEmailFromEnv, createMailer, type Mailer } from "./mail/notifier.js";
+import { mailStatusView, reliableTransport, type ReliableTransport } from "./mail/delivery.js";
 import { buildResearchOps, registerResearchRoutes } from "./researchApi.js";
 import { STATUS_CODES } from "node:http";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
@@ -46,25 +85,37 @@ import { Queue } from "bullmq";
 import { Redis } from "ioredis";
 import { eq, sql } from "drizzle-orm";
 import { enforceLiveTradingGuard, loadConfig } from "@twins/config";
-import { getDb, getPool, schema, type Db } from "@twins/database";
+import { candidateVisibleToTrader, createBoundedDb, getCandidate, getDb, getPool, insertChosenContractCandidate, schema, startHeartbeat, type BoundedDbHandle, type Db } from "@twins/database";
 import { runResearchProbe } from "@twins/risk";
 import { configureRuntimeState, evaluateSafety, pgStateSource, type SafetyRefusalError } from "@twins/runtime-state";
-import { enforceRuntimeRoleSeparation } from "@twins/audit-chain";
+import { enforceApiRoleBoundaries, enforceRuntimeRoleSeparation } from "@twins/audit-chain";
 import { getValidationEligibility } from "@twins/signals";
 import { describeUpdateChat, loadTelegramIntakePolicy, normalizeRawUpdate, type TelegramIntakePolicy } from "@twins/adapter-telegram";
 import { registerInternalIngest, resolveCaptureCaps, resolveCaptureIngestToken, type CaptureCaps } from "./internalIngest.js";
 import { ProviderDataError } from "@twins/types";
-import { buildMessageOutboxInput, OUTBOX_JOB_ID, OUTBOX_QUEUE_JOB_NAME, PgIntakeOutbox, type IntakeOutbox } from "@twins/ingestion";
+import { buildMessageOutboxInput, createRegistryIntakePolicy, OUTBOX_JOB_ID, OUTBOX_QUEUE_JOB_NAME, PgIntakeOutbox, type IntakeOutbox } from "@twins/ingestion";
+import { registerInternalCapture } from "./internalCapture.js";
+import { createTelegramChannelService, registerTelegramChannelRoutes } from "./telegramChannelsApi.js";
 import { observe, recordProcessStart } from "@twins/alerting";
 import { currentRuntimeState } from "@twins/runtime-state";
 import { buildStatus } from "./statusSurface.js";
 import { registerRiskRoutes } from "./riskApi.js";
 import { registerIntelligenceRoutes } from "./intelligenceApi.js";
+import { buildProviderStatus, registerProviderStatusRoutes } from "./providerStatus.js";
+import { registerIntegrationRoutes } from "./integrationsApi.js";
+import { buildCatalogue } from "./integrations/catalogue.js";
+import { createCallbackReceiver, loadCallbackConfig } from "./integrations/callbackReceiver.js";
+import { EnvelopeCipher, loadKeyRing } from "./integrations/secretCipher.js";
+import { IntegrationService } from "./integrations/service.js";
 import { registerPaperRoutes } from "./paperApi.js";
+import { quantApiFromDb, registerQuantRoutes } from "./quantApi.js";
+import { loadGateConfig, loadValidationPolicy } from "@twins/quant";
 import { registerAgentsRoutes } from "./agentsApi.js";
-import { registerNotificationsRoutes } from "./notificationsApi.js";
+import { collectNotifications, registerNotificationsRoutes } from "./notificationsApi.js";
 import { registerSystemRoutes } from "./systemApi.js";
 import { registerAdminRoutes } from "./adminApi.js";
+import { apiMetrics, instrumentPool, instrumentRedis, registerHttpMetrics } from "./opsMetrics.js";
+import { registerOpsRoutes } from "./opsApi.js";
 import { registerOpenApiRoute } from "./openapi.js";
 import { registerLiveRoutes } from "./liveApi.js";
 import { createIntakeService, type IntakeEnqueue } from "./intakeService.js";
@@ -162,8 +213,22 @@ async function recordApiStart(logger: ReturnType<typeof observe>["logger"]): Pro
   }
 }
 
+/**
+ * R2 closure: the API's dedicated database roles, each in its own small pool, opened only when its connection string is configured. auth -> auth-role.sql (the AuthService store), platform ->
+ * platform-role.sql (the shared-service-key routes over the legacy operator book). Without the variable the API falls back to its main pool, which only local development may do (see the start-up check).
+ */
+const ROLE_POOL_ENV = { auth: "TWINS_AUTH_DATABASE_URL", platform: "TWINS_PLATFORM_DATABASE_URL" } as const;
+const rolePools: Partial<Record<keyof typeof ROLE_POOL_ENV, BoundedDbHandle>> = {};
+function rolePool(kind: keyof typeof ROLE_POOL_ENV): BoundedDbHandle | null {
+  const url = readEnv(ROLE_POOL_ENV[kind]);
+  if (!url) return null;
+  return (rolePools[kind] ??= createBoundedDb(url, { max: 4, idleTimeoutMillis: 30_000 }));
+}
+
 export interface ApiOptions {
   apiKey?: string;
+  /** R1-C: the rate limiter. Default: Redis-backed when the app owns its Redis connection, in-process otherwise. */
+  rateLimiter?: RateLimiter;
   telegramWebhookSecret?: string;
   /**
    * The queue the webhook enqueues into. When omitted the API creates and owns a REAL BullMQ queue
@@ -173,6 +238,13 @@ export interface ApiOptions {
    */
   telegramQueue?: Pick<Queue, "add"> & Partial<Pick<Queue, "getJob">>;
   db?: Db;
+  /**
+   * R2 closure D-R2-4: the AuthService store's handle (sign-in, sessions, password changes, user creation, role/active doors). Default: the TWINS_AUTH_DATABASE_URL pool (auth-role.sql); with `db` given
+   * (tests) or in local development without that variable, `db`. Outside development the API refuses to start without the dedicated pool (enforceApiRoleBoundaries).
+   */
+  authDb?: Db;
+  /** R2 closure D-R2-1: the handle of every shared-service-key / admin-key route and of the admin session's legacy notification feed. Default: the TWINS_PLATFORM_DATABASE_URL pool (platform-role.sql), else `db`. */
+  platformDb?: Db;
   /** The durable intake outbox. Defaults to the PostgreSQL implementation over `db`; tests may inject a clearly test-owned in-memory one. */
   intakeOutbox?: IntakeOutbox;
   logger?: boolean | object;
@@ -180,6 +252,8 @@ export interface ApiOptions {
   enqueueTimeoutMs?: number;
   /** Structured end-to-end correlation log sink; defaults to JSON lines on the console. */
   structuredLogger?: StructuredLogger;
+  /** D36: tests inject a recording mailer; null turns e-mail off. Absent = from the environment (TWINS_MAIL_TRANSPORT). */
+  mailer?: Mailer | null;
   /**
    * Which Telegram chats may be ingested. Default: read from TWINS_TELEGRAM_ALLOWED_CHAT_IDS (missing/empty = NO chat is
    * approved; a malformed value makes buildApp throw, i.e. the API does not start). Tests inject an explicit policy.
@@ -244,16 +318,45 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
   }
 
   const db = options.db ?? getDb();
+  const authDb = options.authDb ?? options.db ?? rolePool("auth")?.db ?? db; // R2 closure D-R2-4
+  const platformDb = options.platformDb ?? options.db ?? rolePool("platform")?.db ?? db; // R2 closure D-R2-1
 
   const app = Fastify({
     logger: options.logger ?? (process.env["NODE_ENV"] === "test" ? false : true),
-    // The HTTP request id is server-generated and unique per request. Fastify v4 would otherwise
+    // The HTTP request id is server-generated and unique per request. Fastify would otherwise
     // trust a client-supplied `request-id` header as the request id.
     requestIdHeader: false,
     genReqId: () => newRequestId(),
   });
   registerSessionCredentialHook(app); // F5: the caller's own session token reaches the database for this request only
+  // R3: request metrics by ROUTE TEMPLATE (never the URL, query or body) and per-pool database instrumentation; bounded, in-process (./opsMetrics.ts)
+  registerHttpMetrics(app);
+  const poolOf = (h: unknown): import("pg").Pool | null => ((h as { $client?: import("pg").Pool } | undefined)?.$client ?? null);
+  instrumentPool(poolOf(db), "runtime");
+  if (authDb !== db) instrumentPool(poolOf(authDb), "auth");
+  if (platformDb !== db) instrumentPool(poolOf(platformDb), "platform");
+  instrumentRedis(ownedRedis, "queue");
   const structuredLog = (options.structuredLogger ?? observe("api").logger).child({ service: "api" });
+
+  // R1-C: API-wide distributed rate limiting. Registered before any route so it covers every route. With Redis (the deployed shape) the counters are shared by every API process, on a DEDICATED
+  // connection that fails fast (no offline queue, bounded commands) so the limiter can never stall a request; without Redis (tests, tools that inject a queue) the same policies are enforced in-process.
+  let rateLimitRedis: Redis | null = null;
+  const rateLimiter: RateLimiter = options.rateLimiter ?? (ownedRedis
+    ? (() => {
+        rateLimitRedis = new Redis(loadConfig().redisUrl, { enableOfflineQueue: false, maxRetriesPerRequest: 1, connectTimeout: 1000, commandTimeout: 150, retryStrategy: (n) => Math.min(2000, 100 * n) });
+        rateLimitRedis.on("error", () => undefined); // failures surface through the limiter (onDegraded), never as an unhandled event
+        let last = 0;
+        instrumentRedis(rateLimitRedis, "rate_limit");
+        return new RedisRateLimiter(rateLimitRedis, { onDegraded: (code) => { apiMetrics().redis.rateLimitDegraded.inc({ code }); const t = Date.now(); if (t - last >= 10_000) { last = t; structuredLog.warn("api.rate_limit.degraded", { code }); } } });
+      })()
+    : new LocalRateLimiter());
+  const authForLimits: { current: AuthService | null } = { current: null };
+  registerRateLimitHook(app, {
+    limiter: rateLimiter,
+    resolveUser: async (token) => { const a = authForLimits.current; if (!a) return null; const r = await a.authenticate(token); return r.principal.kind === "user" ? r.principal.userId : null; },
+    log: (event, fields) => structuredLog.warn(event, fields),
+  });
+  app.addHook("onClose", async () => { await rateLimitRedis?.quit().catch(() => undefined); });
 
   // Owned Redis/Queue diagnostics. ioredis emits an `error` on every reconnect attempt and BullMQ re-emits it;
   // record a safe code (never the message) at most once per 10 s so an outage cannot flood the logs. Logging is
@@ -321,10 +424,13 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
   // One error boundary for the whole API. Logs status, code and error CLASS only (never `error.message`,
   // which can embed row values or body fragments); 5xx responses are generic; 4xx keep their message
   // (validation messages name properties but not values; the parser message above is fixed).
-  app.setErrorHandler((error, request: FastifyRequest, reply: FastifyReply) => {
+  app.setErrorHandler((thrown: unknown, request: FastifyRequest, reply: FastifyReply) => {
+    // Fastify 5 types the thrown value as unknown (anything can be thrown): read the three fields defensively; a non-object behaves as a plain 500.
+    const e = (typeof thrown === "object" && thrown !== null ? thrown : {}) as { statusCode?: unknown; code?: unknown; message?: unknown };
+    const error = { statusCode: e.statusCode, code: e.code, message: typeof e.message === "string" ? e.message : "" };
     const raw = typeof error.statusCode === "number" ? error.statusCode : 500;
     const statusCode = raw >= 400 && raw < 600 ? raw : 500;
-    const safe = describeErrorSafely(error);
+    const safe = describeErrorSafely(thrown);
     const code = typeof error.code === "string" && /^[A-Za-z0-9_]{1,64}$/.test(error.code) ? error.code : safe.errorCode;
     request.log[statusCode >= 500 ? "error" : "warn"]({ statusCode, errorCode: code, errorName: safe.errorName }, "request failed");
     void reply.code(statusCode).send(
@@ -343,28 +449,97 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
 
   // ── Health check (no auth) ──────────────────────────────────────────────────
   // Stage 01: accounts and sessions (session tokens only; the shared service key is never a user identity). Registration is closed unless TWINS_REGISTRATION_OPEN=true.
-  const authService = new AuthService({ store: sqlAuthStore(db), audit: sqlAuditSink(db), config: { registrationOpen: process.env["TWINS_REGISTRATION_OPEN"] === "true" } });
-  registerAuthRoutes(app, { auth: authService });
+  // R1-B: bound concurrent password derivations (each can hold 128 MiB). TWINS_AUTH_HASH_CONCURRENCY: 1-16, default 2. Size it to the container: baseline + N x 128 MiB must fit the memory limit.
+  { const raw = process.env["TWINS_AUTH_HASH_CONCURRENCY"]; if (raw !== undefined && raw !== "" && !/^(?:[1-9]|1[0-6])$/.test(raw)) throw new Error("TWINS_AUTH_HASH_CONCURRENCY must be an integer from 1 to 16");
+    configurePasswordHashing({ maxConcurrent: raw ? Number(raw) : 2, maxQueued: 64, maxWaitMs: 10_000 }); }
+  // D36: e-mail (verification codes, reset links, invitations). Off unless configured; a broken configuration stops the start (never a silent fallback). Links use TWINS_PUBLIC_ORIGIN only.
+  // 25 Nov 2026: the configured transport is wrapped once in the reliable delivery layer (status, bounded retries, idempotency, rate limits, dead letters; mail/delivery.ts). Events carry ids,
+  // categories and SMTP step/code only: never a recipient, subject or body.
+  let mailDelivery: ReliableTransport | null = null;
+  const mailer: Mailer | null = options.mailer !== undefined ? options.mailer : (() => {
+    const t = loadMailTransport(process.env); if (!t) return null;
+    const origin = readEnv("TWINS_PUBLIC_ORIGIN"); if (!origin) throw new Error("TWINS_PUBLIC_ORIGIN is required when TWINS_MAIL_TRANSPORT is set (every e-mailed link is built from it)");
+    mailDelivery = reliableTransport(t, { onEvent: (e) => { const f = { id: e.id, category: e.category, attempt: e.attempt, ...(e.step ? { step: e.step } : {}), ...(e.code !== undefined ? { code: e.code } : {}) }; if (e.type === "mail.sent") structuredLog.info(`api.${e.type}`, f); else structuredLog.warn(`api.${e.type}`, f); } });
+    return createMailer(mailDelivery, origin, { accessCodeInEmail: accessCodeInEmailFromEnv(process.env, t.kind) });
+  })();
+  const authService = new AuthService({ store: sqlAuthStore(authDb), audit: sqlAuditSink(authDb), config: { registrationOpen: process.env["TWINS_REGISTRATION_OPEN"] === "true" }, ...(mailer ? { notifier: mailer } : {}), onBackgroundError: (what) => structuredLog.warn("api.mail.background_failed", { what }) });
+  authForLimits.current = authService;
+  registerTraderRoutes(app, { auth: authService, ops: buildTraderOps(db, mailer) }); // D27/D28: an administrator manages traders and distribution; a trader reads their own signals and policy; D34/D35 invitations
   registerUserRoutes(app, { auth: authService, ops: buildUserOps(db) }); // session-protected, owner-scoped decisions / approvals / capital / risk / paper / analytics
   const intelOps = buildTelegramIntelOps(db);
   registerHistoryIntelRoutes(app, { auth: authService, ops: intelOps }); // Stage 03: archive similarity and score tables (read-only, session-protected)
-  registerOpportunityRoutes(app, { auth: authService, ops: buildOpportunityOps(db) }); // Stage 05: session-protected, read-only opportunity candidates (both sources), lifecycle, evidence and scans (shared data)
-  registerResearchRoutes(app, { auth: authService, ops: buildResearchOps(db) }); // Stage 04: session-protected, read-only research packages and the agent registry (shared data)
+  // Market feed scope (owner decision D3): unset = unscoped, as before; a user id = market-derived reads for that user only. A malformed value stops the API at start-up.
+  const marketFeed = loadMarketFeedScope(process.env);
+  const traderMay = (userId: string, candidateId: string) => candidateVisibleToTrader(db, userId, candidateId); // D33: distributed to this trader, or named by their own decision
+  registerOpportunityRoutes(app, { auth: authService, ops: buildOpportunityOps(db), marketFeed, traderMay });
+  registerMarketRegimeRoute(app, { auth: authService, snapshotDir: process.env["TWINS_AGENT_SNAPSHOT_DIR"] ?? "data/agent-snapshots", marketFeed });
+  registerScanNowRoutes(app, { auth: authService, marketFeed, queue: ownedRedis ? bullScanQueue(ownedRedis) : null, audit: async (userId, event, meta) => { await db.execute(sql`insert into audit_events (id, event_type, entity_type, actor_type, actor_id, metadata) values (gen_random_uuid(), ${event}, 'opportunity_scan', 'user', ${userId}, ${JSON.stringify(meta)}::jsonb)`); } }); // "scan now": the feed owner queues one scan by hand (its own module: the opportunity API above stays read-only)
+  // D22: the feed owner chooses a quoted option contract for a scanner candidate on an index; it becomes a new candidate (researched, decided and approved like any other)
+  registerContractChoiceRoutes(app, { auth: authService, marketFeed, quoted: () => readQuotedOptions(process.env["TWINS_OWNER_FEED_DIR"] || null),
+    store: { getCandidate: async (id) => { const c = await getCandidate(db, id); return c ? { id: c.id, source: c.source, state: c.state, underlying: c.underlying, exchange: c.exchange, side: c.side, strike: c.strike, optionType: c.optionType, expiresAt: c.expiresAt } : null; }, choose: (o) => insertChosenContractCandidate(db, o) } });
+  // Stage 05: session-protected, read-only opportunity candidates (both sources), lifecycle, evidence and scans (shared data)
+  registerResearchRoutes(app, { auth: authService, ops: buildResearchOps(db), marketFeed, traderMay }); // Stage 04: session-protected, read-only research packages and the agent registry (shared data)
   registerTelegramIntelRoutes(app, { auth: authService, ops: intelOps }); // Stage 03: session-protected, read-only Telegram intelligence (shared data, no raw text)
-  registerRiskRoutes(app, { db, authorized: checkBearerToken }); // Stage 3 / Task 6: bearer-protected internal risk approval API
-  registerAgentsRoutes(app, { db, authorized: checkBearerToken }); // read-only agent status
-  registerNotificationsRoutes(app, { db, authorized: checkBearerToken }); // read-only merged system-event feed
-  registerSystemRoutes(app, { db, authorized: checkBearerToken, readSafety: () => currentRuntimeState().snapshot() }); // read-only safe configuration snapshot
+  registerRiskRoutes(app, { db: platformDb, authorized: checkBearerToken }); // Stage 3 / Task 6: bearer-protected internal risk approval API
+  registerAgentsRoutes(app, { db: platformDb, authorized: checkBearerToken }); // read-only agent status
+  registerNotificationsRoutes(app, { db: platformDb, authorized: checkBearerToken }); // read-only merged system-event feed
+  registerSystemRoutes(app, { db: platformDb, authorized: checkBearerToken, readSafety: () => currentRuntimeState().snapshot() }); // read-only safe configuration snapshot
   registerOpenApiRoute(app, { authorized: checkBearerToken });
   const adminToken = process.env["TWINS_ADMIN_API_KEY"];
-  registerLiveRoutes(app, { db, authorized: checkBearerToken, isChatApproved: (chatId: string) => intakePolicy.isChatApproved(chatId), snapshotDir: process.env["TWINS_AGENT_SNAPSHOT_DIR"] || "/var/lib/twins-snapshots", providersDir: process.env["TWINS_PROVIDERS_DIR"] || "/var/lib/twins-providers", adminConfigured: adminToken !== undefined && adminToken.length >= 32 && adminToken !== apiKey, readSafety: () => currentRuntimeState().snapshot() }); // read-only intake / market / provider files / paper readiness
+  registerLiveRoutes(app, { db: platformDb, authorized: checkBearerToken, isChatApproved: (chatId: string) => intakePolicy.isChatApproved(chatId), snapshotDir: process.env["TWINS_AGENT_SNAPSHOT_DIR"] || "/var/lib/twins-snapshots", providersDir: process.env["TWINS_PROVIDERS_DIR"] || "/var/lib/twins-providers", adminConfigured: adminToken !== undefined && adminToken.length >= 32 && adminToken !== apiKey, readSafety: () => currentRuntimeState().snapshot() }); // read-only intake / market / provider files / paper readiness
   // The admin route exists ONLY when a separate, long admin token is configured (it can only flip the audited paper-trading switch).
   const adminKey = process.env["TWINS_ADMIN_API_KEY"];
   if (adminKey !== undefined && adminKey !== "" && adminKey.length >= 32 && adminKey !== apiKey) {
-    registerAdminRoutes(app, { db, adminAuthorized: (header) => { if (!header) return false; const [scheme, token] = header.split(" "); return scheme?.toLowerCase() === "bearer" && !!token && constantTimeCompare(token, adminKey); } });
+    registerAdminRoutes(app, { db: platformDb, adminAuthorized: (header) => { if (!header) return false; const [scheme, token] = header.split(" "); return scheme?.toLowerCase() === "bearer" && !!token && constantTimeCompare(token, adminKey); } });
   }
-  registerPaperRoutes(app, { db, authorized: checkBearerToken }); // paper trading: bearer-protected, READ-ONLY (simulation; no order route exists)
-  registerIntelligenceRoutes(app, { db, authorized: checkBearerToken }); // Stage 4 / Task 5: bearer-protected, read-only source intelligence API
+  registerPaperRoutes(app, { db: platformDb, authorized: checkBearerToken }); // paper trading: bearer-protected, READ-ONLY (simulation; no order route exists)
+  { // D49: OpenRouter is the ONLY AI gateway (direct OpenAI / Anthropic adapters retired). D50: TWINS owns the AI budget; no provider-side key limit is requested.
+    // Stage 10.1: the Integration Control Plane (session-protected, owner-scoped, write-only credentials). Without a key ring (TWINS_SECRET_KEYS / TWINS_SECRET_ACTIVE_KEY) credentials cannot be stored: the API still starts and says so.
+    const catalogue = buildCatalogue(process.env, [createKiteAdapter(), createDhanAdapter(), createApifyAdapter(), createNewsFeedAdapter(), createTelegramAdapter(), createFredAdapter(), createAiAdapter("openrouter"), createUpstoxAdapter(), createWhatsAppAdapter(), createWebCrawlerAdapter()]), cipher = new EnvelopeCipher(loadKeyRing(process.env));
+    const newsService = new NewsSourceService({ db: db as never, cipher, webRulesApproved: async (u, id) => (await usableRuleVersion(db as never, u, id)) !== null }); // 0080: approved AND written for the website the connection points at now
+    // The provider callback receiver (local installations): the ONE address a broker sign-in returns to. A malformed setting stops start-up; a port that cannot be bound does not (sign-in is then refused, with the reason, until it can).
+    const callbackConfig = loadCallbackConfig(process.env);
+    const callbackReceiver = callbackConfig ? createCallbackReceiver(callbackConfig, { info: (event, fields) => app.log.info({ event, ...fields }, event), warn: (event, fields) => app.log.warn({ event, ...fields }, event) }) : null;
+    if (callbackReceiver) { await callbackReceiver.start(); app.addHook("onClose", async () => { await callbackReceiver.close(); }); }
+    // Stage 10.6 + D49: THE central AI router (one OpenRouter connection, owner-approved models, policy budgets, advisory output only; no access to execution, risk or decisions).
+    const aiService = new AiService({ db: db as never, cipher });
+    // Phase 2.1 (0081): a website is never contacted by a connection test before its terms are eligible (./web/fetchEligibility.ts)
+    const webTestGuard = createWebTestGuard(db);
+    const integrations = new IntegrationService({ db, catalogue, cipher, enableGuard: newsService.enableGuard, afterConfigure: newsService.afterConfigure, testGuard: webTestGuard, connectGuard: (u, m, id) => aiService.gateway.connectGuard(u, m, id), ...(callbackReceiver && callbackConfig ? { loginCallback: { url: callbackConfig.url, ready: () => callbackReceiver.ready() } } : {}) });
+    registerIntegrationRoutes(app, { auth: authService, catalogue, cipher, service: integrations, ownerFeed: { scope: marketFeed, dir: process.env["TWINS_OWNER_FEED_DIR"] || null } });
+    registerNewsSourceRoutes(app, { auth: authService, service: newsService, integrations });
+    // Web Intelligence (Crawlee, 20 Nov 2026): rules, previews, versions, crawl jobs (queued for the worker), holds and monitoring. Administrators only. The queue is optional: without Redis the job rows are durable and the worker's loop queues them.
+    const webBull = ownedRedis ? new Queue("web_crawl_queue", { connection: ownedRedis }) : null;
+    if (webBull) app.addHook("onClose", async () => { await webBull.close().catch(() => undefined); });
+    const webService = new WebIntelService({ db: db as never, queue: webBull as unknown as WebQueue | null });
+    registerWebIntelRoutes(app, { auth: authService, service: webService, news: newsService });
+    // ADR-030: Telegram signal and news channels (registry managed here, carried out by the capture client) and the shared source monitoring. Administrators only.
+    registerTelegramChannelRoutes(app, { auth: authService, service: createTelegramChannelService(db as never) });
+    // Stage 10.5: Telegram webhook connections and FRED. The webhook hands verified, approved-chat updates to the SAME intake service/outbox/worker as the platform bot (no second pipeline).
+    const exchange = readEnv("TELEGRAM_SIGNAL_EXCHANGE") ?? "NSE", instrumentType = readEnv("TELEGRAM_SIGNAL_INSTRUMENT_TYPE") ?? "equity";
+    const telegramService = new TelegramConnectionService({ db: db as never, cipher, intake: {
+      normalize: (u) => normalizeRawUpdate(u), chatOf: (u) => { const c = describeUpdateChat(u); return c === null ? null : { chatId: c.chatId === null ? null : String(c.chatId) }; },
+      paused: async () => (await evaluateSafety("intake", "api.webhook.telegram.connection")) !== null,
+      submit: async (n, ctx) => { const normalized = n as ReturnType<typeof normalizeRawUpdate> & object; const correlationId = newCorrelationId(); const r = await intakeService.submit(buildMessageOutboxInput({ intakeSource: "bot_webhook", normalized, correlationId, receivedAt: ctx.receivedAt, payload: { jobType: "telegram_messages", providerName: "telegram-bot-webhook", correlation: { correlationId, requestId: ctx.connectionId, receivedAt: ctx.receivedAt.toISOString() }, telegram: { params: { channelIdentifier: normalized.channelIdentifier }, normalizedMessage: normalized, exchange, instrumentType } } }), Date.now() + enqueueTimeoutMs, structuredLog); return { outcome: r.outcome }; } } });
+    integrations.attachHooks({ beforeDisconnect: telegramService.beforeDisconnect });
+    const fredService = new FredService({ db: db as never, cipher });
+    registerProviderPanelRoutes(app, { auth: authService, telegram: telegramService, fred: fredService });
+    registerTelegramWebhookRoute(app, { telegram: telegramService });
+    // D49: the TWINS agents that use the router. Research explanations read the stored package exactly as the research route would serve it to this user (same market-data licence gate).
+    const researchOpsForAi = buildResearchOps(db), feedGate = marketFeedGate(marketFeed);
+    const aiAgents = new AgentService({ ai: aiService, db: db as never, researchPackage: async (userId, id) => { try { feedGate(userId); } catch { return null; } const p = await researchOpsForAi.byId(id); return p ? p.agentResults : null; } });
+    registerAiRoutes(app, { auth: authService, ai: aiService, agents: aiAgents });
+    // Stage 10.7: Integration Expert agents (advisory; read-only typed tools; reasoning only through the Stage 10.6 router).
+    registerExpertRoutes(app, { auth: authService, experts: new ExpertService({ db: db as never, catalogue, ai: aiService, platformStatus: () => buildProviderStatus({ env: process.env, snapshotDir: process.env["TWINS_AGENT_SNAPSHOT_DIR"] ?? "data/agent-snapshots", providersDir: process.env["TWINS_PROVIDERS_DIR"] ?? "/var/lib/twins-providers" }) }) });
+    // Stage 10.8: open-source marketplace. The API validates and queues typed jobs only; the separate marketplace runner (scripts/ops/marketplace-runner.ts) is the only holder of container-runtime access.
+    registerMarketplaceRoutes(app, { auth: authService, marketplace: new MarketplaceService({ db: db as never }) });
+    // R5: quantitative research (datasets, research strategies, backtest configurations and runs). The API validates and QUEUES; the worker executes. Research only: nothing here reaches execution.
+    // R5 (continued): the validation policy and the opportunity gate are read strictly from the environment (a typo refuses to start). No candle source is wired: provider import stays DISABLED until external market-data calls are explicitly authorised.
+    registerQuantRoutes(app, { auth: authService, quant: quantApiFromDb(db, { policy: loadValidationPolicy(), gate: loadGateConfig() }) });
+  }
+  registerProviderStatusRoutes(app, { auth: authService, status: () => buildProviderStatus({ env: process.env, snapshotDir: process.env["TWINS_AGENT_SNAPSHOT_DIR"] ?? "data/agent-snapshots", providersDir: process.env["TWINS_PROVIDERS_DIR"] ?? "/var/lib/twins-providers",
+    telegramLastMessageAt: async () => { const r = await db.execute(sql`select max(received_at) as last_at from telegram_messages`); const v = (r.rows[0] as { last_at: Date | string | null } | undefined)?.last_at; return v ? new Date(v).toISOString() : null; } }) }); // Stage 10: session-protected, read-only provider status (shared data)
+  registerIntelligenceRoutes(app, { db: platformDb, authorized: checkBearerToken }); // Stage 4 / Task 5: bearer-protected, read-only source intelligence API
 
   app.get("/health", async () => ({
     status: "ok",
@@ -376,28 +551,38 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
 
   // ── Operational status (authenticated: the unauthenticated /health above stays minimal) ──
   const startedAt = new Date();
+  const platformStatus = () => buildStatus({
+    now: () => new Date(),
+    startedAt,
+    statusDir: readEnv("TWINS_STATUS_DIR"),
+    pingDatabase: async () => { await db.execute(sql`select 1`); },
+    pingRedis: ownedRedis ? async () => { await ownedRedis.ping(); } : undefined,
+    readSafety: () => currentRuntimeState().snapshot(),
+    outboxCounts: async () => {
+      const rows = await db.select({ status: schema.telegramIntakeOutbox.status, n: sql<number>`count(*)::int` }).from(schema.telegramIntakeOutbox).groupBy(schema.telegramIntakeOutbox.status);
+      return Object.fromEntries(rows.map((r) => [r.status, Number(r.n)]));
+    },
+  });
   app.get("/health/status", async (request, reply) => {
     if (!checkBearerToken(request.headers.authorization)) return reply.code(401).send({ error: "Unauthorized" });
-    const statusDir = readEnv("TWINS_STATUS_DIR");
-    return buildStatus({
-      now: () => new Date(),
-      startedAt,
-      statusDir,
-      pingDatabase: async () => { await db.execute(sql`select 1`); },
-      pingRedis: ownedRedis ? async () => { await ownedRedis.ping(); } : undefined,
-      readSafety: () => currentRuntimeState().snapshot(),
-      outboxCounts: async () => {
-        const rows = await db.select({ status: schema.telegramIntakeOutbox.status, n: sql<number>`count(*)::int` }).from(schema.telegramIntakeOutbox).groupBy(schema.telegramIntakeOutbox.status);
-        return Object.fromEntries(rows.map((r) => [r.status, Number(r.n)]));
-      },
-    });
+    return platformStatus();
+  });
+  // Stage 09.5: the same status, but for an ADMIN SESSION (no shared service key leaves the server), plus a read-only user list. Registered after the status helper exists.
+  registerAuthRoutes(app, { auth: authService, admin: { listUsers: () => listUsersForAdmin(db), status: platformStatus, notifications: async (limit) => ({ ...(await collectNotifications(platformDb, limit)), note: "System events from audited tables; not the Telegram alert history." }), observability: async () => ({ asOf: new Date().toISOString(), queues: await queueHealth(ownedRedis), mail: mailStatusView(mailDelivery?.status() ?? null, mailer) }), audit: async (limit) => ({ ...(await auditTrail(db, limit)), verification: readAuditVerification(process.env["TWINS_STATUS_DIR"] ? `${process.env["TWINS_STATUS_DIR"]}/audit-verify.json` : undefined, new Date()) }), dataSources: () => dataSources(db) } });
+  // R3: the Operations Centre API (ADMIN session only) and the Prometheus text endpoint (shared service key only; no secret, URL, body or user id is in any metric)
+  registerOpsRoutes(app, { auth: authService, db, redis: ownedRedis, rateLimitRedis: () => rateLimitRedis, statusDir: readEnv("TWINS_STATUS_DIR"),
+    pools: () => [{ label: "runtime", db }, ...(authDb !== db ? [{ label: "auth", db: authDb }] : []), ...(platformDb !== db ? [{ label: "platform", db: platformDb }] : [])] });
+  app.get("/metrics", async (request, reply) => {
+    if (!checkBearerToken(request.headers.authorization)) return reply.code(401).send({ error: "Unauthorized" });
+    return reply.header("content-type", "text/plain; version=0.0.4").header("cache-control", "no-store").send(apiMetrics().registry.renderPrometheus());
   });
 
   // ── Internal User API capture endpoint (absent unless TWINS_CAPTURE_INGEST_TOKEN is set; never routed publicly) ──
   if (captureToken !== undefined) {
     registerInternalIngest(app, {
       token: captureToken,
-      policy: intakePolicy,
+      // ADR-030: the allowlist OR an ACTIVE registry channel. An injected policy (tests, custom deployments) is used exactly as given.
+      policy: options.telegramIntakePolicy ? intakePolicy : createRegistryIntakePolicy(db as never, intakePolicy, { onError: () => structuredLog.warn("capture.ingest.registry_unavailable", {}) }),
       log: structuredLog,
       intake: intakeService,
       exchange: readEnv("TELEGRAM_SIGNAL_EXCHANGE") ?? "NSE",
@@ -405,6 +590,7 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
       caps: captureCaps,
       requestBudgetMs: Math.min(30_000, enqueueTimeoutMs * 5),
     });
+    registerInternalCapture(app, { token: captureToken, db: db as never, log: structuredLog }); // ADR-030: the capture client's control channel (same token)
   }
 
   // ── Telegram Bot API webhook receiver ──────────────────────────────────────
@@ -577,7 +763,7 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
       const { id: signalId } = request.params;
 
       // Confirm the signal exists first to return 404 vs 200-with-empty.
-      const [signal] = await db
+      const [signal] = await platformDb
         .select()
         .from(schema.signals)
         .where(eq(schema.signals.id, signalId));
@@ -587,7 +773,7 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
       }
 
       // Return the most recent validation row (multiple may exist; each is immutable).
-      const validations = await db
+      const validations = await platformDb
         .select()
         .from(schema.signalValidations)
         .where(eq(schema.signalValidations.signalId, signalId));
@@ -610,7 +796,7 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
       if (!latest) return reply.code(202).send({ status: "pending", signalId, message: "Signal has not yet been validated. Check back shortly." });
 
       // Mandatory stop-loss (Stage 1 / Task 4): whether this verdict is approval-eligible comes from the stop-loss evidence, never from the outcome alone.
-      const eligibility = await getValidationEligibility(db, latest.id);
+      const eligibility = await getValidationEligibility(platformDb, latest.id);
 
       return reply.code(200).send({
         signalId,
@@ -660,7 +846,7 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
         return reply.code(400).send({ error: "messageId must be a UUID" });
       }
       const wanted = request.query.parserVersion;
-      const rows = await db.select().from(schema.optionsClaims).where(eq(schema.optionsClaims.telegramMessageId, messageId));
+      const rows = await platformDb.select().from(schema.optionsClaims).where(eq(schema.optionsClaims.telegramMessageId, messageId));
       const claims = rows
         .filter((r) => wanted === undefined || r.parserVersion === wanted)
         .sort((a, b) => a.parserVersion.localeCompare(b.parserVersion))
@@ -726,11 +912,22 @@ if (isDirectRun) {
   void recordApiStart(observedApi.logger);
   // Role separation (Stage 1 / Task 3): outside local development the API must run as the least-privilege role (cannot update, delete or truncate
   // the audit tables, cannot alter them); otherwise it refuses to start (exit 82).
-  if (loadConfig().appEnv !== "development") await enforceRuntimeRoleSeparation("api", getPool());
-  // P0 hardening (HB-03 / HB-04): same research-eligibility probe as the worker; fatal only when the check applies
-  await runResearchProbe(getDb(), observedApi.logger);
+  if (loadConfig().appEnv !== "development") {
+    await enforceRuntimeRoleSeparation("api", getPool());
+    // R2 closure D-R2-1 / D-R2-4: the dedicated auth and platform pools must exist and every pool must hold exactly its boundary (exit 82 otherwise)
+    await enforceApiRoleBoundaries({ runtime: getPool(), auth: rolePool("auth")?.pool ?? null, platform: rolePool("platform")?.pool ?? null });
+  }
+  // P0 hardening (HB-03 / HB-04): same research-eligibility probe as the worker, run as the role that serves the approval routes (the platform role); fatal only when the check applies
+  await runResearchProbe(rolePool("platform")?.db ?? getDb(), observedApi.logger);
   const port = Number(readEnv("PORT") ?? "4000");
   const server = await buildApp();
+  // R3: the API's heartbeat (ops_process_heartbeats) with its request and pool figures; written by the runtime role, which may write only this table among the ops tables.
+  // Started and hooked BEFORE listen(): Fastify refuses addHook on a listening instance (found on the real stack).
+  const m = apiMetrics();
+  const apiHeartbeat = startHeartbeat({ db: getDb(), component: "api", intervalMs: 15_000, version: readEnv("TWINS_BUILD") ?? readEnv("TWINS_IMAGE_TAG") ?? null, log: (event, fields) => observedApi.logger.warn(event, fields),
+    collect: () => ({ http: { requests: m.http.requests.total(), errors5xx: m.http.requests.snapshot().series.filter((x) => x.labels["status_class"] === "5xx").reduce((a, x) => a + (x.value ?? 0), 0) },
+      dbPools: Object.fromEntries([...m.pools].map(([k, p]) => [k, { total: p.totalCount, idle: p.idleCount, waiting: p.waitingCount }])) }) });
+  server.addHook("onClose", async () => { await apiHeartbeat.stop("STOPPED"); });
   // HOST defaults to 0.0.0.0 (previous behaviour); set HOST=127.0.0.1 for loopback-only local runs.
   const host = readEnv("HOST") ?? "0.0.0.0";
   await server.listen({ port, host });

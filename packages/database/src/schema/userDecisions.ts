@@ -112,6 +112,7 @@ export const userDecisions = pgTable("user_decisions", {
   supersedesFk: foreignKey({ name: "user_decisions_supersedes_fk", columns: [t.supersedesId, t.userId], foreignColumns: [t.id, t.userId] }),
   idUserUnique: uniqueIndex("user_decisions_id_user_unique").on(t.id, t.userId),
   userIdx: index("user_decisions_user_idx").on(t.userId, t.workflowState, t.validUntil),
+  userCreatedIdx: index("user_decisions_user_created_idx").on(t.userId, t.createdAt.desc(), t.id), // migration 0058 (R2-D): the owner list order (newest first) and its keyset cursor
   candidateIdx: index("user_decisions_candidate_idx").on(t.candidateId),
   outcomeCheck: check("user_decisions_outcome_check", oneOf(t.outcome, OUTCOME_VALUES)),
   stateCheck: check("user_decisions_state_check", oneOf(t.workflowState, WORKFLOW_STATE_VALUES)),

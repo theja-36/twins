@@ -29,11 +29,15 @@ const boundUser = (result: unknown): string | null => {
  * carry an identity from one request to the next. The id must be a UUID (checked here, and bound as a parameter).
  * Binding WRITES the identity row, so a transaction that must be READ ONLY cannot be opened read-only: open it with the isolation level you need, let `withUser` bind, then `set transaction read only` as the first statement of `fn`.
  */
-export interface WithUserOptions { isolationLevel?: "read committed" | "repeatable read" | "serializable" }
+export interface WithUserOptions {
+  isolationLevel?: "read committed" | "repeatable read" | "serializable";
+  /** Opt in to a bounded retry on SQLSTATE 40001. The WHOLE transaction is rolled back before a retry, so database effects cannot duplicate; `fn` is run again, so it must be a pure read with NO external side effect (no message, request, file or queue write). Off by default. */
+  retryOnSerializationFailure?: boolean;
+}
 export async function withUser<T>(db: Pick<Db, "transaction">, userId: string, fn: (tx: UserTx) => Promise<T>, options: WithUserOptions = {}): Promise<T> {
   if (!UUID.test(userId)) throw new TypeError("withUser needs a user UUID");
   const proof = credential.getStore();
-  return db.transaction(async (tx) => {
+  const attemptOnce = (): Promise<T> => db.transaction(async (tx) => {
     const t = tx as unknown as UserTx;
     const bound = proof
       ? boundUser(await t.execute(sql`select public.twins_bind_session(${proof.token}) as uid`))
@@ -41,6 +45,19 @@ export async function withUser<T>(db: Pick<Db, "transaction">, userId: string, f
     if (!bound || bound.toLowerCase() !== userId.toLowerCase()) throw new Error("withUser: the database-bound identity does not match the requested user");
     return fn(t);
   }, options.isolationLevel ? { isolationLevel: options.isolationLevel } : undefined);
+  // A REPEATABLE READ / SERIALIZABLE transaction can be told to retry (SQLSTATE 40001) when the bind door's housekeeping purge of finished identity rows meets a concurrent purge: that is the documented, retryable outcome.
+  // Only callers that opt in retry (and only at those isolation levels: a READ COMMITTED transaction cannot raise it), only for that code, and at most SERIALIZATION_ATTEMPTS attempts in total. A retry starts a NEW transaction after the failed one rolled back completely.
+  const retryable = options.retryOnSerializationFailure === true && (options.isolationLevel === "repeatable read" || options.isolationLevel === "serializable");
+  for (let attempt = 1; ; attempt += 1) {
+    try { return await attemptOnce(); } catch (e) { if (!(retryable && attempt < SERIALIZATION_ATTEMPTS && isSerializationFailure(e))) throw e; }
+  }
+}
+const SERIALIZATION_ATTEMPTS = 4;
+/** SQLSTATE 40001 (serialization_failure), found on the error or on its `cause` chain (drizzle wraps the driver error). */
+export function isSerializationFailure(error: unknown): boolean {
+  let x: unknown = error;
+  for (let i = 0; i < 5 && x !== null && typeof x === "object"; i += 1) { if ((x as { code?: unknown }).code === "40001") return true; x = (x as { cause?: unknown }).cause; }
+  return false;
 }
 
 /** Makes the CURRENT transaction read only (allowed at any point before the first write; call it right after `withUser` has bound the user). */

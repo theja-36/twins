@@ -3,6 +3,7 @@ import type { Db } from "@twins/database";
 import { evaluateLiveGuard } from "@twins/config";
 import { getPaperSwitch, loadPaperConfig, setPaperSwitch } from "@twins/paper";
 import { failRoute, type Authorizer } from "./apiSupport.js";
+import { recordPlatformAudit } from "./platformAudit.js";
 
 /**
  * ADMIN API (paper trading switch). Registered ONLY when a separate admin token (TWINS_ADMIN_API_KEY, at least 32 characters, different from the read token) is configured; otherwise the
@@ -18,7 +19,12 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { db: Db; adminA
     if (typeof enabled !== "boolean" || typeof actor !== "string" || !ACTOR.test(actor) || typeof reason !== "string" || reason.trim().length < 3 || reason.length > 500) return reply.code(400).send({ error: "invalid_input" });
     try {
       if (enabled && !evaluateLiveGuard(process.env).ok) return reply.code(409).send({ error: "live_trading_guard_failed" });
-      const outcome = await setPaperSwitch(deps.db, { enabled, actor, reason });
+      // R2 closure D-R2-1: the switch change and its audit row commit together (the door also writes paper_switch_events)
+      const outcome = await deps.db.transaction(async (tx) => {
+        const o = await setPaperSwitch(tx as unknown as Db, { enabled, actor, reason });
+        await recordPlatformAudit(tx as unknown as Db, { type: "legacy.paper_switch_requested", entityType: "paper_switch", entityId: null, credential: "admin_key", detail: { requested: enabled, outcome: o } });
+        return o;
+      });
       const sw = await getPaperSwitch(deps.db);
       const armed = (() => { try { return loadPaperConfig().enabled; } catch { return false; } })();
       return reply.code(outcome === "unchanged" ? 200 : 201).send({ outcome, switch: sw, armedByHost: armed, effective: armed && sw.enabled });

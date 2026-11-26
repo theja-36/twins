@@ -23,13 +23,14 @@ export function InsightsScreen() {
   const Body = current.Body;
   return (
     <>
-      <PageHead eyebrow="Understand" title="Learning & Insights"><p>Understand performance, research quality, outcomes and analytical reliability across your PAPER trading activity.</p></PageHead>
-      <p style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", margin: "0 0 12px" }}><ProvenanceBadge kind="PAPER" /><span className="badge b-na">LIVE ANALYTICS UNAVAILABLE</span></p>
+      <PageHead eyebrow="Research workspace" title="Learning & Insights" art="learning-engine" subtitle="What your recorded evidence teaches: performance, data quality, drift and calibration." status={<><span className="badge b-neutral" title="Findings for human review; they change nothing">Advisory</span><ProvenanceBadge kind="PAPER" /><span className="badge b-na">LIVE ANALYTICS UNAVAILABLE</span></>}><p>Understand performance, research quality, outcomes and analytical reliability across your PAPER trading activity.</p></PageHead>
       <Banner label="PAPER only">Every figure here comes from simulated paper trading, much of it on synthetic fixture data. None of it is live-market performance, and nothing on this page changes any setting.</Banner>
-      <nav aria-label="Analytics sections" style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "14px 0" }}>
+      <div className="sect-layout">
+      <nav aria-label="Analytics sections" className="row g6 m-0 my-3.5">
         {SECTIONS.map((s) => <Link key={s.id} href={s.id === "overview" ? path : `${path}?section=${s.id}`} className={`btn ${s.id === current.id ? "primary" : ""}`} aria-current={s.id === current.id ? "page" : undefined} scroll={false}>{s.label}</Link>)}
       </nav>
-      <SectionMount><Body /></SectionMount>
+      <div className="min-w-0"><SectionMount><Body /></SectionMount></div>
+      </div>
     </>
   );
 }

@@ -52,13 +52,13 @@ const rows = (b: Record<string, unknown>, k: string): Array<Record<string, unkno
 /** The REAL keys of each row, as observed. Declared here so a change in the backend output fails this test. */
 const ORDER_KEYS = ["id", "decisionId", "accountId", "positionId", "purpose", "exitReason", "instrument", "exchange", "side", "orderType", "quantity", "limitPrice", "filledQuantity", "avgFillPrice", "status", "stateReason", "createdAt"];
 const FILL_KEYS = ["id", "quantity", "price", "costs", "priceSource", "filledAt"];
-const POSITION_KEYS = ["id", "userId", "accountId", "decisionId", "instrument", "exchange", "side", "quantity", "initialQuantity", "avgEntryPrice", "initialStop", "stopLoss", "targets", "rules", "realizedPnl", "realizedCosts", "status", "exitReason", "openedAt", "closedAt"];
+const POSITION_KEYS = ["id", "userId", "accountId", "decisionId", "instrument", "exchange", "side", "quantity", "initialQuantity", "avgEntryPrice", "initialStop", "stopLoss", "targets", "rules", "realizedPnl", "realizedCosts", "status", "exitReason", "openedAt", "closedAt", "mark", "unrealizedPnl"];
 const EVENT_KEYS = ["kind", "payload", "at"];
-const PORTFOLIO_KEYS = ["accountId", "mode", "isolation", "facts", "notes"];
+const PORTFOLIO_KEYS = ["accountId", "mode", "isolation", "facts", "open", "notes"];
 const FACTS_KEYS = ["accountId", "openPositions", "allocatedNotional", "realizedPnl", "totalCapital", "availableCapital", "unallocatedCapital", "capitalProfileVersion"];
 const CAPITAL_KEYS = ["accountId", "isolation", "effective", "versions"];
 const CAPITAL_ROW_KEYS = ["id", "accountId", "version", "totalCapital", "availableCapital", "maxPositionNotionalPct", "currency", "effectiveFrom", "createdBy"];
-const POLICY_KEYS = ["accountId", "policy"];
+const POLICY_KEYS = ["accountId", "ceilings", "policy"]; // ceilings: D5, the platform limits a trader's own policy must stay within
 const POLICY_ROW_KEYS = ["id", "accountId", "version", "riskPercent", "maxRiskPerTrade", "maxDailyLoss", "maxConcurrentPositions", "maxLots", "minRewardToRisk", "allowedUnderlyings", "maxDrawdownPct", "maxPortfolioExposurePct", "maxCorrelatedRiskPct", "effectiveFrom", "createdBy"];
 const CONTROL_KEYS = ["id", "userId", "scope", "scopeKey", "kind", "reason", "setAt", "expiresAt"];
 /** What a browser may receive. Everything the real output has that is NOT listed here (userId, rules, payload) must be stripped by the relay schema. */
@@ -103,7 +103,7 @@ const withControls = async (): Promise<void> => {
 
 describe("A. orders (real entry, target exit and stop exit)", () => {
   it("envelope, exact row keys, decimal STRINGS, explicit nulls and the declared vocabularies", async () => {
-    await ready(); const r = await get("/execution/orders", A.token); expect(r.status).toBe(200); expect(keys(r.body)).toEqual(["orders"]);
+    await ready(); const r = await get("/execution/orders", A.token); expect(r.status).toBe(200); expect(keys(r.body)).toEqual(["nextCursor", "orders"]); expect(r.body["nextCursor"]).toBeNull(); // R2-E: the paged envelope; one page holds all of A's orders
     expect(A.orders).toHaveLength(3); expect(A.orders.filter((o) => o["purpose"] === "ENTRY")).toHaveLength(1); expect(A.orders.filter((o) => o["purpose"] === "EXIT")).toHaveLength(2);
     for (const o of A.orders) {
       expect(keys(o)).toEqual(sorted(ORDER_KEYS));
@@ -125,10 +125,15 @@ describe("A. orders (real entry, target exit and stop exit)", () => {
   it("decimal strings keep their backend scale (quantity '4500' but filledQuantity '4500.00000000'): they are different strings and must be shown as sent", async () => {
     await ready(); const entry = A.orders.find((o) => o["purpose"] === "ENTRY")!; expect(entry["quantity"]).toBe("4500"); expect(entry["filledQuantity"]).toBe("4500.00000000"); expect(String(entry["avgFillPrice"]).split(".")[1]!.length).toBeGreaterThan(8);
   });
-  it("the list has only `limit` (1 to 200): no account filter, no offset, no cursor, no total, so a limited answer is never a complete history", async () => {
+  it("the list takes only `limit` (1 to 200) and an opaque `cursor` (R2-E): no account filter, no offset, no page number, no total; a limited page says so with nextCursor, and the cursor reaches the next older row", async () => {
     await ready();
-    expect((await get("/execution/orders?limit=1", A.token)).body["orders"]).toHaveLength(1); // truncation exists, and the envelope below carries no sign of it
-    expect(keys((await get("/execution/orders?limit=1", A.token)).body)).toEqual(["orders"]);
+    const p1 = (await get("/execution/orders?limit=1", A.token)).body, first = rows(p1, "orders");
+    expect(first).toHaveLength(1); expect(keys(p1)).toEqual(["nextCursor", "orders"]);
+    expect(String(p1["nextCursor"])).toMatch(/^o1\.(0|[1-9]\d{0,17})\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/); // A has three orders, so the first page of one is not the last
+    const p2 = (await get(`/execution/orders?limit=1&cursor=${String(p1["nextCursor"])}`, A.token)).body, second = rows(p2, "orders");
+    expect(second).toHaveLength(1); expect(second[0]!["id"]).not.toBe(first[0]!["id"]);
+    expect(Date.parse(String(second[0]!["createdAt"]))).toBeLessThanOrEqual(Date.parse(String(first[0]!["createdAt"]))); // newest first (R2-D03)
+    expect((await get(`/execution/orders?cursor=${String(p1["nextCursor"]).replace(/^o1/, "p1")}`, A.token)).status).toBe(422); // a positions cursor is not an orders cursor
     for (const q of [`accountId=${A.p.accountId}`, "offset=1", "cursor=x", "page=2", "limit=0", "limit=201", "limit=abc", "x=1"]) { const r = await get(`/execution/orders?${q}`, A.token); expect(r.status, q).toBe(422); expect(r.body["error"]).toBe("VALIDATION"); }
     expect((await get("/execution/orders?limit=200", A.token)).status).toBe(200);
   });
@@ -155,7 +160,7 @@ describe("B. fills", () => {
 
 describe("C. positions", () => {
   it("a CLOSED position: exact keys including the ones a browser must never receive; money, stops and targets are decimal STRINGS", async () => {
-    await ready(); const r = await get("/execution/positions", A.token); expect(r.status).toBe(200); expect(keys(r.body)).toEqual(["positions"]); expect(A.positions).toHaveLength(1); const p = A.positions[0]!;
+    await ready(); const r = await get("/execution/positions", A.token); expect(r.status).toBe(200); expect(keys(r.body)).toEqual(["nextCursor", "positions"]); expect(r.body["nextCursor"]).toBeNull(); expect(A.positions).toHaveLength(1); const p = A.positions[0]!;
     expect(keys(p)).toEqual(sorted(POSITION_KEYS));
     for (const k of ["quantity", "initialQuantity", "avgEntryPrice", "initialStop", "stopLoss", "realizedPnl", "realizedCosts"]) expect(isDecimalString(p[k]), `${k} ${String(p[k])}`).toBe(true);
     expect(Array.isArray(p["targets"])).toBe(true); for (const t of p["targets"] as unknown[]) expect(isDecimalString(t)).toBe(true);
@@ -172,10 +177,15 @@ describe("C. positions", () => {
     expect(FRONTEND_POSITION_KEYS).not.toContain("userId"); expect(FRONTEND_POSITION_KEYS).not.toContain("rules"); expect(FRONTEND_POSITION_KEYS.every((k) => POSITION_KEYS.includes(k))).toBe(true);
     const shown = JSON.stringify(project(p, FRONTEND_POSITION_KEYS)); expect(shown).not.toContain(A.p.userId); expect(shown).not.toMatch(/sebiPct|brokerage|feeVersion|stampDuty|exchangeCharge|ladder/);
   });
-  it("`status` accepts only OPEN or CLOSED, and the list has only `status` and `limit` (no account filter, no offset, no decisionId filter)", async () => {
+  it("`status` accepts only OPEN or CLOSED, and the list has only `status`, `limit` and (R2-E) `cursor` (and a decision filter that must be a UUID; no account filter, no offset)", async () => {
     await ready(); expect(rows((await get("/execution/positions?status=CLOSED", A.token)).body, "positions")).toHaveLength(1); expect(rows((await get("/execution/positions?status=OPEN", A.token)).body, "positions")).toEqual([]);
-    for (const q of ["status=BOGUS", `accountId=${A.p.accountId}`, `decisionId=${A.p.decisionId}`, "offset=1", "limit=0", "limit=201"]) expect((await get(`/execution/positions?${q}`, A.token)).status, q).toBe(422);
-    expect(keys((await get("/execution/positions?limit=1", A.token)).body)).toEqual(["positions"]);
+    // the decision filter: exactly the positions opened from that decision; another decision id (or another user's) gives none; a malformed id is refused
+    const own = A.positions[0]!["decisionId"] as string; expect(rows((await get(`/execution/positions?decisionId=${own}`, A.token)).body, "positions").map((p) => p["id"])).toEqual([A.positions[0]!["id"]]);
+    expect(rows((await get(`/execution/positions?decisionId=${randomUUID()}`, A.token)).body, "positions")).toEqual([]); expect(rows((await get(`/execution/positions?decisionId=${own}`, D.token)).body, "positions")).toEqual([]);
+    expect((await get("/execution/positions?decisionId=not-a-uuid", A.token)).status).toBe(422);
+    for (const q of ["status=BOGUS", `accountId=${A.p.accountId}`, "decisionId=not-a-uuid", "offset=1", "limit=0", "limit=201"]) expect((await get(`/execution/positions?${q}`, A.token)).status, q).toBe(422);
+    const one = (await get("/execution/positions?limit=1", A.token)).body; expect(keys(one)).toEqual(["nextCursor", "positions"]); expect(one["nextCursor"]).toBeNull(); // A has exactly one position: the only page is the last
+    expect((await get("/execution/positions?cursor=x", A.token)).status).toBe(422);
   });
 });
 
@@ -223,9 +233,14 @@ describe("E. portfolio", () => {
     await ready(); const f = (await get(`/portfolio?accountId=${X.accountId}`, X.token)).body["facts"] as Record<string, unknown>;
     expect(f["openPositions"]).toBe(0); expect(f["allocatedNotional"]).toBe("0"); expect(f["realizedPnl"]).toBe("0"); for (const k of ["totalCapital", "availableCapital", "unallocatedCapital", "capitalProfileVersion"]) expect(f[k], k).toBeNull();
   });
-  it("NO unrealised P&L, mark price or live balance exists anywhere in the portfolio, orders, positions or events output", async () => {
-    await ready(); const all = JSON.stringify([(await get(`/portfolio?accountId=${A.p.accountId}`, A.token)).body, (await get(`/portfolio?accountId=${D.p.accountId}`, D.token)).body, A.orders, A.positions, A.events, (await get("/execution/positions", D.token)).body]).toLowerCase();
+  it("NO live balance anywhere; the portfolio values only MARKED open positions (none here: no price source), and positions carry a mark ONLY as a read-time mark (null when closed or no price source), and no live balance exists", async () => {
+    await ready(); const pa = (await get(`/portfolio?accountId=${A.p.accountId}`, A.token)).body, pd = (await get(`/portfolio?accountId=${D.p.accountId}`, D.token)).body;
+    // the ONLY unrealised figure is `open.unrealizedPnl`, the sum over MARKED open positions; this harness has no price source, so D's open position is counted and not valued
+    expect(pa["open"]).toEqual({ positions: 0, marked: 0, unmarked: 0, unrealizedPnl: null, oldestMarkAt: null, sources: [] }); expect(pd["open"]).toEqual({ positions: 1, marked: 0, unmarked: 1, unrealizedPnl: null, oldestMarkAt: null, sources: [] });
+    const all = JSON.stringify([{ ...pa, open: undefined, notes: undefined }, { ...pd, open: undefined, notes: undefined }, A.orders, A.events]).toLowerCase();
     expect(all).not.toMatch(/unrealis|unrealiz|markprice|mark_price|marktomarket|ltp|livebalance|live_balance|cashbalance/);
+    for (const p of [...A.positions, ...rows((await get("/execution/positions", D.token)).body, "positions")]) { expect(p["mark"]).toBeNull(); expect(p["unrealizedPnl"]).toBeNull(); } // closed, and this harness has no price source: no mark is invented
+    expect(JSON.stringify([A.positions]).toLowerCase()).not.toMatch(/livebalance|live_balance|cashbalance|marktomarket/);
   });
   it("the account must be the caller's: a foreign or unknown account is 404, a missing or malformed accountId is a validation error", async () => {
     await ready(); expect((await get(`/portfolio?accountId=${A.p.accountId}`, X.token)).status).toBe(404); expect((await get(`/portfolio?accountId=${randomUUID()}`, A.token)).status).toBe(404);
@@ -249,7 +264,8 @@ describe("F. capital profile and risk policy", () => {
     for (const k of ["maxRiskPerTrade", "maxDrawdownPct", "maxPortfolioExposurePct", "maxCorrelatedRiskPct"]) expect(p[k], k).toBeNull(); expect(p["allowedUnderlyings"]).toEqual([]);
     const d = (await get(`/risk/policy?accountId=${D.p.accountId}`, D.token)).body["policy"] as Record<string, unknown>; for (const k of ["maxRiskPerTrade", "maxDrawdownPct", "maxPortfolioExposurePct", "maxCorrelatedRiskPct"]) expect(isDecimalString(d[k]), k).toBe(true); expect(d["maxRiskPerTrade"]).toBe("15000"); expect(d["maxDrawdownPct"]).toBe("10"); expect(d["maxCorrelatedRiskPct"]).toBe("3"); expect(d["allowedUnderlyings"]).toEqual([]);
   });
-  it("risk policy for an account with none: policy is null", async () => { await ready(); expect((await get(`/risk/policy?accountId=${X.accountId}`, X.token)).body).toEqual({ accountId: X.accountId, policy: null }); });
+  it("risk policy for an account with none: policy is null", async () => { await ready(); const b = (await get(`/risk/policy?accountId=${X.accountId}`, X.token)).body; expect(b).toMatchObject({ accountId: X.accountId, policy: null });
+    const c = b["ceilings"] as Record<string, unknown>; expect(keys(c)).toEqual(["maxExposurePct", "maxGroupRiskPct", "maxRiskAmount", "maxRiskPct"]); for (const k of ["maxExposurePct", "maxGroupRiskPct", "maxRiskPct"]) expect(typeof c[k], k).toBe("number"); expect(c["maxRiskPct"]).toBeLessThanOrEqual(5); });
   it("another trader's account and an ADMIN are 404 on capital and policy; a missing accountId is a validation error", async () => {
     await ready(); for (const u of [`/capital/profile?accountId=${A.p.accountId}`, `/risk/policy?accountId=${A.p.accountId}`]) { expect((await get(u, X.token)).status, `X ${u}`).toBe(404); expect((await get(u, ADMIN_TOKEN)).status, `ADMIN ${u}`).toBe(404); }
     expect((await get("/capital/profile", A.token)).status).toBe(422); expect((await get("/risk/policy", A.token)).status).toBe(422);
@@ -302,8 +318,8 @@ describe("I. decision to order and position linkage", () => {
     await ready(); expect((await get(`/decisions/${A.p.decisionId}`, X.token)).status).toBe(404); expect(rows((await get(`/execution/orders?decisionId=${A.p.decisionId}`, X.token)).body, "orders")).toEqual([]);
     expect((await get(`/execution/orders?decisionId=${A.p.decisionId}`, ADMIN_TOKEN)).status).toBe(404);
   });
-  it("positions cannot be filtered by decision on the server (422), so a position is linked to a decision only by matching `decisionId` inside the latest-N list", async () => {
-    await ready(); expect((await get(`/execution/positions?decisionId=${A.p.decisionId}`, A.token)).status).toBe(422);
+  it("positions are filtered by decision ON THE SERVER: the decision's own position, and nothing for another decision", async () => {
+    await ready(); const r = await get(`/execution/positions?decisionId=${A.p.decisionId}`, A.token); expect(r.status).toBe(200); expect(rows(r.body, "positions").every((p) => p["decisionId"] === A.p.decisionId)).toBe(true); expect(rows(r.body, "positions").length).toBeGreaterThan(0);
   });
 });
 

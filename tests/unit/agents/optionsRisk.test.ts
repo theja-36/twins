@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { impliedVolatility, valueOption } from "../../../packages/shared/src/options/pricing";
 import { optionsRiskAgent, OPTIONS_RISK_AGENT_ID, type AgentRulesConfig, type LastPriceProvider, type OhlcProvider, type OptionChain, type OptionQuote, type OptionsChainProvider, type OptionsQuoteProvider } from "../../../packages/agents/src/index";
 import { codesOf, evalAgents, inputs, NOW, optionInputs } from "../../support/agentFixtures";
 import { at } from "../../support/calendarMacroFixtures";
@@ -23,7 +24,7 @@ const LATE = new Date("2025-01-06T08:00:00.000Z"); // 2 hours before the 10:00Z 
 describe("Options Risk Agent: assessment", () => {
   it("a reasonable option = SUPPORTIVE with the risk profile summarised", async () => {
     const r = await run({});
-    expect(r).toMatchObject({ agentId: "options-risk-v1", agentVersion: "1.0.0", status: "COMPLETED", verdict: "SUPPORTIVE", confidence: 90 });
+    expect(r).toMatchObject({ agentId: "options-risk-v1", agentVersion: "1.1.0", status: "COMPLETED", verdict: "SUPPORTIVE", confidence: 90 });
     expect(r.outputSnapshot).toMatchObject({ applicable: true, provider: "synthetic-option-quotes", chainProvider: "synthetic-option-chains", side: "BUY", optionType: "CE", strike: 24_500, expiry: "2025-01-30", premium: 120, iv: 15, ivChangePct: 3.45, delta: 0.5,
       underlyingPrice: 24_500, underlyingSource: "quote", moneynessPct: 0, openInterest: 50_000, volume: 20_000, failedCodes: [] });
     expect(r.outputSnapshot["dimensionsAssessed"]).toBeGreaterThanOrEqual(4);
@@ -200,6 +201,95 @@ describe("Options Risk Agent: missing / failing / malformed data => UNAVAILABLE,
     expect(await run({}, { inp: optionInputs({ rd: { strike: null } }) })).toMatchObject({ status: "UNAVAILABLE", errorCode: "CONTRACT_INCOMPLETE" });
     expect(await run({}, { inp: optionInputs({ rd: { expiry: null } }) })).toMatchObject({ status: "UNAVAILABLE", errorCode: "CONTRACT_INCOMPLETE" });
     expect(await run({}, { inp: optionInputs({ rd: { optionType: null } }) })).toMatchObject({ status: "UNAVAILABLE", errorCode: "CONTRACT_INCOMPLETE" });
+  });
+});
+
+describe("Options Risk Agent: model-derived and chain-structure evidence (1.1.0)", () => {
+  // the fixture contract: NIFTY 24500 CE, premium 120 (mid of 119 / 121), underlying 24 500, expiring 2025-01-30 10:00Z, seen at 2025-01-06 04:05Z
+  const YEARS = (Date.parse("2025-01-30T10:00:00Z") - NOW.getTime()) / 3_600_000 / 8760;
+  const withRate = (over: Partial<AgentRulesConfig["optionsRisk"]> = {}) => rulesWithQuotes({ optionsRisk: { modelRatePct: 6.5, ...over } });
+  const info = (r: Awaited<ReturnType<typeof run>>, code: string) => r.findings.find((f) => f.code === code);
+
+  it("with no rate configured nothing is derived, and the agent says so (never a default rate)", async () => {
+    const r = await run({});
+    expect(info(r, "OPTION_MODEL_NOT_CONFIGURED")).toMatchObject({ severity: "INFO" });
+    expect(codesOf(r)).not.toContain("MODEL_DERIVED_VALUES");
+    expect(r.outputSnapshot["failedCodes"]).toEqual([]); // an INFO finding is not a failed check
+  });
+  it("with a rate configured it states the model's implied volatility and Greeks, labelled with the model, the rate and the basis", async () => {
+    const r = await run({}, { rules: withRate() });
+    const iv = impliedVolatility({ kind: "CE", underlying: 24_500, strike: 24_500, years: YEARS, rate: 0.065, carry: 0.065, price: 120 });
+    if (!iv.ok) throw new Error(iv.reason);
+    const v = valueOption({ kind: "CE", underlying: 24_500, strike: 24_500, years: YEARS, rate: 0.065, carry: 0.065, volatility: iv.volatility });
+    if (!v.ok) throw new Error(v.reason);
+    const f = info(r, "MODEL_DERIVED_VALUES");
+    expect(f).toMatchObject({ severity: "INFO", detail: { basis: "MODEL_DERIVED", model: "bsm-generalised-v1", ratePct: 6.5, underlying: "SPOT" } });
+    const d = f?.detail as Record<string, number>;
+    expect(d["iv"]).toBeCloseTo(iv.volatility * 100, 2); expect(d["delta"]).toBeCloseTo(v.greeks.delta, 2);
+    expect(d["thetaPct"]).toBeCloseTo((Math.abs(v.greeks.theta) / 120) * 100, 2); expect(d["vegaPct"]).toBeCloseTo((v.greeks.vega / 120) * 100, 2); expect(d["gammaDeltaPer1Pct"]).toBeCloseTo(v.greeks.gamma * 245, 2);
+    // The fixture's premium (120) is far below what its stated 15% volatility would cost (about 380), so on a SPOT basis most of the 120 is carry: a small volatility and a high delta. That is the model being right about an inconsistent quote.
+    expect(d["iv"]).toBeLessThan(5); expect(d["delta"]).toBeGreaterThan(0.7);
+    expect(f?.summary).toContain("bsm-generalised-v1"); expect(f?.summary).toContain("rate 6.5%"); expect(f?.summary).toContain("SPOT"); expect((f?.summary ?? "").length).toBeLessThan(280);
+    expect(info(r, "MODEL_IV_AGAINST_PROVIDER")).toMatchObject({ severity: "INFO", detail: { providerIv: 15, modelIv: d["iv"] } });
+  });
+  it("the underlying basis is respected: taken as a futures price (no carry) the same premium implies a higher volatility for a call", async () => {
+    const spot = info(await run({}, { rules: withRate() }), "MODEL_DERIVED_VALUES")?.detail as Record<string, number | string>;
+    const fut = info(await run({}, { rules: withRate({ modelUnderlying: "FUTURES" }) }), "MODEL_DERIVED_VALUES")?.detail as Record<string, number | string>;
+    expect(fut["underlying"]).toBe("FUTURES"); expect(fut["iv"] as number).toBeGreaterThan(spot["iv"] as number);
+    // A check that does not use the model's code: at the money on a futures price, premium ~ 0.39894 * F * e^(-rT) * vol * sqrt(T) (Brenner-Subrahmanyam), and delta ~ e^(-rT) / 2
+    const approxIv = (120 / (0.39894 * 24_500 * Math.exp(-0.065 * YEARS) * Math.sqrt(YEARS))) * 100;
+    expect(Math.abs((fut["iv"] as number) - approxIv)).toBeLessThan(0.02); // 4.78% either way
+    expect(fut["delta"] as number).toBeGreaterThan(0.49); expect(fut["delta"] as number).toBeLessThan(0.52);
+  });
+  it("NO VERDICT CHANGES: across the scenarios of this file, the verdict, confidence, failed checks, dimensions and every provider figure are identical with and without the model", async () => {
+    const scenarios: Array<[Partial<OptionQuote>, Opt]> = [
+      [{}, {}], [{ iv: 45, ivPrevious: 44 }, {}], [{ iv: 130, ivPrevious: 60 }, {}], [{ delta: null, gamma: null, theta: null, vega: null }, {}], [{ iv: null, ivPrevious: null }, {}], [{ openInterest: 10, volume: 0 }, {}],
+      [{ bid: 100, ask: 140 }, {}], [{ theta: -12 }, { expiry: EXPIRY_TOMORROW }], [{ gamma: 0.001 }, { expiry: "2025-01-06", now: LATE }], [{}, { chain: null }], [{ premium: 0.5, bid: 0.4, ask: 0.6 }, {}], [{}, { inp: SELL() }],
+      [{}, { expiry: "2025-01-03" }], // already expired
+    ];
+    for (const [q, o] of scenarios) {
+      const off = await run(q, o), on = await run(q, { ...o, rules: withRate() }), fut = await run(q, { ...o, rules: withRate({ modelUnderlying: "FUTURES" }) });
+      for (const m of [on, fut]) {
+        expect([m.status, m.verdict, m.confidence]).toEqual([off.status, off.verdict, off.confidence]);
+        expect(m.outputSnapshot).toEqual(off.outputSnapshot); // same output fields and values: the model adds findings, never output
+        const real = (r: typeof off) => r.findings.filter((f) => f.severity !== "INFO");
+        expect(real(m)).toEqual(real(off));
+      }
+    }
+  });
+  it("a provider's missing Greeks are still a caution when the model can derive them", async () => {
+    const r = await run({ delta: null, gamma: null, theta: null, vega: null }, { rules: withRate() });
+    expect(r.verdict).toBe("CAUTION"); expect(codesOf(r)).toEqual(expect.arrayContaining(["GREEKS_INCOMPLETE", "MODEL_DERIVED_VALUES"]));
+    expect(r.outputSnapshot["delta"]).toBeUndefined(); // the provider field stays empty: a model figure never fills it
+  });
+  it("a premium the model cannot reproduce is reported with the reason, not forced to a number", async () => {
+    // a 24 000 call with the underlying at 24 500 is worth at least about 500 + carry; a quote of 400 is below that bound (a stale or mistaken quote)
+    const inp = optionInputs({ rd: { strike: 24_000, entryPrice: 400, stopLoss: 300, targets: [500] } });
+    const key = "NSE:NIFTY:2025-01-30:24000:CE";
+    const r = (await evalAgents([optionsRiskAgent(withRate(), optionQuotes(goodOption({ premium: 400, bid: 399, ask: 401, asOf: at(-1) }), key), null, null, null)], inp, {}, [], NOW)).byId(OPTIONS_RISK_AGENT_ID);
+    expect(info(r, "MODEL_IV_NOT_DERIVABLE")).toMatchObject({ severity: "INFO", detail: { model: "bsm-generalised-v1", reason: "PRICE_AT_OR_BELOW_LOWER_BOUND" } });
+    expect(codesOf(r)).not.toContain("MODEL_DERIVED_VALUES"); expect(codesOf(r)).toContain("PREMIUM_BELOW_INTRINSIC"); // the existing rule still fires on its own
+  });
+  it("an expired contract gets no model figures", async () => {
+    const r = await run({}, { expiry: "2025-01-03", rules: withRate() });
+    expect(codesOf(r)).toContain("OPTION_EXPIRED"); expect(codesOf(r)).not.toContain("MODEL_DERIVED_VALUES"); expect(codesOf(r)).not.toContain("MODEL_IV_NOT_DERIVABLE");
+  });
+  it("describes the chain's structure from open interest and volatility, and says it is not a forecast", async () => {
+    const rows = [24_300, 24_400, 24_500, 24_600, 24_700].flatMap((k, i) => [
+      { strike: k, optionType: "CE" as const, iv: 16 - i * 0.4, openInterest: [10_000, 20_000, 50_000, 90_000, 30_000][i] as number, volume: 1000 },
+      { strike: k, optionType: "PE" as const, iv: 16.6 - i * 0.4, openInterest: [40_000, 80_000, 60_000, 10_000, 10_000][i] as number, volume: 1000 },
+    ]);
+    const r = await run({}, { chain: goodChain({ rows, asOf: at(-1) }) });
+    const f = info(r, "CHAIN_STRUCTURE");
+    // by hand: calls 200 000, puts 200 000 -> ratio 1; largest call open interest at or above 24 500 is 24 600 (90 000 = 45%); largest put at or below is 24 400 (80 000 = 40%);
+    // settling at 24 500 pays calls (10 000*200 + 20 000*100) = 4.0m and puts (10 000*100 + 10 000*200) = 3.0m = 7.0m, less than 24 400 (1.0m + 6.0m+2.0m+3.0m = 12.0m) or 24 600 (9.0m+... ) -> max pain 24 500
+    expect(f).toMatchObject({ severity: "INFO", detail: { version: "chain-analytics-v1", strikes: 5, putCallRatio: 1, maxPainStrike: 24_500, callWallStrike: 24_600, putWallStrike: 24_400, atmIv: 15.5 } });
+    expect(f?.summary).toContain("not a forecast"); expect(f?.summary).toContain("call OI peak 24600 (45%)"); expect(f?.summary).toContain("put OI peak 24400 (40%)"); expect((f?.summary ?? "").length).toBeLessThan(280);
+    expect(r.verdict).toBe("SUPPORTIVE"); // positioning is described, never scored
+  });
+  it("a chain too thin to describe is said to be thin", async () => {
+    const r = await run({}, { chain: goodChain({ underlyingPrice: 24_500, rows: [{ strike: 20_000, optionType: "CE", iv: null, openInterest: 1, volume: null }, { strike: 24_500, optionType: "CE", iv: null, openInterest: null, volume: null }], asOf: at(-1) }) });
+    expect(info(r, "CHAIN_STRUCTURE_THIN")).toMatchObject({ severity: "INFO" }); expect(codesOf(r)).not.toContain("CHAIN_STRUCTURE");
   });
 });
 

@@ -93,7 +93,31 @@ def map_message(message):
     signature = message.get("author_signature")
     if isinstance(signature, str) and 0 < len(signature) <= 128:
         out["authorSignature"] = signature
+    forward = _forward(message.get("forward_info"))
+    if forward:
+        out["forward"] = forward
     return out, None
+
+
+def _forward(info):
+    """ADR-030: where a forwarded message came from: the origin kind, and for a channel its chat id and server message id. Never a person's name or id."""
+    if not isinstance(info, dict):
+        return None
+    origin = info.get("origin") if isinstance(info.get("origin"), dict) else {}
+    kind = _snake(origin.get("@type"), "messageOrigin")
+    if kind not in ("channel", "user", "hidden_user", "chat"):
+        return None
+    out = {"kind": kind}
+    if kind == "channel":
+        chat_id, mid = origin.get("chat_id"), server_message_id(origin.get("message_id"))
+        if isinstance(chat_id, int) and not isinstance(chat_id, bool):
+            out["chatId"] = chat_id
+        if mid is not None:
+            out["messageId"] = mid
+    date = info.get("date")
+    if isinstance(date, int) and not isinstance(date, bool) and date > 0:
+        out["date"] = date
+    return out
 
 
 def classify_update(update, allowed_chats):

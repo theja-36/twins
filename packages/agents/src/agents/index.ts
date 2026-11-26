@@ -1,3 +1,4 @@
+import { reloadingInstrumentReference, reloadingNewsProvider, reloadingOptionsChainProvider, reloadingOptionsQuoteProvider, reloadingQuoteProvider } from "./reloadingProviders";
 import { AgentRegistry } from "../registry";
 import { fileInstrumentReference, type HistoricalInstrumentReference, type InstrumentReference } from "./instrumentReference";
 import { instrumentVerificationAgent } from "./instrumentVerification";
@@ -11,7 +12,7 @@ import { fileNewsProvider, fileSentimentProvider, type NewsProvider, type Sentim
 import { fileConstituentProvider, fileMarketData, type ConstituentProvider, type MarketDataProvider } from "./constituentProviders";
 import { newsSentimentAgent } from "./newsSentiment";
 import { indexConstituentAgent } from "./indexConstituent";
-import { fileLastPriceProvider, fileOhlcProvider, type LastPriceProvider, type OhlcProvider } from "./ohlcProviders";
+import { fileLastPriceProvider, fileOhlcProvider, reloadingLastPriceProvider, reloadingOhlcProvider, type LastPriceProvider, type OhlcProvider } from "./ohlcProviders";
 import { technicalStructureAgent } from "./technicalStructure";
 import { priceActionAgent } from "./priceAction";
 import { fileOptionsChainProvider, fileOptionsQuoteProvider, fileQuoteProvider, type OptionsChainProvider, type OptionsQuoteProvider, type QuoteProvider } from "./quoteProviders";
@@ -71,7 +72,7 @@ export function createProductionRegistry(o: ProductionRegistryOptions): AgentReg
   r.register(indexConstituentAgent(o.rules, o.constituentProvider ?? null, o.marketDataProvider ?? null, o.newsProvider ?? null));
   r.register(technicalStructureAgent(o.rules, o.ohlcProvider ?? null, o.lastPriceProvider ?? null));
   r.register(priceActionAgent(o.rules, o.ohlcProvider ?? null, o.lastPriceProvider ?? null));
-  r.register(liquidityAgent(o.rules, o.quoteProvider ?? null, o.lastPriceProvider ?? null));
+  r.register(liquidityAgent(o.rules, o.quoteProvider ?? null, o.lastPriceProvider ?? null, o.instrumentReference ?? null)); // the reference is used only to find the nearest future of an index (D17c)
   r.register(optionsRiskAgent(o.rules, o.optionsQuoteProvider ?? null, o.optionsChainProvider ?? null, o.ohlcProvider ?? null, o.lastPriceProvider ?? null));
   r.register(historicalPatternAgent(o.rules, o.historicalPatternProvider ?? null, o.historicalOutcomeProvider ?? null, o.ohlcProvider ?? null, o.lastPriceProvider ?? null));
   r.register(marketContextAgent(o.regimeProvider ?? null));
@@ -86,6 +87,7 @@ export function createProductionRegistry(o: ProductionRegistryOptions): AgentReg
 export function resolveInstrumentReference(source: string): InstrumentReference | null {
   if (source === "none") return null;
   if (source.startsWith("file:")) return fileInstrumentReference(source.slice(5));
+  if (source.startsWith("reload:")) return reloadingInstrumentReference(source.slice(7));
   throw new Error("unsupported instrument reference source");
 }
 
@@ -101,21 +103,26 @@ export function resolveCalendarMacroProviders(rules: AgentRulesConfig): { holida
 }
 /** Resolves the news / sentiment / constituent / market-data provider settings (`none` | `file:<path>`). A bad file THROWS (start-up fails closed). */
 export function resolveNewsConstituentProviders(rules: AgentRulesConfig): { newsProvider: NewsProvider | null; sentimentProvider: SentimentProvider | null; constituentProvider: ConstituentProvider | null; marketDataProvider: MarketDataProvider | null } {
-  const n = fileSource(rules.news.source, "news provider"), s = fileSource(rules.news.sentimentSource, "sentiment provider"), c = fileSource(rules.constituent.constituentSource, "constituent provider"), m = fileSource(rules.constituent.marketDataSource, "market-data provider");
-  return { newsProvider: n === null ? null : fileNewsProvider(n), sentimentProvider: s === null ? null : fileSentimentProvider(s), constituentProvider: c === null ? null : fileConstituentProvider(c), marketDataProvider: m === null ? null : fileMarketData(m) };
+  // Phase 3.1: the news source may also be `reload:<path>` (the evidence-ledger file, rewritten on a schedule; re-read whenever it changes)
+  const rn = rules.news.source.startsWith("reload:") ? rules.news.source.slice(7) : null;
+  const n = rn === null ? fileSource(rules.news.source, "news provider") : null, s = fileSource(rules.news.sentimentSource, "sentiment provider"), c = fileSource(rules.constituent.constituentSource, "constituent provider"), m = fileSource(rules.constituent.marketDataSource, "market-data provider");
+  return { newsProvider: rn !== null ? reloadingNewsProvider(rn) : n === null ? null : fileNewsProvider(n), sentimentProvider: s === null ? null : fileSentimentProvider(s), constituentProvider: c === null ? null : fileConstituentProvider(c), marketDataProvider: m === null ? null : fileMarketData(m) };
 }
 /** Resolves the OHLC and last-price provider settings (`none` | `file:<path>`). A bad file THROWS (start-up fails closed). */
 export function resolveOhlcProviders(rules: AgentRulesConfig): { ohlcProvider: OhlcProvider | null; lastPriceProvider: LastPriceProvider | null } {
-  const o = fileSource(rules.ohlc.source, "OHLC provider"), p = fileSource(rules.ohlc.priceSource, "last-price provider");
-  return { ohlcProvider: o === null ? null : fileOhlcProvider(o), lastPriceProvider: p === null ? null : fileLastPriceProvider(p) };
+  // `reload:<path>`: a snapshot that is replaced while the process runs (the owner feed). The file need not exist yet; it is read again whenever it is replaced.
+  const reload = (s: string): string | null => (s.startsWith("reload:") ? s.slice(7) : null), ro = reload(rules.ohlc.source), rp = reload(rules.ohlc.priceSource);
+  const o = ro === null ? fileSource(rules.ohlc.source, "OHLC provider") : null, p = rp === null ? fileSource(rules.ohlc.priceSource, "last-price provider") : null;
+  return { ohlcProvider: ro !== null ? reloadingOhlcProvider(ro) : o === null ? null : fileOhlcProvider(o), lastPriceProvider: rp !== null ? reloadingLastPriceProvider(rp) : p === null ? null : fileLastPriceProvider(p) };
 }
 /** Resolves the quote / option-quote / option-chain provider settings (`none` | `file:<path>`). A bad file THROWS (start-up fails closed). */
 export function resolveQuoteProviders(rules: AgentRulesConfig): { quoteProvider: QuoteProvider | null; optionsQuoteProvider: OptionsQuoteProvider | null; optionsChainProvider: OptionsChainProvider | null } {
-  const q = fileSource(rules.quotes.source, "quote provider"), o = fileSource(rules.quotes.optionSource, "option quote provider"), c = fileSource(rules.quotes.chainSource, "option chain provider");
-  return { quoteProvider: q === null ? null : fileQuoteProvider(q), optionsQuoteProvider: o === null ? null : fileOptionsQuoteProvider(o), optionsChainProvider: c === null ? null : fileOptionsChainProvider(c) };
+  const pick = <T>(source: string, what: string, file: (p: string) => T, reload: (p: string) => T): T | null => { if (source.startsWith("reload:")) return reload(source.slice(7)); const p = fileSource(source, what); return p === null ? null : file(p); };
+  return { quoteProvider: pick(rules.quotes.source, "quote provider", fileQuoteProvider, reloadingQuoteProvider), optionsQuoteProvider: pick(rules.quotes.optionSource, "option quote provider", fileOptionsQuoteProvider, reloadingOptionsQuoteProvider), optionsChainProvider: pick(rules.quotes.chainSource, "option chain provider", fileOptionsChainProvider, reloadingOptionsChainProvider) };
 }
 /** Resolves the historical pattern / outcome provider settings (`none` | `file:<path>`). A bad file THROWS (start-up fails closed). */
 export function resolveHistoricalProviders(rules: AgentRulesConfig): { historicalPatternProvider: HistoricalPatternProvider | null; historicalOutcomeProvider: HistoricalOutcomeProvider | null } {
   const p = fileSource(rules.historical.patternSource, "historical pattern provider"), o = fileSource(rules.historical.outcomeSource, "historical outcome provider");
   return { historicalPatternProvider: p === null ? null : filePatternProvider(p), historicalOutcomeProvider: o === null ? null : fileOutcomeProvider(o) };
 }
+export * from "./reloadingProviders";

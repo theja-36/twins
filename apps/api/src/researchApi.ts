@@ -1,10 +1,12 @@
 import type { FastifyInstance } from "fastify";
+import type { SharedReader } from "./telegramIntelApi.js";
 import { PlatformError } from "@twins/types";
 import type { AuthService } from "@twins/auth";
 import { EXTRA_SPECIALISTS, SPEC_ROLE_MAP, createProductionRegistry, DEFAULT_AGENT_RULES, DEFAULT_REQUIRED_AGENTS, deriveResearchStatus, roleOfAgent, supplementsOf, type ResearchStatus } from "@twins/agents";
 import { getCandidate, getLatestResearchPackage, getResearchPackageById, type Db } from "@twins/database";
 import { query, uuid } from "./userApi.js";
-import { iso, sharedGet } from "./telegramIntelApi.js";
+import type { MarketFeedScope } from "@twins/shared";
+import { iso, marketFeedGate, sharedGet } from "./telegramIntelApi.js";
 
 /**
  * Research read API (Stage 04). Session-protected like the Telegram intelligence routes and READ-ONLY: research packages and the agent registry are SHARED platform intelligence (no owner), so the shared
@@ -24,26 +26,29 @@ const view = (p: StoredResearchPackage, candidateId: string, status: ResearchSta
   packageId: p.id, candidateId, version: p.version, assessment: p.assessment, haltReason: p.haltReason, status, researchAttempts: attempts, createdAt: iso(p.createdAt), package: p.agentResults,
 });
 
-export function registerResearchRoutes(app: FastifyInstance, deps: { auth: AuthService; ops: ResearchOps; researchMaxAttempts?: number | null }): void {
-  const { ops } = deps, get = sharedGet(app, deps.auth), maxAttempts = deps.researchMaxAttempts ?? null;
+export function registerResearchRoutes(app: FastifyInstance, deps: { auth: AuthService; ops: ResearchOps; researchMaxAttempts?: number | null; marketFeed?: MarketFeedScope; /** D33: whether a candidate is this trader's to read; absent = no trader may read one */ traderMay?: (userId: string, candidateId: string) => Promise<boolean> }): void {
+  // research packages carry what the agents read from market data: with a feed owner configured (D3) they are served to that user alone. The agent registry is metadata and stays open.
+  const { ops } = deps, open = sharedGet(app, deps.auth), get = sharedGet(app, deps.auth, deps.marketFeed ? marketFeedGate(deps.marketFeed) : undefined), maxAttempts = deps.researchMaxAttempts ?? null;
   const statusOf = async (candidateId: string, p: StoredResearchPackage | null): Promise<{ status: ResearchStatus | null; attempts: number | null }> => {
     const c = await ops.candidate(candidateId);
     return { status: c ? deriveResearchStatus({ candidateState: c.state, hasPackage: p !== null, assessment: (p?.assessment ?? null) as never, attempts: c.attempts, maxAttempts }) : null, attempts: c?.attempts ?? null };
   };
 
-  get<{ id: string }>("/research/candidates/:id/package", "research:read", async (req) => {
-    query(req as never, []); const id = uuid(req.params.id, "id"), p = await ops.latest(id), s = await statusOf(id, p);
+  const mayRead = async (who: SharedReader, candidateId: string): Promise<void> => { if (!who.admin && !(candidateId && deps.traderMay && (await deps.traderMay(who.userId, candidateId)))) throw new PlatformError("NOT_FOUND", "not found"); }; // D33
+  get<{ id: string }>("/research/candidates/:id/package", "research:read", async (req, who) => {
+    query(req as never, []); const id = uuid(req.params.id, "id"); await mayRead(who, id); const p = await ops.latest(id), s = await statusOf(id, p);
     if (!p) { if (s.status === null) throw new PlatformError("NOT_FOUND", "not found"); return { candidateId: id, status: s.status, researchAttempts: s.attempts, package: null, note: "No research package has been stored for this candidate; nothing is inferred." }; }
     return view(p, id, s.status, s.attempts);
   });
-  get<{ id: string }>("/research/packages/:id", "research:read", async (req) => {
+  get<{ id: string }>("/research/packages/:id", "research:read", async (req, who) => {
     query(req as never, []); const p = await ops.byId(uuid(req.params.id, "id"));
     if (!p) throw new PlatformError("NOT_FOUND", "not found");
     const cid = (p.agentResults as { candidateId?: unknown } | null)?.candidateId, candidateId = typeof cid === "string" ? cid : "";
+    await mayRead(who, candidateId); // a package without a candidate is never a trader's
     const s = candidateId ? await statusOf(candidateId, p) : { status: null, attempts: null };
     return view(p, candidateId, s.status, s.attempts);
   });
-  get("/research/agents", "research:read", async (req) => {
+  open("/research/agents", "research:read", async (req) => {
     query(req as never, []);
     const contracts = createProductionRegistry({ rules: DEFAULT_AGENT_RULES }).snapshot();
     return {

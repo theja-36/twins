@@ -34,6 +34,10 @@ vi.mock("@twins/database", async (orig) => {
     },
     getPositionForDecision: async () => { await tick(); await tick(); return store.positions[0] ?? null; }, // yields, so two racing workers can both see "no position"
     listPaperPositions: async () => store.positions,
+    // R2-E: the monitor now reads every row in keyset pages and looks positions up exactly; these mirror the list mocks above (same rows, same filters)
+    eachPaperOrder: async function* (_d: unknown, _u: string, o: { statuses?: readonly string[] }) { yield* store.orders.filter((x) => !o.statuses || o.statuses.includes(x.status)); },
+    eachPaperPosition: async function* (_d: unknown, _u: string, o: { status?: string }) { yield* store.positions.filter((x) => !o.status || x.status === o.status); },
+    getPaperPosition: async (_d: unknown, _u: string, id: string) => store.positions.find((x) => x.id === id) ?? null,
     createPaperPositionOnce: async (_d: unknown, userId: string, p: Omit<Pos, "id" | "userId" | "status" | "realizedPnl" | "realizedCosts" | "openedAt" | "initialStop">) => {
       store.calls.push("createOnce");
       const existing = store.positions[0]; if (existing) return { position: existing, created: false };

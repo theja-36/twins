@@ -23,7 +23,7 @@ class AllowlistRuntime(unittest.TestCase):
         self.assertEqual(req(frozenset([CHAT]), "getMessage", chat_id=CHAT, message_id=1 << 20)["chat_id"], CHAT)
 
     def test_exactly_fourteen_request_types(self):
-        self.assertEqual(len(ALLOWED_REQUESTS), 14)  # the previous 13 plus getChatHistory (history pilot)
+        self.assertEqual(len(ALLOWED_REQUESTS), 16)  # the previous 13, getChatHistory (history pilot), searchPublicChat and addProxy (ADR-030: verify a channel by @username; the local egress proxy)
         self.assertIn("getChatHistory", ALLOWED_REQUESTS)
 
     def test_get_chat_history_is_hard_limited_in_the_request_layer(self):

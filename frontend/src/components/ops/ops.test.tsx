@@ -1,0 +1,138 @@
+// @vitest-environment jsdom
+/** R3 Operations Centre. The fetch double returns what the relay returns: the REAL API output parsed by the STRICT relay schemas (e2e/fixtures/ops.sample.json; test-only variants are marked there). */
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { OPS_RELAY_SCHEMAS, ReconcileBody } from "@/bff/schemas.ops";
+import { OperationsCentreScreen } from "./OperationsCentreScreen";
+
+const F = JSON.parse(readFileSync(join(process.cwd(), "e2e/fixtures/ops.sample.json"), "utf8")) as { real: Record<string, unknown>; variants: Record<string, unknown> };
+type Over = Partial<Record<string, unknown>> & { status?: Record<string, number>; post?: (body: unknown) => [number, unknown] };
+const posts: unknown[] = [];
+function serve(o: Over = {}) {
+  const f = vi.fn(async (input: string, init?: RequestInit) => {
+    const p = new URL(input, "http://x").pathname.replace("/api/session/admin/operations/", ""), json = (s: number, b: unknown) => new Response(JSON.stringify(b), { status: s, headers: { "content-type": "application/json" } });
+    if (init?.method === "POST") { const body = JSON.parse(String(init.body)); posts.push(body); const [s, b] = o.post ? o.post(body) : [201, { result: "RECORDED" }]; return json(s, b); }
+    for (const [k, s] of Object.entries(o.status ?? {})) if (p === k) return json(s, { error: s === 403 ? "FORBIDDEN" : s === 503 ? "DEPENDENCY_UNAVAILABLE" : "INTERNAL", message: "x" });
+    const key = p === "reservations" || p === "reconciliations" ? p : p;
+    const schema = (OPS_RELAY_SCHEMAS as Record<string, { parse: (x: unknown) => unknown }>)[`admin.operations.${key}`];
+    if (!schema) return json(404, { error: "NOT_FOUND", message: "x" });
+    return json(200, schema.parse(o[key] ?? F.real[key]));
+  });
+  vi.stubGlobal("fetch", f); return f;
+}
+const mount = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><OperationsCentreScreen /></QueryClientProvider>);
+const tab = (name: string) => fireEvent.click(screen.getByRole("tab", { name }));
+beforeAll(() => { HTMLDialogElement.prototype.showModal = function () { this.setAttribute("open", ""); }; HTMLDialogElement.prototype.close = function () { this.removeAttribute("open"); }; });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); posts.length = 0; });
+
+describe("Operations Centre: states", () => {
+  it("the real fixtures pass the strict relay schemas (the same parse the BFF performs)", () => {
+    for (const [k, v] of Object.entries(F.real)) if (k !== "reconcile") expect(() => (OPS_RELAY_SCHEMAS as Record<string, { parse: (x: unknown) => unknown }>)[`admin.operations.${k}`]!.parse(v), k).not.toThrow();
+    for (const k of ["overviewHealthy", "overviewFailed"]) expect(() => OPS_RELAY_SCHEMAS["admin.operations.overview"].parse(F.variants[k])).not.toThrow();
+  });
+  it("LOADING then the overview tiles with their states; overall is the worst tile", async () => {
+    serve(); mount();
+    expect(screen.getByRole("status")).toBeTruthy(); // the skeleton
+    const tiles = await screen.findAllByRole("button", { name: /API|Database|Redis|Workers|Queues|Scheduler|Uncertain spend|Alerts|Backups/ });
+    expect(tiles.length).toBeGreaterThanOrEqual(9);
+    const states = [...document.querySelectorAll("[data-ops-state]")].map((e) => e.getAttribute("data-ops-state"));
+    expect(states).toContain("DEGRADED");
+  });
+  it("HEALTHY and FAILED overviews say so; UNKNOWN is never shown as healthy", async () => {
+    serve({ overview: F.variants["overviewHealthy"] }); mount();
+    await screen.findByText("Uncertain spend"); expect([...document.querySelectorAll("[data-ops-state]")].every((e) => e.getAttribute("data-ops-state") === "HEALTHY")).toBe(true); cleanup();
+    serve({ overview: F.variants["overviewFailed"] }); mount();
+    await screen.findByText("Uncertain spend");
+    const st = [...document.querySelectorAll("[data-ops-state]")].map((e) => e.getAttribute("data-ops-state")); expect(st).toContain("FAILED"); expect(st).toContain("UNKNOWN");
+    expect(screen.getAllByText("Unknown").length).toBeGreaterThan(0);
+  });
+  it("PERMISSION DENIED (403) and UNAVAILABLE (503) are explained, never rendered as data", async () => {
+    serve({ status: { overview: 403 } }); mount(); expect(await screen.findByText("Not available to you")).toBeTruthy(); expect(screen.getByText(/Only an administrator/)).toBeTruthy(); cleanup();
+    serve({ status: { overview: 503 } }); mount(); expect(await screen.findByText(/could not be read right now/)).toBeTruthy();
+  });
+  it("STALE: a failed refresh keeps the last data under a STALE banner", async () => {
+    let fail = false; const f = serve(); f.mockImplementation(async (input: string) => {
+      if (fail) return new Response(JSON.stringify({ error: "INTERNAL", message: "x" }), { status: 500, headers: { "content-type": "application/json" } });
+      return new Response(JSON.stringify(OPS_RELAY_SCHEMAS["admin.operations.overview"].parse(F.real["overview"])), { status: 200, headers: { "content-type": "application/json" } }); void input;
+    });
+    mount(); await screen.findByText("Uncertain spend"); fail = true;
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    expect(await screen.findByText("STALE")).toBeTruthy(); expect(screen.getByText("Uncertain spend")).toBeTruthy();
+  });
+  it("EMPTY worklist says nothing is uncertain; no scheduler heartbeat is UNKNOWN with an explanation", async () => {
+    serve({ reservations: F.variants["reservationsEmpty"], scheduler: F.variants["schedulerNoHeartbeat"] }); mount();
+    tab("Uncertain reservations"); expect(await screen.findByText(/Nothing is uncertain/)).toBeTruthy();
+    tab("Scheduler"); expect(await screen.findByText(/No scheduler heartbeat has been recorded, so no schedule can be evaluated/)).toBeTruthy();
+    expect(document.querySelector("[data-ops-state='UNKNOWN']")).toBeTruthy();
+  });
+  it("DEGRADED worker shows its reasons; every section renders from real output", async () => {
+    serve({ workers: F.variants["workersDegraded"] }); mount();
+    tab("Queues & workers"); expect(await screen.findByText(/LOOP_STALLED:management/)).toBeTruthy();
+    for (const [t, text] of [["API", /Requests by route template/], ["Database", /Connection pools/], ["Redis", /Redis clients/], ["Scheduler", /catch-up policy/], ["Providers", /authentication and ingestion are separate/], ["AI & Apify usage", /never shown as actual/], ["Alerts", /in-app; external delivery/], ["Job history", /Scheduled runs/], ["Recovery & reconciliation", /Backup evidence/], ["Audit", /Operations audit events/]] as const) {
+      tab(t); expect((await screen.findAllByText(text)).length, t).toBeGreaterThan(0);
+    }
+  });
+  it("backup claims are shown exactly as the evidence allows", async () => {
+    serve(); mount(); tab("Recovery & reconciliation");
+    await screen.findByText(/Backup evidence/);
+    expect(screen.getByText("VERIFIED OFFHOST")).toBeTruthy(); expect(screen.getAllByText("FAILED").length).toBeGreaterThan(0); // the real capture has a failed restore drill
+  });
+  it("tabs are a keyboard tablist (arrows, Home, End) with one tab stop", async () => {
+    serve(); mount(); const first = screen.getByRole("tab", { name: "Overview" }); first.focus();
+    fireEvent.keyDown(first, { key: "ArrowRight" }); expect(screen.getByRole("tab", { name: "API" }).getAttribute("aria-selected")).toBe("true");
+    fireEvent.keyDown(screen.getByRole("tab", { name: "API" }), { key: "End" }); expect(screen.getByRole("tab", { name: "Audit" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getAllByRole("tab").filter((t) => t.getAttribute("tabindex") === "0")).toHaveLength(1);
+  });
+});
+
+describe("Operations Centre: reconciliation", () => {
+  const open = async (category: string) => {
+    mount(); tab("Uncertain reservations");
+    const table = await screen.findByRole("table", { name: /Uncertain AI and Apify reservations/ });
+    const row = within(table).getAllByRole("row").find((r) => r.textContent?.includes(category.replace(/_/g, " ")))!;
+    fireEvent.click(within(row).getByRole("button", { name: "Reconcile…" }));
+    return screen.getByRole("dialog");
+  };
+  it("the record button stays disabled until amount, evidence, reason and the typed confirmation are valid; the body sent is the strict one", async () => {
+    serve(); const d = await open("AI_UNCERTAIN_COST");
+    fireEvent.click(within(d).getByLabelText(/Settle on the provider-reported cost/));
+    const btn = within(d).getByRole("button", { name: "Record decision" }); expect((btn as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(within(d).getByLabelText(/Provider-reported amount/), { target: { value: "0.5" } }); // above the 0.3 at stake
+    fireEvent.change(within(d).getByLabelText(/Evidence reference/), { target: { value: "openai:usage:2026-11-15" } });
+    fireEvent.change(within(d).getByLabelText(/Reason/), { target: { value: "usage export checked for this run" } });
+    fireEvent.change(within(d).getByLabelText(/to confirm/), { target: { value: "RECONCILE" } });
+    expect((btn as HTMLButtonElement).disabled).toBe(true); expect(within(d).getByText(/Enter the provider-reported amount \(0 to \$0.3000\)/)).toBeTruthy();
+    fireEvent.change(within(d).getByLabelText(/Provider-reported amount/), { target: { value: "0.12" } });
+    expect((btn as HTMLButtonElement).disabled).toBe(false); fireEvent.click(btn);
+    expect(await within(d).findByText("Recorded.")).toBeTruthy();
+    expect(posts).toHaveLength(1); const body = ReconcileBody.parse(posts[0]);
+    expect(body).toMatchObject({ kind: "AI", decision: "SETTLE_ACTUAL", amountUsd: 0.12, evidenceKind: "PROVIDER_USAGE_REPORT", confirm: "RECONCILE" }); expect(body.idempotencyKey).toMatch(/^ops-/);
+  });
+  it("a refusal from the database door is explained in plain words; nothing is shown as recorded", async () => {
+    serve({ post: () => [422, { error: "VALIDATION", message: "the reconciliation was refused", reasons: ["PROVIDER_RUN_EXISTS"] }] });
+    const d = await open("NEWS_START_UNCERTAIN");
+    fireEvent.click(within(d).getByLabelText(/Release: the provider confirms/));
+    fireEvent.change(within(d).getByLabelText(/Evidence reference/), { target: { value: "apify:console:none" } });
+    fireEvent.change(within(d).getByLabelText(/Reason/), { target: { value: "the provider console shows no run" } });
+    fireEvent.change(within(d).getByLabelText(/to confirm/), { target: { value: "RECONCILE" } });
+    fireEvent.click(within(d).getByRole("button", { name: "Record decision" }));
+    expect(await within(d).findByRole("alert")).toBeTruthy(); expect(within(d).getByText(/can never be released as 'not started'/)).toBeTruthy(); expect(within(d).queryByText("Recorded.")).toBeNull();
+  });
+  it("a started Apify run offers no 'release as not started' decision at all; escalation needs no evidence or amount", async () => {
+    serve(); const d = await open("NEWS_RUN_UNSETTLED");
+    expect(within(d).queryByLabelText(/Release: the provider confirms/)).toBeNull();
+    fireEvent.click(within(d).getByLabelText(/Escalate/));
+    fireEvent.change(within(d).getByLabelText(/Evidence kind/), { target: { value: "NONE" } });
+    expect(within(d).queryByLabelText(/Evidence reference/)).toBeNull(); expect(within(d).queryByLabelText(/Provider-reported amount/)).toBeNull();
+    fireEvent.change(within(d).getByLabelText(/Reason/), { target: { value: "waiting for the usage export" } }); fireEvent.change(within(d).getByLabelText(/to confirm/), { target: { value: "RECONCILE" } });
+    fireEvent.click(within(d).getByRole("button", { name: "Record decision" }));
+    await waitFor(() => expect(posts).toHaveLength(1)); expect(ReconcileBody.parse(posts[0])).toMatchObject({ decision: "ESCALATE", evidenceKind: "NONE", evidenceRef: "none" }); expect((posts[0] as Record<string, unknown>)["amountUsd"]).toBeUndefined();
+  });
+  it("no owner identity is shown: only the 12-hex pseudonym", async () => {
+    serve(); mount(); tab("Uncertain reservations"); await screen.findByRole("table", { name: /Uncertain AI and Apify reservations/ });
+    const text = document.body.textContent ?? ""; expect(text).not.toMatch(/@[a-z0-9.-]+\.(example|invalid)/); expect(text).toMatch(/[0-9a-f]{12}/);
+  });
+});

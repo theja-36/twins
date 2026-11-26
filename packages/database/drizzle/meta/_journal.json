@@ -351,6 +351,286 @@
       "when": 1794680231283,
       "tag": "0049_authenticated_user_binding",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1794766631283,
+      "tag": "0050_integration_control_plane",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1794853031283,
+      "tag": "0051_news_source_management",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1794939431283,
+      "tag": "0052_news_platform_budget",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1795025831283,
+      "tag": "0053_telegram_connections",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1795112231283,
+      "tag": "0054_ai_governance",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1795198631283,
+      "tag": "0055_integration_experts",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1795285031283,
+      "tag": "0056_marketplace_runtime",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1795371431283,
+      "tag": "0057_integration_doors_and_runner_leases",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1795457831283,
+      "tag": "0058_tenant_list_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1795544231283,
+      "tag": "0059_tenant_scaling_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1795630631283,
+      "tag": "0060_auth_credential_doors",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1795717031283,
+      "tag": "0061_counterfactual_review_ownership",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1795803431283,
+      "tag": "0062_backtest_ownership",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1795889831283,
+      "tag": "0063_operations_and_reconciliation",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1795976231283,
+      "tag": "0064_market_data_checks",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1796062631283,
+      "tag": "0065_integration_credential_metadata",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1796149031283,
+      "tag": "0066_quant_research",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1796235431283,
+      "tag": "0067_quant_intelligence",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1796321831283,
+      "tag": "0068_alert_read_markers",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1796408231283,
+      "tag": "0069_signal_reviews",
+      "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1796494631283,
+      "tag": "0070_platform_sizing_terms",
+      "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1796581031283,
+      "tag": "0071_trader_management_distribution",
+      "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1796667431283,
+      "tag": "0072_trader_groups_invitations",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1796753831283,
+      "tag": "0073_signal_knowledge_models",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1796840231283,
+      "tag": "0074_secure_onboarding",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1796926631283,
+      "tag": "0075_account_requests_access_codes",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1796926631284,
+      "tag": "0076_unverified_requests_never_lock",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1796926631285,
+      "tag": "0077_openrouter_ai_gateway",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1796926631286,
+      "tag": "0078_ai_internal_budget",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1796926631287,
+      "tag": "0079_web_intelligence",
+      "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1796926631288,
+      "tag": "0080_web_governance",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1796930231288,
+      "tag": "0081_governance_evidence_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1796933831288,
+      "tag": "0082_evidence_immutability",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1796937431288,
+      "tag": "0083_telegram_channels",
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1796941031288,
+      "tag": "0084_news_run_fetch_facts",
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1796944631288,
+      "tag": "0085_trader_management_completion",
+      "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1796948231288,
+      "tag": "0086_trader_inbox",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1796951831288,
+      "tag": "0087_audit_events_tenancy",
+      "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1796955431288,
+      "tag": "0088_inbox_retry_reassignment",
+      "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1796959031288,
+      "tag": "0089_dataset_universe_basis",
+      "breakpoints": true
     }
   ]
 }

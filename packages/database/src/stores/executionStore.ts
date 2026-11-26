@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { Db } from "../client";
 import { withUser } from "../withUser";
+import { pageOf, tsOf, usOf, type KeysetCursor, type Page } from "./keyset";
 
 /**
  * Persistence for paper execution and trade management (Stage 07). Orders, fills and positions are separate tables; the database guards (migration 0038) enforce the lifecycle, the decision link, the permitted size and
@@ -33,12 +34,23 @@ export async function updateExecutionRequest(db: Pick<Db, "transaction">, userId
 export interface PaperOrderRow { id: string; decisionId: string; accountId: string; positionId: string | null; purpose: "ENTRY" | "EXIT"; exitReason: string | null; instrument: string; exchange: string; side: "BUY" | "SELL"; orderType: string; quantity: string; limitPrice: string | null; filledQuantity: string; avgFillPrice: string | null; status: string; stateReason: string | null; createdAt: Date }
 const ordOf = (r: Record<string, unknown>): PaperOrderRow => ({ id: r["id"] as string, decisionId: r["decision_id"] as string, accountId: r["account_id"] as string, positionId: (r["position_id"] ?? null) as string | null, purpose: r["purpose"] as "ENTRY" | "EXIT", exitReason: (r["exit_reason"] ?? null) as string | null, instrument: r["instrument"] as string, exchange: r["exchange"] as string, side: r["side"] as "BUY" | "SELL", orderType: r["order_type"] as string, quantity: String(r["quantity"]), limitPrice: r["limit_price"] === null || r["limit_price"] === undefined ? null : String(r["limit_price"]), filledQuantity: String(r["filled_quantity"]), avgFillPrice: r["avg_fill_price"] === null || r["avg_fill_price"] === undefined ? null : String(r["avg_fill_price"]), status: r["status"] as string, stateReason: (r["state_reason"] ?? null) as string | null, createdAt: d(r["created_at"]) });
 /** Idempotent on (user, key): a retry of the same order request returns the stored order. */
-export async function createPaperOrder(db: Pick<Db, "transaction">, userId: string, o: { accountId: string; decisionId: string; executionRequestId: string; positionId: string | null; purpose: "ENTRY" | "EXIT"; exitReason: string | null; instrument: string; exchange: string; side: "BUY" | "SELL"; orderType: "MARKET" | "LIMIT"; quantity: string; limitPrice: string | null; idempotencyKey: string }): Promise<{ order: PaperOrderRow; created: boolean }> {
+/** Thrown inside the order transaction (nothing is inserted) when an exclusive exit would exceed the open quantity or another exit is still pending. */
+export class ExitCapacityError extends Error { constructor() { super("another exit order for this position is pending or the quantity exceeds what is open"); this.name = "ExitCapacityError"; } }
+export async function createPaperOrder(db: Pick<Db, "transaction">, userId: string, o: { accountId: string; decisionId: string; executionRequestId: string; positionId: string | null; purpose: "ENTRY" | "EXIT"; exitReason: string | null; instrument: string; exchange: string; side: "BUY" | "SELL"; orderType: "MARKET" | "LIMIT"; quantity: string; limitPrice: string | null; idempotencyKey: string; /** EXIT only: serialise per position and refuse (ExitCapacityError) when the quantity exceeds what the FILLS leave open after the exit orders already pending. Used by trader-initiated exits. */ exclusiveExit?: boolean }): Promise<{ order: PaperOrderRow; created: boolean }> {
   return withUser(db, userId, async (tx) => {
     // check-then-insert must be atomic: concurrent requests for one order key queue here, and the loser finds the winner's order instead of failing the quantity guard or the unique key
     await x(tx).execute(sql`select pg_advisory_xact_lock(hashtextextended(${"paper_order:" + userId + ":" + o.idempotencyKey}, 0))`);
     const ex = await x(tx).execute(sql`select * from paper_orders where user_id = ${userId}::uuid and idempotency_key = ${o.idempotencyKey}`);
     if (ex.rows[0]) return { order: ordOf(row(ex.rows[0])), created: false };
+    if (o.exclusiveExit && o.purpose === "EXIT" && o.positionId) {
+      // one exit at a time per position: the lock queues concurrent requests, and the capacity is computed from the FILLS (the source of truth) minus what pending exit orders still have to fill, so a fill that has not yet been synced into the position cannot be sold twice
+      await x(tx).execute(sql`select pg_advisory_xact_lock(hashtextextended(${"paper_exit:" + o.positionId}, 0))`);
+      const cap = await x(tx).execute(sql`select
+        coalesce((select sum(f.quantity) from paper_fills f join paper_orders po on po.id = f.order_id where po.decision_id = ${o.decisionId}::uuid and po.user_id = ${userId}::uuid and po.purpose = 'ENTRY'), 0)
+        - coalesce((select sum(f.quantity) from paper_fills f join paper_orders po on po.id = f.order_id where po.decision_id = ${o.decisionId}::uuid and po.user_id = ${userId}::uuid and po.purpose = 'EXIT'), 0)
+        - coalesce((select sum(po.quantity - po.filled_quantity) from paper_orders po where po.decision_id = ${o.decisionId}::uuid and po.user_id = ${userId}::uuid and po.purpose = 'EXIT' and po.status in ('PROPOSED', 'SUBMITTED', 'ACCEPTED', 'PARTIALLY_FILLED')), 0) as available`);
+      if (!(Number((cap.rows[0] as { available: string }).available) >= Number(o.quantity))) throw new ExitCapacityError();
+    }
     const r = await x(tx).execute(sql`insert into paper_orders (id, user_id, account_id, decision_id, execution_request_id, position_id, purpose, exit_reason, instrument, exchange, side, order_type, quantity, limit_price, idempotency_key) values (gen_random_uuid(), ${userId}::uuid, ${o.accountId}::uuid, ${o.decisionId}::uuid, ${o.executionRequestId}::uuid, ${o.positionId}::uuid, ${o.purpose}, ${o.exitReason}, ${o.instrument}, ${o.exchange}, ${o.side}, ${o.orderType}, ${o.quantity}::numeric, ${o.limitPrice}::numeric, ${o.idempotencyKey}) returning *`);
     return { order: ordOf(row(r.rows[0])), created: true };
   });
@@ -54,6 +66,10 @@ export async function advanceOrderStatus(db: Pick<Db, "transaction">, userId: st
 export async function setOrderStatus(db: Pick<Db, "transaction">, userId: string, id: string, status: "SUBMITTED" | "ACCEPTED" | "REJECTED" | "CANCELLED" | "EXPIRED", reason: string | null): Promise<void> {
   await withUser(db, userId, async (tx) => { await x(tx).execute(sql`update paper_orders set status = ${status}, state_reason = ${reason}, updated_at = now() where id = ${id}::uuid`); });
 }
+/** The order a caller's idempotency key already created, if any (owner-scoped). Used to answer a retry with the stored order. */
+export async function getPaperOrderByKey(db: Pick<Db, "transaction">, userId: string, key: string): Promise<PaperOrderRow | null> {
+  return withUser(db, userId, async (tx) => { const r = await x(tx).execute(sql`select * from paper_orders where user_id = ${userId}::uuid and idempotency_key = ${key}`); return r.rows[0] ? ordOf(row(r.rows[0])) : null; });
+}
 export async function getPaperOrder(db: Pick<Db, "transaction">, userId: string, id: string): Promise<PaperOrderRow | null> {
   return withUser(db, userId, async (tx) => { const r = await x(tx).execute(sql`select * from paper_orders where user_id = ${userId}::uuid and id = ${id}::uuid`); return r.rows[0] ? ordOf(row(r.rows[0])) : null; });
 }
@@ -61,6 +77,18 @@ export async function listPaperOrders(db: Pick<Db, "transaction">, userId: strin
   return withUser(db, userId, async (tx) => {
     const dec = o.decisionId ? sql`and decision_id = ${o.decisionId}::uuid` : sql``, st = o.statuses?.length ? sql`and status in (${sql.join(o.statuses.map((s) => sql`${s}`), sql`, `)})` : sql``;
     const r = await x(tx).execute(sql`select * from paper_orders where user_id = ${userId}::uuid ${dec} ${st} order by created_at, id limit ${Math.min(Math.max(o.limit, 1), 500)}`); return r.rows.map((q) => ordOf(row(q)));
+  });
+}
+/** R2-E keyset page of the orders list: oldest first (created_at, id) by default - the background cycles' order - or NEWEST first (created_at DESC, id DESC) for the trader's list (the API; R2-D03).
+ * `after` is the previous page's cursor; a cursor is only meaningful in the direction that produced it. Both directions are served by paper_orders_user_created_idx (migration 0058; a backward scan for newest first). */
+export async function pagePaperOrders(db: Pick<Db, "transaction">, userId: string, o: { decisionId?: string; statuses?: readonly string[]; limit: number; after?: KeysetCursor | null; newestFirst?: boolean }): Promise<Page<PaperOrderRow>> {
+  const lim = Math.min(Math.max(o.limit, 1), 500);
+  return withUser(db, userId, async (tx) => {
+    const dec = o.decisionId ? sql`and decision_id = ${o.decisionId}::uuid` : sql``, st = o.statuses?.length ? sql`and status in (${sql.join(o.statuses.map((s) => sql`${s}`), sql`, `)})` : sql``;
+    const aft = !o.after ? sql`` : o.newestFirst ? sql`and (created_at, id) < (${tsOf(o.after)}, ${o.after.id}::uuid)` : sql`and (created_at, id) > (${tsOf(o.after)}, ${o.after.id}::uuid)`;
+    const ord = o.newestFirst ? sql`order by created_at desc, id desc` : sql`order by created_at, id`;
+    const r = await x(tx).execute(sql`select *, ${usOf(sql`created_at`)} as cursor_us from paper_orders where user_id = ${userId}::uuid ${dec} ${st} ${aft} ${ord} limit ${lim + 1}`);
+    return pageOf(r.rows as Array<Record<string, unknown>>, lim, ordOf);
   });
 }
 /** Appends a fill. The database applies it to the order (filled quantity, average price, status) and refuses it if it exceeds the remaining quantity or breaks a limit price. */
@@ -126,6 +154,28 @@ export async function getPositionForDecision(db: Pick<Db, "transaction">, userId
 }
 export async function listPaperPositions(db: Pick<Db, "transaction">, userId: string, o: { status?: "OPEN" | "CLOSED"; limit: number }): Promise<PaperPositionRow[]> {
   return withUser(db, userId, async (tx) => { const st = o.status ? sql`and status = ${o.status}` : sql``; return (await x(tx).execute(sql`select * from paper_positions where user_id = ${userId}::uuid ${st} order by opened_at, id limit ${Math.min(Math.max(o.limit, 1), 500)}`)).rows.map((q) => posOf(row(q))); });
+}
+/** R2-E keyset page of the positions list: oldest first (opened_at, id) by default - the background cycles' order - or NEWEST first (opened_at DESC, id DESC) for the trader's list (the API; R2-D03).
+ * Both directions are served by paper_positions_user_opened_idx (migration 0058; a backward scan for newest first). */
+export async function pagePaperPositions(db: Pick<Db, "transaction">, userId: string, o: { status?: "OPEN" | "CLOSED"; decisionId?: string; limit: number; after?: KeysetCursor | null; newestFirst?: boolean }): Promise<Page<PaperPositionRow>> {
+  const lim = Math.min(Math.max(o.limit, 1), 500);
+  return withUser(db, userId, async (tx) => {
+    const st = o.status ? sql`and status = ${o.status}` : sql``, dc = o.decisionId ? sql`and decision_id = ${o.decisionId}::uuid` : sql``;
+    const aft = !o.after ? sql`` : o.newestFirst ? sql`and (opened_at, id) < (${tsOf(o.after)}, ${o.after.id}::uuid)` : sql`and (opened_at, id) > (${tsOf(o.after)}, ${o.after.id}::uuid)`;
+    const ord = o.newestFirst ? sql`order by opened_at desc, id desc` : sql`order by opened_at, id`;
+    const r = await x(tx).execute(sql`select *, ${usOf(sql`opened_at`)} as cursor_us from paper_positions where user_id = ${userId}::uuid ${st} ${dc} ${aft} ${ord} limit ${lim + 1}`);
+    return pageOf(r.rows as Array<Record<string, unknown>>, lim, posOf);
+  });
+}
+/** Every position of one user with the given status, in list order, read in bounded keyset pages (background cycles: never truncated, never one unbounded query). */
+export async function* eachPaperPosition(db: Pick<Db, "transaction">, userId: string, o: { status?: "OPEN" | "CLOSED"; pageSize?: number }): AsyncGenerator<PaperPositionRow> {
+  let after: KeysetCursor | null = null;
+  do { const p: Page<PaperPositionRow> = await pagePaperPositions(db, userId, { ...(o.status ? { status: o.status } : {}), limit: o.pageSize ?? 200, after }); for (const r of p.rows) yield r; after = p.next; } while (after);
+}
+/** Every order of one user matching the filter, in list order, read in bounded keyset pages (background cycles). */
+export async function* eachPaperOrder(db: Pick<Db, "transaction">, userId: string, o: { decisionId?: string; statuses?: readonly string[]; pageSize?: number }): AsyncGenerator<PaperOrderRow> {
+  let after: KeysetCursor | null = null;
+  do { const p: Page<PaperOrderRow> = await pagePaperOrders(db, userId, { ...(o.decisionId ? { decisionId: o.decisionId } : {}), ...(o.statuses ? { statuses: o.statuses } : {}), limit: o.pageSize ?? 200, after }); for (const r of p.rows) yield r; after = p.next; } while (after);
 }
 /** Entry fill applied to the position: new open quantity and weighted average (computed by the caller in decimals). */
 export async function updatePositionEntry(db: Pick<Db, "transaction">, userId: string, id: string, quantity: string, avgEntryPrice: string): Promise<void> {

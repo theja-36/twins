@@ -14,7 +14,11 @@ import type { SpecProvider } from "./specs";
  * Everything it does not have (specifications, regime, portfolio, quote, strategy performance) is passed as an injectable provider; an absent provider makes the corresponding input missing, and missing inputs block or restrict.
  */
 export interface PortfolioProvider { readonly name: string; portfolioFor(q: { userId: string; accountId: string; now: Date }): Promise<PortfolioState | null> }
-export interface QuoteProvider { readonly name: string; quoteFor(q: { underlying: string; now: Date }): Promise<LiquidityQuote | null> }
+/**
+ * The liquidity quote of the instrument a candidate would trade. For an OPTION candidate the query carries its `contract`, and the answer must be THAT contract's quote (its premium bid and ask, its depth and volume)
+ * or null: the underlying's quote says nothing about an option's spread and must never be returned for one. No quote source is wired in production yet (`quotes: null`), so the guard reports UNKNOWN there.
+ */
+export interface QuoteProvider { readonly name: string; quoteFor(q: { underlying: string; now: Date; contract?: { expiry: string | null; strike: number; optionType: "CE" | "PE" } }): Promise<LiquidityQuote | null> }
 export interface StrategyProvider { readonly name: string; strategyFor(q: { setup: string | null; now: Date }): Promise<StrategyEvidence | null> }
 export interface EvaluationDeps {
   db: Db; specs: SpecProvider | null; regime: RegimeProvider | null; portfolio: PortfolioProvider | null; quotes: QuoteProvider | null; strategy: StrategyProvider | null;
@@ -54,10 +58,10 @@ export async function computeEvaluation(d: EvaluationDeps, o: { userId: string; 
   // 2. inputs
   const isOption = c.strike !== null && c.optionType !== null;
   const instrumentType: "option" | "equity" = isOption ? "option" : "equity";
-  const spec = d.specs ? await d.specs.instrument({ exchange: c.exchange, underlying: c.underlying, instrumentType, at: now }).catch(() => null) : null;
-  const fees = spec && d.specs ? await d.specs.fees({ segment: spec.segment, at: now }).catch(() => null) : null;
+  const spec = d.specs ? await d.specs.instrument({ exchange: c.exchange, underlying: c.underlying, instrumentType, at: now, userId: o.userId }).catch(() => null) : null;
+  const fees = spec && d.specs ? await d.specs.fees({ segment: spec.segment, at: now, userId: o.userId }).catch(() => null) : null;
   const portfolio = d.portfolio ? await d.portfolio.portfolioFor({ userId: o.userId, accountId: o.accountId, now }).catch(() => null) : null;
-  const quote = d.quotes ? await d.quotes.quoteFor({ underlying: c.underlying, now }).catch(() => null) : null;
+  const quote = d.quotes ? await d.quotes.quoteFor({ underlying: c.underlying, now, ...(isOption ? { contract: { expiry: c.expiry, strike: c.strike as number, optionType: c.optionType as "CE" | "PE" } } : {}) }).catch(() => null) : null;
   const controls = (await listActiveControls(d.db, o.userId, now)).map((k) => ({ scope: k.scope, scopeKey: k.scopeKey, kind: k.kind, reason: k.reason, setAt: k.setAt, expiresAt: k.expiresAt, id: k.id }));
   const entry = c.entryLow !== null && c.entryHigh !== null ? (c.entryLow + c.entryHigh) / 2 : c.entryLow ?? c.entryHigh;
   const limits: RiskPolicyLimits = { policyVersion: pol.version, riskPercent: pol.riskPercent, maxRiskPerTrade: pol.maxRiskPerTrade, maxDailyLoss: pol.maxDailyLoss, maxConcurrentPositions: pol.maxConcurrentPositions, maxLots: pol.maxLots, minRewardToRisk: pol.minRewardToRisk, allowedUnderlyings: pol.allowedUnderlyings, maxDrawdownPct: pol.maxDrawdownPct, maxPortfolioExposurePct: pol.maxPortfolioExposurePct, maxCorrelatedRiskPct: pol.maxCorrelatedRiskPct, maxPositionNotionalPct: cap.maxPositionNotionalPct };

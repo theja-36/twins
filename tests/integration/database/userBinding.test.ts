@@ -18,10 +18,10 @@ import { mintSessionToken } from "../support/boundSession";
 import { createDb, withUser } from "../../../packages/database/src/index";
 import { sql } from "drizzle-orm";
 
-const API = "twins_f5_api", SYS = "twins_f5_sys", PW = "f5_test_not_a_secret";
+const API = "twins_f5_api", SYS = "twins_f5_sys", AUTH = "twins_f5_auth", PW = "f5_test_not_a_secret"; // AUTH: R2 closure D-R2-4 (auth-role.sql holds the user-admin doors)
 const script = (file: string, vars: Record<string, string>): string => Object.entries(vars).reduce((t, [k, v]) => t.replaceAll(`:"${k}"`, `"${v}"`).replaceAll(`:'${k}'`, `'${v}'`), readFileSync(file, "utf8"));
 const urlFor = (role: string): string => { const u = new URL(requireTestDatabaseUrl()); u.username = role; u.password = PW; return u.toString(); };
-let owner: pg.Client, api: pg.Client, api2: pg.Client, sys: pg.Client;
+let owner: pg.Client, api: pg.Client, api2: pg.Client, sys: pg.Client, auth: pg.Client;
 let A: string, B: string, acctA: string, acctB: string, tokA: string, tokB: string;
 
 const mkUser = async (active = true): Promise<string> => {
@@ -42,19 +42,20 @@ const bound = async (c: pg.Client): Promise<string | null> => (await c.query("se
 
 beforeAll(async () => {
   owner = new pg.Client({ connectionString: requireTestDatabaseUrl() }); await owner.connect();
-  for (const r of [API, SYS]) await owner.query(`do $$ begin if not exists (select 1 from pg_roles where rolname = '${r}') then create role ${r} login password '${PW}'; end if; end $$`);
+  for (const r of [API, SYS, AUTH]) await owner.query(`do $$ begin if not exists (select 1 from pg_roles where rolname = '${r}') then create role ${r} login password '${PW}'; end if; end $$`);
   for (const r of [API, SYS]) await owner.query(script("infrastructure/staging/app-role.sql", { app_role: r }));
   await owner.query(script("infrastructure/staging/system-role.sql", { system_role: SYS }));
-  api = new pg.Client({ connectionString: urlFor(API) }); api2 = new pg.Client({ connectionString: urlFor(API) }); sys = new pg.Client({ connectionString: urlFor(SYS) });
-  await Promise.all([api.connect(), api2.connect(), sys.connect()]);
+  await owner.query(script("infrastructure/staging/auth-role.sql", { auth_role: AUTH }));
+  api = new pg.Client({ connectionString: urlFor(API) }); api2 = new pg.Client({ connectionString: urlFor(API) }); sys = new pg.Client({ connectionString: urlFor(SYS) }); auth = new pg.Client({ connectionString: urlFor(AUTH) });
+  await Promise.all([api.connect(), api2.connect(), sys.connect(), auth.connect()]);
   [A, B] = [await mkUser(), await mkUser()]; [acctA, acctB] = [await mkAccount(A), await mkAccount(B)];
   [tokA, tokB] = [await mintSessionToken(owner, A), await mintSessionToken(owner, B)];
   // B owns a protected record that A must never see or touch
   const [q, p] = profile(B, acctB, "owned by B"); await owner.query(q, p);
 });
 afterAll(async () => {
-  await Promise.all([api, api2, sys].map((c) => c.end().catch(() => undefined)));
-  for (const r of [API, SYS]) await owner.query(`drop owned by ${r}`).then(() => owner.query(`drop role if exists ${r}`)).catch(() => undefined);
+  await Promise.all([api, api2, sys, auth].map((c) => c.end().catch(() => undefined)));
+  for (const r of [API, SYS, AUTH]) await owner.query(`drop owned by ${r}`).then(() => owner.query(`drop role if exists ${r}`)).catch(() => undefined);
   await owner.end();
 });
 
@@ -116,9 +117,13 @@ describe("F5: the only way to become a user is to present that user's live crede
     await api.query("begin"); const r = await err(api, "select public.twins_bind_session($1)", [t]); await api.query("rollback"); expect(r.ok).toBe(false);
   });
   it("A cannot use the doors to act as B: a door reads the BOUND user, so a claimed actor id is refused", async () => {
+    // the user-admin doors are the authentication role's (R2 closure D-R2-4); they read the BOUND user exactly as before
+    await tx(auth, tokA, async () => {
+      expect((await auth.query("select twins_set_user_role($1::uuid, $2::uuid, 'ADMIN') as ok", [B, A])).rows[0].ok).toBe(false);          // claiming B as the actor
+      expect((await auth.query("select twins_set_user_role($1::uuid, $2::uuid, 'ADMIN') as ok", [A, B])).rows[0].ok).toBe(false);          // A is a trader: not permitted either
+    });
     await tx(api, tokA, async () => {
-      expect((await api.query("select twins_set_user_role($1::uuid, $2::uuid, 'ADMIN') as ok", [B, A])).rows[0].ok).toBe(false);          // claiming B as the actor
-      expect((await api.query("select twins_set_user_role($1::uuid, $2::uuid, 'ADMIN') as ok", [A, B])).rows[0].ok).toBe(false);          // A is a trader: not permitted either
+      expect((await errSp(api, "select twins_set_user_role($1::uuid, $2::uuid, 'ADMIN')", [B, A])).code).toBe("42501");                  // the runtime role no longer holds the door at all
       const h = (await api.query("select twins_set_user_halt('DRAWDOWN_HALT', 'halt recorded for the bound user', null) as id")).rows[0].id as string;
       expect((await api.query("select user_id from risk_control_events where id = $1", [h])).rows[0].user_id).toBe(A); // recorded for the BOUND user only
     }, false);
@@ -154,7 +159,37 @@ describe("F5: transaction scope, rollback, connection reuse and context reset do
     await tx(api, tokA, async () => undefined, true);
     await owner.query("insert into public.twins_txn_identity (xid, boot, user_id, via) values ('1'::xid8, now() - interval '9 days', $1, 'SESSION')", [B]);
     await tx(api, tokA, async () => expect(await bound(api)).toBe(A), true);
-    expect((await owner.query("select count(*)::int as n from public.twins_txn_identity where boot < now() - interval '1 day'")).rows[0].n).toBe(0); // purged by the next bind
+    // purged by the next bind. R4.1: the stale row is identified by the purge's own rule (a boot time that is not this server's), not by "older than one day": the old wording also counted the
+    // CURRENT transaction's legitimate row once the test PostgreSQL had been up for more than 24 hours, so the test failed on a long-running container.
+    expect((await owner.query("select count(*)::int as n from public.twins_txn_identity where boot <> pg_postmaster_start_time() or xid = '1'::xid8")).rows[0].n).toBe(0);
+  });
+  it("R5 review of that assertion: the purge is verified clause by clause, independent of how long the server has been up, and it never removes a LIVE transaction's identity", async () => {
+    // The row above was stale by BOTH rules at once (an old xid and another boot), so neither wording of the assertion could tell the rules apart. Here each rule is isolated.
+    // (3) first, a LIVE transaction on another connection, bound to B and still open while everything below happens
+    await api2.query("begin"); await api2.query("select public.twins_bind_session($1)", [tokB]);
+    try {
+      // (1) xid rule alone: a long-finished transaction of THIS server run
+      await owner.query("insert into public.twins_txn_identity (xid, boot, user_id, via) values ('2'::xid8, pg_postmaster_start_time(), $1, 'SESSION') on conflict (xid) do update set boot = excluded.boot", [B]);
+      // (2) boot rule alone: an xid far in the FUTURE (the xid rule can never call it finished) from another server run, one second apart
+      const future = (await owner.query("select (pg_current_xact_id()::text::bigint + 1000000000)::text as x")).rows[0].x as string;
+      await owner.query("insert into public.twins_txn_identity (xid, boot, user_id, via) values ($2::xid8, pg_postmaster_start_time() - interval '1 second', $1, 'SESSION')", [B, future]);
+      const left = async (): Promise<string[]> => (await owner.query("select xid::text as x from public.twins_txn_identity where xid::text = any($1) order by 1", [["2", future]])).rows.map((r) => r.x as string);
+      expect(await left()).toEqual(["2", future].sort());
+      await tx(api, tokA, async () => expect(await bound(api)).toBe(A), true); // this bind runs the purge and commits
+      expect(await left()).toEqual([]); // (1) and (2) are gone, each by its own rule
+      expect(await bound(api2)).toBe(B); // the open transaction was not purged: it still knows who it is
+      // SKIP LOCKED, observed: rows that a still-OPEN binder has purged-but-not-committed are skipped (not waited on) by a concurrent binder; if the open one rolls back they are simply removed by the next bind
+      await owner.query("insert into public.twins_txn_identity (xid, boot, user_id, via) values ('3'::xid8, pg_postmaster_start_time(), $1, 'SESSION') on conflict (xid) do nothing", [B]);
+      await api2.query("rollback"); await api2.query("begin"); await api2.query("select public.twins_bind_session($1)", [tokB]); // api2's purge deletes row 3 inside its own open transaction
+      const t0 = Date.now(); await tx(api, tokA, async () => expect(await bound(api)).toBe(A), true); expect(Date.now() - t0).toBeLessThan(2000); // A did not wait for api2
+      expect((await owner.query("select count(*)::int n from public.twins_txn_identity where xid = '3'::xid8")).rows[0].n).toBe(1); // still there for everyone else: api2 has not committed
+      await api2.query("rollback"); await tx(api, tokA, async () => undefined, true);
+      expect((await owner.query("select count(*)::int n from public.twins_txn_identity where xid = '3'::xid8")).rows[0].n).toBe(0);
+    } finally { await api2.query("rollback").catch(() => undefined); }
+    // the statement the R4.1 change replaced is uptime-dependent by construction: it is TRUE or FALSE for the same correct table depending only on the server's age
+    const age = (await owner.query("select (now() - pg_postmaster_start_time() > interval '1 day') as old_server, (select count(*)::int from public.twins_txn_identity where boot < now() - interval '1 day') as old_wording, (select count(*)::int from public.twins_txn_identity where boot <> pg_postmaster_start_time()) as other_boots")).rows[0] as { old_server: boolean; old_wording: number; other_boots: number };
+    expect(age.other_boots).toBe(0); // what the purge guarantees, whatever the uptime
+    if (!age.old_server) expect(age.old_wording).toBe(0); // on a young server the old wording happens to agree; on an old one it counts this run's own legitimate rows
   });
 });
 
@@ -241,6 +276,21 @@ describe("F5: the application path (withUser) under each real role", () => {
     const db = createDb(urlFor(API));
     await expect(withUser(db, A, async () => "never")).rejects.toThrow(/twins_bind_system_user/);
   });
+});
+
+describe("F5: a repeatable-read binder that meets a concurrent identity purge is retried, not failed", () => {
+  it("the database tells the first attempt to retry (40001); withUser retries and the second attempt binds and reads", async () => {
+    await owner.query("insert into public.twins_txn_identity (xid, boot, user_id, via) values ('5'::xid8, pg_postmaster_start_time(), $1, 'SESSION') on conflict do nothing", [A]); // a finished transaction's leftover row
+    const real = createDb(urlFor(SYS)); let attempts = 0;
+    const racing = { transaction: async (cb: (tx: never) => Promise<unknown>, cfg?: unknown) => real.transaction(async (tx) => {
+      attempts += 1;
+      if (attempts === 1) { await tx.execute(sql`select 1`); await owner.query("delete from public.twins_txn_identity where xid = '5'::xid8"); } // the snapshot sees the row; another binder purges it and commits before this one's purge runs
+      return cb(tx as never);
+    }, cfg as never) } as never;
+    const out = await withUser(racing, A, async (tx) => rowsOf2(await tx.execute(sql`select user_id, via from public.twins_txn_identity`)), { isolationLevel: "repeatable read", retryOnSerializationFailure: true });
+    expect(attempts).toBe(2); expect(out).toEqual([{ user_id: A, via: "SYSTEM" }]);
+  });
+  const rowsOf2 = (r: unknown): Array<{ user_id: string; via: string }> => (r as { rows: Array<{ user_id: string; via: string }> }).rows;
 });
 
 describe("F5: nothing in the schema still reads the settable setting", () => {

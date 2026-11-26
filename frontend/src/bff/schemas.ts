@@ -3,20 +3,41 @@
  * Response schemas STRIP undeclared fields, so only declared data reaches the browser. A relayed route with no verified schema yet passes through as "a JSON object"
  * (listed in docs/frontend/contracts-verification.md §4); each screen stage adds the schema for the routes it uses.
  */
+import { AccountProfile } from "./schemas.onboarding";
 import { z } from "zod";
+import { ChannelRow, TELEGRAM_INTEL_RELAY_SCHEMAS } from "./schemas.telegramIntel";
 import { APPROVAL_ERROR_CODES, PLATFORM_ERROR_CODES } from "@twins/api-contracts";
 import { ANALYTICS_RELAY_SCHEMAS } from "./schemas.insights";
 import { RESEARCH_RELAY_SCHEMAS } from "./schemas.research";
+import { CONTRACT_RELAY_SCHEMAS } from "./schemas.contract";
+import { TRADER_RELAY_SCHEMAS } from "./schemas.traders";
+import { INBOX_RELAY_SCHEMAS } from "./schemas.inbox";
+import { ReassignmentsRelay } from "./schemas.traders";
+import { QUANT_CHART_RELAY_SCHEMAS } from "./schemas.quant";
 import { DECISION_RELAY_SCHEMAS } from "./schemas.decisions";
+import { PROVIDER_RELAY_SCHEMAS } from "./schemas.providers";
+import { INTEGRATION_RELAY_SCHEMAS } from "./schemas.integrations";
+import { QUANT_RELAY_SCHEMAS } from "./schemas.quant";
+import { QUANT_INTEL_RELAY_SCHEMAS } from "./schemas.quantIntel";
+import { NEWS_RELAY_SCHEMAS } from "./schemas.news";
+import { WEB_RELAY_SCHEMAS } from "./schemas.web";
+import { TELEGRAM_RELAY_SCHEMAS } from "./schemas.telegramChannels";
+import { PANEL_RELAY_SCHEMAS } from "./schemas.panels";
+import { AI_RELAY_SCHEMAS } from "./schemas.ai";
+import { EXPERT_RELAY_SCHEMAS } from "./schemas.experts";
+import { MARKETPLACE_RELAY_SCHEMAS } from "./schemas.marketplace";
 import { STRATEGY_RELAY_SCHEMAS } from "./schemas.strategies";
 import { CONTROL_RELAY_SCHEMAS } from "./schemas.control";
+import { CAPITAL_RELAY_SCHEMAS } from "./schemas.capital";
+import { ADMIN_RELAY_SCHEMAS } from "./schemas.admin";
+import { OPS_RELAY_SCHEMAS } from "./schemas.ops";
 
 export const LoginBody = z.strictObject({ email: z.string().min(3).max(254), password: z.string().min(1).max(1024) });
 export type LoginBody = z.infer<typeof LoginBody>;
 
 export const PublicUser = z.object({ id: z.string().min(1).max(64), email: z.string().max(254), displayName: z.string().max(200).nullable(), role: z.enum(["TRADER", "ADMIN"]), isActive: z.boolean() });
 export type PublicUser = z.infer<typeof PublicUser>;
-export const MeResponse = z.object({ user: PublicUser });
+export const MeResponse = z.object({ user: PublicUser, profile: AccountProfile.optional() });
 export const UpstreamLogin = z.object({ token: z.string().regex(/^tws_[A-Za-z0-9_-]{43}$/), expiresAt: z.string().refine((s) => Number.isFinite(Date.parse(s)), "expiresAt must be a timestamp"), user: PublicUser });
 
 export const AccountsResponse = z.object({ accounts: z.array(z.object({ id: z.string(), name: z.string(), tradingMode: z.string(), baseCurrency: z.string(), isActive: z.boolean() })).max(500) });
@@ -44,26 +65,22 @@ export const ScansResponse = z.object({
   scans: z.array(z.object({ id, kind: z.string().max(60), slot: nullShort, status: z.string().max(40), dataSource: z.string().max(20), detectorVersion: z.string().max(80), universeSize: z.number(), candidates: z.number(), errorKind: nullShort, skipped: z.unknown(), startedAt: ts, completedAt: ts.nullable() })).max(200),
 });
 /** The agent results (`package`) are passed through as data but never interpreted: their inner shape is not contract-verified. */
-export const ChannelsResponse = z.object({
-  channels: z.array(z.object({
-    id, channel: z.string().max(40), name: nullShort, messages: z.number(), messages24h: z.number(), claims: z.object({ claim: z.number(), ambiguous: z.number(), unsupported: z.number() }), candidates: z.record(z.string(), z.number()),
-    firstMessageAt: ts.nullable(), lastMessageAt: ts.nullable(),
-    health: z.object({ status: z.string().max(20), lastMessageAgeSeconds: z.number().nullable(), messages24h: z.number(), capture: z.enum(["NO_DATA", "TIMELY", "DELAYED"]), reasons: z.array(z.string().max(60)).max(10), reliability: z.literal("NOT_AVAILABLE") }),
-  })).max(200),
-  reliabilityNote: short,
-});
+export const ChannelsResponse = z.object({ channels: z.array(ChannelRow).max(200), reliabilityNote: short });
 const DecisionLite = z.object({ id, candidateId: id, accountId: id, outcome: z.string().max(60), workflowState: z.string().max(40), validFrom: ts, validUntil: ts, createdAt: ts, invalidated: z.object({ reasonCode: z.string().max(80), at: ts }).nullable() });
-export const DecisionsResponse = z.object({ decisions: z.array(DecisionLite).max(500) });
+export const DecisionsResponse = z.object({ decisions: z.array(DecisionLite).max(500), nextCursor: z.string().regex(/^d1\.(0|[1-9]\d{0,17})\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/).nullable().optional() });
 export const ApprovalsResponse = z.object({ pending: z.array(DecisionLite.extend({ expired: z.boolean(), action: z.object({ available: z.boolean() }) })).max(500), history: z.array(DecisionLite).max(500) });
 export const PositionsResponse = z.object({
   positions: z.array(z.object({ id, accountId: id, instrument: short, exchange: z.string().max(20), side: z.enum(["BUY", "SELL"]), quantity: z.string().max(40), avgEntryPrice: z.string().max(40), stopLoss: z.string().max(40), realizedPnl: z.string().max(40), status: z.enum(["OPEN", "CLOSED"]), openedAt: ts })).max(500),
+  nextCursor: z.string().regex(/^p1\.(0|[1-9]\d{0,17})\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/).nullable().optional()
 });
 
 /** Relay response schema per catalogue route id. Absent = pass-through JSON object (no verified schema yet). */
 export const RELAY_RESPONSE_SCHEMAS: Readonly<Record<string, z.ZodType | undefined>> = {
   "accounts.list": AccountsResponse, "opportunities.candidates": CandidatesResponse, "opportunities.candidate": CandidateDetailResponse, "opportunities.scans": ScansResponse,
-  "intelligence.channels": ChannelsResponse, "approvals.list": ApprovalsResponse,
-  ...ANALYTICS_RELAY_SCHEMAS, ...RESEARCH_RELAY_SCHEMAS, ...DECISION_RELAY_SCHEMAS, ...STRATEGY_RELAY_SCHEMAS, ...CONTROL_RELAY_SCHEMAS,
+  "intelligence.channels": ChannelsResponse, "approvals.list": ApprovalsResponse, ...TELEGRAM_INTEL_RELAY_SCHEMAS,
+  ...ANALYTICS_RELAY_SCHEMAS, ...RESEARCH_RELAY_SCHEMAS, ...CONTRACT_RELAY_SCHEMAS, ...TRADER_RELAY_SCHEMAS, "admin.reassignments": ReassignmentsRelay, ...INBOX_RELAY_SCHEMAS, ...QUANT_CHART_RELAY_SCHEMAS, ...DECISION_RELAY_SCHEMAS, ...STRATEGY_RELAY_SCHEMAS, ...CONTROL_RELAY_SCHEMAS, ...CAPITAL_RELAY_SCHEMAS, ...ADMIN_RELAY_SCHEMAS, ...OPS_RELAY_SCHEMAS, ...NEWS_RELAY_SCHEMAS, ...PANEL_RELAY_SCHEMAS, ...AI_RELAY_SCHEMAS, ...EXPERT_RELAY_SCHEMAS, ...MARKETPLACE_RELAY_SCHEMAS, ...PROVIDER_RELAY_SCHEMAS, ...INTEGRATION_RELAY_SCHEMAS, ...QUANT_RELAY_SCHEMAS, ...QUANT_INTEL_RELAY_SCHEMAS,
+  ...WEB_RELAY_SCHEMAS,
+  ...TELEGRAM_RELAY_SCHEMAS,
 };
 export const relaySchemaFor = (routeId: string): z.ZodType => RELAY_RESPONSE_SCHEMAS[routeId] ?? AnyJsonObject;
 export const hasVerifiedSchema = (routeId: string): boolean => RELAY_RESPONSE_SCHEMAS[routeId] !== undefined;

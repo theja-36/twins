@@ -1,5 +1,6 @@
 export * from "./decimal";
 export * from "./specs";
+export * from "./databaseSpecs";
 export * from "./costs";
 export * from "./stop";
 export * from "./sizing";
@@ -8,3 +9,5 @@ export * from "./simulator";
 export * from "./evaluate";
 export * from "./cycle";
 export * from "./analysis";
+export * from "./userSettings";
+export * from "./distribution";

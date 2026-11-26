@@ -4,7 +4,8 @@ import type { AuthService } from "@twins/auth";
 import { deriveResearchStatus, type ResearchStatus } from "@twins/agents";
 import { getCandidate, getCandidateEvidence, getLatestResearchPackage, listCandidateEvents, listCandidates, listScans, type Db, type StoredCandidate, type StoredScan } from "@twins/database";
 import { limit, query, uuid } from "./userApi.js";
-import { iso, offsetOf, sharedGet } from "./telegramIntelApi.js";
+import type { MarketFeedScope } from "@twins/shared";
+import { iso, marketFeedGate, offsetOf, sharedGet } from "./telegramIntelApi.js";
 
 /**
  * Opportunity read API (Stage 05, Module 16). Session-protected and READ-ONLY, like the other intelligence routes: candidates (BOTH sources, always labelled by `source`), their lifecycle history, evidence and research status,
@@ -33,8 +34,9 @@ const candidateView = (c: StoredCandidate) => ({
 });
 const scanView = (s: StoredScan) => ({ id: s.id, kind: s.scanKind, slot: s.slotKey, status: s.status, dataSource: s.dataSource, detectorVersion: s.detectorVersion, universeSize: s.universeSize, candidates: s.candidateCount, errorKind: s.errorKind, skipped: s.skipped, parameters: s.parameters, startedAt: iso(s.startedAt), completedAt: iso(s.completedAt) });
 
-export function registerOpportunityRoutes(app: FastifyInstance, deps: { auth: AuthService; ops: OpportunityOps; researchMaxAttempts?: number | null }): void {
-  const { ops } = deps, get = sharedGet(app, deps.auth);
+export function registerOpportunityRoutes(app: FastifyInstance, deps: { auth: AuthService; ops: OpportunityOps; researchMaxAttempts?: number | null; marketFeed?: MarketFeedScope; /** D33: whether a candidate is this trader's to read; absent = no trader may read one */ traderMay?: (userId: string, candidateId: string) => Promise<boolean> }): void {
+  // candidates and scans are derived from market data: with a feed owner configured (D3) they are served to that user alone
+  const { ops } = deps, get = sharedGet(app, deps.auth, deps.marketFeed ? marketFeedGate(deps.marketFeed) : undefined);
   get("/opportunities/candidates", "opportunities:read", async (req) => {
     const q = query(req as never, ["source", "state", "limit", "offset"]);
     if (q["source"] !== undefined && !(SOURCES as readonly string[]).includes(q["source"])) throw new PlatformError("VALIDATION", "unknown source");
@@ -42,8 +44,10 @@ export function registerOpportunityRoutes(app: FastifyInstance, deps: { auth: Au
     const rows = await ops.candidates({ ...(q["source"] ? { source: q["source"] as (typeof SOURCES)[number] } : {}), ...(q["state"] ? { states: [q["state"]] } : {}), limit: limit(q["limit"], 50), offset: offsetOf(q["offset"]) });
     return { state: rows.length === 0 ? "EMPTY" : "OK", candidates: rows.map(candidateView), note: "Candidates are proposals for research. None carries an order, an approval or a size." };
   });
-  get<{ id: string }>("/opportunities/candidates/:id", "opportunities:read", async (req) => {
-    query(req as never, []); const id = uuid(req.params.id, "id"), c = await ops.candidate(id);
+  get<{ id: string }>("/opportunities/candidates/:id", "opportunities:read", async (req, who) => {
+    query(req as never, []); const id = uuid(req.params.id, "id");
+    if (!who.admin && !(deps.traderMay && (await deps.traderMay(who.userId, id)))) throw new PlatformError("NOT_FOUND", "not found"); // D33: only a candidate distributed to this trader
+    const c = await ops.candidate(id);
     if (!c) throw new PlatformError("NOT_FOUND", "not found");
     const [events, evidence, pkg] = await Promise.all([ops.events(id), ops.evidence(id), ops.latestPackage(id)]);
     const status: ResearchStatus | null = deriveResearchStatus({ candidateState: c.state, hasPackage: pkg !== null, assessment: (pkg?.assessment ?? null) as never, attempts: c.attempts, maxAttempts: deps.researchMaxAttempts ?? null });

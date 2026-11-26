@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { hasSessionCredential, runWithSessionCredential, withUser } from "../../../packages/database/src/withUser";
+import { hasSessionCredential, isSerializationFailure, runWithSessionCredential, withUser } from "../../../packages/database/src/withUser";
 
 /**
  * Static checks of migration 0033 (no database is available where this runs; the integration suite is what will apply it).
@@ -111,5 +111,19 @@ describe("withUser (F5, migration 0049: the database binds the user)", () => {
   it("refuses a non-UUID user id before touching the database", async () => {
     let touched = false; const db = { transaction: async () => { touched = true; } } as never;
     await expect(withUser(db, "x'; drop table users;--", async () => 1)).rejects.toThrow(/UUID/); expect(touched).toBe(false);
+  });
+});
+
+describe("withUser retries a serialization failure for repeatable-read callers only (SQLSTATE 40001 from a concurrent identity purge)", () => {
+  const U = "11111111-1111-4111-8111-111111111111", fail = () => Object.assign(new Error("Failed query"), { cause: Object.assign(new Error("could not serialize access due to concurrent update"), { code: "40001" }) });
+  const dbFailing = (times: number, err: () => Error, calls: { n: number }) => ({ transaction: async (f: (tx: unknown) => Promise<unknown>) => { calls.n += 1; if (calls.n <= times) throw err(); return f({ execute: async () => ({ rows: [{ uid: U }] }) }); } }) as never;
+  it("recognises 40001 on the error or its cause chain, and nothing else", () => { expect(isSerializationFailure(fail())).toBe(true); expect(isSerializationFailure({ code: "40001" })).toBe(true); expect(isSerializationFailure({ code: "42501" })).toBe(false); expect(isSerializationFailure(new Error("x"))).toBe(false); expect(isSerializationFailure(null)).toBe(false); });
+  it("an opted-in repeatable-read call survives up to three serialization failures and returns the result (the callback runs once, on the successful attempt)", async () => { const c = { n: 0 }; let ran = 0; await expect(withUser(dbFailing(3, fail, c), U, async () => { ran += 1; return "ok"; }, { isolationLevel: "repeatable read", retryOnSerializationFailure: true })).resolves.toBe("ok"); expect(c.n).toBe(4); expect(ran).toBe(1); });
+  it("it gives up after four attempts and surfaces the error (never loops forever)", async () => { const c = { n: 0 }; await expect(withUser(dbFailing(99, fail, c), U, async () => "ok", { isolationLevel: "repeatable read", retryOnSerializationFailure: true })).rejects.toThrow(/Failed query/); expect(c.n).toBe(4); });
+  it("a call that has not opted in never retries (even repeatable read), neither does read committed, and a different error is never retried", async () => {
+    const o = { n: 0 }; await expect(withUser(dbFailing(1, fail, o), U, async () => "ok", { isolationLevel: "repeatable read" })).rejects.toThrow(); expect(o.n).toBe(1);
+    const rc = { n: 0 }; await expect(withUser(dbFailing(1, fail, rc), U, async () => "ok", { isolationLevel: "read committed", retryOnSerializationFailure: true })).rejects.toThrow(); expect(rc.n).toBe(1);
+    const a = { n: 0 }; await expect(withUser(dbFailing(1, fail, a), U, async () => "ok")).rejects.toThrow(); expect(a.n).toBe(1);
+    const b = { n: 0 }; await expect(withUser(dbFailing(1, () => Object.assign(new Error("denied"), { code: "42501" }), b), U, async () => "ok", { isolationLevel: "repeatable read", retryOnSerializationFailure: true })).rejects.toThrow(/denied/); expect(b.n).toBe(1);
   });
 });

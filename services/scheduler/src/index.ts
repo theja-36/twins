@@ -29,13 +29,15 @@ import { Redis } from "ioredis";
 import { enforceLiveTradingGuard, loadConfig } from "@twins/config";
 import { YAHOO_PROVIDER_NAME } from "@twins/adapter-market";
 import { configureRuntimeState, createPooledStateSource } from "@twins/runtime-state";
-import { createBoundedDb } from "@twins/database";
+import { createBoundedDb, instanceIdFor, pruneOps, startHeartbeat } from "@twins/database";
 import { enforceRuntimeRoleSeparation } from "@twins/audit-chain";
-import { alerterFromEnv } from "@twins/alerting";
-import { createStructuredLogger } from "@twins/shared";
+import { alertContextFromEnv, alerterFromEnv, senderFromEnv } from "@twins/alerting";
+import { createStructuredLogger, FIXED_ZONES, loadExchangeCalendar, resolveSchedule, SCHEDULE_DEFINITIONS } from "@twins/shared";
 import { breakerAlert, evaluateCircuitBreakers, expireStaleRiskDecisions, loadBreakerConfig, loadExpiryConfig, loadSizingConfig } from "@twins/risk";
 import { loadOpportunityConfig } from "@twins/opportunity";
-import { runScheduledJob } from "./scheduledJob.js";
+import { runScheduledJob, type ScheduledJobSpec } from "./scheduledJob.js";
+import { DurableSchedules, opportunityJobId } from "./durable.js";
+import { evaluateOpsAlertsOnce } from "./opsAlerts.js";
 
 enforceLiveTradingGuard("scheduler");
 const config = loadConfig();
@@ -108,6 +110,32 @@ console.log(`[scheduler] schedule: "${cronExpression}" (provider: ${providerName
 const redis = new Redis(config.redisUrl, { maxRetriesPerRequest: 3 });
 const marketQueue = new Queue("market_queue", { connection: redis });
 
+// ─── R3: durable schedule history, catch-up, heartbeat ──────────────────────
+// Every schedule is registered with the durable registry (./durable.ts): each fire CLAIMS its slot in ops_schedule_runs before running (one claimant per slot, even with two schedulers) and records its
+// outcome; missed slots are found against the cron definition and handled by the schedule's catch-up policy (packages/shared/src/ops/schedules.ts). The time zone is explicit (TWINS_SCHEDULER_TIMEZONE,
+// default UTC - the zone every default expression below is written in); only zones the missed-run evaluator handles exactly are accepted. Not active under NODE_ENV=test (no database there).
+const schedulerTimezone = process.env["TWINS_SCHEDULER_TIMEZONE"] ?? "UTC";
+if (FIXED_ZONES[schedulerTimezone] === undefined) throw new Error(`TWINS_SCHEDULER_TIMEZONE "${schedulerTimezone}" is not supported (use one of: ${Object.keys(FIXED_ZONES).join(", ")})`);
+const schedLog = (event: string, fields: Record<string, unknown>): void => console.warn(`[scheduler] ${event} ${JSON.stringify(fields)}`);
+const opsDb = process.env["NODE_ENV"] === "test" ? undefined : createBoundedDb(config.databaseUrl, { max: 2, idleTimeoutMillis: 10_000 });
+const schedulerInstanceId = instanceIdFor("scheduler");
+const durable = new DurableSchedules({ db: opsDb?.db ?? null, instanceId: schedulerInstanceId, calendar: loadExchangeCalendar(), log: schedLog });
+
+/** Registers one schedule (durable history + catch-up) and, when enabled, starts its cron. The callback goes through runScheduledJob (safety gate + slot claim). */
+function schedule(id: string, job: ScheduledJobSpec, run: () => Promise<void>, enabled = true): string {
+  const def = SCHEDULE_DEFINITIONS.find((d) => d.id === id);
+  if (!def) throw new Error(`unknown schedule ${id}`);
+  const published = resolveSchedule(def, process.env, schedulerTimezone, enabled);
+  if (!cron.validate(published.cron)) throw new Error(`${def.envVar ?? id} "${published.cron}" is not a valid cron expression.`);
+  durable.register({ published, job, run });
+  if (enabled) {
+    cron.schedule(published.cron, (ctx) => { void runScheduledJob(job, run, { log: schedLog, slot: durable.slot(id, ctx?.date) }).catch((err: unknown) => {
+      console.error(`[scheduler] ${id} failed: ${err instanceof Error ? err.name : "Error"}`);
+    }); }, { timezone: schedulerTimezone, name: id });
+  }
+  return published.cron;
+}
+
 // ─── Enqueue helpers ────────────────────────────────────────────────────────
 
 async function enqueueMarketBarsForWatchlist(): Promise<void> {
@@ -149,15 +177,7 @@ async function enqueueMarketBarsForWatchlist(): Promise<void> {
 
 // ─── Cron schedule ──────────────────────────────────────────────────────────
 
-cron.schedule(cronExpression, () => {
-  void runScheduledJob({ name: "market_bars_enqueue", effect: "market_data" }, enqueueMarketBarsForWatchlist, {
-    log: (event, fields) => console.warn(`[scheduler] ${event} ${JSON.stringify(fields)}`),
-  }).catch((err: unknown) => {
-    console.error(
-      `[scheduler] failed to enqueue market_bars jobs: ${err instanceof Error ? err.message : String(err)}`,
-    );
-  });
-});
+schedule("market_bars_enqueue", { name: "market_bars_enqueue", effect: "market_data" }, enqueueMarketBarsForWatchlist);
 
 // ─── Risk housekeeping (Stage 3 / Task 4) ───────────────────────────────────
 // Expires stale risk decisions (appends EXPIRED versions) and records / alerts the daily and weekly loss circuit breakers. Both only remove exposure or record
@@ -165,33 +185,20 @@ cron.schedule(cronExpression, () => {
 //   TWINS_RISK_EXPIRY_CRON (default every minute)   TWINS_BREAKER_CRON (default every minute)
 const riskDb = process.env["NODE_ENV"] === "test" ? undefined : createBoundedDb(config.databaseUrl, { max: 3, idleTimeoutMillis: 10_000 });
 if (riskDb) {
-  const expiryCron = process.env["TWINS_RISK_EXPIRY_CRON"] ?? "* * * * *";
-  const breakerCron = process.env["TWINS_BREAKER_CRON"] ?? "* * * * *";
-  for (const [name, expr] of [["TWINS_RISK_EXPIRY_CRON", expiryCron], ["TWINS_BREAKER_CRON", breakerCron]] as const) {
-    if (!cron.validate(expr)) throw new Error(`${name} "${expr}" is not a valid cron expression.`);
-  }
   const riskLog = createStructuredLogger((r) => console.log(JSON.stringify(r)));
   // the breaker alerts are specified at INFO/WARNING/CRITICAL, so this alerter delivers INFO too (the destination is still the configured relay/webhook)
   const breakerAlerter = alerterFromEnv({ ...process.env, TWINS_ALERT_MIN_SEVERITY: "INFO" }, "scheduler", riskLog);
   const expiryConfig = loadExpiryConfig();
   const breakerConfig = loadBreakerConfig();
-  cron.schedule(expiryCron, () => {
-    void runScheduledJob({ name: "risk_decision_expiry", effect: "risk_housekeeping" }, async () => {
-      const run = await expireStaleRiskDecisions(riskDb.db, { config: expiryConfig });
-      if (run.examined > 0) riskLog.info("scheduler.risk_expiry.run", { examined: run.examined, expired: run.expired.length, alreadyExpired: run.alreadyExpired, skipped: run.skipped.length });
-    }, { log: (event, fields) => console.warn(`[scheduler] ${event} ${JSON.stringify(fields)}`) }).catch((err: unknown) => {
-      console.error(`[scheduler] risk expiry failed: ${err instanceof Error ? err.name : "Error"}`);
-    });
+  const expiryCron = schedule("risk_decision_expiry", { name: "risk_decision_expiry", effect: "risk_housekeeping" }, async () => {
+    const run = await expireStaleRiskDecisions(riskDb.db, { config: expiryConfig });
+    if (run.examined > 0) riskLog.info("scheduler.risk_expiry.run", { examined: run.examined, expired: run.expired.length, alreadyExpired: run.alreadyExpired, skipped: run.skipped.length });
   });
-  cron.schedule(breakerCron, () => {
-    void runScheduledJob({ name: "circuit_breaker_evaluation", effect: "risk_housekeeping" }, async () => {
-      const capital = loadSizingConfig().availableCapital;
-      if (capital === null) return; // nothing is sized without configured capital, so there is no loss limit to evaluate
-      await evaluateCircuitBreakers(riskDb.db, { capital, breakers: breakerConfig, expiry: expiryConfig, onBreakerEvent: (e) => breakerAlerter.alert({ ...breakerAlert(e), dedupeKey: e.id }) });
-      await breakerAlerter.flush();
-    }, { log: (event, fields) => console.warn(`[scheduler] ${event} ${JSON.stringify(fields)}`) }).catch((err: unknown) => {
-      console.error(`[scheduler] circuit breaker evaluation failed: ${err instanceof Error ? err.name : "Error"}`);
-    });
+  const breakerCron = schedule("circuit_breaker_evaluation", { name: "circuit_breaker_evaluation", effect: "risk_housekeeping" }, async () => {
+    const capital = loadSizingConfig().availableCapital;
+    if (capital === null) return; // nothing is sized without configured capital, so there is no loss limit to evaluate
+    await evaluateCircuitBreakers(riskDb.db, { capital, breakers: breakerConfig, expiry: expiryConfig, onBreakerEvent: (e) => breakerAlerter.alert({ ...breakerAlert(e), dedupeKey: e.id }) });
+    await breakerAlerter.flush();
   });
   console.log(`[scheduler] risk housekeeping: expiry "${expiryCron}", circuit breakers "${breakerCron}"`);
 }
@@ -202,17 +209,38 @@ if (riskDb) {
 const opportunityConfig = loadOpportunityConfig();
 const opportunityQueue = opportunityConfig.enabled && process.env["NODE_ENV"] !== "test" ? new Queue("opportunity_queue", { connection: redis }) : null;
 if (opportunityQueue) {
-  const oppCron = process.env["TWINS_OPPORTUNITY_CRON"] ?? "*/15 3-10 * * 1-5";
-  if (!cron.validate(oppCron)) throw new Error(`TWINS_OPPORTUNITY_CRON "${oppCron}" is not a valid cron expression.`);
-  cron.schedule(oppCron, () => {
-    void runScheduledJob({ name: "opportunity_cycle_enqueue", effect: "research_intake" }, async () => {
-      const slot = new Date(Math.floor(Date.now() / 60_000) * 60_000).toISOString().slice(0, 16) + "Z"; // minute resolution: the same fire is the same slot
-      await opportunityQueue.add("opportunity_cycle", { jobType: "opportunity_cycle", slotKey: slot }, { jobId: `opportunity-${slot}`, attempts: 3, backoff: { type: "exponential", delay: 5000 }, removeOnComplete: 500, removeOnFail: 500 });
-    }, { log: (event, fields) => console.warn(`[scheduler] ${event} ${JSON.stringify(fields)}`) }).catch((err: unknown) => {
-      console.error(`[scheduler] opportunity enqueue failed: ${err instanceof Error ? err.name : "Error"}`);
-    });
+  // R3 FIX: the job id was `opportunity-<YYYY-MM-DDTHH:MMZ>`, which BullMQ 6 refuses ("Custom Id cannot contain :"): every enqueue failed. The id now drops the colons (opportunityJobId); the slot key in the
+  // job data is unchanged. SKIP policy: a missed research slot is recorded MISSED and never run late (a stale scan has no value).
+  const oppCron = schedule("opportunity_cycle_enqueue", { name: "opportunity_cycle_enqueue", effect: "research_intake" }, async () => {
+    const at = new Date(Math.floor(Date.now() / 60_000) * 60_000); // minute resolution: the same fire is the same slot (SKIP policy: never run late, so "now" is the fired slot)
+    const slot = at.toISOString().slice(0, 16) + "Z";
+    await opportunityQueue.add("opportunity_cycle", { jobType: "opportunity_cycle", slotKey: slot }, { jobId: opportunityJobId(at), attempts: 3, backoff: { type: "exponential", delay: 5000 }, removeOnComplete: 500, removeOnFail: 500 });
   });
   console.log(`[scheduler] opportunity engine: "${oppCron}" (universe ${opportunityConfig.universe.length}, data source ${opportunityConfig.dataSource})`);
+}
+
+// ─── R3: operational alerts, retention, heartbeat, catch-up ─────────────────
+// ops_alert_evaluation (default every minute) evaluates the operational alert rules and delivers new alerts through the configured sender (DELIVERED only on its confirmation); ops_retention_prune (default
+// daily 21:17 UTC) prunes finished schedule runs and resolved alerts older than TWINS_OPS_RETENTION_DAYS (default 30). Expected processes: TWINS_OPS_EXPECTED_COMPONENTS (default api,worker,scheduler).
+let heartbeat: ReturnType<typeof startHeartbeat> | null = null;
+let catchUpTimer: ReturnType<typeof setInterval> | null = null;
+if (opsDb) {
+  const expected = (process.env["TWINS_OPS_EXPECTED_COMPONENTS"] ?? "api,worker,scheduler").split(",").map((x) => x.trim()).filter((x) => /^[a-z][a-z0-9_-]{1,40}$/.test(x));
+  const retentionDays = Number(process.env["TWINS_OPS_RETENTION_DAYS"] ?? "30");
+  if (!Number.isInteger(retentionDays) || retentionDays < 7 || retentionDays > 400) throw new Error("TWINS_OPS_RETENTION_DAYS must be an integer between 7 and 400");
+  let sender: ReturnType<typeof senderFromEnv> = null;
+  try { sender = senderFromEnv(process.env); } catch (e) { console.error(`[scheduler] alert destination misconfigured: ${e instanceof Error ? e.name : "Error"}`); } // NOT_CONFIGURED is recorded, never "sent"
+  const alertCtx = alertContextFromEnv(process.env, "scheduler");
+  schedule("ops_alert_evaluation", { name: "ops_alert_evaluation", effect: "operations" }, async () => {
+    await evaluateOpsAlertsOnce({ db: opsDb.db, redis, sender, context: alertCtx, statusDir: process.env["TWINS_STATUS_DIR"] ?? null, calendar: loadExchangeCalendar(), schedules: () => durable.published(), schedulerStartedAt: durable.startedAt,
+      expectedComponents: expected, queues: ["signal_queue", "market_queue", "opportunity_queue"], log: schedLog });
+  });
+  schedule("ops_retention_prune", { name: "ops_retention_prune", effect: "operations" }, async () => { const r = await pruneOps(opsDb.db, retentionDays); schedLog("ops.retention.pruned", r); });
+  heartbeat = startHeartbeat({ db: opsDb.db, component: "scheduler", instanceId: schedulerInstanceId, intervalMs: 15_000, version: process.env["TWINS_BUILD"] ?? process.env["TWINS_IMAGE_TAG"] ?? null,
+    collect: () => ({ schedules: durable.heartbeatSchedules(), timezone: schedulerTimezone, redis: { status: redis.status, reconnects: 0 } }), log: schedLog });
+  // bounded catch-up: once shortly after start (the heartbeat exists by then) and every 10 minutes
+  setTimeout(() => { void durable.catchUpAll().catch(() => undefined); }, 5_000).unref();
+  catchUpTimer = setInterval(() => { void durable.catchUpAll().catch(() => undefined); }, 10 * 60_000); catchUpTimer.unref();
 }
 
 // ─── Graceful shutdown ──────────────────────────────────────────────────────
@@ -226,6 +254,9 @@ async function shutdown(signal: string): Promise<void> {
     console.error(`[scheduler] queue close failed: ${err instanceof Error ? err.message : String(err)}`);
   }
   await redis.quit().catch(() => redis.disconnect());
+  if (catchUpTimer) clearInterval(catchUpTimer);
+  await heartbeat?.stop("STOPPED");
+  await opsDb?.close().catch(() => undefined);
   await runtimeStatePool?.close().catch(() => undefined);
   await riskDb?.close().catch(() => undefined);
   process.exit(0);

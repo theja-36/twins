@@ -1,0 +1,144 @@
+/* ════ 14. v8 "PREMIUM LIGHT" LAYER (owner directive "TWINS — Phase 2: Complete premium UI/UX transformation", 26 Nov 2026, priority 1) ══════════════════════════════
+   Loaded LAST (globals.css), so it wins over desk.css (v6) and v7.css. One unified system for EVERY screen: it acts on the shared tokens and the shared components (shell, page head, panels,
+   key figures, tables, tabs, buttons, fields, badges, banners, dialogs, drawers, disclosures, empty and loading states), so no screen is designed on its own.
+   The owner's specification, exactly:
+     surfaces (cards, top bar, rail, dialogs) #FFFFFF · the page canvas, table headers and quiet areas #F8FAFC · primary blue #2563EB (actions and active navigation only)
+     main text #111827 · secondary text #64748B · borders #E5E7EB, thin (1 px) · Geist · very subtle shadows · 150-200 ms transitions
+   What v8 REMOVES from v7: every gradient (brand, page head halo, key-figure wash, banner, rail card, auth side), every glow (logo drop shadow, coloured button shadow), the five rotating
+   key-figure accents (indigo, teal, violet, amber: now one blue), the indigo administrator tint, the page-head artwork and the empty-state artwork (decorative illustrations), 16-20 px
+   rounding (now 8 / 10 / 12 px) and the oversized 32 px page title (now 24 px).
+   CONTRAST (WCAG 2.1 AA, 4.5:1 for normal text), checked: #111827 on #FFFFFF 17.7:1, on #F8FAFC 16.9:1; #64748B on #FFFFFF 4.76:1, on #F8FAFC 4.55:1. #64748B FAILS on #F1F5F9 (4.36:1),
+   so text on that grey uses #475569 (7.2:1) instead; #2563EB text on #FFFFFF 5.17:1, on #EFF6FF 4.73:1. Green and red are kept for profit and loss, risk and state only. */
+:root{
+  --bg:#f8fafc; --s1:#ffffff; --s2:#f8fafc; --s3:#f1f5f9; --s4:#e5e7eb; --rail-bg:#ffffff; --top-bg:rgba(255,255,255,.92);
+  --line:#e5e7eb; --line2:#e5e7eb; --hair:#f1f5f9;
+  --tx:#111827; --tx2:#374151; --tx3:#64748b; --tx-sub:#64748b; --tx-on-grey:#475569;
+  --accent:#2563eb; --accent-2:#2563eb; --accent-strong:#1d4ed8; --accent-soft:#eff6ff; --accent-line:#bfdbfe; --focus:#2563eb;
+  --v-blue:#2563eb; --v-blue-w:#eff6ff; --v-indigo:#2563eb; --v-indigo-w:#eff6ff; --v-teal:#2563eb; --v-teal-w:#eff6ff; --v-violet:#2563eb; --v-violet-w:#eff6ff; --v-amber:#2563eb; --v-amber-w:#eff6ff;
+  --grad-brand:linear-gradient(#2563eb,#2563eb);
+  --shadow:0 1px 2px rgba(17,24,39,.04); --shadow-hover:0 1px 2px rgba(17,24,39,.05),0 4px 12px -6px rgba(17,24,39,.10); --shadow-pop:0 16px 40px -16px rgba(17,24,39,.22),0 2px 6px rgba(17,24,39,.06); --shadow-primary:none;
+  --ease:cubic-bezier(.2,0,0,1); --ease-out:cubic-bezier(.2,0,0,1); --d1:.15s; --d2:.18s; --d-card:.18s;
+  --radius:12px; --radius-l:12px; --radius-s:8px;
+}
+html[data-role="admin"]{--rail-mark:#2563eb}
+body{background:var(--bg);color:var(--tx)}
+
+/* ── shell: white rail and top bar (the administrator's rail on #F8FAFC), one blue for the active item for both roles ── */
+.rail,.drawer{--rail-bg:#ffffff;background:#ffffff}
+html[data-role="admin"] .rail,html[data-role="admin"] .drawer{--rail-bg:#f8fafc;background:#f8fafc} /* owner rule (v5), kept: the administrator console's sidebar sits on the secondary background (#F8FAFC), so an admin session never looks like a trader session */
+.brand .logo{filter:none}
+.nav a{color:#374151;border-radius:8px}
+.nav a svg{stroke:#64748b}
+.nav a:hover{background:#f8fafc;color:#111827}.nav a:hover svg{stroke:#374151}
+.nav a[aria-current="page"],html[data-role="admin"] .nav a[aria-current="page"]{background:#eff6ff;color:#1d4ed8;font-weight:600}
+.nav a[aria-current="page"] svg,html[data-role="admin"] .nav a[aria-current="page"] svg{stroke:#2563eb}
+.nav a[aria-current="page"]::before,html[data-role="admin"] .nav a[aria-current="page"]::before{background:#2563eb}
+.railcard{background:#ffffff;box-shadow:none}
+
+/* ── page head: a plain white header card; no halo, no brand line, no artwork; a 24 px title ── */
+.pagehead,html[data-role="admin"] .pagehead{background:#ffffff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:20px 24px;margin:0 0 20px}
+.pagehead::before,.pagehead::after,html[data-role="admin"] .pagehead::after{display:none}
+.pagehead h1{font:650 24px/32px var(--f-display);letter-spacing:-.02em;color:#111827}
+.pagehead .ph-sub{color:#64748b}
+.pagehead .ph-art,.ph-art{display:none}
+.pagewrap::before{display:none}
+
+/* ── panels and section heads ── */
+.panel{background:#ffffff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.phead>h2,.phead>div>h2,.panel[aria-labelledby]>div:first-child:not(.brand)>h2,.panel>h2:first-child{font:650 16px/24px var(--f-display);letter-spacing:-.01em;color:#111827}
+.panel.fold>details>summary:hover{background:#f8fafc}
+
+/* ── key figures: white cards, one blue accent for the icon only; the value is the hierarchy ── */
+.kpis>.stat,.kpis>.stat:nth-child(n){--k:#2563eb;--kw:#eff6ff;background:#ffffff}
+.kpis>.stat::after,.stat .wave-corner,.kpis>.stat .wave-corner{display:none}
+.stat .lbl{color:#64748b}
+.stat .val,.kpis .stat .val{color:#111827;letter-spacing:-.02em}
+.stat.hot .val{color:#1d4ed8}
+a.stat:hover,a.kpis>.stat:hover{transform:none;box-shadow:var(--shadow-hover);border-color:#cbd5e1}
+
+/* ── buttons and fields: solid blue primary, neutral secondary, 8 px rounding, a clear focus ring ── */
+.btn{border-radius:8px;border:1px solid var(--line);background:#ffffff;color:#111827;transition:background var(--d1) var(--ease),border-color var(--d1) var(--ease),color var(--d1) var(--ease),box-shadow var(--d1) var(--ease)}
+.btn:hover:not(:disabled){background:#f8fafc;border-color:#cbd5e1}
+.btn:active:not(:disabled){transform:none;background:#f1f5f9;color:var(--tx-on-grey)}
+.btn.primary{background:#2563eb;border-color:#2563eb;color:#ffffff;box-shadow:none}
+.btn.primary:hover:not(:disabled){background:#1d4ed8;border-color:#1d4ed8;filter:none;box-shadow:none}
+.btn.primary:active:not(:disabled){background:#1e40af;color:#ffffff}
+.btn:disabled{opacity:.55}
+.btn[aria-pressed="true"]{background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8}
+.input,textarea.input,select.input{border-radius:8px;border-color:#d1d5db;background-color:#ffffff;color:#111827}
+.input:hover{border-color:#9ca3af}
+.input:focus{border-color:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.15)}
+
+/* ── tabs ── */
+.tabs.has-ind::after,.hub-tabs.has-ind::after{background:#2563eb;height:2px}
+.tabs button[aria-selected="true"],.tabs a[aria-current="page"]{color:#1d4ed8}
+
+/* ── tables: a #F8FAFC header band in readable slate, a quiet hover ── */
+.tblwrap{border-radius:10px}
+.tblwrap thead th{background:#f8fafc;color:#64748b;font:600 12px/1.25 var(--f-ui);letter-spacing:.02em;text-transform:none;border-bottom:1px solid var(--line)}
+.tblwrap tbody tr:hover{background:#f8fafc}
+.tblwrap tbody tr.sel{background:#eff6ff}
+
+/* ── badges: workflow tones; the "done" tone is blue-grey instead of indigo (fewer colours) ── */
+.badge{border-radius:6px}
+.badge.b-dec[data-tone="done"],.badge.b-ord[data-tone="done"],.badge.b-pos[data-tone="done"]{color:#1e40af;background:#eff6ff;border-color:#bfdbfe}
+.badge.b-dec[data-tone="idle"],.badge.b-ord[data-tone="idle"],.badge.b-pos[data-tone="idle"]{color:var(--tx-on-grey)}
+.b-neutral{color:var(--tx-on-grey);background:#f8fafc;border-color:var(--line)}
+
+/* ── banners and states: flat, no illustrations ── */
+.banner{border-radius:10px;border:1px solid #bfdbfe;background:#eff6ff}
+.empty-art,.auth-art{display:none}
+.skel{background:linear-gradient(90deg,#f1f5f9 0%,#e5e7eb 50%,#f1f5f9 100%);background-size:220% 100%;border-radius:6px} /* the loading shimmer is the one moving gradient, and it is removed under reduced motion */
+
+/* ── authentication pages ── */
+.auth-side{background:#f8fafc}
+.auth-card{border-radius:12px;box-shadow:var(--shadow-pop)}
+.auth-tick{border-color:#bfdbfe;color:#2563eb;background:#eff6ff}
+.auth-seg button[aria-pressed="true"],.auth-seg button[aria-selected="true"]{color:#1d4ed8;box-shadow:0 1px 2px rgba(17,24,39,.08)}
+
+/* ── dialogs, drawers and disclosures ── */
+.dlg{border-radius:12px}
+.dlg::backdrop,.drawer::backdrop{background:rgba(17,24,39,.32);-webkit-backdrop-filter:none;backdrop-filter:none}
+details.disclosure{border:1px solid var(--line);border-radius:10px;background:#ffffff;padding:0 14px;margin:0 0 8px;transition:border-color var(--d1) var(--ease)}
+details.disclosure>summary{cursor:pointer;padding:12px 0;list-style:none}
+details.disclosure>summary::-webkit-details-marker{display:none}
+details.disclosure>summary::before{content:"";display:inline-block;width:6px;height:6px;margin:0 10px 2px 2px;border-right:1.5px solid #64748b;border-bottom:1.5px solid #64748b;transform:rotate(-45deg);transition:transform var(--d1) var(--ease)}
+details.disclosure[open]>summary::before{transform:rotate(45deg)}
+details.disclosure[open]{border-color:#cbd5e1;padding-bottom:12px}
+details.disclosure:hover{border-color:#cbd5e1}
+
+/* ── motion: 150-200 ms only; nothing animates on load (no rising cards); all of it is removed under reduced motion ── */
+@media (prefers-reduced-motion:no-preference){
+  .kpis>.stat,.page>.panel,.page>.grid>.panel,.page>.home-grid>*{animation:none}
+  .dlg[open]{animation:v8-in .18s var(--ease)}
+  .drawer[open]{animation:v8-slide .18s var(--ease)}
+}
+@keyframes v8-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@keyframes v8-slide{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.dlg[open],.drawer[open]{animation:none}.skel{animation:none}}
+
+/* ── phones ── */
+@media (max-width:640px){
+  .pagehead,html[data-role="admin"] .pagehead{padding:16px;border-radius:10px}
+  .pagehead h1{font-size:20px;line-height:28px}
+}
+
+/* ── no decorative illustrations: the rail's wave and the empty-state pictures go; an empty state keeps its title and its next step ── */
+.rail-wave,.state .state-art,.state .empty-art{display:none}
+.state.pictured{grid-template-columns:1fr}
+
+/* ── the approval inbox: full-width requests, the four figures in one row (two on phones) ── */
+.inbox-list{display:grid;grid-template-columns:1fr;gap:12px}
+.inbox-list>.sigcard{max-width:none}
+.inbox-list .sig-levels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+@media (max-width:640px){.inbox-list .sig-levels{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ── contrast on tinted backgrounds (axe, WCAG AA): #64748B is AA only on #FFFFFF and #F8FAFC; on a grey (#F1F5F9) or blue-tinted (#EFF6FF) background muted text uses #475569 ── */
+.jump kbd,.jl-hint kbd{color:var(--tx-on-grey)}
+.alert-row.unread .muted,.alert-row.unread .src,.banner .muted,.tblwrap tbody tr.sel .muted,.btn[aria-pressed="true"] .muted,.nav a[aria-current="page"] .muted,.b-neutral .muted{color:var(--tx-on-grey)}
+
+/* ── Learn: the module index as spaced, 36 px targets (WCAG 2.2 target size) ── */
+.learn-index ol{display:flex;flex-wrap:wrap;gap:8px}
+.learn-index a{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:#ffffff;color:#1d4ed8;font-size:14px;text-decoration:none;transition:background var(--d1) var(--ease),border-color var(--d1) var(--ease)}
+.learn-index a:hover{background:#f8fafc;border-color:#cbd5e1}
+html[data-role="admin"] .nav a:hover{background:#f1f5f9;color:#111827} /* the hover stays visible on the administrator's #F8FAFC rail; #111827 on #F1F5F9 is 16.2:1 */

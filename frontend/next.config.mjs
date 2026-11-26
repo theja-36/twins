@@ -8,6 +8,8 @@ const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 /** @type {import("next").NextConfig} */
 const nextConfig = {
   output: "standalone",
+  // A preview dev server can build into its own folder (NEXT_DIST_DIR=.next-preview) so it never shares `.next` with `next build`, the e2e harness or a deploy copy.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   reactStrictMode: true,
   poweredByHeader: false,
   // `packages/api-contracts` lives outside this app's directory (browser-safe, no dependencies); tracing must start at the repository root.

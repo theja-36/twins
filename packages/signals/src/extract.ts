@@ -13,7 +13,15 @@ import { analyzeOptionsText, detectUnsupportedOptionsShape, normalizeUnderlyingA
 import { isReservedUnderlyingToken, type OptionsClaim } from "./options/types";
 
 /** Identifies this deterministic parser; bump when extraction rules change. */
-export const TELEGRAM_PARSER_VERSION = "telegram-regex-v3";
+export const TELEGRAM_PARSER_VERSION = "telegram-regex-v4";
+
+/**
+ * The parser version before filler words were refused as instrument names (26 Nov 2026). v4 differs ONLY in that a BUY/SELL directive whose "symbol" is a
+ * common word of the directive itself ("Buy only above 999", "Sell now", "Buy above 120") is no signal (`reason: "no_instrument"`): the message names no
+ * instrument, so none is invented. On the persistent instance v3 read "Buy only above …" as the equity symbol ONLY twice, created an instrument for it and
+ * sent a market-data request for it. v3 stays available for explicit reparse and for the signals and claims already stored under it.
+ */
+export const TELEGRAM_PARSER_VERSION_V3 = "telegram-regex-v3";
 
 /**
  * The parser version before result reports were recognised. v3 differs ONLY in that a message with no BUY/SELL action, no entry level and result / performance wording (a report of past outcomes, not
@@ -65,8 +73,9 @@ function extractTargets(normalized: string): number[] {
 }
 
 export type TelegramTextAnalysis =
-  /** `reason: "result_report"` marks a recognised report of past results (parser v3); the claim is not created. */
-  | { kind: "none"; reason?: "result_report" }
+  /** `reason: "result_report"` marks a recognised report of past results (parser v3); the claim is not created. `reason: "no_instrument"` (parser v4): the
+   *  BUY/SELL directive's only "symbol" is a filler word, so the message names no instrument and none is invented. */
+  | { kind: "none"; reason?: "result_report" | "no_instrument" }
   | { kind: "signal"; signal: ParsedSignal }
   /** An options-style claim (index underlying): unverified, never an equity signal; see ./options. */
   | { kind: "options_claim"; claim: OptionsClaim }
@@ -159,11 +168,36 @@ export function hasResultWording(rawText: string): boolean {
 }
 
 /**
- * Current parser (telegram-regex-v3) = v2 plus ONE rule: an options claim with NO BUY/SELL action AND NO entry level AND result wording is a report of past results, not a signal. A message with a
- * BUY/SELL action, or with any entry level, is never reclassified, whatever else it says.
+ * Parser telegram-regex-v3 = v2 plus ONE rule: an options claim with NO BUY/SELL action AND NO entry level AND result wording is a report of past results, not a signal. A message with a
+ * BUY/SELL action, or with any entry level, is never reclassified, whatever else it says. Kept for explicit reparse (v4 builds on it).
  */
-export function analyzeTelegramText(rawText: string): TelegramTextAnalysis {
+export function analyzeTelegramTextV3(rawText: string): TelegramTextAnalysis {
   const a = analyzeTelegramTextV2(rawText);
   if (a.kind === "options_claim" && a.claim.action === null && a.claim.entry.type === "unspecified" && hasResultWording(rawText)) return { kind: "none", reason: "result_report" };
+  return a;
+}
+
+/**
+ * Words that appear right after BUY / SELL in a directive but are never an instrument name. A deliberately CLOSED list of plain English words (and the
+ * directive's own vocabulary); it is not a list of tickers. If a real symbol ever coincides with one of them, the message produces NO signal - a missed
+ * signal, never an invented one.
+ */
+export const DIRECTIVE_FILLER_WORDS: ReadonlySet<string> = new Set([
+  "ONLY", "ABOVE", "BELOW", "NEAR", "AROUND", "AT", "NOW", "ON", "IN", "IF", "WHEN", "AFTER", "BEFORE", "BETWEEN", "FROM", "THE", "THIS", "THAT", "IT", "AGAIN",
+  "MORE", "SOME", "HALF", "ALL", "FULL", "AND", "OR", "FOR", "WITH", "NOT", "NO", "ALSO", "ANY", "HERE", "THERE", "TODAY", "TOMORROW", "LEVEL", "LEVELS", "ZONE",
+  "RANGE", "DIP", "DIPS", "ON-DIPS", "SIDE", "QTY", "QUANTITY", "LOT", "LOTS", "SIGNAL", "TRADE", "ENTRY", "TARGET", "TARGETS", "TGT", "SL", "STOPLOSS", "CMP",
+  "MARKET", "STOCK", "STOCKS", "SHARE", "SHARES", "OPTION", "OPTIONS", "CALL", "CALLS", "PUT", "PUTS", "POSITION", "POSITIONS", "BOOK", "EXIT", "HOLD", "WAIT",
+]);
+export const isDirectiveFillerWord = (symbol: string): boolean => DIRECTIVE_FILLER_WORDS.has(symbol.toUpperCase());
+
+/**
+ * Current parser (telegram-regex-v4) = v3 plus ONE rule: an equity signal whose symbol is a directive filler word names no instrument, so it is no signal
+ * (`reason: "no_instrument"`); an ambiguous message whose every directive is a filler word is no signal for the same reason. Options claims, result reports
+ * and genuinely ambiguous messages are exactly as in v3.
+ */
+export function analyzeTelegramText(rawText: string): TelegramTextAnalysis {
+  const a = analyzeTelegramTextV3(rawText);
+  if (a.kind === "signal" && isDirectiveFillerWord(a.signal.symbol)) return { kind: "none", reason: "no_instrument" };
+  if (a.kind === "ambiguous" && !a.optionsRelated && a.directives.every((d) => isDirectiveFillerWord(d.symbol))) return { kind: "none", reason: "no_instrument" };
   return a;
 }

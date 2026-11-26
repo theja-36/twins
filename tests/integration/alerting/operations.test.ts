@@ -17,6 +17,7 @@ import { main as deadLetter } from "../../../scripts/ops/outbox-deadletter";
 import { main as safetyControl } from "../../../scripts/ops/safety-control";
 import { main as verifyAudit } from "../../../scripts/ops/verify-audit-chain";
 import { buildApp } from "../../support/apiWithTestPolicy";
+import { platformTestDb, releasePlatformTestDb } from "../support/rolePools";
 import { DATABASE_URL, must, TEST_API_KEY, TEST_WEBHOOK_SECRET } from "../runtime/harness";
 
 let pool: pg.Pool;
@@ -30,7 +31,7 @@ beforeAll(() => {
   pool = new pg.Pool({ connectionString: DATABASE_URL, max: 4 });
   handle = createBoundedDb(DATABASE_URL, { max: 3, idleTimeoutMillis: 10_000 });
 });
-afterAll(async () => { await pool?.end(); await handle?.close(); });
+afterAll(async () => { await releasePlatformTestDb(); await pool?.end(); await handle?.close(); });
 
 async function seedRow(maxAttempts = 8, channel = `tg_chat_-100${Math.floor(Math.random() * 1e9)}`): Promise<string> {
   const r = await new PgIntakeOutbox(handle.db).record({ messageType: "message", intakeSource: "user_capture", sourceMessageId: String(Math.floor(Math.random() * 1e9)), channelId: channel, receivedAt: new Date(), maxAttempts, payload: { jobType: "telegram_messages", note: "synthetic" } });
@@ -225,7 +226,7 @@ describe("status surface GET /health/status", () => {
     await writeFile(join(dir, "backup.json"), JSON.stringify({ ok: true, ts: "x", epoch: okAt, detail: "twins-staging-daily-20310101T000000Z.dump.enc" }));
     await writeFile(join(dir, "audit-verify.json"), JSON.stringify({ ok: false, epoch: okAt + 100, last_ok_epoch: okAt + 50, first_failure: null }));
     process.env["TWINS_STATUS_DIR"] = dir;
-    const app = await buildApp({ apiKey: TEST_API_KEY, telegramWebhookSecret: TEST_WEBHOOK_SECRET, telegramQueue: { add: async () => ({}) } as never, db: handle.db, logger: false, structuredLogger: createStructuredLogger(() => undefined) });
+    const app = await buildApp({ apiKey: TEST_API_KEY, telegramWebhookSecret: TEST_WEBHOOK_SECRET, telegramQueue: { add: async () => ({}) } as never, db: handle.db, platformDb: await platformTestDb(), logger: false, structuredLogger: createStructuredLogger(() => undefined) });
     try {
       expect((await app.inject({ method: "GET", url: "/health/status" })).statusCode).toBe(401);
       expect((await app.inject({ method: "GET", url: "/health/status", headers: { authorization: "Bearer wrong" } })).statusCode).toBe(401);

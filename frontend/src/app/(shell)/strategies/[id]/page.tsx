@@ -4,7 +4,7 @@ import { UUID_PATTERN } from "@twins/api-contracts";
 import { serverSession } from "@/bff/handlers";
 import { BlockedPanel } from "@/components/ScreenFoundation";
 import { PlaybookDetail } from "@/components/strategies/PlaybookDetail";
-import { canView, findScreen } from "@/nav/registry";
+import { canViewDetail, findScreen } from "@/nav/registry";
 
 /** One playbook (shared intelligence: TRADER and ADMIN). It shares the list screen's gate; the id is checked as a UUID before anything renders. */
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
@@ -14,6 +14,6 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   if (!("user" in s)) redirect("/login?expired=1");
   const screen = findScreen("/strategies");
   if (!screen) notFound();
-  if (!canView(s.user.role, screen)) return <BlockedPanel role={s.user.role} screen={screen} />;
+  if (!canViewDetail(s.user.role, screen)) return <BlockedPanel role={s.user.role} screen={screen} />;
   return <PlaybookDetail id={id} />;
 }

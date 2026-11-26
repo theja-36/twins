@@ -4,3 +4,8 @@ export * from "./crypto";
 export * from "./correlation";
 export * from "./structuredLog";
 export * from "./credentials";
+export * from "./ops/index";
+export * from "./marketdata/index";
+export * from "./http/boundedBody";
+export * from "./options/index";
+export * from "./http/safeUrl";

@@ -10,7 +10,7 @@ export interface CandidateDraft {
   entryKind: "at"; entryLow: number; entryHigh: number; stopLoss: number; targets: number[]; invalidation: SetupSignal["invalidation"];
   rankScore: number; evidence: unknown[]; dataSource: OpportunityDataSource; correlationId: string; createdAt: Date; expiresAt: Date;
 }
-export interface DraftProvenance { providerName: string; providerAsOf: string | null; scanSlot: string; regimeRef: string | null; /** the scan engine and the hash of the settings that decided the candidate (reproducibility) */ engineVersion?: string; configSha256?: string; /** what the calendar said at scan time: PROCEED, or CALENDAR_UNAVAILABLE (missing evidence, never "all clear") */ calendar?: string }
+export interface DraftProvenance { /** the series the scan read for this instrument (bars, period, fingerprint) */ series?: { intervalSeconds: number; bars: number; firstBarAt: string; lastBarAt: string; lastClose: number; seriesSha256: string }; providerName: string; providerAsOf: string | null; scanSlot: string; regimeRef: string | null; /** the scan engine and the hash of the settings that decided the candidate (reproducibility) */ engineVersion?: string; configSha256?: string; /** what the calendar said at scan time: PROCEED, or CALENDAR_UNAVAILABLE (missing evidence, never "all clear") */ calendar?: string }
 
 /** Same instrument, setup class, side, signal bar and detector version -> the same key. Re-scanning the same bar can never create a second candidate. */
 export function dedupeKeyOf(underlying: string, s: SetupSignal): string {
@@ -27,7 +27,7 @@ export function toCandidateDraft(o: { underlying: string; exchange: string; sign
       ...(o.screen ? [{ kind: "reward_risk_screen", ...o.screen }] : []),
       // a stop derived from price structure is a PROPOSAL: it has not been through stop-loss validation (Stage 07 must validate it before any qualification)
       { kind: "stop_loss", basis: "price", derivedFrom: "setup_structure", validated: false, note: "proposed by the setup rules; independent validation is required before qualification" },
-      { kind: "provenance", provider: o.provenance.providerName, providerAsOf: o.provenance.providerAsOf, dataSource: o.dataSource, scanSlot: o.provenance.scanSlot, regimeRef: o.provenance.regimeRef, ...(o.provenance.engineVersion ? { engineVersion: o.provenance.engineVersion } : {}), ...(o.provenance.configSha256 ? { configSha256: o.provenance.configSha256 } : {}), ...(o.provenance.calendar ? { calendar: o.provenance.calendar } : {}), calibrated: false, confidence: null },
+      { kind: "provenance", provider: o.provenance.providerName, providerAsOf: o.provenance.providerAsOf, dataSource: o.dataSource, scanSlot: o.provenance.scanSlot, regimeRef: o.provenance.regimeRef, ...(o.provenance.series ? { series: { intervalSeconds: o.provenance.series.intervalSeconds, bars: o.provenance.series.bars, firstBarAt: o.provenance.series.firstBarAt, lastBarAt: o.provenance.series.lastBarAt, lastClose: o.provenance.series.lastClose, seriesSha256: o.provenance.series.seriesSha256 } } : {}), ...(o.provenance.engineVersion ? { engineVersion: o.provenance.engineVersion } : {}), ...(o.provenance.configSha256 ? { configSha256: o.provenance.configSha256 } : {}), ...(o.provenance.calendar ? { calendar: o.provenance.calendar } : {}), calibrated: false, confidence: null },
     ],
   };
 }

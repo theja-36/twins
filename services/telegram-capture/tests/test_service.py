@@ -6,7 +6,7 @@ import unittest
 
 from fakes import CHAT, TOKEN, Env, tdmsg
 from twins_capture.ingest import Backoff, HttpPoster, IngestFatal, MAX_BACKOFF_SECONDS, MAX_QUEUE, Sink, egress_is_restricted
-from twins_capture.service import EXIT_AUTH, EXIT_BLOCKED, EXIT_CHAT, EXIT_EGRESS, EXIT_INGEST, EXIT_OK, FATAL_HOLD_SECONDS, run_service
+from twins_capture.service import EXIT_AUTH, EXIT_BLOCKED, EXIT_CHAT, EXIT_EGRESS, EXIT_INGEST, EXIT_OK, EXIT_SETUP, FATAL_HOLD_SECONDS, run_service
 from twins_capture.tdlib import CaptureError
 
 
@@ -92,11 +92,12 @@ class SupervisorStops(unittest.TestCase):
             env.close()
 
     def test_old_or_unpinned_library_refuses_to_start(self):
-        env = Env(commit="1" * 40)
-        with self.assertRaises(CaptureError):
-            service(env)
-        self.assertEqual(env.transport.client_ids, 0)
-        env.close()
+        for kwargs, reason in (({"commit": "1" * 40}, "tdlib_not_pinned"), ({"version": "1.8.5"}, "tdlib_too_old")):
+            env = Env(**kwargs)
+            self.assertEqual(service(env), EXIT_SETUP)  # a setup fault: reported with its reason and held, never raised into a restart loop
+            self.assertEqual(env.transport.client_ids, 0)
+            self.assertIn({"event": "capture.alert", "reason": reason}, [{k: r[k] for k in ("event", "reason") if k in r} for r in env.logs()])
+            env.close()
 
     def test_transient_failure_restarts_with_growing_capped_delays_not_in_a_tight_loop(self):
         env = Env()

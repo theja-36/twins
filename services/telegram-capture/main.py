@@ -17,13 +17,14 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from twins_capture.config import ConfigError, load_config  # noqa: E402
+from twins_capture.control import Controller, HttpControl  # noqa: E402
 from twins_capture.history import run_history  # noqa: E402
 from twins_capture.liveguard import enforce_live_trading_guard  # noqa: E402
 from twins_capture.ingest import HttpPoster, Sink, egress_is_restricted  # noqa: E402
 from twins_capture.safelog import SafeLogger  # noqa: E402
-from twins_capture.service import EXIT_AUTH, EXIT_CONFIG, EXIT_OK, prepare_transport, run_service  # noqa: E402
-from twins_capture.session import Session, check_session_dir  # noqa: E402
-from twins_capture.state import State  # noqa: E402
+from twins_capture.service import EXIT_AUTH, EXIT_BLOCKED, EXIT_CONFIG, EXIT_OK, alert_fields, check_setup, exit_code_for, run_service, setup_fault  # noqa: E402
+from twins_capture.session import Session, check_session_dir, check_state_dir  # noqa: E402
+from twins_capture.state import State, StateError  # noqa: E402
 from twins_capture.tdlib import CaptureError, FloodWait, TdTransport  # noqa: E402
 
 
@@ -32,10 +33,59 @@ class TerminalIO(object):
         return input("Phone number in international format (e.g. +91...): ").strip()
 
     def prompt_code(self):
-        return getpass.getpass("Login code shown in your Telegram app (input hidden): ").strip()
+        return getpass.getpass("Login code shown in your Telegram app (input hidden; press Enter with no code if you have none, to be sent a new one): ").strip()
 
     def prompt_password(self):
-        return getpass.getpass("Two-step verification password (input hidden): ")
+        return getpass.getpass("Two-step verification password (input hidden; press Enter with nothing to start again from the phone number): ")
+
+
+def _interrupt(*_):
+    raise KeyboardInterrupt()
+
+
+def _record_login(command, state, result):
+    if command == "login":
+        try:
+            state.record_login(result)
+        except (OSError, StateError):
+            pass  # the state directory itself was refused (already logged); the outcome is still in the log
+
+
+def owner_session(command, cfg, transport, sink, log, state, io, clock, sleep):
+    """`login` (interactive, the owner) or `logout`. Ctrl-C, a closed terminal or a stop signal interrupts cleanly: TDLib is always closed first (its
+    database stays consistent), and the next `login` resumes from where TDLib is (an empty code asks Telegram for a new one)."""
+    try:
+        check_setup(cfg, transport, log)
+        session = Session(transport, cfg, sink, log, state, clock, sleep)
+        try:
+            session.ensure_ready(io if command == "login" else None)
+            if command == "login":
+                if cfg.chat_ids:
+                    session.resolve_chats()
+                log.log("capture.login_ok", count=len(cfg.chat_ids))
+                _record_login(command, state, "login_ok")
+            else:
+                session.request("logOut")
+                real = os.path.realpath(cfg.session_dir)
+                if os.path.basename(real) and os.path.exists(real):
+                    shutil.rmtree(real)
+                log.log("capture.logged_out")
+        finally:
+            session.close()
+    except (KeyboardInterrupt, EOFError):
+        log.alert("%s_interrupted" % command)
+        _record_login(command, state, "%s_interrupted" % command)
+        return EXIT_AUTH
+    except FloodWait as error:
+        state.set_blocked(error.seconds)
+        log.alert("flood_wait", **alert_fields(error))
+        _record_login(command, state, "flood_wait")
+        return EXIT_BLOCKED
+    except CaptureError as error:
+        log.alert(error.reason, **alert_fields(error))  # e.g. login_code_not_accepted + tdlib_error PHONE_CODE_INVALID; never the code itself
+        _record_login(command, state, error.reason)
+        return exit_code_for(error)
+    return EXIT_OK
 
 
 def history_main(argv, env, log):
@@ -64,8 +114,8 @@ def history_main(argv, env, log):
         return run_history({"chat": args.chat, "dry_run": args.dry_run, "from_ts": args.from_ts, "to_id": args.to_id, "expect_count": args.expect_count},
                            cfg, transport, poster, log, State(cfg.state_dir), time.time, time.sleep, egress_check=egress_is_restricted)
     except CaptureError as error:
-        log.alert(getattr(error, "reason", "error"))
-        return EXIT_AUTH
+        log.alert(error.reason, **alert_fields(error))
+        return exit_code_for(error)
 
 
 def main(argv, env):
@@ -87,37 +137,36 @@ def main(argv, env):
         return EXIT_OK
     state = State(cfg.state_dir)
     stop = {"flag": False}
-    signal.signal(signal.SIGTERM, lambda *_: stop.__setitem__("flag", True))
-    signal.signal(signal.SIGINT, lambda *_: stop.__setitem__("flag", True))
+    if command == "run":  # the service stops gracefully at its next check
+        signal.signal(signal.SIGTERM, lambda *_: stop.__setitem__("flag", True))
+        signal.signal(signal.SIGINT, lambda *_: stop.__setitem__("flag", True))
+    else:  # login/logout wait at a prompt: Ctrl-C and a stop signal must interrupt it (a flag would leave the prompt waiting forever)
+        signal.signal(signal.SIGTERM, _interrupt)
     try:
-        transport = TdTransport(cfg.tdjson)
-        sink = Sink(HttpPoster(cfg.ingest[0], cfg.ingest[1], cfg.ingest[2], cfg.ingest[3], cfg.token), log, time.time)
+        if command != "run":  # cheap local checks first: a refused directory is named in the log, before TDLib is even loaded
+            check_session_dir(cfg.session_dir)
+            check_state_dir(cfg.state_dir)
+        poster = HttpPoster(cfg.ingest[0], cfg.ingest[1], cfg.ingest[2], cfg.ingest[3], cfg.token)
+        sink = Sink(poster, log, time.time)
         if command == "run":
-            return run_service(cfg, transport, sink, log, state, time.time, time.sleep, lambda: stop["flag"], egress_check=egress_is_restricted)
-        check_session_dir(cfg.session_dir)
-        prepare_transport(transport, log)
-        session = Session(transport, cfg, sink, log, state, time.time, time.sleep)
-        try:
-            session.ensure_ready(TerminalIO() if command == "login" else None)
-            if command == "login":
-                session.resolve_chats()
-                log.log("capture.login_ok", count=len(cfg.chat_ids))
-            else:
-                session.request("logOut")
-                real = os.path.realpath(cfg.session_dir)
-                if os.path.basename(real) and os.path.exists(real):
-                    shutil.rmtree(real)
-                log.log("capture.logged_out")
-        finally:
-            session.close()
-        return EXIT_OK
+            # ADR-030: with TWINS_CAPTURE_CONTROL=on the channels and tasks come from the Integration Hub (same internal host and token as ingest)
+            controller = Controller(HttpControl(cfg.ingest[0], cfg.ingest[1], cfg.ingest[2], cfg.token), poster, cfg, log, time.time, "capture-2") if cfg.control else None
+            try:
+                transport = TdTransport(cfg.tdjson)
+            except CaptureError as error:  # a missing or unloadable library holds and tells the Hub, like every setup fault (never a tight restart loop)
+                return setup_fault(error, log, controller, time.time, time.sleep, lambda: stop["flag"])
+            return run_service(cfg, transport, sink, log, state, time.time, time.sleep, lambda: stop["flag"], egress_check=egress_is_restricted, controller=controller)
+        return owner_session(command, cfg, TdTransport(cfg.tdjson), sink, log, state, TerminalIO(), time.time, time.sleep)
     except FloodWait as error:
         state.set_blocked(error.seconds)
         log.alert("flood_wait")
-        return 75
-    except CaptureError as error:
-        log.alert(getattr(error, "reason", "error"))
+        return EXIT_BLOCKED
+    except (KeyboardInterrupt, EOFError):
+        log.alert("%s_interrupted" % command)
         return EXIT_AUTH
+    except CaptureError as error:
+        log.alert(error.reason, **alert_fields(error))  # the precise reason (e.g. session_dir_wrong_owner), never a bare "error"
+        return exit_code_for(error)
 
 
 if __name__ == "__main__":

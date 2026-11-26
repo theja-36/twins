@@ -7,3 +7,4 @@ export * from "./scan";
 export * from "./dispatch";
 export * from "./cycle";
 export * from "./screen";
+export * from "./contractChoice";

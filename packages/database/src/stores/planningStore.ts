@@ -51,6 +51,37 @@ export async function getEffectiveRiskPolicy(db: Pick<Db, "transaction">, userId
   return withUser(db, userId, async (tx) => { const [r] = await t(tx).select().from(userRiskPolicies).where(and(eq(userRiskPolicies.accountId, accountId), lte(userRiskPolicies.effectiveFrom, at))).orderBy(desc(userRiskPolicies.effectiveFrom), desc(userRiskPolicies.version)).limit(1); return r ? policyOf(r) : null; });
 }
 
+/**
+ * D5: a trader's OWN change, from the screen. The new version and its audit row are written in ONE transaction, bound to the owner (row-level security), so a version
+ * never exists without the record of who submitted it. The rules on what may be submitted are applied by the caller (`checkCapitalChange`, `checkPolicyChange`) before this.
+ */
+export async function recordOwnCapitalProfile(db: Pick<Db, "transaction">, userId: string, i: Omit<CapitalProfileInput, "createdBy" | "effectiveFrom">, at: Date): Promise<{ id: string; version: number; auditId: string }> {
+  return withUser(db, userId, async (tx) => {
+    const x = t(tx);
+    await x.execute(sql`select pg_advisory_xact_lock(hashtextextended(${"capital:" + i.accountId}, 0))`);
+    const [last] = await x.select({ v: userCapitalProfiles.version }).from(userCapitalProfiles).where(eq(userCapitalProfiles.accountId, i.accountId)).orderBy(desc(userCapitalProfiles.version)).limit(1);
+    const version = (last?.v ?? 0) + 1;
+    const [r] = await x.insert(userCapitalProfiles).values({ userId, accountId: i.accountId, version, totalCapital: i.totalCapital, availableCapital: i.availableCapital, maxPositionNotionalPct: i.maxPositionNotionalPct, effectiveFrom: at, createdBy: `user:${userId}` }).returning({ id: userCapitalProfiles.id });
+    const id = (r as { id: string }).id, meta = JSON.stringify({ accountId: i.accountId, version, previousVersion: last?.v ?? null, totalCapital: i.totalCapital, availableCapital: i.availableCapital, maxPositionNotionalPct: i.maxPositionNotionalPct, source: "owner_from_screen" });
+    const aud = await x.execute(sql`insert into audit_events (id, event_type, entity_type, entity_id, actor_type, actor_id, metadata) values (gen_random_uuid(), 'capital_profile.set_by_owner', 'user_capital_profile', ${id}::uuid, 'user', ${userId}, ${meta}::jsonb) returning id`);
+    return { id, version, auditId: String((aud.rows[0] as { id: unknown }).id) };
+  });
+}
+export async function recordOwnRiskPolicy(db: Pick<Db, "transaction">, userId: string, i: Omit<RiskPolicyInput, "createdBy" | "effectiveFrom">, at: Date, o: { expectedVersion: number | null }): Promise<{ id: string; version: number; auditId: string }> {
+  return withUser(db, userId, async (tx) => {
+    const x = t(tx);
+    await x.execute(sql`select pg_advisory_xact_lock(hashtextextended(${"risk_policy:" + i.accountId}, 0))`);
+    const [last] = await x.select({ v: userRiskPolicies.version }).from(userRiskPolicies).where(eq(userRiskPolicies.accountId, i.accountId)).orderBy(desc(userRiskPolicies.version)).limit(1);
+    // the caller checked the change against the version it read; if another version was saved since, the check is void
+    if ((last?.v ?? null) !== o.expectedVersion) throw new Error("RISK_POLICY_CHANGED");
+    const version = (last?.v ?? 0) + 1;
+    const [r] = await x.insert(userRiskPolicies).values({ ...i, userId, version, effectiveFrom: at, createdBy: `user:${userId}` }).returning({ id: userRiskPolicies.id });
+    const id = (r as { id: string }).id, meta = JSON.stringify({ ...i, version, previousVersion: last?.v ?? null, source: "owner_from_screen" });
+    const aud = await x.execute(sql`insert into audit_events (id, event_type, entity_type, entity_id, actor_type, actor_id, metadata) values (gen_random_uuid(), 'risk_policy.set_by_owner', 'user_risk_policy', ${id}::uuid, 'user', ${userId}, ${meta}::jsonb) returning id`);
+    return { id, version, auditId: String((aud.rows[0] as { id: unknown }).id) };
+  });
+}
+
 /** One strength assessment per (candidate, model version); a repeat is a no-op that returns the stored row's id. Shared (a candidate's strength does not depend on a user). */
 export async function storeConfidenceAssessment(db: Pick<Db, "insert" | "select">, row: { candidateId: string; score: number; components: unknown; supporting: unknown; contradicting: unknown; missing: unknown; riskFlags: unknown; historicalComparison: unknown | null; explanation: string; calibrationStatus: "UNCALIBRATED" | "CALIBRATING" | "CALIBRATED"; modelVersion: string }): Promise<{ id: string; created: boolean }> {
   const [ins] = await db.insert(confidenceAssessments).values({ ...row, score: String(row.score) }).onConflictDoNothing().returning({ id: confidenceAssessments.id });
@@ -216,6 +247,24 @@ export async function getAccountPortfolioFacts(db: Pick<Db, "transaction">, user
   });
 }
 /** Accounts to evaluate: every active account (id and owner only; capital and policy are read per user under row-level security). Goes through the identifiers-only definer function because accounts are row-level protected (0041). */
+/**
+ * A trader opens their OWN paper account (found 19 November 2026: nothing in the product created one, so no trader could ever be sized, approved or filled).
+ * One paper account per trader: a repeat returns the existing one. The account, its PAPER permission (the only mode that can be enabled: the database refuses any live mode
+ * being enabled) and the audit row are written in ONE transaction under the owner's row-level security. Nothing here touches a broker.
+ */
+export async function openPaperAccount(db: Pick<Db, "transaction">, userId: string, name: string): Promise<{ accountId: string; created: boolean }> {
+  return withUser(db, userId, async (tx) => {
+    const x = tx as unknown as Pick<Db, "execute">;
+    await x.execute(sql`select pg_advisory_xact_lock(hashtextextended(${"paper_account:" + userId}, 0))`);
+    const ex = await x.execute(sql`select id from accounts where user_id = ${userId}::uuid and trading_mode = 'paper' order by created_at, id limit 1`);
+    if (ex.rows[0]) return { accountId: String((ex.rows[0] as { id: unknown }).id), created: false };
+    const ins = await x.execute(sql`insert into accounts (id, user_id, name, trading_mode, base_currency) values (gen_random_uuid(), ${userId}::uuid, ${name}, 'paper', 'INR') returning id`);
+    const accountId = String((ins.rows[0] as { id: unknown }).id);
+    await x.execute(sql`insert into user_execution_permissions (user_id, account_id, mode, enabled, changed_by) values (${userId}::uuid, ${accountId}::uuid, 'PAPER', true, ${"user:" + userId})`);
+    await x.execute(sql`insert into audit_events (id, event_type, entity_type, entity_id, actor_type, actor_id, metadata) values (gen_random_uuid(), 'account.paper_opened_by_owner', 'account', ${accountId}::uuid, 'user', ${userId}, ${JSON.stringify({ name, tradingMode: "paper", currency: "INR", paperPermission: true })}::jsonb)`);
+    return { accountId, created: true };
+  });
+}
 export async function listActiveAccounts(db: Pick<Db, "execute">): Promise<Array<{ accountId: string; userId: string }>> {
   const r = await db.execute(sql`select a_account_id, a_user_id from twins_list_active_accounts()`);
   return r.rows.map((x) => ({ accountId: (x as { a_account_id: string }).a_account_id, userId: (x as { a_user_id: string }).a_user_id }));

@@ -31,6 +31,12 @@ export interface AgentEngineConfig {
   /** Shadow mode: evaluate and log only (see `runAgentEngineShadow`). Never true together with `enabled`. */
   shadow: boolean;
   requiredAgents: string[];
+  /**
+   * Agents WAIVED for one run (never set from the environment): not required, and not a reason for another agent to skip. Set only by `requiredAgentsFor` for a candidate the
+   * scanner made by itself, where Signal Integrity has nothing to read (owner decision D17b). The waived agent still runs and is recorded; an agent that depends on it gets its
+   * result only if it completed, exactly like a soft dependency.
+   */
+  waivedAgents?: string[];
   disabledAgents: string[];
   weights: Record<string, number>;
   maxConcurrency: number;

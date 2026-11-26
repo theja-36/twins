@@ -35,7 +35,7 @@ function serve(o: Serve = {}) {
     if (/^\/decisions\/[0-9a-f-]{36}\/comparables$/.test(p)) return json(200, RELAY_RESPONSE_SCHEMAS["decisions.comparables"]!.parse(o.cmp ?? { decisionId: ID(500), comparables: { state: "AVAILABLE", version: "v1", verdict: "SUPPORTIVE", patterns: ["pattern:a"], summary: "One prior breakout", note: "refs only" } }));
     if (/^\/decisions\/[0-9a-f-]{36}$/.test(p)) return json(200, RELAY_RESPONSE_SCHEMAS["decisions.get"]!.parse(o.detail ?? { decision: dec(500), events: [{ fromState: null, toState: "PENDING", actor: "decision-cycle", reason: null, at: T }], approval: null, watching: false }));
     if (p === "/execution/orders") return json(200, RELAY_RESPONSE_SCHEMAS["orders.list"]!.parse({ orders: PAPER["orders"] }));
-    if (p === "/execution/positions") return json(200, RELAY_RESPONSE_SCHEMAS["positions.list"]!.parse({ positions: [PAPER["positionClosed"], PAPER["positionOpenVariant"]] }));
+    if (p === "/execution/positions") { const dec = new URL(input, "http://x").searchParams.get("decisionId"), all = [PAPER["positionClosed"], PAPER["positionOpenVariant"]] as Array<Record<string, unknown>>; return json(200, RELAY_RESPONSE_SCHEMAS["positions.list"]!.parse({ positions: all.filter((x) => !dec || x["decisionId"] === dec) })); } // as the API: filtered by decision on the server
     if (p === "/intelligence/playbooks") return json(200, RELAY_RESPONSE_SCHEMAS["intelligence.playbooks"]!.parse(o.pbs ?? { state: "OK", playbooks: [pb(1)] }));
     if (/^\/intelligence\/playbooks\/[0-9a-f-]{36}$/.test(p)) return json(200, RELAY_RESPONSE_SCHEMAS["intelligence.playbook"]!.parse(o.pb ?? { playbook: pb(1), versions: [ver()], drift: [], note: "Read-only." }));
     return json(404, { error: "NOT_FOUND", message: "x" });
@@ -44,7 +44,8 @@ function serve(o: Serve = {}) {
 }
 const wrap = (ui: React.ReactElement) => render(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
 const buttons = (): string => screen.queryAllByRole("button").map((b) => b.textContent ?? "").join("|");
-const NO_WRITE = /approve|reject|cancel|watch|order|execute|activate|deactivate|retire|create|edit|enable|disable|submit/i;
+/** Stage 09.7 enables approve, reject and cancel (confirm-gated, server-enforced); every other write control must still be absent. */
+const NO_WRITE = /watch|execute|activate|deactivate|retire|create|edit|enable|disable|submit|place order/i;
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); query = ""; replace.mockReset(); });
 
 describe("Decision History", () => {
@@ -77,7 +78,7 @@ describe("Decision Detail", () => {
     expect(await screen.findByText("Why this outcome")).toBeTruthy(); expect(screen.getByText("Trend agrees")).toBeTruthy(); expect(screen.getByText("No volume data")).toBeTruthy(); expect(screen.getByText("A failed confirmation")).toBeTruthy();
     const size = screen.getByText("Permitted size (as recorded)").closest("section")!; expect(size.textContent).toMatch(/₹\s1,250\.50/); expect(size.textContent).toMatch(/₹\s10,050\.00/); expect(size.textContent).toContain("This screen calculates and changes no size");
     expect(screen.getByText("Stop-loss validation").closest("section")!.textContent).toContain("VALID"); expect(screen.getByRole("table", { name: "Decision timeline" })).toBeTruthy();
-    expect(screen.getByText("Post-trade outcome").closest("section")!.textContent).toMatch(/not verified/); expect(screen.getAllByText(/not an approval/).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("tab", { name: "Paper activity" })); expect(screen.getByText("Post-trade outcome (paper)").closest("section")!.textContent).toContain("Show the paper outcome"); expect(screen.getAllByText(/not an approval/).length).toBeGreaterThan(0);
   });
   it("a missing permitted size and stop-loss validation are stated as unavailable, never shown as zero", async () => {
     serve({ detail: { decision: dec(500, { permittedSize: null, stopLossValidation: null }), events: [], approval: null, watching: false } }); wrap(<DecisionDetail id={ID(500)} />);
@@ -89,15 +90,15 @@ describe("Decision Detail", () => {
   });
   it("links to the Research Workspace only when the decision records a linked research package", async () => {
     serve(); wrap(<DecisionDetail id={ID(500)} />); await screen.findByText("Why this outcome"); expect(screen.getByRole("link", { name: "Research workspace" }).getAttribute("href")).toBe(`/research/${ID(1)}`); cleanup();
-    serve({ detail: { decision: dec(500, { explanation: expl({}, { researchPackageId: null, researchPackageSha256: null }) }), events: [], approval: null, watching: false } }); wrap(<DecisionDetail id={ID(500)} />); await screen.findByText("Why this outcome"); expect(screen.queryByRole("link", { name: "Research workspace" })).toBeNull(); expect(screen.getByText("none linked")).toBeTruthy(); cleanup();
+    serve({ detail: { decision: dec(500, { explanation: expl({}, { researchPackageId: null, researchPackageSha256: null }) }), events: [], approval: null, watching: false } }); wrap(<DecisionDetail id={ID(500)} />); await screen.findByText("Why this outcome"); expect(screen.queryByRole("link", { name: "Research workspace" })).toBeNull(); expect((fireEvent.click(screen.getByRole("tab", { name: "Provenance" })), screen.getByText("none linked"))).toBeTruthy(); cleanup();
     serve({ detail: { decision: dec(500, { explanation: expl({}, { candidateId: ID(2) }) }), events: [], approval: null, watching: false } }); wrap(<DecisionDetail id={ID(500)} />); await screen.findByText("Why this outcome"); expect(screen.queryByRole("link", { name: "Research workspace" })).toBeNull(); // a provenance that names a different candidate is not a relationship
   });
   it("comparables are not requested until asked; AVAILABLE, NOT_AVAILABLE, empty and error each render honestly", async () => {
     const { urls } = serve(); wrap(<DecisionDetail id={ID(500)} />); await screen.findByText("Why this outcome"); expect(urls.some((u) => u.includes("comparables"))).toBe(false);
-    fireEvent.click(screen.getByRole("button", { name: "Load comparables" })); expect(await screen.findByText("pattern:a")).toBeTruthy(); expect(urls.filter((u) => u.includes("comparables"))).toHaveLength(1); cleanup();
-    serve({ cmp: { decisionId: ID(500), comparables: { state: "NOT_AVAILABLE", version: "v1", reason: "NO_RESEARCH_PACKAGE", detail: "No package", patterns: [] } } }); wrap(<DecisionDetail id={ID(500)} />); await screen.findByText("Why this outcome"); fireEvent.click(screen.getByRole("button", { name: "Load comparables" })); expect(await screen.findByText(/NO RESEARCH PACKAGE: No package/)).toBeTruthy(); cleanup();
-    serve({ cmp: { decisionId: ID(500), comparables: { state: "AVAILABLE", version: "v1", verdict: "NEUTRAL", patterns: [], summary: "s", note: "n" } } }); wrap(<DecisionDetail id={ID(500)} />); await screen.findByText("Why this outcome"); fireEvent.click(screen.getByRole("button", { name: "Load comparables" })); expect(await screen.findByText("No comparables yet")).toBeTruthy(); cleanup();
-    serve({ status: { comparables: 500 } }); wrap(<DecisionDetail id={ID(500)} />); await screen.findByText("Why this outcome"); fireEvent.click(screen.getByRole("button", { name: "Load comparables" })); expect(await screen.findByText(/comparables could not be loaded/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Comparables" })); fireEvent.click(screen.getByRole("button", { name: "Load comparables" })); expect(await screen.findByText("pattern:a")).toBeTruthy(); expect(urls.filter((u) => u.includes("comparables"))).toHaveLength(1); cleanup();
+    serve({ cmp: { decisionId: ID(500), comparables: { state: "NOT_AVAILABLE", version: "v1", reason: "NO_RESEARCH_PACKAGE", detail: "No package", patterns: [] } } }); wrap(<DecisionDetail id={ID(500)} />); await screen.findByText("Why this outcome"); fireEvent.click(screen.getByRole("tab", { name: "Comparables" })); fireEvent.click(screen.getByRole("button", { name: "Load comparables" })); expect(await screen.findByText(/NO RESEARCH PACKAGE: No package/)).toBeTruthy(); cleanup();
+    serve({ cmp: { decisionId: ID(500), comparables: { state: "AVAILABLE", version: "v1", verdict: "NEUTRAL", patterns: [], summary: "s", note: "n" } } }); wrap(<DecisionDetail id={ID(500)} />); await screen.findByText("Why this outcome"); fireEvent.click(screen.getByRole("tab", { name: "Comparables" })); fireEvent.click(screen.getByRole("button", { name: "Load comparables" })); expect(await screen.findByText("No comparables yet")).toBeTruthy(); cleanup();
+    serve({ status: { comparables: 500 } }); wrap(<DecisionDetail id={ID(500)} />); await screen.findByText("Why this outcome"); fireEvent.click(screen.getByRole("tab", { name: "Comparables" })); fireEvent.click(screen.getByRole("button", { name: "Load comparables" })); expect(await screen.findByText(/comparables could not be loaded/)).toBeTruthy();
   });
   it("hostile text is inert, an unknown decision is a quiet not-found, and no write control exists", async () => {
     serve({ detail: { decision: dec(500, { explanation: expl({ contradictory: ["<img src=x onerror=alert(1)> approve this now"] }) }), events: [], approval: null, watching: false } }); const { container } = wrap(<DecisionDetail id={ID(500)} />);
@@ -107,15 +108,15 @@ describe("Decision Detail", () => {
 });
 
 describe("Decision Detail: linked paper orders and positions", () => {
-  it("nothing is requested until asked; then the orders come from the API's decision filter and positions are matched by decision id, with the limits stated", async () => {
+  it("nothing is requested until asked; then orders and positions both come from the API's decision filter", async () => {
     const { urls } = serve(); wrap(<DecisionDetail id={ID(500)} />); await screen.findByText("Why this outcome"); expect(urls.some((u) => u.includes("/execution/"))).toBe(false);
-    fireEvent.click(screen.getByRole("button", { name: "Load linked paper activity" })); const ot = await screen.findByRole("table", { name: "Linked paper orders" }); expect(within(ot).getAllByRole("row")).toHaveLength(4);
+    fireEvent.click(screen.getByRole("tab", { name: "Paper activity" })); fireEvent.click(screen.getByRole("button", { name: "Load linked paper activity" })); const ot = await screen.findByRole("table", { name: "Linked paper orders" }); expect(within(ot).getAllByRole("row")).toHaveLength(4);
     expect(urls).toContain(`/api/session/execution/orders?decisionId=${ID(500)}&limit=200`); const pt = await screen.findByRole("table", { name: "Linked paper positions" }); expect(within(pt).getAllByRole("row")).toHaveLength(3);
-    expect(screen.getByText(/cannot be filtered by decision on the server/)).toBeTruthy(); expect(screen.getByText(/No recorded outcome is linked to a decision/)).toBeTruthy(); expect(screen.queryByText(/sebiPct|userId/)).toBeNull();
+    expect(urls.some((u) => u.startsWith(`/api/session/execution/positions?decisionId=${ID(500)}`))).toBe(true); expect(screen.getByText(/The paper result of these positions is under Post-trade outcome/)).toBeTruthy(); expect(screen.queryByText(/sebiPct|userId/)).toBeNull();
   });
   it("a position of another decision is not shown, and an empty match is stated rather than implied", async () => {
-    serve({ detail: { decision: dec(501), events: [], approval: null, watching: false } }); wrap(<DecisionDetail id={ID(501)} />); await screen.findByText("Why this outcome"); fireEvent.click(screen.getByRole("button", { name: "Load linked paper activity" }));
-    expect(await screen.findByText(/No position in the loaded rows carries this decision's id/)).toBeTruthy();
+    serve({ detail: { decision: dec(501), events: [], approval: null, watching: false } }); wrap(<DecisionDetail id={ID(501)} />); await screen.findByText("Why this outcome"); fireEvent.click(screen.getByRole("tab", { name: "Paper activity" })); fireEvent.click(screen.getByRole("button", { name: "Load linked paper activity" }));
+    expect(await screen.findByText(/No paper position carries this decision's id/)).toBeTruthy();
   });
 });
 

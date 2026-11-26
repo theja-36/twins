@@ -73,7 +73,7 @@ describe("ownership through real row-level security", () => {
   });
   it("user A cannot approve, reject or cancel user B's decision; B's decision is untouched", async () => {
     expect((await call("POST", `/decisions/${b.decisionId}/approve`, ta, { idempotencyKey: "cross-key-1234" })).statusCode).toBe(404);
-    expect((await call("POST", `/decisions/${b.decisionId}/reject`, ta, { idempotencyKey: "cross-key-5678" })).statusCode).toBe(404);
+    expect((await call("POST", `/decisions/${b.decisionId}/reject`, ta, { idempotencyKey: "cross-key-5678", reason: "cross-user attempt" })).statusCode).toBe(404);
     expect((await call("POST", `/decisions/${b.decisionId}/cancel`, ta, { reason: "not yours to cancel" })).statusCode).toBe(404);
     expect(await stateOf(b.decisionId)).toBe("PENDING");
   });
@@ -91,14 +91,16 @@ describe("ownership through real row-level security", () => {
 });
 
 describe("approval API (G-26) on PostgreSQL", () => {
-  it("approves once; a replay with the same key and a second action are refused; the approval record is append-only and single", async () => {
+  it("approves once; an exact replay is a no-op and a second action or new key is refused; the approval record is append-only and single", async () => {
     const p = await pipeline(), t = await sessionFor(p.userId);
     const pend = ids(await call("GET", "/approvals", t), "pending"); expect(pend).toContain(p.decisionId);
     const ok = await call("POST", `/decisions/${p.decisionId}/approve`, t, { idempotencyKey: "approve-key-0001", reason: "reviewed" });
     expect(ok.statusCode, ok.body).toBe(200); expect(await stateOf(p.decisionId)).toBe("APPROVED");
     const replay = await call("POST", `/decisions/${p.decisionId}/approve`, t, { idempotencyKey: "approve-key-0001" });
-    expect(replay.statusCode).toBe(409); expect(replay.json()).toMatchObject({ error: "ALREADY_ACTIONED" });
-    expect((await call("POST", `/decisions/${p.decisionId}/reject`, t, { idempotencyKey: "reject-key-0002" })).statusCode).toBe(409);
+    expect(replay.statusCode).toBe(200); expect(replay.json()).toMatchObject({ decisionId: p.decisionId, status: "APPROVED" }); // an exact retry (same key, same action) is a no-op, not an error (Stage 09.7)
+    const again = await call("POST", `/decisions/${p.decisionId}/approve`, t, { idempotencyKey: "approve-key-9999" });
+    expect(again.statusCode).toBe(409); expect(again.json()).toMatchObject({ error: "ALREADY_ACTIONED" }); // a NEW key on an already approved decision is refused
+    expect((await call("POST", `/decisions/${p.decisionId}/reject`, t, { idempotencyKey: "reject-key-0002", reason: "second action attempt" })).statusCode).toBe(409);
     const o = await owner(); expect((await o.query("select count(*)::int as n from decision_approvals where decision_id = $1", [p.decisionId])).rows[0].n).toBe(1);
     await expect(o.query("update decision_approvals set action = 'REJECT' where decision_id = $1", [p.decisionId])).rejects.toThrow(/append-only|not allowed/i);
     expect(ids(await call("GET", "/approvals", t), "pending")).not.toContain(p.decisionId);
@@ -115,7 +117,7 @@ describe("approval API (G-26) on PostgreSQL", () => {
   });
   it("reject and cancel record their states; a user without the PAPER permission cannot approve", async () => {
     const r = await pipeline(), t = await sessionFor(r.userId);
-    expect((await call("POST", `/decisions/${r.decisionId}/reject`, t, { idempotencyKey: "reject-key-0004", reason: "no" })).statusCode).toBe(200); expect(await stateOf(r.decisionId)).toBe("REJECTED");
+    expect((await call("POST", `/decisions/${r.decisionId}/reject`, t, { idempotencyKey: "reject-key-0004", reason: "declined by owner" })).statusCode).toBe(200); expect(await stateOf(r.decisionId)).toBe("REJECTED");
     const c = await pipeline(), tc = await sessionFor(c.userId);
     const cancelled = await call("POST", `/decisions/${c.decisionId}/cancel`, tc, { reason: "changed my mind" }); expect(cancelled.statusCode).toBe(200); expect(await stateOf(c.decisionId)).toBe("CANCELLED");
     const n = await pipeline(), tn = await sessionFor(n.userId); const o = await owner();

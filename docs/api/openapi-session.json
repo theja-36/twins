@@ -558,6 +558,43 @@
           "package"
         ]
       },
+      "ProviderStatus": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string",
+            "enum": [
+              "LIVE",
+              "DELAYED",
+              "FIXTURE",
+              "UNAVAILABLE"
+            ]
+          },
+          "connection": {
+            "type": "string"
+          },
+          "configuration": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "connection"
+        ]
+      },
       "ResearchAgents": {
         "type": "object",
         "properties": {
@@ -1432,6 +1469,68 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ResearchPackageView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: no session, an expired or revoked session, or the shared service key (never accepted here)"
+          },
+          "403": {
+            "description": "FORBIDDEN: the session lacks the permission"
+          },
+          "404": {
+            "description": "NOT_FOUND: no such record (the same answer for every missing id)"
+          },
+          "422": {
+            "description": "VALIDATION: unknown or malformed parameter, limit or offset out of bounds"
+          }
+        }
+      }
+    },
+    "/data-providers": {
+      "get": {
+        "tags": [
+          "telegram-intelligence"
+        ],
+        "summary": "Provider status (Stage 10): each declared data source with its capabilities, limitations, credential presence (never values), connection state, source timestamp, data age and a LIVE / DELAYED / FIXTURE / UNAVAILABLE label; read-only evidence, never an approval",
+        "security": [
+          {
+            "sessionBearer": []
+          }
+        ],
+        "x-required-permission": "market:read",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "generatedAt": {
+                      "type": "string"
+                    },
+                    "providers": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ProviderStatus"
+                      }
+                    },
+                    "counts": {
+                      "type": "object"
+                    },
+                    "grantsApproval": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "generatedAt",
+                    "providers",
+                    "counts",
+                    "grantsApproval"
+                  ]
                 }
               }
             }

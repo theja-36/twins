@@ -1,4 +1,5 @@
 "use client";
+import { feedDeniedNote } from "@/lib/marketFeed";
 import Link from "next/link";
 import type { Role } from "@twins/api-contracts";
 import { useCandidate, useDecisions, useResearchPackage } from "@/api/hooks";
@@ -6,9 +7,12 @@ import { deriveState } from "@/state/dataState";
 import { formatIst } from "@/lib/format";
 import { DecisionStatusBadge } from "@/ui/badges";
 import { Banner, PageHead } from "@/ui/primitives";
+import { Facts, Split } from "@/ui/workstation";
+import { Card, TradeIdentity, TradeLevels } from "@/ui/trading";
 import { DataRegion, PlannedPanel } from "@/ui/state";
 import { DataTable } from "@/ui/table";
 import { CandidateStateBadge, DataSourceBadge, EvidenceList, LoadedAt, Section, SourceBadge, entryText, instrumentLabel, kindOf, label, num, targetsText } from "./parts";
+import { Explain } from "@/ui/primitives";
 
 const LIQUIDITY = /liquid|chain|option|open_interest|spread|volume/i;
 
@@ -18,10 +22,11 @@ export function OpportunityDetail({ id, role }: { id: string; role: Role }) {
   const state = deriveState({ loading: q.isLoading, error: q.error, hasData: !!d, empty: false });
   return (
     <>
-      <PageHead eyebrow="Decide" title={d ? instrumentLabel(d.candidate) : "Opportunity"}>
-        <p><Link href="/opportunities">← All opportunities</Link></p>
-      </PageHead>
-      <DataRegion state={state} what="this opportunity" deniedNote="This opportunity is not available to you." onRetry={() => void q.refetch()}>
+      <PageHead eyebrow="Trade" title={d ? instrumentLabel(d.candidate) : "Opportunity"} links={<><Link href="/opportunities">← All opportunities</Link></>}
+        status={d ? <><SourceBadge source={d.candidate.source} /><CandidateStateBadge state={d.candidate.state} /><DataSourceBadge dataSource={d.candidate.dataSource} /></> : undefined}
+        facts={d ? <><span>{d.candidate.exchange} · <b>{d.candidate.side}</b></span><span>Entry <b className="num">{entryText(d.candidate)}</b></span><span>Stop <b className="num">{num(d.candidate.stopLoss)}</b></span><span>Targets <b className="num">{targetsText(d.candidate.targets)}</b></span><span>Expires {formatIst(d.candidate.expiresAt)}</span></> : undefined}
+        actions={d ? <Link className="btn" href={`/research/${d.candidate.id}`}>Research workspace</Link> : undefined} />
+      <DataRegion state={state} what="this opportunity" deniedNote={feedDeniedNote(q.error, "This opportunity is not available to you.")} onRetry={() => void q.refetch()}>
         {d && <Body d={d} role={role} updatedAt={q.dataUpdatedAt} />}
       </DataRegion>
       {state === "ERROR" && q.error && (q.error as { status?: number }).status === 404 ? <p className="small muted">No opportunity with this id exists, or you cannot see it.</p> : null}
@@ -35,8 +40,9 @@ function Body({ d, role, updatedAt }: { d: NonNullable<ReturnType<typeof useCand
     <div className="grid">
       <Banner tone="info" label="Proposal only">A candidate is a proposal for research. This screen creates no order, approval or size, and shows no figure the backend did not record.</Banner>
       {c.dataSource === "FIXTURE" && <Banner label="FIXTURE">This candidate was built on synthetic fixture data, not a market. Treat every price here as illustrative.</Banner>}
+      <Split wideSide sideLabel="Candidate state and provenance" side={<>
       <Section id="ov-h" title="Candidate overview" aside={<LoadedAt updatedAt={updatedAt} />}>
-        <p style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "0 0 12px" }}><SourceBadge source={c.source} /><CandidateStateBadge state={c.state} /><DataSourceBadge dataSource={c.dataSource} /></p>
+        <p className="row m-0 mb-3"><SourceBadge source={c.source} /><CandidateStateBadge state={c.state} /><DataSourceBadge dataSource={c.dataSource} /></p>
         <dl className="kv">
           <dt>Candidate id</dt><dd className="mono">{c.id}</dd>
           <dt>Lifecycle state</dt><dd>{label(c.state)}{c.stateReason ? ` — ${c.stateReason}` : ""}</dd>
@@ -47,14 +53,28 @@ function Body({ d, role, updatedAt }: { d: NonNullable<ReturnType<typeof useCand
           <dt>Research attempts</dt><dd className="num">{c.researchAttempts}</dd>
         </dl>
       </Section>
-      <Section id="ins-h" title="Instrument and strategy">
+      <Section id="prov-h" title="Source provenance">
         <dl className="kv">
-          <dt>Instrument</dt><dd>{instrumentLabel(c)}</dd><dt>Exchange</dt><dd>{c.exchange}</dd>
-          <dt>Setup</dt><dd>{c.setup ? label(c.setup) : <span className="muted">not provided</span>}</dd><dt>Side</dt><dd>{c.side}</dd>
-          <dt>Entry (as recorded)</dt><dd className="num">{entryText(c)}</dd><dt>Stop-loss</dt><dd className="num">{num(c.stopLoss)}</dd>
-          <dt>Targets</dt><dd className="num">{targetsText(c.targets)}</dd><dt>Rank score (backend)</dt><dd className="num">{num(c.rankScore)}</dd>
+          <dt>Origin</dt><dd><SourceBadge source={c.source} /></dd>
+          <dt>Scan data</dt><dd><DataSourceBadge dataSource={c.dataSource} /></dd>
+          <dt>{c.source === "TELEGRAM" ? "Telegram channel" : "Detector run"}</dt><dd><span className="muted">not provided by this view</span></dd>
         </dl>
-        <p className="small muted" style={{ marginBottom: 0 }}>Prices are the scan’s numbers, shown as supplied. No reward-to-risk, size or loss is calculated here.</p>
+        <p className="small muted mb-0">{c.source === "TELEGRAM" ? "Parsed from a channel claim. Channel reliability is NOT AVAILABLE: it needs resolved real outcomes." : "Found by the independent opportunity engine; no channel is involved."}</p>
+      </Section>
+      </>}>
+      <Card title="The trade plan" testId="opportunity-hero">
+        <div className="hero">
+          <TradeIdentity side={c.side} instrument={c.underlying} exchange={c.exchange} contract={c.strike !== null && c.optionType ? `${c.strike} ${c.optionType}${c.expiry ? ` · ${c.expiry}` : ""}` : null}
+            status={<><SourceBadge source={c.source} /><CandidateStateBadge state={c.state} /></>} meta={<>{c.setup ? `${label(c.setup)} · ` : ""}found {formatIst(c.createdAt)} · expires {formatIst(c.expiresAt)}</>} />
+          <TradeLevels side={c.side} entryLow={c.entryLow} entryHigh={c.entryHigh} stopLoss={c.stopLoss} targets={c.targets} caption="Entry, stop and targets as the scan recorded them" />
+        </div>
+      </Card>
+      <Section id="ins-h" title="Instrument and strategy">
+        <Facts label="Trade plan as recorded" items={[
+          ["Instrument", instrumentLabel(c)], ["Exchange", c.exchange], ["Setup", c.setup ? label(c.setup) : <span className="muted">not provided</span>], ["Side", c.side],
+          ["Entry (as recorded)", <span className="num">{entryText(c)}</span>], ["Stop-loss", <span className="num">{num(c.stopLoss)}</span>], ["Targets", <span className="num">{targetsText(c.targets)}</span>], ["Rank score (backend)", <span className="num">{num(c.rankScore)}</span>],
+        ]} />
+        <Explain className="small muted mt-3 mb-0">Prices are the scan’s numbers, shown as supplied. No reward-to-risk, size or loss is calculated here.</Explain>
       </Section>
       <Section id="res-h" title="Research" aside={<span className="xs muted">shared research evidence</span>}>
         <dl className="kv">
@@ -65,15 +85,7 @@ function Body({ d, role, updatedAt }: { d: NonNullable<ReturnType<typeof useCand
           {pkg.data && "createdAt" in pkg.data && <><dt>Package stored</dt><dd>{formatIst(pkg.data.createdAt)}</dd></>}
         </dl>
         {pkg.data && "note" in pkg.data && <p className="small muted">{pkg.data.note}</p>}
-        <p className="small" style={{ margin: "10px 0 0" }}><Link href={`/research/${c.id}`}>Open the research workspace</Link> for the agent reports, contradictions, missing evidence and provenance. Research is evidence and never an approval.</p>
-      </Section>
-      <Section id="prov-h" title="Source provenance">
-        <dl className="kv">
-          <dt>Origin</dt><dd><SourceBadge source={c.source} /></dd>
-          <dt>Scan data</dt><dd><DataSourceBadge dataSource={c.dataSource} /></dd>
-          <dt>{c.source === "TELEGRAM" ? "Telegram channel" : "Detector run"}</dt><dd><span className="muted">not provided by this view</span></dd>
-        </dl>
-        <p className="small muted" style={{ marginBottom: 0 }}>{c.source === "TELEGRAM" ? "Parsed from a channel claim. Channel reliability is NOT AVAILABLE: it needs resolved real outcomes." : "Found by the independent opportunity engine; no channel is involved."} Provenance details recorded with the scan appear under “Recorded evidence”.</p>
+        <p className="small m-0 mt-2.5"><Link href={`/research/${c.id}`}>Open the research workspace</Link> for the agent reports, contradictions, missing evidence and provenance. Research is evidence and never an approval.</p>
       </Section>
       <Section id="ev-h" title="Recorded evidence" aside={<span className="xs muted">as recorded by the scan, not interpreted</span>}>
         {other.length ? <EvidenceList items={other} /> : <PlannedPanel title="Recorded evidence" kind="UNAVAILABLE">No evidence was recorded on this candidate.</PlannedPanel>}
@@ -82,7 +94,9 @@ function Body({ d, role, updatedAt }: { d: NonNullable<ReturnType<typeof useCand
         {liquidity.length ? <EvidenceList items={liquidity} /> : <PlannedPanel title="Options chain and liquidity" kind="UNAVAILABLE">No options-chain, liquidity or spread evidence was recorded for this candidate, and the backend has no live options feed. Greeks and implied volatility are not provided.</PlannedPanel>}
       </Section>
       <Section id="ctx-h" title="Market context">
-        <PlannedPanel title="Market regime and live market data" kind="UNAVAILABLE">No trader-authorised route provides a market regime, live quotes or technical indicators (G-16, G-20). Any technical reading appears only inside the recorded evidence above.</PlannedPanel>
+        <p className="small muted" data-testid="regime-pointer">{role === "TRADER"
+          ? "Market regime and quotes are an administrator's intelligence (D25) and are not shown on this page. Technical readings for this candidate appear only in the recorded evidence above; nothing streams."
+          : <>The current regime of each instrument in the market feed&apos;s snapshot, with its last price and age, is on <Link href="/market">Market intelligence</Link>. Technical readings for this candidate appear only in the recorded evidence above; nothing streams.</>}</p>
       </Section>
       <Section id="life-h" title="Lifecycle">
         {d.lifecycle.length === 0 ? <p className="muted">No lifecycle events recorded.</p> : (
@@ -95,6 +109,7 @@ function Body({ d, role, updatedAt }: { d: NonNullable<ReturnType<typeof useCand
       {role === "TRADER" ? <Decisions candidateId={c.id} /> : (
         <Section id="dec-h" title="Decisions and risk"><PlannedPanel title="Decisions are private to traders" kind="UNAVAILABLE">Decisions, risk checks and approvals belong to individual traders and are not available to administrators.</PlannedPanel></Section>
       )}
+      </Split>
     </div>
   );
 }
@@ -113,7 +128,7 @@ function Decisions({ candidateId }: { candidateId: string }) {
           { key: "inv", header: "Invalidated", hideOnMobile: true, render: (x) => (x.invalidated ? `${x.invalidated.reasonCode} · ${formatIst(x.invalidated.at)}` : "—") },
           { key: "go", header: "", render: () => <Link href="/approvals">Approval Center</Link> },
         ]} />
-        <p className="small muted">Matched from your {q.data?.decisions.length ?? 0} most recent decisions. Which risk checks failed is shown by the server only when an approval is attempted, so it is not displayed here.</p>
+        <Explain className="small muted">Matched from your {q.data?.decisions.length ?? 0} most recent decisions. Which risk checks failed is shown by the server only when an approval is attempted, so it is not displayed here.</Explain>
       </DataRegion>
     </Section>
   );

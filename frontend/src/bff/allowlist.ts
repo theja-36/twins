@@ -4,14 +4,14 @@
  *
  * Stage 09.2 relays GET reads only. The write actions in the catalogue (approve, reject, cancel, watch, unwatch) are NOT relayed yet (WRITES_ENABLED = false):
  * they arrive with the Approval Center in Stage 09.3, together with their request validation and tests.
- * Platform (shared service key) routes are not in the catalogue and can never match.
+ * Platform (shared service key) routes are not in the catalogue and can never match. ADMIN_ROLE GET reads (Stage 09.5: user list, platform status) are relayed with the SESSION token only; the backend refuses everyone but an administrator.
  */
 import { BROWSER_ROUTES, UUID_PATTERN, type RouteEntry } from "@twins/api-contracts";
 
 export const WRITES_ENABLED = false;
-const RELAYED: readonly RouteEntry[] = BROWSER_ROUTES.filter((e) => (e.scope === "PRIVATE" || e.scope === "SHARED") && (e.method === "GET" || WRITES_ENABLED));
+const RELAYED: readonly RouteEntry[] = BROWSER_ROUTES.filter((e) => (e.scope === "PRIVATE" || e.scope === "SHARED" || e.scope === "ADMIN_ROLE") && (e.method === "GET" || WRITES_ENABLED));
 const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const patterns = RELAYED.map((entry) => ({ entry, re: new RegExp(`^${entry.path.split("/").map((seg) => (seg === ":id" ? "([0-9a-fA-F-]{36})" : escape(seg))).join("/")}$`) }));
+const patterns = RELAYED.map((entry) => ({ entry, re: new RegExp(`^${entry.path.split("/").map((seg) => (seg.startsWith(":") ? "([0-9a-fA-F-]{36})" : escape(seg))).join("/")}$`) }));
 
 export interface Match { entry: RouteEntry; params: string[] }
 export function matchRoute(method: string, path: string): Match | null {
@@ -25,11 +25,31 @@ export function matchRoute(method: string, path: string): Match | null {
   return null;
 }
 const VALUE = /^[A-Za-z0-9_.:-]{1,64}$/;
+/** The catalogue search text: letters, digits, spaces and a few separators only, 2-100 characters (never markup or control characters). */
+const QTEXT = /^[A-Za-z0-9 _.,:-]{2,100}$/;
+/** R2-E: a keyset cursor is accepted only in its list's exact form (packages/database/src/stores/keyset.ts), so a malformed or foreign cursor is refused here and never reaches the backend. */
+const CURSOR_KIND: Readonly<Record<string, string>> = { "positions.list": "p", "orders.list": "o", "decisions.list": "d" };
+const cursorPattern = (routeId: string): RegExp | null => { const k = CURSOR_KIND[routeId]; return k ? new RegExp(`^${k}1\\.(0|[1-9]\\d{0,17})\\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`) : null; };
+const NEVER = /(?!)/;
+/** D49: an OpenRouter model id ("deepseek/deepseek-v4-flash"), as the AI analytics filter takes it; never two slashes in a row. */
+const MODEL_Q = /^(?!.*\/\/)[A-Za-z0-9][A-Za-z0-9._:/@-]{0,159}$/;
 /** Query keys must be exactly the entry's (required present, none unknown, none repeated) and values safe characters. Returns the rebuilt query string. */
 export function checkQuery(entry: RouteEntry, search: URLSearchParams): { ok: true; query: string } | { ok: false } {
   const allowed = new Set([...entry.query.required, ...entry.query.optional]), seen = new Set<string>(), out = new URLSearchParams();
-  for (const [k, v] of search) { if (!allowed.has(k) || seen.has(k) || !VALUE.test(v)) return { ok: false }; seen.add(k); out.set(k, v); }
+  for (const [k, v] of search) { if (!allowed.has(k) || seen.has(k) || !(k === "q" ? QTEXT : k === "cursor" ? (cursorPattern(entry.id) ?? NEVER) : k === "model" && entry.id === "admin.ai.analytics" ? MODEL_Q : VALUE).test(v)) return { ok: false }; seen.add(k); out.set(k, v); }
   for (const r of entry.query.required) if (!seen.has(r)) return { ok: false };
   const q = out.toString(); return { ok: true, query: q ? `?${q}` : "" };
 }
 export const relayedRoutes = (): readonly RouteEntry[] => RELAYED;
+
+/**
+ * The ONLY write routes a browser request can reach (Stage 09.7): approve, reject and cancel of one decision. Watch and unwatch, and every other write in the catalogue, stay unrelayed. The id must be a UUID.
+ */
+export const WRITE_ROUTE_IDS = ["admin.reassign", /* Phase 2 (0088): an administrator reassigns a recommendation; the database door decides */ "inbox.viewed", "inbox.acknowledged", "inbox.approve", "inbox.reject", "inbox.redeemLink", /* 26 Nov 2026 approval inbox (0086): the trader's own requests; the backend re-checks everything */ "decisions.approve", "decisions.reject", "decisions.cancel", "decisions.execute", "positions.exit", "positions.stop", "orders.cancel", "alerts.markRead", "accounts.openPaper", "capital.profileSet", "risk.policySet", "opportunities.scanNow", "opportunities.chooseContract", "admin.administrators.invite", "admin.users.sessionsRevoke", "admin.traders.active", "admin.traders.policySet", "admin.traderGroups.create", "admin.traderGroups.member", "admin.traderGroups.policy", "admin.invitations.revoke", "admin.accountRequests.approve", "admin.accountRequests.reject", "admin.traders.accessCode", "admin.traders.create", "admin.traders.accessCodeRevoke", "admin.traders.disable", "admin.traders.profile", "integrations.marketFeedRefresh", "integrations.optionDataRefresh", "integrations.create", "integrations.configure", "integrations.credentials", "integrations.credentialsRevoke", "integrations.test", "integrations.enable", "integrations.disable", "integrations.disconnect", "integrations.reconnect", "news.collect", "news.refresh", "news.licenceRequest", "news.actorRequest", "news.approvalRevoke", "web.preview", "web.propose", "web.decide", "admin.webGovernance.set", "admin.webRules.decide", "web.crawl", "web.resume", "web.retry", "web.cancel", "web.replay", "telegram.add", "telegram.verify", "telegram.state", "telegram.backfill", "admin.newsApprovals.decide", "telegram.register", "telegram.remove", "fred.collect", "ai.catalogueRefresh", "ai.run", "admin.ai.approval", "admin.ai.price", "admin.ai.routeSet", "admin.ai.policySet", "admin.ai.catalogueRefresh", "admin.ai.checkKey", "admin.ai.applyRecommended", "admin.ai.agentRun", "experts.diagnose", "admin.experts.settings", "marketplace.install", "marketplace.state", "marketplace.jobs", "marketplace.cancel", "admin.marketplace.decide", "admin.operations.reconcile", "integrations.marketDataCheck", "integrations.loginStart", "integrations.loginComplete", "quant.datasetImport", "quant.strategyCreate", "quant.strategyVersion", "quant.strategyTransition", "quant.runCreate", "quant.runCancel", "quant.signalSetImport", "quant.signalReplay", "quant.knowledgeBuild", "quant.knowledgePublish", "quant.knowledgeWithdraw", "quant.signalReview", "quant.datasetCsvImport", "quant.datasetProviderImport", "quant.instrumentsSave", "quant.feesSave", "quant.optionsImport", "quant.findingReview", "quant.strategyRollback", "admin.quant.platformIngest", "admin.ai.pause", "admin.ai.override", "admin.ai.agentBudgetSet", "admin.ai.reconcile"] as const;
+const WRITES: readonly RouteEntry[] = BROWSER_ROUTES.filter((e) => (WRITE_ROUTE_IDS as readonly string[]).includes(e.id) && e.method === "POST");
+const writePatterns = WRITES.map((entry) => ({ entry, re: new RegExp(`^${entry.path.split("/").map((seg) => (seg.startsWith(":") ? "([0-9a-fA-F-]{36})" : escape(seg))).join("/")}$`) }));
+export function matchWriteRoute(path: string): Match | null {
+  for (const { entry, re } of writePatterns) { const m = re.exec(path); if (!m) continue; const params = m.slice(1); return params.every((p) => UUID_PATTERN.test(p)) ? { entry, params } : null; }
+  return null;
+}
+export const writeRoutes = (): readonly RouteEntry[] => WRITES;

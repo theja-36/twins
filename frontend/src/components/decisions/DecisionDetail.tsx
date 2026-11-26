@@ -2,57 +2,77 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useDecisionOrders, usePaperPositions } from "@/api/controlHooks";
+import { useCandidate } from "@/api/hooks";
+import { Card, MetricStrip, TabPanels, TradeIdentity, TradeLevels, WorkArea } from "@/ui/trading";
+import { DecisionActions } from "./DecisionActions";
+import { ExecutionPanel } from "./ExecutionPanel";
 import { useDecisionComparables, useDecisionDetail } from "@/api/strategyHooks";
 import type { DecisionDetail as DecisionDetailT } from "@/api/strategyTypes";
 import { ApiError, deriveState } from "@/state/dataState";
-import { formatDecimal, formatIst, formatMoney } from "@/lib/format";
-import { AvailabilityBadge, DecisionStatusBadge, OrderStatusBadge, PnlValue, PositionStatusBadge, ProvenanceBadge } from "@/ui/badges";
+import { formatDecimal, formatIst, formatMoney, formatQty } from "@/lib/format";
+import { DecisionStatusBadge, OrderStatusBadge, PnlValue, PositionStatusBadge, PriceValue, ProvenanceBadge, QtyValue } from "@/ui/badges";
 import { Banner, Button, PageHead } from "@/ui/primitives";
+import { CheckGroup, Facts, StepTrack, type StepState } from "@/ui/workstation";
 import { DataRegion, PlannedPanel } from "@/ui/state";
 import { DataTable } from "@/ui/table";
 import { LoadedAt, Section, label } from "@/components/desk/parts";
+import { Explain } from "@/ui/primitives";
 
 type Decision = DecisionDetailT["decision"];
 const dash = "not provided";
 /** A research link is offered ONLY when the decision itself records both a research package and the same candidate in its verified provenance. Nothing is inferred or constructed. */
 const linkedResearch = (d: Decision): boolean => d.explanation.provenance.researchPackageId !== null && d.explanation.provenance.candidateId === d.candidateId;
-function TextList({ items, none }: { items: readonly string[]; none: string }) { return items.length ? <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{items.map((t, i) => <li key={i}>{t}</li>)}</ul> : <p className="small muted" style={{ margin: 0 }}>{none}</p>; }
+function TextList({ items, none }: { items: readonly string[]; none: string }) { return items.length ? <ul className="small bullets">{items.map((t, i) => <li key={i}>{t}</li>)}</ul> : <p className="small muted m-0">{none}</p>; }
+
+/** Where this decision stands, mapped from its own recorded state only: research linked or not, the engine's verdict, the human approval, then the paper order. Nothing is predicted. */
+function lifecycle(d: Decision, approval: DecisionDetailT["approval"]): Array<{ name: string; state: StepState; note: string }> {
+  const w = d.workflowState, approved = w === "APPROVED", pending = w === "PENDING";
+  const appr: StepState = pending ? "current" : approved ? "done" : "stopped";
+  return [
+    { name: "Research", state: d.explanation.provenance.researchPackageId ? "done" : "na", note: d.explanation.provenance.researchPackageId ? "package linked" : "no package recorded" },
+    { name: "Eligibility verdict", state: "done", note: `${label(d.outcome)} · not an approval` },
+    { name: "Your approval", state: d.invalidated ? "stopped" : appr, note: d.invalidated ? "invalidated" : pending ? "waiting for you" : approved ? (approval ? `approved ${formatIst(approval.at)}` : "approved") : label(w).toLowerCase() },
+    { name: "Paper order", state: approved && !d.invalidated ? "current" : "todo", note: approved && !d.invalidated ? "request it in the rail" : "after approval" },
+    { name: "Position and outcome", state: "todo", note: "simulated; outcome link not verified" },
+  ];
+}
 
 function Comparables({ id }: { id: string }) {
   const [asked, setAsked] = useState(false), q = useDecisionComparables(id, asked), c = q.data?.comparables;
   const st = deriveState({ loading: q.isLoading, error: q.error, hasData: !!q.data, empty: c?.state === "AVAILABLE" && c.patterns.length === 0, privateRoute: true });
   return (
     <Section id="cmp-h" title="Comparables" aside={asked ? <LoadedAt updatedAt={q.dataUpdatedAt} /> : undefined}>
-      {!asked ? (<><p className="small muted">Comparable past patterns are optional and are only read when you ask. They are research context, not a prediction and not an approval.</p><Button onClick={() => setAsked(true)}>Load comparables</Button></>) : (
+      {!asked ? (<><Explain className="small muted">Comparable past patterns are optional and are only read when you ask. They are research context, not a prediction and not an approval.</Explain><Button onClick={() => setAsked(true)}>Load comparables</Button></>) : (
         <DataRegion state={st} what="comparables" emptyHint="The backend answered, but it lists no comparable patterns for this decision." onRetry={() => void q.refetch()}>
           {c?.state === "NOT_AVAILABLE" && <PlannedPanel title="Comparables" kind="UNAVAILABLE">{label(c.reason)}: {c.detail}</PlannedPanel>}
-          {c?.state === "AVAILABLE" && (<><dl className="kv"><dt>Verdict</dt><dd>{label(c.verdict)}</dd><dt>Version</dt><dd>{c.version}</dd><dt>Summary</dt><dd>{c.summary}</dd><dt>Note</dt><dd>{c.note}</dd></dl><h3 className="small">Pattern references</h3><ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{c.patterns.map((p, i) => <li key={i}><code>{p}</code></li>)}</ul></>)}
+          {c?.state === "AVAILABLE" && (<><dl className="kv"><dt>Verdict</dt><dd>{label(c.verdict)}</dd><dt>Version</dt><dd>{c.version}</dd><dt>Summary</dt><dd>{c.summary}</dd><dt>Note</dt><dd>{c.note}</dd></dl><h3 className="small">Pattern references</h3><ul className="small bullets">{c.patterns.map((p, i) => <li key={i}><code>{p}</code></li>)}</ul></>)}
         </DataRegion>
       )}
     </Section>
   );
 }
 
-/** Paper orders and positions that carry THIS decision's id, read only when asked. Orders use the API's own `decisionId` filter; positions have no such filter, so they are matched by decision id inside the latest rows the API returns. Nothing here links an outcome. */
+/** Paper orders and positions that carry THIS decision's id, read only when asked; both use the API's own `decisionId` filter (every position records the decision it came from). */
 function LinkedPaper({ id }: { id: string }) {
-  const [asked, setAsked] = useState(false), oq = useDecisionOrders(id, asked), pq = usePaperPositions({}, asked), orders = oq.data?.orders ?? [], positions = (pq.data?.positions ?? []).filter((p) => p.decisionId === id);
+  const [asked, setAsked] = useState(false), oq = useDecisionOrders(id, asked), pq = usePaperPositions({ decisionId: id }, asked), orders = oq.data?.orders ?? [], positions = pq.data?.positions ?? [];
   const os = deriveState({ loading: oq.isLoading, error: oq.error, hasData: !!oq.data, empty: orders.length === 0, privateRoute: true });
   return (
     <Section id="lp-h" title="Linked paper orders and positions" aside={asked ? <LoadedAt updatedAt={oq.dataUpdatedAt} /> : undefined}>
-      {!asked ? (<><p className="small muted">The simulated orders and positions that carry this decision's id are read only when you ask. They are paper records, not broker activity.</p><Button onClick={() => setAsked(true)}>Load linked paper activity</Button></>) : (
+      {!asked ? (<><Explain className="small muted">The simulated orders and positions that carry this decision's id are read only when you ask. They are paper records, not broker activity.</Explain><Button onClick={() => setAsked(true)}>Load linked paper activity</Button></>) : (
         <>
-          <p className="small muted">Orders use the API's own filter by decision (still only the latest 200 rows). Positions cannot be filtered by decision on the server, so they are matched by decision id inside the latest {pq.data?.positions.length ?? 0} positions loaded: an older position could be missing. No recorded outcome is linked to a decision.</p>
+          <Explain className="small muted">Orders and positions both use the API's own filter by this decision (the latest 200 rows of each).</Explain>
+          <p className="small muted m-0">The paper result of these positions is under Post-trade outcome.</p>
           <DataRegion state={os} what="linked orders" emptyHint="No simulated order carries this decision's id in the rows loaded." onRetry={() => void oq.refetch()}>
             <DataTable wide caption="Linked paper orders" rows={orders} rowKey={(o) => o.id} columns={[
               { key: "p", header: "Purpose", render: (o) => label(o.purpose) }, { key: "s", header: "Side", render: (o) => o.side }, { key: "st", header: "Status", render: (o) => <OrderStatusBadge status={o.status} /> },
-              { key: "q", header: "Quantity", align: "right", render: (o) => <span className="num">{formatDecimal(o.quantity)}</span> }, { key: "f", header: "Filled", align: "right", render: (o) => <span className="num">{formatDecimal(o.filledQuantity)}</span> },
-              { key: "a", header: "Avg fill price", align: "right", render: (o) => (o.avgFillPrice === null ? <span className="muted">no fill yet</span> : <span className="num">{formatDecimal(o.avgFillPrice)}</span>) }, { key: "c", header: "Created", render: (o) => <span className="xs">{formatIst(o.createdAt)}</span> },
+              { key: "q", header: "Quantity", align: "right", render: (o) => <QtyValue value={o.quantity} /> }, { key: "f", header: "Filled", align: "right", render: (o) => <QtyValue value={o.filledQuantity} /> },
+              { key: "a", header: "Avg fill price", align: "right", render: (o) => (o.avgFillPrice === null ? <span className="muted">no fill yet</span> : <PriceValue value={o.avgFillPrice} />) }, { key: "c", header: "Created", render: (o) => <span className="xs">{formatIst(o.createdAt)}</span> },
             ]} />
           </DataRegion>
-          {pq.data && (positions.length === 0 ? <p className="small muted" role="status" style={{ marginTop: 10 }}>No position in the loaded rows carries this decision's id.</p> : (
+          {pq.data && (positions.length === 0 ? <p className="small muted mt-2.5" role="status">No paper position carries this decision's id.</p> : (
             <DataTable wide caption="Linked paper positions" rows={positions} rowKey={(p) => p.id} columns={[
-              { key: "i", header: "Instrument", render: (p) => <b>{p.instrument}</b> }, { key: "st", header: "Status", render: (p) => <PositionStatusBadge status={p.status} /> }, { key: "q", header: "Quantity", align: "right", render: (p) => <span className="num">{formatDecimal(p.quantity)}</span> },
-              { key: "sl", header: "Stop-loss", align: "right", render: (p) => <span className="num">{formatDecimal(p.stopLoss)}</span> }, { key: "r", header: "Realised", align: "right", render: (p) => <PnlValue value={p.realizedPnl} /> },
+              { key: "i", header: "Instrument", render: (p) => <b>{p.instrument}</b> }, { key: "st", header: "Status", render: (p) => <PositionStatusBadge status={p.status} /> }, { key: "q", header: "Quantity", align: "right", render: (p) => <QtyValue value={p.quantity} /> },
+              { key: "sl", header: "Stop-loss", align: "right", render: (p) => <PriceValue value={p.stopLoss} /> }, { key: "r", header: "Realised", align: "right", render: (p) => <PnlValue value={p.realizedPnl} /> },
             ]} />
           ))}
         </>
@@ -61,73 +81,118 @@ function LinkedPaper({ id }: { id: string }) {
   );
 }
 
+/** The trade this decision is about, from its candidate (read with the trader's own session; a candidate not shared with them is "not available", never guessed). */
+function TradeHero({ d }: { d: Decision }) {
+  const cq = useCandidate(d.candidateId), c = cq.data?.candidate, z = d.permittedSize;
+  const contract = c && c.strike !== null && c.optionType ? `${c.strike} ${c.optionType}${c.expiry ? ` · ${c.expiry}` : ""}` : null;
+  return (
+    <Card title="The trade" testId="decision-hero" actions={<LoadedAt updatedAt={cq.dataUpdatedAt} />}>
+      <div className="hero">
+        {c ? <TradeIdentity side={c.side} instrument={c.underlying} exchange={c.exchange} contract={contract} status={<><DecisionStatusBadge state={d.workflowState} /><span className="badge b-neutral">{label(d.outcome)}</span></>}
+            meta={<>{c.setup ? `${label(c.setup)} · ` : ""}{label(c.source)} · valid until <b>{formatIst(d.validUntil)}</b></>} />
+          : <p className="small muted m-0" role="status">{cq.isLoading ? "Loading the trade…" : "The trade's instrument and levels are not available to you (its opportunity record could not be read)."}</p>}
+        {c && <TradeLevels side={c.side} entryLow={c.entryLow} entryHigh={c.entryHigh} stopLoss={c.stopLoss} targets={c.targets} caption="Entry, stop and targets" />}
+        <MetricStrip label="Size and risk as recorded" items={[
+          { label: "Size", value: z ? <span className="num">{formatQty(z.lots)} lot(s)</span> : "—", sub: z ? `${formatQty(z.quantity)} units` : "no size: not tradable", tone: z ? "default" : "muted", testId: "hero-size" },
+          { label: "Maximum loss at stop", value: z ? formatMoney(z.maxLossAtStop) : "—", sub: "after charges, as sized", tone: z ? "neg" : "muted", testId: "hero-maxloss" },
+          { label: "Gross exposure", value: z ? formatMoney(z.grossExposure) : "—", tone: z ? "default" : "muted" },
+          { label: "Stop-loss check", value: d.stopLossValidation ? label(d.stopLossValidation.result) : "—", sub: d.stopLossValidation?.ruleVersion ?? undefined, tone: d.stopLossValidation?.result === "VALID" ? "pos" : d.stopLossValidation ? "warn" : "muted" },
+        ]} />
+      </div>
+    </Card>
+  );
+}
+
 function Body({ d, ev, approval, updatedAt }: { d: Decision; ev: DecisionDetailT["events"]; approval: DecisionDetailT["approval"]; updatedAt: number }) {
   const x = d.explanation, p = x.provenance, s = d.stopLossValidation, z = d.permittedSize;
+  const rail = (
+    <>
+      <Section id="act-h" title="Your decision"><DecisionActions d={d} /><p className="xs muted m-0 mt-3" data-testid="paper-note">Paper only. A QUALIFIED outcome is an eligibility verdict, not an approval; approving or rejecting re-checks the risk controls and never places a broker order.</p></Section>
+      {d.workflowState === "APPROVED" && !d.invalidated && <Section id="ex-req" title="Paper order"><ExecutionPanel d={d} /></Section>}
+      <Section id="sl-h" title="Stop-loss validation">
+        {s ? <dl className="kv-compact"><dt>Result</dt><dd>{label(s.result)}</dd><dt>Reason code</dt><dd>{s.reasonCode ? <code>{s.reasonCode}</code> : <span className="muted">none</span>}</dd><dt>Detail</dt><dd>{s.detail ?? <span className="muted">none</span>}</dd><dt>Rule version</dt><dd>{s.ruleVersion}</dd></dl> : <p className="small muted m-0">No stop-loss validation is recorded.</p>}
+      </Section>
+      <Section id="ps-h" title="Permitted size (as recorded)">
+        {z ? <><dl className="kv-compact"><dt>Lots</dt><dd className="num">{formatQty(z.lots)}</dd><dt>Quantity</dt><dd className="num">{formatQty(z.quantity)}</dd><dt>Maximum loss at stop</dt><dd className="num">{formatMoney(z.maxLossAtStop)}</dd><dt>Risk per lot</dt><dd className="num">{formatMoney(z.riskPerLot)}</dd><dt>Gross exposure</dt><dd className="num">{formatMoney(z.grossExposure)}</dd><dt>Size multiplier</dt><dd className="num">{formatDecimal(z.sizeMultiplier)}</dd><dt>Binding constraint</dt><dd>{label(z.binding)}</dd></dl>
+          <Explain>This screen calculates and changes no size: the size and the loss at the stop were calculated by the server from your capital, your risk policy and the instrument's charges. Approving re-checks them.</Explain></> : <p className="small muted m-0">No permitted size is recorded: this decision cannot be traded.</p>}
+      </Section>
+    </>
+  );
+  const main = (
+    <>
+      <TradeHero d={d} />
+      <StepTrack label="Where this decision stands" steps={lifecycle(d, approval)} />
+      <Section id="ex-h" title="Why this outcome" aside={<LoadedAt updatedAt={updatedAt} />}>
+        <p className="m-0 mb-3"><b>{x.headline}</b></p>
+        <CheckGroup groups={[
+          { title: "Supporting", tone: "for", items: x.supporting, none: "None recorded." }, { title: "Contradictory", tone: "against", items: x.contradictory, none: "None recorded." },
+          { title: "Missing evidence", tone: "missing", items: x.missing, none: "None recorded." }, { title: "Risk restrictions", tone: "limit", items: x.riskRestrictions, none: "None recorded." },
+        ]} />
+        <Facts className="mt-4" items={[["Size restriction", x.sizeRestriction ?? <span className="muted">none stated</span>], ["Expiry", x.expiry]]} />
+        <div className="grid g3 mt-4">
+          <div><h3 className="small">What would change it</h3><TextList items={x.whatWouldChange} none="None recorded." /></div>
+          <div><h3 className="small">Reassess when</h3><TextList items={x.reassess} none="None recorded." /></div>
+          <div><h3 className="small">Invalidated by</h3><TextList items={x.invalidatedBy} none="None recorded." /></div>
+        </div>
+        {x.reasons.length > 0 && <h3 className="small subhead">Reasons</h3>}
+        {x.reasons.length > 0 && <DataTable wide caption="Reasons" rows={x.reasons} rowKey={(r) => `${r.code}${r.detail}`} columns={[{ key: "c", header: "Code", render: (r) => <code>{r.code}</code> }, { key: "k", header: "Category", render: (r) => label(r.category) }, { key: "d", header: "Detail", render: (r) => r.detail }]} />}
+        {x.restrictions.length > 0 && <h3 className="small subhead">Restrictions</h3>}
+        {x.restrictions.length > 0 && <DataTable wide caption="Restrictions" rows={x.restrictions} rowKey={(r) => `${r.code}${r.detail}`} columns={[{ key: "c", header: "Code", render: (r) => <code>{r.code}</code> }, { key: "k", header: "Category", render: (r) => label(r.category) }, { key: "d", header: "Detail", render: (r) => r.detail }]} />}
+      </Section>
+      <TabPanels label="Decision records" tabs={[
+        { id: "timeline", title: "Timeline", count: ev.length, content: (
+          <Section id="tl-h" title="Timeline">
+            {ev.length === 0 ? <p className="muted" role="status">No state changes are recorded.</p> : <DataTable wide caption="Decision timeline" rows={ev} rowKey={(e) => `${e.at}${e.toState}`} columns={[{ key: "a", header: "When", render: (e) => formatIst(e.at) }, { key: "f", header: "From", render: (e) => (e.fromState ? label(e.fromState) : "—") }, { key: "t", header: "To", render: (e) => label(e.toState) }, { key: "b", header: "By", render: (e) => e.actor }, { key: "r", header: "Reason", render: (e) => e.reason ?? "—" }]} />}
+          </Section>) },
+        { id: "paper", title: "Paper activity", content: <><LinkedPaper id={d.id} /><PostTrade id={d.id} /></> },
+        { id: "comparables", title: "Comparables", content: <Comparables id={d.id} /> },
+        { id: "provenance", title: "Provenance", content: (
+          <Section id="pv-h" title="Provenance">
+            <dl className="kv"><dt>Candidate source</dt><dd>{label(p.candidateSource)}</dd><dt>Data source</dt><dd><ProvenanceBadge kind={p.dataSource} /></dd><dt>Research package used</dt><dd>{p.researchPackageId ? <code>{p.researchPackageId}</code> : <span className="muted">none linked</span>}</dd>
+              <dt>Risk assessment</dt><dd>{d.riskAssessmentId ? <code>{d.riskAssessmentId}</code> : <span className="muted">none</span>}</dd><dt>Simulation</dt><dd>{d.simulationId ? <code>{d.simulationId}</code> : <span className="muted">none</span>}</dd>
+              <dt>Component versions</dt><dd>{Object.keys(d.versions).length ? Object.entries(d.versions).map(([k, v]) => `${k} ${v}`).join(" · ") : dash}</dd><dt>Evidence references</dt><dd>{d.evidenceRefs.length ? d.evidenceRefs.join(", ") : dash}</dd>
+              <dt>Created</dt><dd>{formatIst(d.createdAt)}</dd><dt>Valid from</dt><dd>{formatIst(d.validFrom)}</dd><dt>Supersedes</dt><dd>{d.supersedesId ? <Link href={`/decisions/${d.supersedesId}`}>An earlier decision</Link> : <span className="muted">none</span>}</dd>
+              <dt>Approval record</dt><dd>{approval ? `${label(approval.action)} at ${formatIst(approval.at)}` : <span className="muted">none recorded</span>}</dd></dl>
+          </Section>) },
+      ]} />
+    </>
+  );
   return (
     <>
       {p.dataSource === "FIXTURE" && <Banner label="FIXTURE">This decision was produced from synthetic fixture data, not a market.</Banner>}
       {d.invalidated && <Banner label="INVALIDATED">This decision was invalidated ({label(d.invalidated.reasonCode)}) on {formatIst(d.invalidated.at)}.</Banner>}
-      <Section id="ds-h" title="Summary" aside={<LoadedAt updatedAt={updatedAt} />}>
-        <p style={{ margin: "0 0 10px" }}><b>{x.headline}</b></p>
-        <dl className="kv stack"><dt>Workflow state</dt><dd><DecisionStatusBadge state={d.workflowState} /></dd><dt>Outcome (eligibility verdict)</dt><dd><span className="badge b-neutral">{label(d.outcome)}</span> <span className="xs muted">not an approval</span></dd>
-          <dt>Valid from</dt><dd>{formatIst(d.validFrom)}</dd><dt>Valid until</dt><dd>{formatIst(d.validUntil)}</dd><dt>Created</dt><dd>{formatIst(d.createdAt)}</dd><dt>Supersedes</dt><dd>{d.supersedesId ? <Link href={`/decisions/${d.supersedesId}`}>An earlier decision</Link> : <span className="muted">none</span>}</dd>
-          <dt>Approval record</dt><dd>{approval ? `${label(approval.action)} at ${formatIst(approval.at)}` : <span className="muted">none recorded</span>}</dd></dl>
-      </Section>
-      <Section id="ex-h" title="Why this outcome">
-        <div className="grid g2">
-          <div><h3 className="small">Supporting</h3><TextList items={x.supporting} none="None recorded." /></div>
-          <div><h3 className="small">Contradictory</h3><TextList items={x.contradictory} none="None recorded." /></div>
-          <div><h3 className="small">Missing evidence</h3><TextList items={x.missing} none="None recorded." /></div>
-          <div><h3 className="small">Risk restrictions</h3><TextList items={x.riskRestrictions} none="None recorded." /></div>
-        </div>
-        <dl className="kv stack" style={{ marginTop: 12 }}><dt>Size restriction</dt><dd>{x.sizeRestriction ?? <span className="muted">none stated</span>}</dd><dt>Expiry</dt><dd>{x.expiry}</dd></dl>
-        <h3 className="small" style={{ margin: "16px 0 4px" }}>What would change it</h3><TextList items={x.whatWouldChange} none="None recorded." />
-        <h3 className="small" style={{ margin: "16px 0 4px" }}>Reassess when</h3><TextList items={x.reassess} none="None recorded." />
-        <h3 className="small" style={{ margin: "16px 0 4px" }}>Invalidated by</h3><TextList items={x.invalidatedBy} none="None recorded." />
-        {x.reasons.length > 0 && <h3 className="small" style={{ margin: "16px 0 6px" }}>Reasons</h3>}
-        {x.reasons.length > 0 && <DataTable wide caption="Reasons" rows={x.reasons} rowKey={(r) => `${r.code}${r.detail}`} columns={[{ key: "c", header: "Code", render: (r) => <code>{r.code}</code> }, { key: "k", header: "Category", render: (r) => label(r.category) }, { key: "d", header: "Detail", wrap: true, render: (r) => r.detail }]} />}
-        {x.restrictions.length > 0 && <h3 className="small" style={{ margin: "16px 0 6px" }}>Restrictions</h3>}
-        {x.restrictions.length > 0 && <DataTable wide caption="Restrictions" rows={x.restrictions} rowKey={(r) => `${r.code}${r.detail}`} columns={[{ key: "c", header: "Code", render: (r) => <code>{r.code}</code> }, { key: "k", header: "Category", render: (r) => label(r.category) }, { key: "d", header: "Detail", wrap: true, render: (r) => r.detail }]} />}
-      </Section>
-      <div className="grid g2">
-        <Section id="sl-h" title="Stop-loss validation">
-          {s ? <dl className="kv stack"><dt>Result</dt><dd>{label(s.result)}</dd><dt>Reason code</dt><dd>{s.reasonCode ? <code>{s.reasonCode}</code> : <span className="muted">none</span>}</dd><dt>Detail</dt><dd>{s.detail ?? <span className="muted">none</span>}</dd><dt>Rule version</dt><dd>{s.ruleVersion}</dd></dl> : <PlannedPanel title="Stop-loss validation" kind="UNAVAILABLE">No stop-loss validation is recorded for this decision.</PlannedPanel>}
-        </Section>
-        <Section id="ps-h" title="Permitted size (as recorded)">
-          {z ? <><dl className="kv stack"><dt>Lots</dt><dd className="num">{formatDecimal(z.lots)}</dd><dt>Quantity</dt><dd className="num">{formatDecimal(z.quantity)}</dd><dt>Maximum loss at stop</dt><dd className="num">{formatMoney(z.maxLossAtStop)}</dd><dt>Risk per lot</dt><dd className="num">{formatMoney(z.riskPerLot)}</dd><dt>Gross exposure</dt><dd className="num">{formatMoney(z.grossExposure)}</dd><dt>Size multiplier</dt><dd className="num">{formatDecimal(z.sizeMultiplier)}</dd><dt>Binding constraint</dt><dd>{label(z.binding)}</dd></dl><p className="xs muted">Values are shown exactly as the backend recorded them. This screen calculates and changes no size.</p></> : <PlannedPanel title="Permitted size" kind="UNAVAILABLE">No permitted size is recorded for this decision. None is inferred.</PlannedPanel>}
-        </Section>
-      </div>
-      <Section id="tl-h" title="Timeline">
-        {ev.length === 0 ? <p className="muted" role="status">No state changes are recorded.</p> : <DataTable wide caption="Decision timeline" rows={ev} rowKey={(e) => `${e.at}${e.toState}`} columns={[{ key: "a", header: "When", render: (e) => formatIst(e.at) }, { key: "f", header: "From", render: (e) => (e.fromState ? label(e.fromState) : "—") }, { key: "t", header: "To", render: (e) => label(e.toState) }, { key: "w", header: "By", render: (e) => e.actor }, { key: "r", header: "Reason", wrap: true, render: (e) => e.reason ?? "—" }]} />}
-      </Section>
-      <Comparables id={d.id} />
-      <Section id="pv-h" title="Provenance">
-        <dl className="kv stack"><dt>Candidate source</dt><dd>{label(p.candidateSource)}</dd><dt>Data source</dt><dd><ProvenanceBadge kind={p.dataSource} /></dd><dt>Research package used</dt><dd>{p.researchPackageId ? <code>{p.researchPackageId}</code> : <span className="muted">none linked</span>}</dd>
-          <dt>Risk assessment</dt><dd>{d.riskAssessmentId ? <code>{d.riskAssessmentId}</code> : <span className="muted">none</span>}</dd><dt>Simulation</dt><dd>{d.simulationId ? <code>{d.simulationId}</code> : <span className="muted">none</span>}</dd>
-          <dt>Component versions</dt><dd>{Object.keys(d.versions).length ? Object.entries(d.versions).map(([k, v]) => `${k} ${v}`).join(" · ") : dash}</dd><dt>Evidence references</dt><dd>{d.evidenceRefs.length ? d.evidenceRefs.join(", ") : <span className="muted">none</span>}</dd></dl>
-      </Section>
-      <LinkedPaper id={d.id} />
-      <Section id="pt-h" title="Post-trade outcome"><PlannedPanel title="No outcome shown" kind="UNAVAILABLE">The link between a decision and its recorded outcome is not verified, so no outcome is shown for this decision.</PlannedPanel></Section>
+      <WorkArea railLabel="Decision, size and checks" rail={rail} main={main} />
     </>
   );
 }
 
-/** One decision, read-only: the engine's explanation as stored, with outcome and workflow state kept apart. Nothing here approves, rejects, cancels, watches or places anything. */
+/** One decision: the engine's explanation as stored, with outcome and workflow state kept apart, and the approve / reject / cancel actions (server-enforced). Nothing here places a broker order. */
+/** The paper result of THIS decision: each simulated position opened from it (the API filters by the decision id the position records), with its realised result and exit reason exactly as stored. */
+function PostTrade({ id }: { id: string }) {
+  const [asked, setAsked] = useState(false), pq = usePaperPositions({ decisionId: id }, asked), rows = pq.data?.positions ?? [];
+  return (
+    <Section id="pt-h" title="Post-trade outcome (paper)" aside={asked ? <LoadedAt updatedAt={pq.dataUpdatedAt} /> : undefined}>
+      {!asked ? <Button onClick={() => setAsked(true)}>Show the paper outcome</Button> : <DataRegion state={deriveState({ loading: pq.isLoading, error: pq.error, hasData: !!pq.data, empty: rows.length === 0, privateRoute: true })} what="the outcome" emptyHint="No paper position was opened from this decision, so it has no outcome yet." onRetry={() => void pq.refetch()}>
+        <DataTable wide caption="Paper outcome of this decision" rows={rows} rowKey={(p) => p.id} columns={[{ key: "s", header: "Status", render: (p) => <PositionStatusBadge status={p.status} /> }, { key: "i", header: "Instrument", render: (p) => `${p.instrument} ${p.side}` },
+          { key: "r", header: "Realised", align: "right", render: (p) => <PnlValue value={p.realizedPnl} /> }, { key: "u", header: "Unrealised (marked)", align: "right", render: (p) => (p.unrealizedPnl === null ? <span className="muted">{p.status === "OPEN" ? "no fresh price" : "closed"}</span> : <PnlValue value={p.unrealizedPnl} />) },
+          { key: "x", header: "Exit", render: (p) => (p.exitReason ? label(p.exitReason) : <span className="muted">open</span>) }, { key: "c", header: "Closed", hideOnMobile: true, render: (p) => (p.closedAt ? <span className="xs">{formatIst(p.closedAt)}</span> : <span className="muted">—</span>) }]} />
+        <p className="xs muted m-0 mt-1">Simulated (paper) results after the recorded costs. Not broker activity and not a promise of future results.</p>
+      </DataRegion>}
+    </Section>
+  );
+}
+
 export function DecisionDetail({ id }: { id: string }) {
   const q = useDecisionDetail(id), d = q.data?.decision, notFound = q.error instanceof ApiError && q.error.status === 404;
   const st = deriveState({ loading: q.isLoading, error: q.error, hasData: !!q.data, empty: false, privateRoute: true });
   return (
     <>
-      <PageHead eyebrow="Review" title="Decision detail">
-        <p style={{ display: "flex", gap: 14, flexWrap: "wrap" }}><Link href="/decisions">← Decision history</Link>{d && <Link href={`/opportunities/${d.candidateId}`}>Candidate detail</Link>}{d && linkedResearch(d) && <Link href={`/research/${d.candidateId}`} title="Opens the research for this candidate. It shows the candidate's latest package, which may be newer than the one this decision used.">Research workspace</Link>}</p>
-      </PageHead>
+      <PageHead eyebrow="Research workspace" title="Decision detail" subtitle="The rationale, risk assessment and evidence behind one decision." status={d ? <><DecisionStatusBadge state={d.workflowState} /><span className="badge b-neutral" title="The engine's eligibility verdict, not an approval">{label(d.outcome)}</span><ProvenanceBadge kind={d.explanation.provenance.dataSource} /></> : undefined} facts={d ? <><span>Valid until <b>{formatIst(d.validUntil)}</b></span><span>Created {formatIst(d.createdAt)}</span></> : undefined} links={<><Link href="/decisions">← Decision history</Link>{d && <Link href={`/opportunities/${d.candidateId}`}>Candidate detail</Link>}{d && linkedResearch(d) && <Link href={`/research/${d.candidateId}`} title="Opens the research for this candidate. It shows the candidate's latest package, which may be newer than the one this decision used.">Research workspace</Link>}</>} />
       <div className="grid">
-        <Banner tone="info" label="PAPER · read-only">Live trading is disabled. This is a record of a paper decision. A QUALIFIED outcome is an eligibility verdict, not an approval, and nothing on this screen can approve, reject, cancel or place anything.</Banner>
         {notFound && <p className="muted" role="status">This decision does not exist, or it is not yours.</p>}
         <DataRegion state={st} what="the decision" deniedNote="This decision is not available to you." onRetry={() => void q.refetch()}>
           {d && q.data ? <Body d={d} ev={q.data.events} approval={q.data.approval} updatedAt={q.dataUpdatedAt} /> : null}
         </DataRegion>
-        <p className="small muted"><AvailabilityBadge kind="UNAVAILABLE" /> Approve, reject and cancel are not part of this module.</p>
       </div>
     </>
   );

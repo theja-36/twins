@@ -23,8 +23,9 @@ export interface FeeSchedule {
 }
 export interface SpecProvider {
   readonly name: string;
-  instrument(q: { exchange: string; underlying: string; instrumentType: InstrumentKind; at: Date }): Promise<InstrumentSpec | null>;
-  fees(q: { segment: string; at: Date }): Promise<FeeSchedule | null>;
+  /** `userId` is the account the question is asked for. A file or in-memory provider ignores it; the database provider needs it (the tables are readable only by a session bound to a user). */
+  instrument(q: { exchange: string; underlying: string; instrumentType: InstrumentKind; at: Date; userId?: string }): Promise<InstrumentSpec | null>;
+  fees(q: { segment: string; at: Date; userId?: string }): Promise<FeeSchedule | null>;
 }
 const inEffect = (from: string, to: string | null, at: Date): boolean => Date.parse(from) <= at.getTime() && (to === null || at.getTime() < Date.parse(to));
 /** Structural validation; returns an error code or null. A malformed spec is never repaired. */

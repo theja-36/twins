@@ -88,6 +88,40 @@ export function detectSetups(series: OhlcSeries, symbol: string, policy: SetupPo
   return out;
 }
 
+/**
+ * WHY a setup was or was not found on the last bar: the indicator values the rules read and, for every rule, the conditions that were not met. EVIDENCE ONLY: it decides nothing. `detectSetups` remains the
+ * one authority on what a setup is; this function restates its conditions so that "no setup" can be explained, and a test holds the two together (a rule is reported as met exactly when `detectSetups`
+ * returns that setup). Returns null for a series the detector itself would not evaluate.
+ */
+export interface SetupRuleCheck { setup: SetupClass; met: boolean; /** The conditions that were NOT met, in the rule's own order (empty when the rule is met). */ unmet: string[] }
+export interface SetupEvaluation { version: typeof SETUP_DETECTOR_VERSION; signalBarAt: string; lastClose: number; indicators: { atr: number; stopDistance: number; fastMa: number; slowMa: number; rsi: number; priorHigh: number; priorLow: number; change5: number; volumeAvailable: boolean }; rules: SetupRuleCheck[] }
+export function evaluateSetupRules(series: OhlcSeries, policy: SetupPolicy = DEFAULT_SETUP_POLICY): SetupEvaluation | null {
+  const bars = series.bars, p = policy, ip = DEFAULT_INDEPENDENT_POLICY;
+  if (bars.length < p.minBars || bars.length < Math.max(ip.slowMa, ip.breakoutLookback, p.atrWindow) + 2) return null;
+  const atr = atrOf(bars, p.atrWindow); if (atr === null) return null;
+  const last = bars[bars.length - 1] as Candle, prev = bars[bars.length - 2] as Candle, closes = bars.map((b) => b.close), highs = bars.map((b) => b.high), lows = bars.map((b) => b.low);
+  const fast = sma(closes.slice(-p.fastMa)), slow = sma(closes.slice(-p.slowMa)), rsiNow = rsi(closes.slice(-(p.rsiPeriod * 4)), p.rsiPeriod), roc = last.close - (bars[bars.length - 6] as Candle).close;
+  const window = bars.slice(0, -1).slice(-ip.breakoutLookback), hi = Math.max(...window.map((b) => b.high)), lo = Math.min(...window.map((b) => b.low));
+  const vols = window.map((b) => b.volume).filter((v): v is number => v !== null), volOk = last.volume === null || vols.length === 0 ? null : last.volume >= ip.volumeConfirm * sma(vols);
+  const recent = bars.slice(-ip.pullbackBars - 1, -1), minRisk = last.close * (p.minStopPct / 100);
+  const sw = swings(highs, lows, p.swingK), fromIdx = bars.length - 1 - p.swingLookback, patterns = detectPatterns(bars, bars.length - 1, atr, { minBodyAtr: p.patternMinBodyAtr, wickRatio: p.patternWickRatio });
+  const bull = patterns.some((x) => x.bias === 1), bear = patterns.some((x) => x.bias === -1), swLow = [...sw.lows].reverse().find((x) => x.i >= fromIdx), swHigh = [...sw.highs].reverse().find((x) => x.i >= fromIdx);
+  const rule = (setup: SetupClass, checks: Array<[string, boolean]>): SetupRuleCheck => { const unmet = checks.filter(([, ok]) => !ok).map(([n]) => n); return { setup, met: unmet.length === 0, unmet }; };
+  return {
+    version: SETUP_DETECTOR_VERSION, signalBarAt: last.t, lastClose: last.close,
+    indicators: { atr: r2(atr), stopDistance: r2(Math.max(atr * p.stopAtrMultiple, minRisk)), fastMa: r2(fast), slowMa: r2(slow), rsi: r2(rsiNow), priorHigh: hi, priorLow: lo, change5: r2(roc), volumeAvailable: volOk !== null },
+    rules: [
+      rule("BREAKOUT_LONG", [["CLOSE_ABOVE_PRIOR_HIGH", last.close > hi], ["VOLUME_NOT_BELOW_CONFIRMATION", volOk !== false]]),
+      rule("BREAKDOWN_SHORT", [["CLOSE_BELOW_PRIOR_LOW", last.close < lo], ["VOLUME_NOT_BELOW_CONFIRMATION", volOk !== false]]),
+      rule("PULLBACK_LONG", [["FAST_ABOVE_SLOW", fast > slow], ["CLOSE_ABOVE_FAST", last.close > fast], ["TOUCHED_FAST_MA_IN_PRIOR_BARS", recent.some((b) => b.low <= fast)], ["CLOSE_ABOVE_PRIOR_CLOSE", last.close > prev.close]]),
+      rule("REVERSAL_LONG", [["BULLISH_PATTERN_ON_LAST_BAR", bull], ["RECENT_SWING_LOW", swLow !== undefined], ["LOW_NEAR_SWING_LOW", swLow !== undefined && last.low <= swLow.v + p.reversalAtrReach * atr], ["RSI_AT_MOST_40", rsiNow <= 40]]),
+      rule("REVERSAL_SHORT", [["BEARISH_PATTERN_ON_LAST_BAR", bear], ["RECENT_SWING_HIGH", swHigh !== undefined], ["HIGH_NEAR_SWING_HIGH", swHigh !== undefined && last.high >= swHigh.v - p.reversalAtrReach * atr], ["RSI_AT_LEAST_60", rsiNow >= 60]]),
+      rule("MOMENTUM_LONG", [["FAST_ABOVE_SLOW", fast > slow], ["CLOSE_ABOVE_FAST", last.close > fast], ["RSI_BETWEEN_55_AND_75", rsiNow >= 55 && rsiNow <= 75], ["CHANGE5_AT_LEAST_ATR", roc >= atr]]),
+      rule("MOMENTUM_SHORT", [["FAST_BELOW_SLOW", fast < slow], ["CLOSE_BELOW_FAST", last.close < fast], ["RSI_BETWEEN_25_AND_45", rsiNow <= 45 && rsiNow >= 25], ["CHANGE5_AT_MOST_MINUS_ATR", -roc >= atr]]),
+    ],
+  };
+}
+
 /** Aggregates a series into COMPLETE buckets of `targetSeconds` aligned on the epoch. A trailing partial bucket is dropped (never a half-formed bar). Returns null when the target is not a multiple of the source interval. */
 export function resample(series: OhlcSeries, targetSeconds: number): OhlcSeries | null {
   if (!Number.isInteger(targetSeconds) || targetSeconds <= series.intervalSeconds || targetSeconds % series.intervalSeconds !== 0) return null;

@@ -33,8 +33,10 @@
     "@twins/planning": "*",
     "@twins/decision": "*",
     "@twins/outcomes": "*",
+    "@twins/quant": "*",
     "@twins/execution": "*",
-    "@twins/risk": "*"
+    "@twins/risk": "*",
+    "@twins/webintel": "*"
   },
   "devDependencies": {
     "tsx": "^4.16.0"

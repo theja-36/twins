@@ -14,18 +14,21 @@ export const PaperOrder = z.object({
   id, decisionId: id, accountId: id, positionId: id.nullable(), purpose: z.enum(["ENTRY", "EXIT"]), exitReason: txt(60).nullable(), instrument: txt(120), exchange: txt(20), side: z.enum(["BUY", "SELL"]), orderType: txt(30),
   quantity: Dec, limitPrice: DecNull, filledQuantity: Dec, avgFillPrice: DecNull, status: z.enum(PAPER_ORDER_STATES), stateReason: txt(400).nullable(), createdAt: ts,
 });
-export const OrdersRelay = z.object({ orders: z.array(PaperOrder).max(200) });
+/** R2-E keyset cursor of the next page (opaque position; null on the last page; absent from pre-R2 backends). Strict: only the list's own cursor form is relayed. */
+export const OrdersRelay = z.object({ orders: z.array(PaperOrder).max(200), nextCursor: z.string().regex(/^o1\.(0|[1-9]\d{0,17})\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/).nullable().optional() });
 export const PaperFill = z.object({ id, quantity: Dec, price: Dec, costs: Dec, priceSource: txt(40), filledAt: ts });
 export const FillsRelay = z.object({ fills: z.array(PaperFill).max(500) });
 export const PaperPosition = z.object({
   id, accountId: id, decisionId: id, instrument: txt(120), exchange: txt(20), side: z.enum(["BUY", "SELL"]), quantity: Dec, initialQuantity: Dec, avgEntryPrice: Dec, initialStop: Dec, stopLoss: Dec, targets: z.array(Dec).max(20),
   realizedPnl: Dec, realizedCosts: Dec, status: z.enum(["OPEN", "CLOSED"]), exitReason: txt(60).nullable(), openedAt: ts, closedAt: ts.nullable(),
+  mark: z.object({ price: Dec, asOf: ts, source: z.enum(["FIXTURE", "LIVE", "HISTORICAL"]) }).nullable().default(null), unrealizedPnl: Dec.nullable().default(null),
 });
-export const PositionsRelay = z.object({ positions: z.array(PaperPosition).max(200) });
+export const PositionsRelay = z.object({ positions: z.array(PaperPosition).max(200), nextCursor: z.string().regex(/^p1\.(0|[1-9]\d{0,17})\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/).nullable().optional() });
 export const PositionEvent = z.object({ kind: txt(60), at: ts });
 export const PositionEventsRelay = z.object({ events: z.array(PositionEvent).max(500) });
 export const PortfolioFacts = z.object({
   accountId: id, openPositions: z.number().int().nonnegative(), allocatedNotional: Dec, realizedPnl: Dec, totalCapital: DecNull, availableCapital: DecNull, unallocatedCapital: DecNull, capitalProfileVersion: z.number().int().nullable(),
 });
-export const PortfolioRelay = z.object({ accountId: id, mode: z.literal("PAPER"), isolation: z.literal("PER_USER_ACCOUNT"), facts: PortfolioFacts.nullable(), notes: z.array(txt(500)).max(20) });
+const OpenMarks = z.object({ positions: z.number().int().nonnegative(), marked: z.number().int().nonnegative(), unmarked: z.number().int().nonnegative(), unrealizedPnl: Dec.nullable(), oldestMarkAt: ts.nullable(), sources: z.array(z.enum(["FIXTURE", "LIVE", "HISTORICAL"])).max(3) });
+export const PortfolioRelay = z.object({ accountId: id, mode: z.literal("PAPER"), isolation: z.literal("PER_USER_ACCOUNT"), facts: PortfolioFacts.nullable(), open: OpenMarks.nullable().default(null), notes: z.array(txt(500)).max(20) });
 export const CONTROL_RELAY_SCHEMAS = { "orders.list": OrdersRelay, "orders.fills": FillsRelay, "positions.list": PositionsRelay, "positions.events": PositionEventsRelay, "portfolio.get": PortfolioRelay } as const;

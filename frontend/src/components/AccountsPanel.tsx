@@ -12,7 +12,7 @@ export function AccountsPanel() {
   const state = deriveState({ loading: q.isLoading, error: q.error, hasData: !!q.data, empty: rows.length === 0, privateRoute: true });
   return (
     <Panel aria-labelledby="accounts-h">
-      <h2 id="accounts-h" style={{ marginBottom: 10 }}>Your accounts</h2>
+      <h2 id="accounts-h" className="mb-2.5">Your accounts</h2>
       <DataRegion state={state} what="accounts" emptyHint="No account is set up for you yet. An administrator or the operator creates it." onRetry={() => void q.refetch()}>
         <DataTable caption="Your accounts" rows={rows} rowKey={(r) => r.id} columns={[
           { key: "name", header: "Name", render: (r) => <b>{r.name}</b> },

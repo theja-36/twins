@@ -14,7 +14,8 @@ export const DecisionRow = z.object({
   id, accountId: id, candidateId: id, outcome: txt(60), workflowState: z.enum(WORKFLOW_STATES), validFrom: ts, validUntil: ts, createdAt: ts, invalidated: Invalidated, supersedesId: id.nullable(),
   explanation: z.object({ headline: txt(400) }),
 });
-export const DecisionListRelay = z.object({ decisions: z.array(DecisionRow).max(200) });
+/** R2-E keyset cursor of the next page (see schemas.control.ts). */
+export const DecisionListRelay = z.object({ decisions: z.array(DecisionRow).max(200), nextCursor: z.string().regex(/^d1\.(0|[1-9]\d{0,17})\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/).nullable().optional() });
 export const DecisionFull = z.object({
   id, accountId: id, candidateId: id, outcome: txt(60), workflowState: z.enum(WORKFLOW_STATES), explanation: DecisionExplanation, stopLossValidation: StopLossValidation.nullable(), permittedSize: PermittedSize.nullable(),
   evidenceRefs: z.array(txt(200)).max(500), versions: z.record(z.string(), txt(80)), validFrom: ts, validUntil: ts, supersedesId: id.nullable(), createdAt: ts, invalidated: Invalidated, simulationId: id.nullable(), riskAssessmentId: id.nullable(),
@@ -25,4 +26,5 @@ export const DecisionDetailRelay = z.object({
   approval: z.object({ action: txt(40), at: ts }).nullable(), watching: z.boolean(),
 });
 export const ComparablesRelay = z.object({ decisionId: id, comparables: Comparables });
-export const DECISION_RELAY_SCHEMAS = { "decisions.list": DecisionListRelay, "decisions.get": DecisionDetailRelay, "decisions.comparables": ComparablesRelay } as const;
+export const ExecutionPreviewRelay = z.object({ decisionId: id, mode: z.literal("PAPER"), simulated: z.literal(true), approved: z.boolean(), invalidated: z.boolean(), expired: z.boolean(), executionEnabled: z.boolean(), instrument: txt(120), exchange: txt(20), side: z.enum(["BUY", "SELL"]), quantity: txt(40).nullable(), lots: z.number().int().nullable(), orderType: z.literal("MARKET"), maxLossAtStop: txt(40).nullable(), slippageBps: z.number(), maxPriceAgeSeconds: z.number(), fillFraction: z.number(), priceSource: z.object({ name: txt(80), dataSource: z.enum(["FIXTURE", "LIVE", "HISTORICAL"]) }).nullable(), requestState: txt(40).nullable() });
+export const DECISION_RELAY_SCHEMAS = { "decisions.executionPreview": ExecutionPreviewRelay, "decisions.list": DecisionListRelay, "decisions.get": DecisionDetailRelay, "decisions.comparables": ComparablesRelay } as const;

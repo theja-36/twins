@@ -58,3 +58,18 @@ describe("execution", () => {
     expect(a.out.results.map((r) => [r.agentId, r.status])).toEqual(b.out.results.map((r) => [r.agentId, r.status]));
   });
 });
+
+/** Found 19 November 2026: an agent WAIVED for a run (D17b: Signal Integrity for a scanner candidate) must not make a dependent agent skip; it is treated like a soft dependency. */
+describe("a waived agent is a soft dependency for that run only", () => {
+  it("a dependent runs when only the waived agent did not complete, and reads only completed results; without the waiver it is skipped as before", async () => {
+    const defs = () => [fakeAgent("peer-a", answer("SUPPORTIVE", 80)), fakeAgent("waived-b", dead), watcher("checker", ["peer-a", "waived-b"], [])];
+    const without = await go(defs()); expect(by(without.out, "checker")).toMatchObject({ status: "SKIPPED", errorCode: "DEPENDENCY_NOT_COMPLETED" });
+    seen = []; const waived = await go(defs(), { waivedAgents: ["waived-b"] } as never);
+    expect(by(waived.out, "checker").status).toBe("COMPLETED"); expect(seen).toEqual(["peer-a"]);
+  });
+  it("a waiver never rescues a REQUIRED peer: a hard dependency that is not waived still skips the dependent", async () => {
+    const out = (await go([fakeAgent("peer-a", dead), fakeAgent("waived-b", answer("SUPPORTIVE", 80)), watcher("checker", ["peer-a", "waived-b"], [])], { waivedAgents: ["waived-b"] } as never)).out;
+    expect(by(out, "checker")).toMatchObject({ status: "SKIPPED", errorCode: "DEPENDENCY_NOT_COMPLETED" });
+  });
+});
+

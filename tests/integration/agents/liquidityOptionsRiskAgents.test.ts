@@ -100,11 +100,11 @@ describe("clean conditions: both agents run in parallel, persist and approve not
     expect(types.slice(0, firstFinish + 1).filter((t) => t.startsWith("agent.started")).sort()).toEqual(["agent.started:liquidity-v1", "agent.started:options-risk-v1"]); // both started before either finished
     const runs = Object.fromEntries((await q("select * from agent_runs where orchestrator_run_id = $1", [out.runId])).map((r) => [r["agent_id"], r]));
     expect(Object.keys(runs).sort()).toEqual(LO);
-    for (const r of Object.values(runs)) expect(r).toMatchObject({ status: "COMPLETED", verdict: "SUPPORTIVE", agent_version: "1.0.0", attempts: 1, error_code: null });
+    for (const r of Object.values(runs)) expect(r).toMatchObject({ status: "COMPLETED", verdict: "SUPPORTIVE", agent_version: ["options-risk-v1", "liquidity-v1", "instrument-verification-v1"].includes(String(r["agent_id"])) ? "1.1.0" : "1.0.0", attempts: 1, error_code: null }); // options-risk 1.1.0 adds INFO evidence only; liquidity and instrument verification 1.1.0 add the D17 index rules
     expect(runs["liquidity-v1"]!["output_snapshot"]).toMatchObject({ provider: "synthetic-quotes", instrumentType: "option", side: "BUY", spreadPct: 1, blockingCount: 0 });
     expect(runs["options-risk-v1"]!["output_snapshot"]).toMatchObject({ applicable: true, provider: "synthetic-option-quotes", optionType: "CE", strike: 24_500, premium: 100, iv: 15, blockingCount: 0 });
     expect((await q("select count(*)::int as n from agent_evidence_references where agent_run_id = any($1)", [Object.values(runs).map((r) => r["id"])]))[0]!["n"]).toBeGreaterThanOrEqual(4);
-    expect((await q("select agent_id, agent_version from agent_definitions where agent_id = any($1) group by 1,2 order by 1", [LO])).map((r) => `${r["agent_id"]}@${r["agent_version"]}`)).toEqual(["liquidity-v1@1.0.0", "options-risk-v1@1.0.0"]);
+    expect((await q("select agent_id, agent_version from agent_definitions where agent_id = any($1) group by 1,2 order by 1", [LO])).map((r) => `${r["agent_id"]}@${r["agent_version"]}`)).toEqual(["liquidity-v1@1.1.0", "options-risk-v1@1.1.0"]);
     const syn = must((await q("select * from agent_orchestrator_syntheses where orchestrator_run_id = $1", [out.runId]))[0]);
     expect(syn).toMatchObject({ assessment: "RESEARCH_SUPPORTIVE", grants_approval: false });
     expect(syn["result"].contributions.map((c: { agentId: string }) => c.agentId).sort()).toEqual(LO);

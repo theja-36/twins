@@ -1,83 +1,136 @@
 "use client";
 import Link from "next/link";
+import { useQueryClient } from "@tanstack/react-query";
 import type { PublicUser } from "@twins/api-contracts";
-import { useAccounts, useApprovals, useCandidates, useDecisions, useOpenPositions, useScans } from "@/api/hooks";
+import { useApprovals, useDecisions, useOpenPositions, useSignals } from "@/api/hooks";
+import { usePortfolio, useSelectedAccount } from "@/api/controlHooks";
+import { useOutcomes } from "@/api/analyticsHooks";
 import { deriveState } from "@/state/dataState";
-import { formatIst } from "@/lib/format";
-import { AvailabilityBadge, DecisionStatusBadge, PnlValue, PositionStatusBadge, ProvenanceBadge } from "@/ui/badges";
-import { Banner, PageHead } from "@/ui/primitives";
+import { formatIst, formatMoney } from "@/lib/format";
+import { istDay, marketByClock } from "@/lib/marketClock";
+import { DecisionStatusBadge, MoneyValue, PnlValue, PriceValue, ProvenanceBadge, QtyValue } from "@/ui/badges";
+import { ResultBars } from "@/ui/charts";
+import { Icon } from "@/ui/icons";
+import { PageHead, Stat } from "@/ui/primitives";
+import { HomeTabs } from "@/components/desk/HomeTabs";
 import { DataRegion } from "@/ui/state";
 import { DataTable } from "@/ui/table";
-import { DataSourceBadge, LoadedAt, Section, SOURCE_LABEL, instrumentLabel, label } from "./parts";
+import { KeyFigures, Meter } from "@/ui/workstation";
+import { WorkflowStrip } from "./WorkflowStrip";
+import { LoadedAt, Section, SOURCE_LABEL, instrumentLabel, label } from "./parts";
 
-const NOT_AVAILABLE: ReadonlyArray<[string, string]> = [
-  ["Portfolio equity and cash balance", "No live balance source is connected; capital facts are on the Portfolio screen when it arrives."],
-  ["Unrealised profit and loss, mark prices", "The backend holds no market prices, so open positions show entry and stop only."],
-  ["Account performance", "Recorded outcomes are fixture-backed today and live in Outcomes and Performance."],
-  ["Notifications inbox", "There is no per-user notification route."],
-];
+/** Kept here for existing imports; the shell's market indicator uses the same rule (src/lib/marketClock.ts). */
+export { marketByClock };
 
-/** The trader's desk: only verified reads, each region with its own state and load time. */
+/** The headline is read only when the explanation actually carries one as text (the approvals contract does not type it); otherwise the row says so. */
+const headlineOf = (e: unknown): string | null => (typeof e === "object" && e !== null && typeof (e as { headline?: unknown }).headline === "string" ? (e as { headline: string }).headline : null);
+
+/**
+ * Personal overview (the trader's Home; Phase 3 layout: action first). Key-figure cards on top (each a link); then, in priority order, what waits for the trader's approval, their open
+ * positions with the unrealised result, the recorded results of closed trades as bars and the latest signals on the left; capital and recent activity on the right. Only server figures: nothing is summed or derived
+ * in the browser (the capital bar is scaled by the stylesheet from two backend values), every card says where its number comes from when that matters, and an empty card offers its
+ * one next action. The market session is shown in the top bar, by the clock.
+ */
 export function OverviewScreen({ user }: { user: PublicUser }) {
-  const acc = useAccounts(), appr = useApprovals(), dec = useDecisions(8), pos = useOpenPositions(8), cands = useCandidates({ limit: 50, offset: 0 }), scans = useScans(3);
-  const accounts = acc.data?.accounts ?? [], pending = appr.data?.pending ?? [], decisions = dec.data?.decisions ?? [], positions = pos.data?.positions ?? [], list = cands.data?.candidates ?? [], scanRows = scans.data?.scans ?? [];
-  const name = new Map(list.map((c) => [c.id, instrumentLabel(c)] as const));
-  const s = (q: { isLoading: boolean; error: unknown; data: unknown }, empty: boolean, priv = true) => deriveState({ loading: q.isLoading, error: q.error, hasData: !!q.data, empty, privateRoute: priv });
-  const fixture = scanRows.some((x) => x.dataSource === "FIXTURE");
+  const qc = useQueryClient(), sel = useSelectedAccount(), pf = usePortfolio(sel.accountId), appr = useApprovals(), dec = useDecisions(6), pos = useOpenPositions(5), sig = useSignals(100), out = useOutcomes({ limit: 25 });
+  const today = istDay(new Date());
+  const pending = appr.data?.pending ?? [], decisions = dec.data?.decisions ?? [], positions = pos.data?.positions ?? [], list = sig.data?.signals ?? [], facts = pf.data?.facts ?? null, marks = pf.data?.open ?? null;
+  const todays = list.filter((c) => istDay(new Date(c.distributedAt)) === today), waiting = list.filter((c) => c.decision?.workflowState === "PENDING");
+  const fixture = list.some((x) => x.dataSource === "FIXTURE");
+  const name = new Map(list.map((c) => [c.candidateId, instrumentLabel(c)] as const));
+  const s = (q: { isLoading: boolean; error: unknown; data: unknown }, empty: boolean) => deriveState({ loading: q.isLoading, error: q.error, hasData: !!q.data, empty, privateRoute: true });
+  const dash = <span className="muted">—</span>, noAccount = !!sel.query.data && sel.accounts.length === 0, next = pending[0];
+  const results = (out.data?.data ?? []).filter((r) => r.netPnl !== null && r.closedAt !== null).map((r) => ({ at: r.closedAt as string, value: r.netPnl as string, label: r.instrument }));
+  const outFixture = (out.data?.data ?? []).some((r) => r.dataSource === "FIXTURE");
+  const refresh = () => { for (const k of ["portfolio", "approvals", "decisions", "positions", "signals", "analytics"]) void qc.invalidateQueries({ queryKey: [k] }); void pf.refetch(); void out.refetch(); };
   return (
     <>
-      <PageHead eyebrow="Desk" title="Overview"><p>Your trading environment at a glance. Paper trading only: no order here reaches a broker.</p></PageHead>
+      <HomeTabs current="overview" pending={pending.length} />
+      <PageHead title="Personal overview" subtitle="Your capital, results, open positions and decisions at a glance." art="trading-candles"
+        status={<><ProvenanceBadge kind="PAPER" />{fixture && <ProvenanceBadge kind="FIXTURE" />}</>} facts={<span>{user.displayName ?? user.email} · paper trading only</span>}
+        actions={<>
+          <button type="button" className="btn" onClick={refresh}><Icon name="refresh" />Refresh</button>
+          {pending.length > 0 ? <Link className="btn primary" href="/approvals">Review decisions <span className="count" aria-label={`${pending.length} pending`}>{pending.length}</span></Link> : <Link className="btn primary" href="/signals">See signals</Link>}
+        </>} />
       <div className="grid">
-        <Banner tone="info" label="PAPER">Live trading is disabled. Everything shown is simulated paper trading or read-only intelligence.</Banner>
-        {fixture && <Banner label="FIXTURE">The latest scans ran on synthetic fixture data, so candidates and outcomes derived from them are illustrative.</Banner>}
-        <div className="grid g2">
-          <Section id="acct-h" title="Account and session" aside={<LoadedAt updatedAt={acc.dataUpdatedAt} />}>
-            <dl className="kv"><dt>Signed in as</dt><dd>{user.displayName ?? user.email}</dd><dt>Role</dt><dd>{user.role}</dd><dt>Mode</dt><dd><ProvenanceBadge kind="PAPER" /></dd><dt>Session</dt><dd>Active</dd></dl>
-            <DataRegion state={s(acc, accounts.length === 0)} what="accounts" emptyHint="No trading account is set up for you yet. The operator creates it." onRetry={() => void acc.refetch()}>
-              <DataTable caption="Your accounts" rows={accounts} rowKey={(a) => a.id} columns={[{ key: "n", header: "Account", render: (a) => <b>{a.name}</b> }, { key: "m", header: "Mode", render: (a) => <ProvenanceBadge kind={a.tradingMode.toLowerCase() === "paper" ? "PAPER" : a.tradingMode.toUpperCase()} /> }, { key: "a", header: "Active", render: (a) => (a.isActive ? "Yes" : "No") }]} />
-            </DataRegion>
-          </Section>
-          <Section id="dec-h" title="Needs your decision" aside={<LoadedAt updatedAt={appr.dataUpdatedAt} />}>
-            <DataRegion state={s(appr, pending.length === 0)} what="pending decisions" emptyHint="Nothing needs a decision right now." onRetry={() => void appr.refetch()}>
-              <p style={{ margin: "0 0 8px" }}><b className="num" style={{ fontSize: 28 }}>{pending.length}</b> <span className="muted">pending {pending.length === 1 ? "decision" : "decisions"}</span></p>
-              <p className="small muted" style={{ margin: 0 }}>{pending.filter((p) => p.action.available).length} can be acted on now (as the server reports). <Link href="/approvals">Open the Approval Center</Link></p>
-            </DataRegion>
-          </Section>
+        {noAccount && <p className="panel small m-0" data-testid="home-next"><b>First step:</b> <Link href="/settings">open a paper account and set your capital</Link>.</p>}
+        <KeyFigures label="Today">
+          <Stat href="/settings" icon="layers" tone="blue" label="Available capital" value={facts?.availableCapital ? <span className="num">{formatMoney(facts.availableCapital)}</span> : dash} sub={facts?.totalCapital ? `of ${formatMoney(facts.totalCapital)} total` : sel.account ? "not set" : "no paper account"} />
+          <Stat href="/performance" icon="trend" tone="green" label="Realised P&L" value={facts ? <PnlValue value={facts.realizedPnl} /> : dash} sub="since the account opened" />
+          <Stat href="/portfolio" icon="doc" tone="grey" label="Open positions" value={facts ? facts.openPositions : pos.data ? positions.length : dash}
+            sub={marks && marks.positions > 0 ? (marks.unrealizedPnl !== null ? <>Unrealised <PnlValue value={marks.unrealizedPnl} /> · {marks.marked} of {marks.positions} valued</> : "none valued: no fresh price") : "paper"} />
+          <Stat hot={pending.length > 0} href="/approvals" icon="clock" tone="amber" label="Pending approvals" value={appr.data ? pending.length : dash}
+            sub={next ? <>Next: {headlineOf(next.explanation) ?? name.get(next.candidateId) ?? "a decision"} · until {formatIst(next.validUntil).replace(/^.*, /, "")}</> : "waiting for you"} />
+          <Stat href="/signals" icon="pulse" tone="blue" label="Signals today" value={sig.data ? todays.length : dash} sub={sig.data ? `${waiting.length} waiting for you` : undefined} />
+        </KeyFigures>
+        <div className="home-grid">
+          <div className="home-main">
+            <Section id="dec-h" title="Waiting for your approval" aside={<LoadedAt updatedAt={appr.dataUpdatedAt} />}>
+              <DataRegion state={s(appr, pending.length === 0)} what="pending decisions" emptyHint="Nothing waits for you." onRetry={() => void appr.refetch()}>
+                <ul className="queue" aria-label="Decisions waiting for you">
+                  {pending.slice(0, 4).map((p) => (
+                    <li key={p.id}>
+                      <div className="min-w-0"><Link className="q-title" href={`/decisions/${p.id}`}>{headlineOf(p.explanation) ?? (name.get(p.candidateId) ?? "A decision")}</Link>
+                        <div className="q-meta"><DecisionStatusBadge state={p.workflowState} /><span>{label(p.outcome)}</span><span>Valid until {formatIst(p.validUntil)}</span>{p.expired && <b className="t-alert">Expired</b>}</div></div>
+                      <div className="q-act"><Link className="btn" href={`/decisions/${p.id}`}>Review</Link></div>
+                    </li>
+                  ))}
+                </ul>
+                {pending.length > 4 && <p className="small m-0 mt-2"><Link href="/approvals">All {pending.length} in the Approval Center</Link></p>}
+              </DataRegion>
+            </Section>
+            <Section id="pos-h" title="Open positions" aside={<span className="aside-group"><LoadedAt updatedAt={pos.dataUpdatedAt} /><Link className="linkarrow" href="/paper">Orders and fills<Icon name="arrow" /></Link></span>}>
+              <DataRegion state={s(pos, positions.length === 0)} what="open positions" emptyHint="No open paper position." onRetry={() => void pos.refetch()}>
+                <DataTable caption="Open paper positions" rows={positions} rowKey={(p) => p.id} columns={[
+                  { key: "i", header: "Instrument", render: (p) => <b>{p.instrument}</b> }, { key: "q", header: "Quantity", align: "right", render: (p) => <QtyValue value={p.quantity} /> },
+                  { key: "e", header: "Entry", align: "right", hideOnMobile: true, render: (p) => <PriceValue value={p.avgEntryPrice} /> }, { key: "sl", header: "Stop", align: "right", hideOnMobile: true, render: (p) => <PriceValue value={p.stopLoss} /> },
+                  { key: "u", header: "Unrealised", align: "right", render: (p) => (p.unrealizedPnl === null ? <span className="muted" title="No fresh price">—</span> : <PnlValue value={p.unrealizedPnl} />) },
+                ]} />
+              </DataRegion>
+            </Section>
+            <section className="panel" aria-labelledby="pnl-h">
+              <div className="phead"><div><h2 id="pnl-h">P&amp;L</h2><p className="card-sub m-0 mt-1">Net result of each closed paper trade, after estimated charges.</p></div><span className="aside-group">{outFixture && <ProvenanceBadge kind="FIXTURE" />}<Link className="iconbtn" href="/performance?section=outcomes" aria-label="Open all outcomes" title="Open all outcomes"><Icon name="expand" /></Link></span></div>
+              <DataRegion state={s(out, results.length === 0)} what="closed trades" emptyHint="No paper position has closed yet. Each closed trade appears here as one bar." onRetry={() => void out.refetch()}>
+                <ResultBars points={results} label={`Net result of the last ${results.length} closed paper trades`} />
+                <div className="chart-legend" aria-hidden="true"><span><i className="g" />Profit</span><span><i className="l" />Loss</span><span>One bar per closed trade, by close time</span></div>
+              </DataRegion>
+            </section>
+            <Section id="opp-h" title="Latest signals" aside={<span className="aside-group"><LoadedAt updatedAt={sig.dataUpdatedAt} /><Link className="linkarrow" href="/signals">All signals<Icon name="arrow" /></Link></span>}>
+              <DataRegion state={s(sig, list.length === 0)} what="signals" emptyHint="No signals yet. They appear when your administrator sends one." onRetry={() => void sig.refetch()}>
+                <DataTable caption="Latest signals" rows={list.slice(0, 6)} rowKey={(c) => c.candidateId} columns={[
+                  { key: "i", header: "Instrument", render: (c) => <Link href="/signals"><b>{instrumentLabel(c)}</b></Link> },
+                  { key: "o", header: "Origin", render: (c) => <span className="badge b-neutral">{SOURCE_LABEL[c.source] ?? c.source}</span> },
+                  { key: "st", header: "Status", hideOnMobile: true, render: (c) => (c.decision ? label(c.decision.workflowState) : "Being evaluated") },
+                  { key: "e", header: "Entry", align: "right", hideOnMobile: true, render: (c) => (c.entryLow === null ? dash : <PriceValue value={String(c.entryLow)} />) },
+                ]} />
+              </DataRegion>
+            </Section>
+          </div>
+          <div className="home-side">
+            <section className="panel" aria-labelledby="cap-h" data-testid="home-capital">
+              <div className="phead"><div><h2 id="cap-h">Capital</h2><p className="card-sub m-0 mt-1">Your paper-trading capital. Set it in Settings.</p></div><Link className="linkarrow" href="/settings">Manage<Icon name="arrow" /></Link></div>
+              <DataRegion state={s(pf, !facts)} what="capital" emptyHint={sel.account ? "Your capital is not set yet." : "Open a paper account first."} onRetry={() => void pf.refetch()}>
+                {facts && <>
+                  <div className="cap-total"><span className="muted small">Total capital</span><b className="num">{facts.totalCapital ? formatMoney(facts.totalCapital) : "not set"}</b></div>
+                  <Meter label="Allocated to open positions" used={facts.allocatedNotional} limit={facts.totalCapital} usedText={<MoneyValue value={facts.allocatedNotional} />} limitText={facts.totalCapital ? <MoneyValue value={facts.totalCapital} /> : "not set"} />
+                  <ul className="legend-rows" aria-label="Capital">
+                    <li><i className="lg-used" aria-hidden="true" /><span>Allocated</span><b className="num"><MoneyValue value={facts.allocatedNotional} /></b></li>
+                    <li><i className="lg-avail" aria-hidden="true" /><span>Available</span><b className="num">{facts.availableCapital ? <MoneyValue value={facts.availableCapital} /> : "—"}</b></li>
+                    <li><i className="lg-free" aria-hidden="true" /><span>Unallocated</span><b className="num">{facts.unallocatedCapital ? <MoneyValue value={facts.unallocatedCapital} /> : "—"}</b></li>
+                  </ul>
+                </>}
+              </DataRegion>
+            </section>
+            <Section id="rdec-h" title="Recent activity" aside={<Link className="linkarrow" href="/decisions">Full history<Icon name="arrow" /></Link>}>
+              <DataRegion state={s(dec, decisions.length === 0)} what="activity" emptyHint="Nothing has happened yet. Decisions appear here as opportunities are evaluated." onRetry={() => void dec.refetch()}>
+                <ul className="activity-rows" aria-label="Recent decisions">
+                  {decisions.map((d) => <li key={d.id}><span className="act-ic" aria-hidden="true"><Icon name="doc" /></span><div className="min-w-0"><Link href={`/decisions/${d.id}`}>{name.get(d.candidateId) ?? "Decision"}</Link><span className="xs muted">{label(d.outcome)} · {formatIst(d.createdAt)}</span></div><DecisionStatusBadge state={d.workflowState} /></li>)}
+                </ul>
+              </DataRegion>
+            </Section>
+            <Section id="flow-h" title="How a trade moves" folded><WorkflowStrip counts={{ ...(sig.data ? { opportunities: list.length } : {}), ...(appr.data ? { approvals: pending.length } : {}), ...(pos.data ? { positions: positions.length } : {}) }} /></Section>
+          </div>
         </div>
-        <Section id="opp-h" title="Opportunities" aside={<LoadedAt updatedAt={cands.dataUpdatedAt} />}>
-          <DataRegion state={s(cands, list.length === 0, false)} what="candidates" emptyHint="No candidates have been found yet." onRetry={() => void cands.refetch()}>
-            <dl className="kv"><dt>{SOURCE_LABEL["TELEGRAM"]}</dt><dd className="num">{list.filter((c) => c.source === "TELEGRAM").length}</dd><dt>{SOURCE_LABEL["INDEPENDENT"]}</dt><dd className="num">{list.filter((c) => c.source === "INDEPENDENT").length}</dd><dt>Ready for a decision</dt><dd className="num">{list.filter((c) => c.state === "READY_FOR_DECISION").length}</dd></dl>
-            <p className="small muted">Counts are of the {list.length} most recent candidates; the API has no “today” filter, so this is not a daily total. <Link href="/opportunities">Browse opportunities</Link></p>
-          </DataRegion>
-        </Section>
-        <Section id="rdec-h" title="Recent decisions" aside={<LoadedAt updatedAt={dec.dataUpdatedAt} />}>
-          <DataRegion state={s(dec, decisions.length === 0)} what="decisions" emptyHint="No decisions yet." onRetry={() => void dec.refetch()}>
-            <DataTable caption="Recent decisions" rows={decisions} rowKey={(d) => d.id} columns={[
-              { key: "i", header: "Candidate", render: (d) => <Link href={`/opportunities/${d.candidateId}`}>{name.get(d.candidateId) ?? "open candidate"}</Link> },
-              { key: "s", header: "Status", render: (d) => <DecisionStatusBadge state={d.workflowState} /> }, { key: "o", header: "Outcome", hideOnMobile: true, render: (d) => label(d.outcome) },
-              { key: "c", header: "Created", hideOnMobile: true, render: (d) => formatIst(d.createdAt) },
-            ]} />
-          </DataRegion>
-        </Section>
-        <Section id="pos-h" title="Open paper positions" aside={<LoadedAt updatedAt={pos.dataUpdatedAt} />}>
-          <DataRegion state={s(pos, positions.length === 0)} what="open positions" emptyHint="You have no open paper positions." onRetry={() => void pos.refetch()}>
-            <DataTable caption="Open paper positions" rows={positions} rowKey={(p) => p.id} columns={[
-              { key: "i", header: "Instrument", render: (p) => <b>{p.instrument}</b> }, { key: "sd", header: "Side", render: (p) => p.side }, { key: "st", header: "Status", render: (p) => <PositionStatusBadge status={p.status} /> },
-              { key: "q", header: "Quantity", align: "right", render: (p) => <span className="num">{p.quantity}</span> }, { key: "e", header: "Avg entry", align: "right", hideOnMobile: true, render: (p) => <span className="num">{p.avgEntryPrice}</span> },
-              { key: "sl", header: "Stop-loss", align: "right", hideOnMobile: true, render: (p) => <span className="num">{p.stopLoss}</span> }, { key: "r", header: "Realised", align: "right", hideOnMobile: true, render: (p) => <PnlValue value={p.realizedPnl} /> },
-            ]} />
-            <p className="small muted">Unrealised result is NOT AVAILABLE: the platform holds no market prices.</p>
-          </DataRegion>
-        </Section>
-        <Section id="act-h" title="Recent activity" aside={<LoadedAt updatedAt={scans.dataUpdatedAt} />}>
-          <DataRegion state={s(scans, scanRows.length === 0, false)} what="scan activity" emptyHint="No scan has run yet." onRetry={() => void scans.refetch()}>
-            <DataTable caption="Latest opportunity scans" rows={scanRows} rowKey={(x) => x.id} columns={[{ key: "k", header: "Scan", render: (x) => label(x.kind) }, { key: "s", header: "Status", render: (x) => label(x.status) }, { key: "d", header: "Data", render: (x) => <DataSourceBadge dataSource={x.dataSource} /> }, { key: "c", header: "Candidates", align: "right", render: (x) => <span className="num">{x.candidates}</span> }, { key: "t", header: "Started", render: (x) => formatIst(x.startedAt) }]} />
-          </DataRegion>
-        </Section>
-        <Section id="na-h" title="Not available">
-          <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 10 }}>{NOT_AVAILABLE.map(([t, why]) => <li key={t}><AvailabilityBadge kind="UNAVAILABLE" /> <b>{t}</b><div className="small muted">{why}</div></li>)}</ul>
-        </Section>
-        <nav aria-label="Quick links" style={{ display: "flex", gap: 14, flexWrap: "wrap" }}><Link href="/opportunities">Opportunities</Link><Link href="/market">Market intelligence</Link><Link href="/approvals">Approval Center</Link></nav>
       </div>
     </>
   );

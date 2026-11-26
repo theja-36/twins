@@ -62,14 +62,18 @@ describe("instrument verification over the Kite reference (NIFTY, BANKNIFTY, SEN
     const old = kiteInstrumentReference(cat, { asOf: "2026-08-01T00:00:00.000Z" });
     expect(codesOf(await verify(fut("NSE", "NIFTY"), old))).toContain("REFERENCE_STALE");
   });
-  it("an index SPOT is not a tradable instrument: verifying it as an 'equity' is BLOCKED (INSTRUMENT_NOT_FOUND), never silently relabelled", async () => {
+  // Owner decision D17a (19 November 2026) replaced the earlier rule here ("verifying an index as an equity is BLOCKED, INSTRUMENT_NOT_FOUND"): a scanner candidate names an index with no contract, and
+  // calling NIFTY "an equity that is not listed" was untrue. What did NOT change: the index is never relabelled as an equity, never found as a contract and never verified.
+  it("an index SPOT is not a tradable instrument: named without a contract it is a CAUTION that a contract must be chosen; it is never relabelled as an equity and never verified", async () => {
     for (const [m, u] of [["NSE", "NIFTY"], ["NSE", "BANKNIFTY"], ["BSE", "SENSEX"]] as const) {
       const r = await verify({ instrumentType: "equity", market: m, symbol: u, expiry: null, strike: null, optionType: null });
-      expect(r).toMatchObject({ verdict: "BLOCKING" });
-      expect(codesOf(r)).toEqual(["INSTRUMENT_NOT_FOUND"]);
-      expect(r.outputSnapshot["contractFound"]).toBe(false);
+      expect(r).toMatchObject({ verdict: "CAUTION" }); expect(r.verdict).not.toBe("SUPPORTIVE");
+      expect(codesOf(r)).toEqual(["INDEX_UNDERLYING_NO_CONTRACT"]);
+      expect(r.outputSnapshot["contractFound"]).toBe(false); expect(r.outputSnapshot["indexUnderlying"]).toBe(true);
     }
-    expect(await ref.lookup({ market: "NSE", underlying: "NIFTY", instrumentType: "equity" })).toBeNull();
+    expect(await ref.lookup({ market: "NSE", underlying: "NIFTY", instrumentType: "equity" })).toBeNull(); // the reference still lists no index as an equity
+    const stock = await verify({ instrumentType: "equity", market: "NSE", symbol: "RELIANCE", expiry: null, strike: null, optionType: null }); // not an index: refused exactly as before
+    expect(stock.verdict).toBe("BLOCKING"); expect(codesOf(stock)).not.toContain("INDEX_UNDERLYING_NO_CONTRACT");
   });
   it("the same results from the PUBLISHED instrument-reference file", async () => {
     const dir = mkdtempSync(join(tmpdir(), "twins-kite-acc-"));
@@ -79,7 +83,8 @@ describe("instrument verification over the Kite reference (NIFTY, BANKNIFTY, SEN
     const fromFile = fileInstrumentReference(join(dir, "instrument-reference.json"));
     expect(codesOf(await verify(fut("BSE", "SENSEX"), fromFile))).toEqual(["MULTIPLIER_FROM_LOT_SIZE"]);
     expect((await verify(opt("NSE", "BANKNIFTY", 52000), fromFile)).verdict).toBe("SUPPORTIVE");
-    expect((await verify({ instrumentType: "equity", market: "NSE", symbol: "NIFTY", expiry: null, strike: null, optionType: null }, fromFile)).verdict).toBe("BLOCKING");
+    const index = await verify({ instrumentType: "equity", market: "NSE", symbol: "NIFTY", expiry: null, strike: null, optionType: null }, fromFile);
+    expect(index.verdict).toBe("CAUTION"); expect(codesOf(index)).toEqual(["INDEX_UNDERLYING_NO_CONTRACT"]); expect(index.outputSnapshot["contractFound"]).toBe(false); // D17a, from the published file too
   });
 });
 

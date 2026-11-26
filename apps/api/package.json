@@ -21,10 +21,13 @@
     "@twins/execution": "*",
     "@twins/historical": "*",
     "@twins/ingestion": "*",
+    "@twins/kite": "*",
+    "@twins/opportunity": "*",
     "@twins/outcomes": "*",
     "@twins/paper": "*",
     "@twins/planning": "*",
     "@twins/providers": "*",
+    "@twins/quant": "*",
     "@twins/risk": "*",
     "@twins/runtime-state": "*",
     "@twins/shared": "*",
@@ -32,8 +35,9 @@
     "@twins/types": "*",
     "bullmq": "^6.3.11",
     "drizzle-orm": "^0.45.2",
-    "fastify": "^4.28.0",
-    "ioredis": "^5.11.1"
+    "fastify": "^5.12.7",
+    "ioredis": "^5.11.1",
+    "@twins/webintel": "*"
   },
   "devDependencies": {
     "tsx": "^4.16.0"

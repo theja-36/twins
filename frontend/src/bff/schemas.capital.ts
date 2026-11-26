@@ -1,0 +1,46 @@
+/**
+ * Stage 09.5 (Capital & Risk): STRICT relay schemas for the three read-only capital and risk routes, built from the REAL output proved by tests/integration/api-contracts/paperAndControlShapes.test.ts
+ * (CAPITAL_KEYS, CAPITAL_ROW_KEYS, POLICY_KEYS, POLICY_ROW_KEYS, CONTROL_KEYS). Undeclared fields are STRIPPED: `createdBy` (an internal actor label) never reaches the browser.
+ * Money, percentages and ratios are exact decimal STRINGS (a number, or text that is not a decimal, refuses the whole response with a neutral 502). A value the backend states as null stays null:
+ * nothing here computes, defaults or infers a limit.
+ */
+import { z } from "zod";
+
+const txt = (n = 400) => z.string().max(n), id = z.string().max(64), ts = z.string().max(40);
+const Dec = z.string().max(40).regex(/^-?\d+(\.\d+)?$/, "must be a decimal string");
+const DecNull = Dec.nullable();
+
+export const CapitalProfileRow = z.object({ id, accountId: id, version: z.number().int().positive(), totalCapital: Dec, availableCapital: Dec, maxPositionNotionalPct: DecNull, currency: txt(8), effectiveFrom: ts });
+export const CapitalProfileRelay = z.object({ accountId: id, isolation: z.literal("PER_USER_ACCOUNT"), effective: CapitalProfileRow.nullable(), versions: z.array(CapitalProfileRow).max(200) });
+export const RiskPolicyRow = z.object({
+  id, accountId: id, version: z.number().int().positive(), riskPercent: Dec, maxRiskPerTrade: DecNull, maxDailyLoss: Dec, maxConcurrentPositions: z.number().int().nonnegative(), maxLots: z.number().int().nonnegative(), minRewardToRisk: Dec,
+  allowedUnderlyings: z.array(txt(40)).max(200), maxDrawdownPct: DecNull, maxPortfolioExposurePct: DecNull, maxCorrelatedRiskPct: DecNull, effectiveFrom: ts,
+});
+/** The platform's ceilings a trader's own policy must stay within (D5). Numbers from the server's settings; shown, never computed here. */
+export const RiskCeilings = z.object({ maxRiskPct: z.number().positive().max(5), maxRiskAmount: z.number().positive().nullable(), maxExposurePct: z.number().positive().max(100), maxGroupRiskPct: z.number().positive().max(100) });
+export const RiskPolicyRelay = z.object({ accountId: id, policy: RiskPolicyRow.nullable(), ceilings: RiskCeilings });
+export const CONTROL_SCOPES = ["USER", "MARKET", "SOURCE", "STRATEGY"] as const;
+export const CONTROL_KINDS = ["RESTRICTION", "DAILY_LOSS_HALT", "DRAWDOWN_HALT", "KILL_SWITCH"] as const;
+export const RiskControlRow = z.object({ id, userId: id.nullable(), scope: z.enum(CONTROL_SCOPES), scopeKey: txt(120).nullable(), kind: z.enum(CONTROL_KINDS), reason: txt(600), setAt: ts, expiresAt: ts.nullable() });
+export const RiskControlsRelay = z.object({ controls: z.array(RiskControlRow).max(200) });
+/** The user's "alerts read up to" marker (WS-5): one UTC time or null. Strict: nothing else may come back with it. */
+export const AlertReadMarkerRelay = z.object({ scope: z.literal("TRADER_ALERTS"), seenThrough: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/).nullable() }).strict();
+export const CAPITAL_RELAY_SCHEMAS = { "capital.profile": CapitalProfileRelay, "risk.policy": RiskPolicyRelay, "risk.controls": RiskControlsRelay, "alerts.readMarker": AlertReadMarkerRelay } as const;
+
+/**
+ * D5: the trader's OWN capital profile and risk policy, saved from the screen. Strict bodies (an unknown field is refused here and again upstream); every amount is a plain decimal string.
+ * The server applies the rules (platform ceilings; a later policy may only tighten). The browser cannot name a user: the session decides whose account it is.
+ */
+const PlainDec = z.string().max(20).regex(/^(0|[1-9][0-9]{0,12})(\.[0-9]{1,4})?$/, "must be a plain decimal");
+export const CapitalSetBody = z.object({ accountId: z.string().uuid(), totalCapital: PlainDec, availableCapital: PlainDec, maxPositionNotionalPct: PlainDec.nullable().optional() }).strict();
+export const PolicySetBody = z.object({
+  accountId: z.string().uuid(), riskPercent: PlainDec, maxRiskPerTrade: PlainDec.nullable().optional(), maxDailyLoss: PlainDec, maxConcurrentPositions: z.number().int().min(1).max(1000), maxLots: z.number().int().min(1).max(100_000),
+  minRewardToRisk: PlainDec, allowedUnderlyings: z.array(z.string().regex(/^[A-Z][A-Z0-9&_-]{0,29}$/)).max(50).optional(), maxDrawdownPct: PlainDec.nullable().optional(), maxPortfolioExposurePct: PlainDec.nullable().optional(), maxCorrelatedRiskPct: PlainDec.nullable().optional(),
+}).strict();
+export const SettingSavedRelay = z.object({ accountId: id, version: z.number().int().positive() });
+/** The trader's own paper account: one per trader; the name is optional; the browser cannot choose a mode, a currency or a user. */
+export const OpenPaperAccountBody = z.object({ name: z.string().min(2).max(40).regex(/^[\p{L}\p{N} ._-]+$/u).optional() }).strict();
+export const PaperAccountRelay = z.object({ accountId: id, created: z.boolean(), tradingMode: z.literal("paper") });
+export const CAPITAL_WRITE_BODIES = { "accounts.openPaper": OpenPaperAccountBody, "capital.profileSet": CapitalSetBody, "risk.policySet": PolicySetBody } as const;
+export const CAPITAL_WRITE_RESPONSES = { "accounts.openPaper": PaperAccountRelay, "capital.profileSet": SettingSavedRelay, "risk.policySet": SettingSavedRelay } as const;
+

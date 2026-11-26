@@ -84,3 +84,14 @@ describe("risk state that cannot be read fails closed", () => {
     const r = await runEvaluationCycle({ db: {} as never, config: DEFAULT_EVALUATION_CONFIG, specs: null, regime: null, portfolio: null, quotes: null, strategy: null }); expect(r).toMatchObject({ skipped: "DISABLED", haltCheckFailed: 0 }); expect(db.listActiveAccounts).not.toHaveBeenCalled();
   });
 });
+
+describe("reassignment (Phase 2, migration 0088)", () => {
+  const dist = (withdrawn: (u: string, c: string) => Promise<boolean>) => ({ policies: async () => [{ userId: A1.userId, version: 1, signalsEnabled: true, sources: null, underlyings: null, maxRiskPct: null, maxDailyLoss: null, maxLots: null, paperAllowed: true, maxCapital: null }] as never, dflt: "ALL" as never, record: vi.fn(async () => true), withdrawn });
+  it("a candidate reassigned AWAY from a trader is never distributed to or evaluated for them again; other candidates are", async () => {
+    db.listCandidates.mockResolvedValue([{ id: "c1", source: "INDEPENDENT", underlying: "NIFTY" }, { id: "c2", source: "INDEPENDENT", underlying: "NIFTY" }]);
+    const d = dist(async (_u, c) => c === "c1");
+    const r = await runEvaluationCycle({ db: {} as never, config: { ...DEFAULT_EVALUATION_CONFIG, enabled: true }, specs: null, regime: null, portfolio: portfolio(calm) as never, quotes: null, strategy: null, now: () => NOW, distribution: d as never });
+    expect(d.record.mock.calls.map((c) => (c as unknown as [string, { candidateId: string }])[1].candidateId)).toEqual(["c2"]); // c1 is not even recorded again
+    expect(ev.evaluateCandidateForAccount).toHaveBeenCalledTimes(1); expect(r.withheld).toBeGreaterThanOrEqual(1);
+  });
+});

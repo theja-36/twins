@@ -1,2 +1,5 @@
 @import "./desk.css";
+@import "./v7.css";
+@import "./v8.css";
+@import "./v9.css";
 @tailwind utilities;

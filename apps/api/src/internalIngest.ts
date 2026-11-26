@@ -84,7 +84,7 @@ export class WindowCounter {
 
 export interface InternalIngestDeps {
   token: string;
-  policy: Pick<TelegramIntakePolicy, "isChatApproved">;
+  policy: Pick<TelegramIntakePolicy, "isChatApproved"> & { refresh?: () => Promise<void> };
   log: StructuredLogger;
   /** Durable acceptance (outbox row first, Redis job second). Throws the API's generic 503 error when the outbox cannot be written. */
   intake: IntakeService;
@@ -96,11 +96,11 @@ export interface InternalIngestDeps {
   now?: () => Date;
 }
 
-function hasProxyHeader(headers: FastifyRequest["headers"]): boolean {
+export function hasProxyHeader(headers: FastifyRequest["headers"]): boolean {
   return PROXY_HEADERS.some((name) => headers[name] !== undefined);
 }
 
-function bearerMatches(header: string | undefined, token: string): boolean {
+export function bearerMatches(header: string | undefined, token: string): boolean {
   if (!header) return false;
   const [scheme, value, ...rest] = header.split(" ");
   if (scheme?.toLowerCase() !== "bearer" || !value || rest.length > 0) return false;
@@ -156,7 +156,8 @@ export function registerInternalIngest(app: FastifyInstance, deps: InternalInges
       }
       const input = validation.value;
 
-      // Approved-chat gate (same policy object as the webhook and the worker). Nothing is enqueued for any other chat.
+      // Approved-chat gate (same rule as the worker: the allowlist or an ACTIVE registry channel, ADR-030). Nothing is enqueued for any other chat.
+      if (deps.policy.refresh) await deps.policy.refresh();
       if (!deps.policy.isChatApproved(input.chat.id)) {
         log.warn("capture.ingest.rejected", { reason: "chat_not_approved", chatId: String(input.chat.id), count: input.event === "delete" ? input.deletedMessageIds.length : input.messages.length, statusCode: 403 });
         return reply.code(403).send({ error: "chat_not_approved" });

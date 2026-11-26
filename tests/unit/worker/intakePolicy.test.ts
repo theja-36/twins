@@ -80,7 +80,7 @@ describe("worker gate 1: approved chat (jobs reaching the worker directly)", () 
     const { db, touches } = untouchableDb();
     const outcome = await processTelegramJob(jobOf("channel_post", APPROVED, OPTIONS_TEXT), "c", db, { logger: capture().logger });
     expect(outcome.outcome).toBe("chat_not_approved");
-    expect(touches).toEqual([]);
+    expect(touches).toEqual(["execute"]); // ADR-030: the ONLY access is the channel-registry read (a SELECT of ACTIVE channels); it fails here, so the registry approves nothing (fail closed) and nothing is written
   });
   it("an approved chat passes gate 1 for every update kind (the first database access happens)", async () => {
     for (const kind of KINDS) {

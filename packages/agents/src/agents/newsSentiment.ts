@@ -68,10 +68,21 @@ export function newsSentimentAgent(rules: AgentRulesConfig, news: NewsProvider |
       c.check();
       if (duplicates > 0) c.add("INFO", "DUPLICATE_NEWS_IGNORED", `${duplicates} duplicate news item(s) were counted once.`, { duplicates });
       let relevant = unique.filter((i) => (i.markets.includes("ALL") || i.markets.includes(market)) && (i.symbols.includes("*") || i.symbols.includes(underlying)));
+      // An item below the reliability floor (e.g. an UNVERIFIED ledger item, 0.3) can never add caution by its dating or by its volume: such items are reported for information only, and
+      // when the feed holds more relevant items than the limit, reliable items are kept first (then the most recent), so low-reliability volume cannot displace an official item.
+      const reliable = (i: NewsItem): boolean => i.sourceReliability === null || i.sourceReliability >= r.minReliability;
       const future = relevant.filter((i) => (now - Date.parse(i.publishedAt)) / MIN < -r.futureToleranceMinutes);
-      if (future.length > 0) c.add("CAUTION", "NEWS_FUTURE_DATED", `${future.length} news item(s) are dated in the future and were ignored.`, { count: future.length });
+      const futureReliable = future.filter(reliable).length;
+      if (futureReliable > 0) c.add("CAUTION", "NEWS_FUTURE_DATED", `${futureReliable} news item(s) are dated in the future and were ignored.`, { count: futureReliable });
+      if (future.length > futureReliable) c.add("INFO", "LOW_RELIABILITY_NEWS_FUTURE_DATED", `${future.length - futureReliable} low-reliability item(s) are dated in the future and were ignored.`, { count: future.length - futureReliable });
       relevant = relevant.filter((i) => { const a = (now - Date.parse(i.publishedAt)) / MIN; return a >= -r.futureToleranceMinutes && a <= r.lookbackMinutes; });
-      if (relevant.length > r.maxItems) { c.add("CAUTION", "NEWS_TRUNCATED", `More than ${r.maxItems} relevant items; the most recent were assessed.`); relevant = [...relevant].sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)).slice(0, r.maxItems); }
+      if (relevant.length > r.maxItems) {
+        const ranked = [...relevant].sort((a, b) => Number(reliable(b)) - Number(reliable(a)) || Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
+        const dropped = ranked.slice(r.maxItems), droppedReliable = dropped.filter(reliable).length;
+        if (droppedReliable > 0) c.add("CAUTION", "NEWS_TRUNCATED", `More than ${r.maxItems} relevant items; the most reliable, then the most recent, were assessed.`, { dropped: dropped.length, droppedReliable });
+        else c.add("INFO", "LOW_RELIABILITY_NEWS_TRUNCATED", `${dropped.length} low-reliability item(s) beyond the ${r.maxItems}-item limit were not assessed.`, { count: dropped.length });
+        relevant = ranked.slice(0, r.maxItems);
+      }
 
       // ── direction and classification ──
       const dir = signalDirection((rd.instrumentType ?? "").toLowerCase(), rd.side ?? "", rd.optionType);

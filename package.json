@@ -34,6 +34,7 @@
     "options:viewer": "tsx apps/web/src/server.ts",
     "options:demo": "tsx scripts/options-demo.ts",
     "options:import-dhan": "tsx scripts/options-import-dhan.ts",
+    "options:import-kite": "tsx scripts/options-import-kite.ts",
     "format": "prettier --write .",
     "offhost": "tsx scripts/ops/offhost-backup.ts"
   },

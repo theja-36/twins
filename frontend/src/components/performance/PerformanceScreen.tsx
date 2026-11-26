@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { ProvenanceBadge } from "@/ui/badges";
 import { Banner, PageHead } from "@/ui/primitives";
+import { Card, WorkArea } from "@/ui/trading";
 import { SectionMount } from "@/components/insights/guard";
 import { OutcomesSection } from "@/components/insights/OutcomesSection";
 import { OverviewSection, StrategiesSection } from "@/components/insights/PerformanceSections";
@@ -22,14 +23,26 @@ export function PerformanceScreen() {
   const path = usePathname(), params = useSearchParams(), current = PERFORMANCE_SECTIONS.find((s) => s.id === params.get("section")) ?? PERFORMANCE_SECTIONS[0], Body = current.Body;
   return (
     <>
-      <PageHead eyebrow="Review" title="Outcomes & performance"><p>Recorded results of your PAPER trading. Read-only: nothing here changes a setting, a strategy or a trade.</p></PageHead>
-      <p style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", margin: "0 0 12px" }}><ProvenanceBadge kind="PAPER" /><span className="badge b-na">LIVE PERFORMANCE UNAVAILABLE</span></p>
-      <Banner label="PAPER only">Every figure comes from simulated paper trading, much of it on synthetic fixture data, and is labelled where it is. None of it is real-money or live-market performance. Results are for your whole user, not for one account, and an outcome is not linked to a decision here.</Banner>
-      <nav aria-label="Performance sections" style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "14px 0" }}>
-        {PERFORMANCE_SECTIONS.map((s) => <Link key={s.id} href={s.id === "overview" ? path : `${path}?section=${s.id}`} className={`btn ${s.id === current.id ? "primary" : ""}`} aria-current={s.id === current.id ? "page" : undefined} scroll={false}>{s.label}</Link>)}
-      </nav>
-      <SectionMount><Body /></SectionMount>
-      <p className="small muted">More analysis (channels, agents, drift, data quality, calibration, insights) is in <Link href="/insights">Learning Insights</Link>. Positions and orders are on <Link href="/paper">Paper Trading</Link>.</p>
+      <PageHead eyebrow="Trade" title="Outcomes & performance" art="performance-improvement" subtitle="What your paper trades achieved: outcomes, strategies and decisions." status={<><ProvenanceBadge kind="PAPER" /><span className="badge b-na">LIVE PERFORMANCE UNAVAILABLE</span></>}><p>Recorded results of your PAPER trading. Read-only: nothing here changes a setting, a strategy or a trade.</p></PageHead>
+      <WorkArea railLabel="About these results" rail={<>
+        <Card title="About these results" testId="perf-about">
+          <ul className="checklist small">
+            {[["Paper only", "simulated trading, much of it on synthetic fixture data, labelled where it is"], ["Not live performance", "no real-money or live-market result is shown"], ["Per user", "results are for your whole user, not for one account"], ["Not linked to decisions", "outcomes carry no decision id"]].map(([t, why]) => <li key={t}><span className="ck" aria-hidden="true">{"\u2713"}</span><span><b>{t}</b><span className="muted">{why}</span></span></li>)}
+          </ul>
+          <Banner label="PAPER only">Every figure comes from simulated paper trading. None of it is real-money or live-market performance, and an outcome is not linked to a decision here.</Banner>
+        </Card>
+        <Card title="Go further">
+          <ul className="alist small">
+            <li><span><Link className="a-t" href="/insights">Learning Insights</Link><span className="a-s block">channels, agents, drift, data quality, calibration</span></span></li>
+            <li><span><Link className="a-t" href="/paper">Paper Trading</Link><span className="a-s block">positions and orders</span></span></li>
+          </ul>
+        </Card>
+      </>} main={<>
+        <nav aria-label="Performance sections" className="ttabs linktabs">
+          {PERFORMANCE_SECTIONS.map((s) => <Link key={s.id} href={s.id === "overview" ? path : `${path}?section=${s.id}`} aria-current={s.id === current.id ? "page" : undefined} scroll={false}>{s.label}</Link>)}
+        </nav>
+        <SectionMount><Body /></SectionMount>
+      </>} />
     </>
   );
 }

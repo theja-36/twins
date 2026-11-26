@@ -45,6 +45,12 @@ describe("same-origin check fails CLOSED", () => {
     expect(sameOrigin(req({ origin: ORIGIN }), cfgDev())).toBe(true); expect(sameOrigin(req({ origin: "https://other.test" }), cfgDev())).toBe(false);
     expect(sameOrigin(req({ origin: "https://127.0.0.1:3100", host: "127.0.0.1:3100" }), cfgDev())).toBe(true); // framework URL may say localhost; the browser said 127.0.0.1
     expect(sameOrigin(req({ origin: "https://evil.test", host: "127.0.0.1:3100" }), cfgDev())).toBe(false);
+    // Local demo regression: a PINNED public origin names exactly one host, so the same site opened under the other loopback name is refused (403 "request refused", shown as the neutral sign-in failure);
+    // an UNPINNED dev configuration accepts the host name the browser actually used, and still refuses a foreign origin.
+    const pinned = { ...cfgDev(), publicOrigin: "https://127.0.0.1:3100" }, unpinned = { ...cfgDev(), publicOrigin: null };
+    expect(sameOrigin(req({ origin: "https://localhost:3100", host: "localhost:3100" }), pinned)).toBe(false);
+    expect(sameOrigin(req({ origin: "https://localhost:3100", host: "localhost:3100" }), unpinned)).toBe(true); expect(sameOrigin(req({ origin: "https://127.0.0.1:3100", host: "127.0.0.1:3100" }), unpinned)).toBe(true);
+    expect(sameOrigin(req({ origin: "https://evil.example", host: "localhost:3100" }), unpinned)).toBe(false);
   });
 });
 describe("CSRF double submit", () => {

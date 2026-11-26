@@ -115,7 +115,7 @@ describe("clean conditions: independent agents run in parallel, the challenger a
     const chStart = types.indexOf("agent.started:independent-challenger-v1");
     for (const id of ["historical-pattern-v1", "liquidity-v1", "signal-integrity-v1"]) expect(types.indexOf(`agent.finished:${id}`), id).toBeLessThan(chStart); // the challenger starts only after every dependency finished
     const runs = Object.fromEntries((await q("select * from agent_runs where orchestrator_run_id = $1", [out.runId])).map((r) => [r["agent_id"], r]));
-    for (const r of Object.values(runs)) expect(r).toMatchObject({ status: "COMPLETED", agent_version: "1.0.0", attempts: 1, error_code: null });
+    for (const r of Object.values(runs)) expect(r).toMatchObject({ status: "COMPLETED", agent_version: ["options-risk-v1", "liquidity-v1", "instrument-verification-v1"].includes(String(r["agent_id"])) ? "1.1.0" : "1.0.0", attempts: 1, error_code: null });
     expect(runs["historical-pattern-v1"]!["output_snapshot"]).toMatchObject({ patternProvider: "synthetic-patterns", patternLevel: 4, sampleSize: 120, entered: 100, wins: 65, winRate: 0.65, currentRegime: "TRENDING", blockingCount: 0 });
     expect(runs["independent-challenger-v1"]!["output_snapshot"]).toMatchObject({ expectedDirection: "BULLISH", dependencyCount: 3, assessedCount: 3, supportiveAgents: 3, adverseAgents: 0, blockingCount: 0 });
     expect((await q("select agent_id, agent_version from agent_definitions where agent_id = any($1) group by 1,2 order by 1", [HC.slice(0, 2)])).map((r) => `${r["agent_id"]}@${r["agent_version"]}`)).toEqual(["historical-pattern-v1@1.0.0", "independent-challenger-v1@1.0.0"]);

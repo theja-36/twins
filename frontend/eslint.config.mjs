@@ -4,7 +4,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 import nextPlugin from "@next/eslint-plugin-next";
 
 export default tseslint.config(
-  { ignores: [".next/**", "node_modules/**", "standalone/**", "next-env.d.ts", "playwright-report/**", "test-results/**", "coverage/**"] },
+  { ignores: [".next/**", ".next-preview/**", "node_modules/**", "standalone/**", "next-env.d.ts", "playwright-report/**", "test-results/**", "coverage/**"] },
   ...tseslint.configs.recommended,
   {
     files: ["**/*.{ts,tsx}"],
@@ -24,8 +24,8 @@ export default tseslint.config(
     },
   },
   {
-    // The only places allowed to touch browser storage: the theme preference (a per-viewer convenience, in try/catch), never a token.
-    files: ["src/components/ThemeProvider.tsx", "src/test/**", "e2e/**"],
+    // The only places allowed to touch browser storage: the "alerts seen up to" marker (per-viewer conveniences, in try/catch, one fixed key each), never a token or data.
+    files: ["src/lib/seenMarker.ts", "src/test/**", "e2e/**"],
     rules: { "no-restricted-globals": "off" },
   },
   // Playwright fixtures receive a callback named `use`, which is not a React hook.

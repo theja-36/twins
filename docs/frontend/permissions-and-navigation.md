@@ -19,6 +19,7 @@ Evidence: `packages/types/src/platform/auth.ts` (`SHARED_PERMISSIONS`, `PRIVATE_
 Consequences (verified in `authorize()`):
 - A private route called without the permission, or on another user's resource, returns **404 NOT_FOUND**, never 403 (existence is not leaked). So an ADMIN calling any private route gets 404.
 - A *shared* route called without its permission returns 403 FORBIDDEN.
+- **D33 (20 Nov 2026):** holding a shared permission is not enough for a non-administrator. Every shared read answers a TRADER 404, except one candidate's detail (`/opportunities/candidates/:id`) and its research (`/research/candidates/:id/package`, `/research/packages/:id`), and those only when the candidate was distributed to that trader or one of their own decisions names it. Enforced in `sharedGet` (`apps/api/src/telegramIntelApi.ts`); the list is `CANDIDATE_SCOPED_SHARED_PATHS` (`@twins/types`, mirrored in `@twins/api-contracts`).
 - Therefore "403 ⇒ DENIED" is not sufficient: for private routes a 404 can also mean "not permitted".
 
 **Frontend permission mirror (decision 4).** Because permissions are a static function of role, `packages/api-contracts` (Stage 09.1) will mirror `ROLE_PERMS` as constants, with a parity test against the backend table. The frontend uses it **only to decide what to render**. No backend change to `/auth/me`. It is never an authorization check.
@@ -29,7 +30,7 @@ Consequences (verified in `authorize()`):
 |---|---|---|
 | Accent / chip | brass, "TRADER" | steel-blue, "ADMIN" + "Administration console" |
 | Landing | Overview | Platform overview (System Health) |
-| Workspaces visible | DECIDE, UNDERSTAND, CONTROL, REVIEW, OPERATE (Account) | UNDERSTAND (shared intelligence only), OPERATE |
+| Workspaces visible | Home, TRADE, RESEARCH WORKSPACE (folded) | Platform overview, RESEARCH (shared intelligence only), ADMIN |
 | Private screens (approvals, decisions, capital & risk, paper trading, portfolio, learning/analytics, history, outcomes) | yes (own data) | **never rendered; no nav item; direct URL shows "Not available to administrators"** |
 | Shared intelligence (opportunities, research, market) | yes | yes |
 | Platform status routes (World B) | never | System Health via server-side-checked BFF module |
@@ -37,29 +38,20 @@ Consequences (verified in `authorize()`):
 
 An ADMIN is not a super-trader: no admin page renders any user's decisions, capital, positions, outcomes or analytics, and there is no "view as user".
 
-## 3. Navigation
+## 3. Navigation: two workspaces (19 November 2026, decisions D25 to D28)
 
-```mermaid
-flowchart TB
-  Login[/Sign-in/] --> Shell
-  subgraph TRADER
-    direction LR
-    D[DECIDE<br/>Overview · Approval Center · Opportunities]
-    U[UNDERSTAND<br/>Research · Market Intelligence · Learning Insights]
-    C[CONTROL<br/>Capital & Risk · Paper Trading · Portfolio]
-    R[REVIEW<br/>Decision History · Outcomes & Performance]
-    O[OPERATE<br/>Account]
-  end
-  subgraph ADMIN
-    direction LR
-    AU[UNDERSTAND<br/>Opportunities · Research · Market Intelligence]
-    AO[OPERATE<br/>System Health · Users & Access planned · Account]
-  end
-  Shell{{role from /auth/me}} --> TRADER
-  Shell --> ADMIN
-```
+**Trader** (rail, in order): Home · Signals · Trading · Portfolio · Performance · Settings. Phone bar: Home · Signals · Trading · Portfolio · Results.
+Reached from a link, not the rail: Approval Center and Decision History (from a signal or Home), Capital & Risk and the Integration Hub (from Settings; a trader connects **only their own broker**), Learning Insights, Alerts, Account. A trader opens the research and decision behind a signal (`canViewDetail`: the permission alone), but never the platform lists.
 
-Mockups implement exactly this (`mockups/assets` + 01–07): TRADER rail has 5 workspaces; ADMIN rail has Platform overview, UNDERSTAND (shared screens) and OPERATE. Desktop: rail; phones: bottom bar (TRADER: five workspaces; ADMIN: Platform, Understand, Operate).
+**Administrator** (rail): Platform overview, then five groups:
+- **Intelligence**: Opportunities (independent discovery), Research, Signal Intelligence (Telegram), Playbooks, Market Intelligence, News Source Approvals, AI control centre (D49: OpenRouter, the single AI provider; D50: TWINS's own AI budget, pause, per-agent budgets).
+- **Quant & learning**: Quant Lab, Historical Data Centre, Strategy Validation, Opportunity Validation, Learning & Performance, Degradation Alerts, Options Data Coverage, Platform Datasets.
+- **Traders**: Trader Management, Distribution, Users & Access.
+- **Integrations**: Integration Hub, Data Providers, Data Sources, Integration Experts, Marketplace Review.
+- **Monitoring**: Operations Centre, Workers & Queues, Alerts & Notifications, Audit Trail.
+Phone bar: Platform · Intelligence · Quant · Traders.
+
+**Server rules behind it** (the navigation is display only): `quant:*` is the administrator's; AI, news, experts, marketplace and signal-source panels answer 404 to anyone else; a trader's integration requests may create only broker connections (403 `trader_broker_only`); an administrator still has no private trading permission (404 on capital, decisions, orders, positions, signals). Only a super-admin manages administrators (D28).
 
 ## 4. Route table and guards
 
@@ -67,7 +59,7 @@ Mockups implement exactly this (`mockups/assets` + 01–07): TRADER rail has 5 w
 |---|---|---|
 | `/login` | unauthenticated only | same |
 | `/` Overview, `/approvals`, `/insights`, `/capital-risk`, `/paper`, `/portfolio`, `/decisions[/:id]`, `/performance` | yes | **blocked: "Not available to administrators"** |
-| `/opportunities[/:id]`, `/research/[id]`, `/market` | yes | yes (shared data only; no decision link) |
+| `/opportunities[/:id]`, `/research/[id]`, `/market` | only a candidate distributed to them (D33); no lists, no Market screen | yes (shared data only; no decision link) |
 | `/account` | yes | yes |
 | `/admin/system`, `/admin/users` | **blocked (DENIED page)** | yes |
 
@@ -83,7 +75,7 @@ Guards, all required: (1) **server component/middleware**: cookie presence; role
 | Request paper execution | not available | not available | no HTTP route (gap) |
 | Capital / risk edit | not available | not available | no write routes (gap) |
 | Analytics / outcomes | yes | no | analytics:read (private) |
-| Shared intelligence | yes | yes | shared permissions |
+| Shared intelligence | only candidates distributed to them (D33) | yes | shared permissions, plus D33 |
 | System health | no | yes | World B + server role check |
 | User management | no | planned (writes exist; no list/audit route) | users:manage, audit:read have no browser routes |
 | Live / Assisted Live / Controlled Auto | shown disabled | same | G-48 |
@@ -107,3 +99,8 @@ DENIED (shared route 403 / role-blocked page): "You don't have access to this." 
 3. Role comes from `/auth/me`, never from client storage; mirror constants equal `ROLE_PERMS` (parity test).
 4. 404 on a private route renders "not found/not available", not a generic error; 403 on a shared route renders DENIED.
 5. No nav item exists for a capability marked not available except as a labelled planned item (`Users & Access`, `Market Intelligence` partial).
+
+## Pages before sign-in, and the platform owner (D34-D38, 20 November 2026)
+
+Public pages (no session; the middleware lets them through and sends `no-store` and `no-referrer` where a code or token may be in the fragment): `/login`, `/setup` (only while the one-time setup is open; otherwise it redirects to `/login`), `/register`, `/forgot-password`, `/reset-password`, and `/invite` (redirects old D30 links to `/register`). None of them can choose a role or a permission: `/login` has a **Trader** form (Admin ID, Trader ID, Access Code) and an **Administrator** form (e-mail, password; `?as=admin` opens it), and `/register` sends a **request** (trader: Admin ID, name, e-mail; administrator: name, e-mail, password, then an e-mail code) that only the addressed administrator, or for administrators the platform owner, can approve (D43-D45). On Trader Management an administrator sees only their own traders and the requests addressed to them (the server answers 404 for anyone else's, and the database doors check ownership); the **Administrators** section (administrator requests, administrators with their Admin IDs, e-mail authorizations) is shown only to the platform owner (the `superAdmin` flag of `/auth/me`); the server answers 403 to anyone else on `/admin/administrators` and `/admin/administrators/invitations`, and the database doors check the same flag.
+

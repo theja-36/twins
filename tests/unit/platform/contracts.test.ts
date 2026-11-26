@@ -25,12 +25,16 @@ describe("authorisation and user isolation (Part 4)", () => {
     expect(code(() => T.authorize(admin, "decisions:watch", A))).toBe("NOT_FOUND");
     expect(code(() => T.authorize(null, "decisions:watch", A))).toBe("UNAUTHENTICATED");
   });
-  it("a trader can use own private data", () => { for (const p of T.PRIVATE_PERMISSIONS) expect(code(() => T.authorize(trader(A), p, A)), p).toBeNull(); });
+  it("a trader can use own private data (Quant Lab is the administrator's since D25)", () => { for (const p of T.PRIVATE_PERMISSIONS) expect(code(() => T.authorize(trader(A), p, A)), p).toBe(p.startsWith("quant:") ? "NOT_FOUND" : null); });
   it("one user can never reach another user's private data, and the refusal does not reveal existence", () => {
     for (const p of T.PRIVATE_PERMISSIONS) expect(code(() => T.authorize(trader(A), p, B)), p).toBe("NOT_FOUND");
   });
-  it("an admin has NO access to private trading data, even their own role-wise", () => {
-    for (const p of T.PRIVATE_PERMISSIONS) { expect(T.hasPermission(admin, p), p).toBe(false); expect(code(() => T.authorize(admin, p, A)), p).toBe("NOT_FOUND"); }
+  it("an admin has NO access to private trading data, even their own role-wise; the intelligence permissions are owner-scoped to the admin's own rows (D25)", () => {
+    const intel = new Set<string>(T.INTELLIGENCE_PERMISSIONS);
+    for (const p of T.PRIVATE_PERMISSIONS) {
+      expect(T.hasPermission(admin, p), p).toBe(intel.has(p)); expect(code(() => T.authorize(admin, p, A)), p).toBe("NOT_FOUND"); // never another user's rows
+      if (intel.has(p)) expect(code(() => T.authorize(admin, p, admin.kind === "user" ? admin.userId : A)), p).toBeNull();
+    }
     expect(T.hasPermission(admin, "audit:read")).toBe(true); expect(T.hasPermission(admin, "users:manage")).toBe(true);
   });
   it("traders cannot manage users or read admin-only data", () => { expect(T.hasPermission(trader(A), "users:manage")).toBe(false); expect(code(() => T.authorize(trader(A), "users:manage"))).toBe("FORBIDDEN"); });

@@ -14,3 +14,5 @@ export {
 } from "./client";
 export { withUser, runWithSessionCredential, hasSessionCredential, makeTransactionReadOnly, type UserTx, type WithUserOptions } from "./withUser";
 export * from "./stores/index";
+export * from "./opsHeartbeat";
+export * from "./evidenceGuards";

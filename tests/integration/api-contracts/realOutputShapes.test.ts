@@ -11,7 +11,7 @@ import { AuthService, hashSessionToken, newSessionToken, sqlAuditSink, sqlAuthSt
 import { comparablePatterns } from "../../../packages/decision/src/index";
 import { createProductionRegistry, DEFAULT_AGENT_RULES, loadAgentEngineConfig, runCandidateResearch } from "../../../packages/agents/src/index";
 import { DEFAULT_OUTCOME_LEARNING, currentAnalytics, ingestOutcomes, runLearningCycle } from "../../../packages/outcomes/src/index";
-import { getCandidate, storeResearchPackage } from "../../../packages/database/src/index";
+import { candidateVisibleToTrader, getCandidate, storeResearchPackage } from "../../../packages/database/src/index";
 import { registerAuthRoutes } from "../../../apps/api/src/authApi";
 import { registerUserRoutes } from "../../../apps/api/src/userApi";
 import { buildUserOps } from "../../../apps/api/src/userOps";
@@ -23,7 +23,7 @@ afterAll(async () => { await closeClients(); });
 const store = sqlAuthStore(db), auth = new AuthService({ store, audit: sqlAuditSink(db), config: { scrypt: { N: 2 ** 10, r: 8, p: 1 } } });
 const cfg = { ...DEFAULT_OUTCOME_LEARNING, enabled: true };
 const ops = buildUserOps(db);
-const app = Fastify(); registerAuthRoutes(app, { auth }); registerUserRoutes(app, { auth, ops, now: () => NOW }); registerResearchRoutes(app, { auth, ops: buildResearchOps(db) });
+const app = Fastify(); registerAuthRoutes(app, { auth }); registerUserRoutes(app, { auth, ops, now: () => NOW }); registerResearchRoutes(app, { auth, ops: buildResearchOps(db), traderMay: (u, c) => candidateVisibleToTrader(db, u, c) }); // D33, as the API wires it
 const tokenFor = async (userId: string): Promise<string> => { const t = newSessionToken(); await store.createSession({ userId: userId as never, tokenHash: hashSessionToken(t), createdAt: new Date(), expiresAt: new Date(Date.now() + 3600_000) }); return t; };
 const call = (method: "GET" | "POST", url: string, token: string, payload?: unknown) => app.inject({ method, url, headers: { authorization: `Bearer ${token}` }, ...(payload !== undefined ? { payload: payload as object } : {}) });
 const get = async (url: string, token: string): Promise<{ status: number; body: Record<string, unknown> }> => { const r = await call("GET", url, token); return { status: r.statusCode, body: r.json() as Record<string, unknown> }; };
@@ -188,8 +188,9 @@ describe("B. cross-user isolation over HTTP", () => {
     }
     // B's own data is present and A's markers are absent from the same response
     const bOverview = (await get("/analytics/outcomes?limit=200", b.token)).body["data"] as Array<{ decisionId: string }>; expect(bOverview.map((x) => x.decisionId)).toEqual([b.p.decisionId]);
-    // shared intelligence is shared by design: B can read A's candidate through the SHARED research route (no owner), and nothing private comes with it
-    const shared = await call("GET", `/research/candidates/${a.p.candId}/package`, b.token); expect(shared.statusCode).toBe(200); for (const m of [a.p.userId, a.p.accountId, a.p.decisionId]) expect(shared.payload.includes(m)).toBe(false);
+    // D33: research is read through distribution. B was never sent A's candidate, so B gets 404 (and nothing of A's), while B still reads the research of B's own candidate
+    const notMine = await call("GET", `/research/candidates/${a.p.candId}/package`, b.token); expect(notMine.statusCode).toBe(404); for (const m of [a.p.userId, a.p.accountId, a.p.decisionId]) expect(notMine.payload.includes(m)).toBe(false);
+    expect((await call("GET", `/research/candidates/${b.p.candId}/package`, b.token)).statusCode).not.toBe(404);
   }, 300_000);
 });
 

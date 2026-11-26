@@ -13,9 +13,9 @@ export function AccountSelector() {
   if (state !== "READY" && state !== "STALE") return <span className="small muted" role="status">Accounts unavailable</span>;
   if (accounts.length === 1 && accounts[0]) return <span className="small tx2" data-testid="account-single">{accounts[0].name} <span className="src">{accounts[0].tradingMode.toUpperCase()}</span></span>;
   return (
-    <div className="field" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+    <div className="field cluster nowrap">
       <label htmlFor="account-select" className="small muted">Account</label>
-      <select id="account-select" className="input" style={{ width: "auto", padding: "4px 8px" }} value={chosen} onChange={(e) => { const sp = new URLSearchParams(params.toString()); sp.set("account", e.target.value); router.replace(`${path}?${sp.toString()}`); }}>
+      <select id="account-select" className="input mini" value={chosen} onChange={(e) => { const sp = new URLSearchParams(params.toString()); sp.set("account", e.target.value); router.replace(`${path}?${sp.toString()}`); }}>
         {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
       </select>
     </div>

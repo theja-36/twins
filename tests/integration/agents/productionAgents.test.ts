@@ -84,12 +84,12 @@ describe("clean signals: both agents SUPPORTIVE, recorded, nothing approved", ()
     expect(types.slice(0, firstFinish + 1).filter((t) => t.startsWith("agent.started")).sort()).toEqual(["agent.started:instrument-verification-v1", "agent.started:signal-integrity-v1"]); // both started before either finished
     const runs = Object.fromEntries((await q("select * from agent_runs where orchestrator_run_id = $1", [out.runId])).map((r) => [r["agent_id"], r]));
     expect(Object.keys(runs).sort()).toEqual(["instrument-verification-v1", "signal-integrity-v1"]);
-    for (const r of Object.values(runs)) expect(r).toMatchObject({ status: "COMPLETED", verdict: "SUPPORTIVE", agent_version: "1.0.0", attempts: 1, error_code: null });
+    for (const r of Object.values(runs)) expect(r).toMatchObject({ status: "COMPLETED", verdict: "SUPPORTIVE", agent_version: r["agent_id"] === "instrument-verification-v1" ? "1.1.0" : "1.0.0", attempts: 1, error_code: null }); // instrument verification 1.1.0 adds the D17a index rule
     expect(Number(runs["signal-integrity-v1"]!["confidence"])).toBe(90);
     expect(runs["signal-integrity-v1"]!["output_snapshot"]).toMatchObject({ blockingCount: 0, failedCodes: [], truncatedFindings: false });
     expect(runs["instrument-verification-v1"]!["output_snapshot"]).toMatchObject({ contractFound: true, referenceName: "synthetic" });
     expect((await q("select count(*)::int as n from agent_evidence_references where agent_run_id = any($1)", [Object.values(runs).map((r) => r["id"])]))[0]!["n"]).toBeGreaterThanOrEqual(4);
-    expect((await q("select agent_id, agent_version from agent_definitions where agent_id in ('signal-integrity-v1','instrument-verification-v1') group by 1,2 order by 1")).map((r) => `${r["agent_id"]}@${r["agent_version"]}`)).toEqual(["instrument-verification-v1@1.0.0", "signal-integrity-v1@1.0.0"]);
+    expect((await q("select agent_id, agent_version from agent_definitions where agent_id in ('signal-integrity-v1','instrument-verification-v1') group by 1,2 order by 1")).map((r) => `${r["agent_id"]}@${r["agent_version"]}`)).toEqual(["instrument-verification-v1@1.1.0", "signal-integrity-v1@1.0.0"]);
     const syn = must((await q("select * from agent_orchestrator_syntheses where orchestrator_run_id = $1", [out.runId]))[0]);
     expect(syn).toMatchObject({ assessment: "RESEARCH_SUPPORTIVE", grants_approval: false });
     expect(syn["result"].contributions.map((c: { agentId: string }) => c.agentId).sort()).toEqual(["instrument-verification-v1", "signal-integrity-v1"]);

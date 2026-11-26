@@ -4,7 +4,10 @@
     "outDir": "dist",
     "rootDir": "src"
   },
-  "references": [
+  "references": [{ "path": "../../packages/webintel" }, { "path": "../../packages/entities" }, { "path": "../../packages/opportunity" }, 
+    {
+      "path": "../../packages/kite"
+    },
     {
       "path": "../../packages/signals"
     },
@@ -13,7 +16,7 @@
     },
     {
       "path": "../../packages/outcomes"
-    },
+    }, { "path": "../../packages/quant" },
     {
       "path": "../../packages/planning"
     },

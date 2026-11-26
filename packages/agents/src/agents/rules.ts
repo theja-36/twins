@@ -34,7 +34,8 @@ import { AgentContractError } from "../contract";
  *   TWINS_AGENT_MACRO_STALE_CAUTION_MINUTES / _UNAVAILABLE_MINUTES    60 / 1440 (older than the second -> the context is UNAVAILABLE)
  *   TWINS_AGENT_MACRO_RELEASE_BEFORE_MINUTES / _AFTER_MINUTES         macro-release window 60 / 15 (CRITICAL -> TWINS_AGENT_MACRO_CRITICAL_RELEASE BLOCKING|ADVERSE, HIGH -> ADVERSE, MEDIUM -> CAUTION)
  * Stage 5 / Task 4 (news + index constituents; see the agent docs for the full list):
- *   TWINS_AGENT_NEWS_PROVIDER / TWINS_AGENT_SENTIMENT_PROVIDER / TWINS_AGENT_CONSTITUENT_PROVIDER / TWINS_AGENT_MARKET_DATA_PROVIDER   none | file:<path> (default none -> UNAVAILABLE, never a pass)
+ *   TWINS_AGENT_NEWS_PROVIDER / TWINS_AGENT_SENTIMENT_PROVIDER / TWINS_AGENT_CONSTITUENT_PROVIDER / TWINS_AGENT_MARKET_DATA_PROVIDER   none | file:<path> (default none -> UNAVAILABLE, never a pass);
+ *     the news provider also accepts reload:<path> (Phase 3.1: the evidence-ledger file, re-read whenever the exporter replaces it; no file yet -> UNAVAILABLE)
  *   TWINS_AGENT_NEWS_*  (LOOKBACK_MINUTES 1440, NEAR_TERM_MINUTES 120, SENTIMENT_THRESHOLD 0.3, MIN_RELIABILITY 0.5, STALE_CAUTION_MINUTES 120, STALE_UNAVAILABLE_MINUTES 1440, CRITICAL_ADVERSE BLOCKING, ...)
  *   TWINS_AGENT_SENTIMENT_AGGREGATE_CAUTION / _ADVERSE / TWINS_AGENT_SENTIMENT_MIN_SAMPLE   0.2 / 0.5 / 5
  *   TWINS_AGENT_CONSTITUENT_INDEX_UNDERLYINGS (default BANKNIFTY,FINNIFTY,MIDCPNIFTY,NIFTY,SENSEX: other underlyings -> the constituent agent is not applicable), TWINS_AGENT_CONSTITUENT_QUOTE_MARKET (NSE)
@@ -112,6 +113,13 @@ export interface AgentRulesConfig {
     gammaWindowDays: number; gammaCaution: number; gammaAdverse: number; vegaCautionPct: number; deltaLow: number; deltaHigh: number; otmCautionPct: number; otmAdversePct: number; itmCautionPct: number;
     minPremium: number; spreadCautionPct: number; spreadAdversePct: number; entryDeviationCautionPct: number; entryDeviationAdversePct: number; minOpenInterest: number; poorOpenInterest: number;
     minVolume: number; poorVolume: number; stopInvalidation: Severity2; extremeSeverity: Severity2;
+    /**
+     * Model-derived evidence (`bsm-generalised-v1`, @twins/shared): the risk-free rate in percent a year. NO DEFAULT: with none configured the agent derives nothing and says so.
+     * It is an assumption a person must enter (for example the 91-day treasury-bill yield); it is never guessed.
+     */
+    modelRatePct: number | null;
+    /** What the underlying price is: SPOT (carried at the rate, Black-Scholes) or FUTURES (no carry, Black-76). */
+    modelUnderlying: "SPOT" | "FUTURES";
   };
   historical: {
     patternSource: string; outcomeSource: string; minSample: number; staleCautionDays: number; unavailableDays: number; lastObservedMaxDays: number; futureToleranceMinutes: number; wilsonZ: number;
@@ -171,6 +179,7 @@ export const DEFAULT_AGENT_RULES: AgentRulesConfig = {
     gammaWindowDays: 2, gammaCaution: 0.1, gammaAdverse: 0.2, vegaCautionPct: 8, deltaLow: 0.1, deltaHigh: 0.9, otmCautionPct: 5, otmAdversePct: 10, itmCautionPct: 8,
     minPremium: 1, spreadCautionPct: 5, spreadAdversePct: 10, entryDeviationCautionPct: 10, entryDeviationAdversePct: 25, minOpenInterest: 500, poorOpenInterest: 50,
     minVolume: 100, poorVolume: 0, stopInvalidation: "BLOCKING", extremeSeverity: "BLOCKING",
+    modelRatePct: null, modelUnderlying: "SPOT",
   },
   historical: {
     patternSource: "none", outcomeSource: "none", minSample: 30, staleCautionDays: 30, unavailableDays: 120, lastObservedMaxDays: 365, futureToleranceMinutes: 5, wilsonZ: 1.96,
@@ -224,7 +233,7 @@ export function validateAgentRules(c: AgentRulesConfig): AgentRulesConfig {
   if (!(s.staleCautionMinutes >= 1 && s.staleCautionMinutes < s.staleAdverseMinutes && s.staleAdverseMinutes < s.staleBlockMinutes && s.staleBlockMinutes <= 10_080)) bad("staleness thresholds must be strictly increasing");
   if (!(s.futureToleranceMinutes >= 0 && s.futureToleranceMinutes <= 60)) bad("future tolerance");
   if (!(i.maxExpiryHorizonDays >= 1 && i.maxExpiryHorizonDays <= 730) || !(i.referenceMaxAgeDays >= 1 && i.referenceMaxAgeDays <= 365)) bad("instrument horizon / age");
-  if (!(i.referenceSource === "none" || /^file:.{1,400}$/.test(i.referenceSource))) bad("instrument reference source");
+  if (!(i.referenceSource === "none" || /^(file|reload):.{1,400}$/.test(i.referenceSource))) bad("instrument reference source"); // `reload:` re-reads a snapshot that is replaced while the process runs (the owner feed)
   const k = c.calendar, m = c.macro;
   const hhmm = (x: unknown): number => { if (typeof x !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(x)) return bad("session time"); return Number(x.slice(0, 2)) * 60 + Number(x.slice(3)); };
   if (Object.keys(k.sessions).length === 0) bad("no market sessions");
@@ -239,13 +248,14 @@ export function validateAgentRules(c: AgentRulesConfig): AgentRulesConfig {
   if (!asc(m.trendCautionPct, m.trendAdversePct) || !(m.trendSupportivePct >= 0 && m.trendSupportivePct <= 20) || !asc(m.volCaution, m.volAdverse, m.volBlock) || !asc(m.moveCaution, m.moveAdverse, m.moveBlock) || !asc(m.gapCaution, m.gapAdverse) || !asc(m.globalCaution, m.globalAdverse)) bad("macro thresholds must be non-negative and strictly increasing");
   if (!(m.volSpikePct > 0 && m.currencyCaution > 0) || !(m.breadthRiskOff > 0 && m.breadthRiskOff < m.breadthRiskOn && m.breadthRiskOn < 1)) bad("macro thresholds");
   const n = c.news, ct = c.constituent;
-  for (const src of [n.source, n.sentimentSource, ct.constituentSource, ct.marketDataSource]) if (!(src === "none" || /^file:.{1,400}$/.test(src))) bad("provider source");
+  if (!(n.source === "none" || /^(file|reload):.{1,400}$/.test(n.source))) bad("provider source"); // Phase 3.1: `reload:` re-reads the evidence-ledger news file
+  for (const src of [n.sentimentSource, ct.constituentSource, ct.marketDataSource]) if (!(src === "none" || /^file:.{1,400}$/.test(src))) bad("provider source");
   if (!(n.lookbackMinutes >= 1 && n.lookbackMinutes <= 20_160 && n.nearTermMinutes >= 1 && n.nearTermMinutes <= n.lookbackMinutes) || !(n.sentimentThreshold > 0 && n.sentimentThreshold <= 1) || !asc(n.aggregateCaution, n.aggregateAdverse) || n.aggregateAdverse > 1) bad("news windows / thresholds");
   if (!(n.aggregateMinSample >= 1 && n.aggregateMinSample <= 10_000) || !(n.minReliability >= 0 && n.minReliability <= 1) || !(n.staleCautionMinutes >= 1 && n.staleCautionMinutes < n.unavailableMinutes && n.unavailableMinutes <= 20_160) || !(n.futureToleranceMinutes >= 0 && n.futureToleranceMinutes <= 60) || !(n.maxItems >= 1 && n.maxItems <= 5000)) bad("news limits");
   if (!(ct.topCount >= 1 && ct.topCount <= 100) || !(ct.minWeight >= 0 && ct.minWeight <= 100) || !(ct.minCoveredWeight > 0 && ct.minCoveredWeight <= 100) || !(ct.minUsableShare > 0 && ct.minUsableShare <= 1) || !asc(ct.moveCaution, ct.moveAdverse, ct.extremeMove) || !asc(ct.impactCaution, ct.impactAdverse)) bad("constituent thresholds");
   if (!(ct.singleContributionAdverse > 0) || !(ct.sectorConcentration > 0 && ct.sectorConcentration <= 1) || !(ct.staleCautionMinutes >= 1 && ct.staleCautionMinutes < ct.unavailableMinutes && ct.unavailableMinutes <= 20_160) || !(ct.criticalWeight >= 0 && ct.criticalWeight <= 100)) bad("constituent limits");
   const o = c.ohlc, t = c.technical, pa = c.priceAction;
-  for (const src2 of [o.source, o.priceSource]) if (!(src2 === "none" || /^file:.{1,400}$/.test(src2))) bad("provider source");
+  for (const src2 of [o.source, o.priceSource]) if (!(src2 === "none" || /^(file|reload):.{1,400}$/.test(src2))) bad("provider source"); // `reload:` re-reads a snapshot that is replaced while the process runs (the owner feed)
   if (!/^[A-Z0-9]{2,20}$/.test(o.market) || !(o.staleCautionMinutes >= 1 && o.staleCautionMinutes < o.unavailableMinutes && o.unavailableMinutes <= 20_160) || !(o.maxBarAgeDays >= 1 && o.maxBarAgeDays <= 400) || !(o.futureToleranceMinutes >= 0 && o.futureToleranceMinutes <= 60) || !(o.priceDisconnectPct > 0 && o.priceDisconnectPct <= 50)) bad("ohlc limits");
   const ints = (...x: number[]): boolean => x.every((v) => Number.isInteger(v) && v >= 1);
   if (!ints(t.minBars, t.shortLookback, t.longLookback, t.swingStrength, t.breakoutLookback, t.fastMa, t.slowMa, t.rsiPeriod) || t.minBars > 1000 || !(t.shortLookback < t.longLookback) || !(t.fastMa < t.slowMa) || t.minBars < Math.max(t.longLookback + 1, t.slowMa + 1, t.breakoutLookback + 1, t.rsiPeriod + 2, 4 * t.swingStrength + 2)) bad("technical lookbacks (minBars must cover every lookback)");
@@ -256,7 +266,7 @@ export function validateAgentRules(c: AgentRulesConfig): AgentRulesConfig {
   if (!(ct.newsLookbackMinutes >= 1 && ct.newsLookbackMinutes <= 20_160 && ct.nearTermMinutes >= 1 && ct.nearTermMinutes <= ct.newsLookbackMinutes) || !(ct.sentimentThreshold > 0 && ct.sentimentThreshold <= 1) || !(ct.minReliability >= 0 && ct.minReliability <= 1)) bad("constituent news limits");
   if (!(m.staleCautionMinutes >= 1 && m.staleCautionMinutes < m.unavailableMinutes && m.unavailableMinutes <= 20_160) || !(m.releaseBefore >= 0 && m.releaseBefore <= 1440 && m.releaseAfter >= 0 && m.releaseAfter <= 1440)) bad("macro staleness / release windows");
   const q = c.quotes, lq = c.liquidity, op = c.optionsRisk;
-  for (const src3 of [q.source, q.optionSource, q.chainSource]) if (!(src3 === "none" || /^file:.{1,400}$/.test(src3))) bad("provider source");
+  for (const src3 of [q.source, q.optionSource, q.chainSource]) if (!(src3 === "none" || /^(file|reload):.{1,400}$/.test(src3))) bad("provider source");
   if (!(q.staleCautionMinutes >= 1 && q.staleCautionMinutes < q.unavailableMinutes && q.unavailableMinutes <= 1440) || !(q.futureToleranceMinutes >= 0 && q.futureToleranceMinutes <= 60)) bad("quote limits");
   if (!asc(lq.spreadCautionPct, lq.spreadAdversePct, lq.spreadExtremePct) || !asc(lq.optionSpreadCautionPct, lq.optionSpreadAdversePct, lq.optionSpreadExtremePct) || lq.spreadExtremePct > 100 || lq.optionSpreadExtremePct > 200 || lq.spreadCautionPct <= 0 || lq.optionSpreadCautionPct <= 0) bad("liquidity spread thresholds");
   if (!(lq.volumeThinRatio > 0 && lq.volumeThinRatio <= 10) || !(lq.poorAvgVolume >= 0) || !(lq.poorOpenInterest >= 0 && lq.poorOpenInterest <= lq.minOpenInterest) || !(lq.minDepthQuantity >= 0) || !(lq.lastOutsideQuotePct > 0 && lq.lastOutsideQuotePct <= 50)) bad("liquidity volume / depth thresholds");
@@ -266,6 +276,7 @@ export function validateAgentRules(c: AgentRulesConfig): AgentRulesConfig {
   if (!asc(op.thetaCautionPct, op.thetaAdversePct) || !(op.gammaWindowDays >= 1 && op.gammaWindowDays <= 30) || !asc(op.gammaCaution, op.gammaAdverse) || !(op.vegaCautionPct > 0)) bad("option greek thresholds");
   if (!(op.deltaLow > 0 && op.deltaLow < op.deltaHigh && op.deltaHigh < 1) || !asc(op.otmCautionPct, op.otmAdversePct) || !(op.itmCautionPct > 0) || !(op.minPremium >= 0)) bad("option moneyness thresholds");
   if (!asc(op.spreadCautionPct, op.spreadAdversePct) || !asc(op.entryDeviationCautionPct, op.entryDeviationAdversePct) || !(op.poorOpenInterest >= 0 && op.poorOpenInterest <= op.minOpenInterest) || !(op.poorVolume >= 0 && op.poorVolume <= op.minVolume)) bad("option liquidity thresholds");
+  if (!(op.modelRatePct === null || (Number.isFinite(op.modelRatePct) && op.modelRatePct >= 0 && op.modelRatePct <= 25)) || !["SPOT", "FUTURES"].includes(op.modelUnderlying)) bad("option model rate / underlying basis");
   const h = c.historical, ch = c.challenger;
   for (const src4 of [h.patternSource, h.outcomeSource]) if (!(src4 === "none" || /^file:.{1,400}$/.test(src4))) bad("provider source");
   if (!(Number.isInteger(h.minSample) && h.minSample >= 1 && h.minSample <= 100_000) || !(h.staleCautionDays >= 1 && h.staleCautionDays < h.unavailableDays && h.unavailableDays <= 3650) || !(h.lastObservedMaxDays >= 1 && h.lastObservedMaxDays <= 3650) || !(h.futureToleranceMinutes >= 0 && h.futureToleranceMinutes <= 60) || !(h.wilsonZ > 0 && h.wilsonZ <= 4)) bad("historical limits");
@@ -395,6 +406,8 @@ export function loadAgentRulesConfig(env: Record<string, string | undefined> = p
       minOpenInterest: int(env, P + "OPT_MIN_OPEN_INTEREST", d.optionsRisk.minOpenInterest, 0, 99_999), poorOpenInterest: int(env, P + "OPT_POOR_OPEN_INTEREST", d.optionsRisk.poorOpenInterest, 0, 99_999),
       minVolume: int(env, P + "OPT_MIN_VOLUME", d.optionsRisk.minVolume, 0, 99_999), poorVolume: int(env, P + "OPT_POOR_VOLUME", d.optionsRisk.poorVolume, 0, 99_999),
       stopInvalidation: pick(env, P + "OPT_STOP_INVALIDATION", ["ADVERSE", "BLOCKING"], d.optionsRisk.stopInvalidation), extremeSeverity: pick(env, P + "OPT_EXTREME_SEVERITY", ["ADVERSE", "BLOCKING"], d.optionsRisk.extremeSeverity),
+      modelRatePct: ((): number | null => { const v = env[P + "OPT_MODEL_RATE_PCT"]; if (v === undefined || v === "") return d.optionsRisk.modelRatePct; if (!/^\d{1,2}(?:\.\d{1,4})?$/.test(v) || Number(v) > 25) bad(P + "OPT_MODEL_RATE_PCT"); return Number(v); })(),
+      modelUnderlying: pick(env, P + "OPT_MODEL_UNDERLYING", ["SPOT", "FUTURES"], d.optionsRisk.modelUnderlying),
     },
     historical: {
       patternSource: src(env, P + "HISTORICAL_PATTERN_PROVIDER"), outcomeSource: src(env, P + "HISTORICAL_OUTCOME_PROVIDER"), minSample: int(env, P + "HIST_MIN_SAMPLE", d.historical.minSample, 1, 100_000),

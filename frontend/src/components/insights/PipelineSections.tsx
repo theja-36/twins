@@ -4,6 +4,7 @@ import { formatDecimal } from "@/lib/format";
 import { Banner } from "@/ui/primitives";
 import { DataTable } from "@/ui/table";
 import { CountsList, FixtureLabel, GenericRows, NOT_COMPUTED, PerformanceGrid, Section, SectionFrame, Unavailable, upperWords, words } from "./shared";
+import { Explain } from "@/ui/primitives";
 
 const frac = (v: number | null): string => (v === null ? NOT_COMPUTED : formatDecimal(v));
 function Tally({ t, id, title }: { t: { total: number; approved: number; qualified: number; invalidated: number; withPosition: number; expiredOrCancelled: number; byOutcome: Record<string, number> }; id: string; title: string }) {
@@ -26,8 +27,8 @@ export function ChannelsSection() {
           {d.channels.length === 0 ? <Unavailable title="No channel rows">The analytics hold no per-channel records yet. Nothing is invented for an empty list.</Unavailable> : <><Banner label="Unverified rows">The per-channel row structure has not been verified, so each channel is shown as plain recorded fields.</Banner><GenericRows rows={d.channels} caption="Channel rows" /></>}
         </Section>
         <Tally t={d.decisions} id="chd-h" title="Decisions that came from Telegram" />
-        <Section id="chu-h" title="Not available">
-          <ul style={{ margin: 0, paddingLeft: 18 }}>{d.unavailable.map((u) => <li key={u} style={{ marginBottom: 6 }}>{u}</li>)}</ul>
+        <Section id="chu-h" title="Not available" folded>
+          <ul className="bullets">{d.unavailable.map((u) => <li key={u} className="mb-1.5">{u}</li>)}</ul>
           <Unavailable title="Channel reliability">The backend provides no channel reliability. Paper outcomes of TWINS decisions measure TWINS, not the channel.</Unavailable>
         </Section>
       </>}
@@ -46,7 +47,7 @@ export function IndependentSection() {
           <DataTable caption="Stage-to-stage rates as supplied" rows={Object.entries(d.rates)} rowKey={([k]) => k} columns={[
             { key: "n", header: "Stage", render: ([k]) => <b>{words(k)}</b> }, { key: "r", header: "Rate (fraction)", align: "right", render: ([, r]) => <span className="num">{frac(r.value)}</span> },
             { key: "c", header: "Count", align: "right", render: ([, r]) => <span className="num">{r.numerator} of {r.denominator}</span> }]} />
-          <p className="xs muted">Rates are exactly what the backend reports (a count over a count). A rate is “{NOT_COMPUTED}” when its denominator is zero.</p>
+          <Explain className="xs muted">Rates are exactly what the backend reports (a count over a count). A rate is “{NOT_COMPUTED}” when its denominator is zero.</Explain>
           {Object.keys(d.reasons).length > 0 && <CountsList caption="Candidate state reasons" counts={d.reasons} />}
         </Section>
         <Tally t={d.decisions} id="ind-h" title="Decisions from independent candidates" />
@@ -67,7 +68,7 @@ export function AgentsSection() {
     <SectionFrame what="agent analytics" q={q} env={env}>
       {d && <>
         <Section id="ag-h" title="Research agents">
-          <p className="small muted">Read-only. This page cannot change any agent, weight, dependency or permission. Agreement is not correctness.</p>
+          <Explain className="small muted">Read-only. This page cannot change any agent, weight, dependency or permission. Agreement is not correctness.</Explain>
           <dl className="kv"><dt>Research packages analysed</dt><dd className="num">{d.packages}</dd><dt>With two or more verdicts</dt><dd className="num">{d.agreement.packagesWithTwoOrMoreVerdicts}</dd><dt>Unanimous</dt><dd className="num">{d.agreement.unanimous}</dd><dt>Disagreement</dt><dd className="num">{d.agreement.disagreement}</dd><dt>With contradictions</dt><dd className="num">{d.agreement.withContradictions}</dd><dt>Packages missing a required agent</dt><dd className="num">{d.evidenceGaps.packagesMissingRequiredAgents}</dd></dl>
           <CountsList caption="Research assessments (counts)" counts={d.assessments} />
         </Section>
@@ -100,7 +101,7 @@ export function DecisionsSection() {
             { key: "o", header: "Decision outcome", render: (r) => <b>{upperWords(r.outcome)}</b> }, { key: "c", header: "Decisions", align: "right", render: (r) => <span className="num">{r.count}</span> },
             { key: "e", header: "Estimate counts", render: (r) => Object.entries(r.estimate).map(([k, v]) => `${words(k)}: ${String(v)}`).join(" · ") }]} />}
         </Section>
-        <Section id="dql-h" title="Limitations stated by the backend"><ul style={{ margin: 0, paddingLeft: 18 }}>{d.limitations.map((l) => <li key={l} style={{ marginBottom: 6 }}>{l}</li>)}</ul></Section>
+        <Section id="dql-h" title="Limitations stated by the backend"><ul className="bullets">{d.limitations.map((l) => <li key={l} className="mb-1.5">{l}</li>)}</ul></Section>
       </>}
     </SectionFrame>
   );

@@ -1,3 +1,4 @@
+import { validateStopLoss } from "@twins/stop-loss";
 import { deriveFeatures } from "@twins/historical";
 import type { ContextInputKey } from "../contract";
 import type { SignalContext } from "../record";
@@ -17,7 +18,12 @@ export interface ResearchCandidate {
 const mid = (c: ResearchCandidate): number | null =>
   c.entryLow !== null && c.entryHigh !== null ? (c.entryLow + c.entryHigh) / 2 : c.entryLow ?? c.entryHigh;
 
-/** Maps a candidate to the closed set of agent inputs. The shapes equal those built for a stored risk decision, so every existing agent runs unchanged. A candidate has no stored stop-loss validation yet (null, never assumed valid). */
+/**
+ * Maps a candidate to the closed set of agent inputs. The shapes equal those built for a stored risk decision, so every existing agent runs unchanged.
+ * The stop-loss validation is the MANDATORY STOP-LOSS RULE applied to the candidate's own levels, with exactly the arguments the decision engine uses (`validateCandidateStop`),
+ * so research and decision can never disagree about it. Found on 19 November 2026: it used to be null here, so Signal Integrity was skipped for EVERY candidate and every
+ * Telegram candidate's research stayed incomplete for ever. An invalid stop is reported as such (Signal Integrity then blocks); nothing is assumed valid.
+ */
 export function candidateToAgentInputs(c: ResearchCandidate, o: { sourceIntelligence?: Record<string, unknown> | null; version?: number } = {}): Record<ContextInputKey, unknown> {
   const isOption = c.strike !== null && c.optionType !== null;
   const entry = mid(c);
@@ -32,7 +38,10 @@ export function candidateToAgentInputs(c: ResearchCandidate, o: { sourceIntellig
       stopLossBasis: isOption ? "premium" : "price", targets, expiry: c.expiry, strike: c.strike, optionType: c.optionType, createdAt: c.createdAt.toISOString(),
     },
     source_intelligence: o.sourceIntelligence ?? null,
-    stop_loss_validation: null,
+    stop_loss_validation: (() => {
+      const v = validateStopLoss({ instrumentType: isOption ? "option" : "equity", side: c.side === "BUY" ? "buy" : "sell", optionType: c.optionType, stopLoss: c.stopLoss, entryPrice: entry, levelBasis: isOption ? "premium" : "price" });
+      return { id: `candidate-stop:${c.id}:${v.ruleVersion}`, result: v.result, reasonCode: v.reasonCode, ruleVersion: v.ruleVersion };
+    })(),
     signal_context: signalContext,
     signal_features: deriveFeatures({
       market: c.exchange, instrumentType: isOption ? "option" : "equity", underlying: c.underlying, optionType: c.optionType, side: c.side,

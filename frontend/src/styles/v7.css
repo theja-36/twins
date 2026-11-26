@@ -1,0 +1,161 @@
+/* ════ 13. v7 "PREMIUM" LAYER (owner directive of 25 Nov 2026, "Complete remaining tasks & premium v7 upgrade", Section 6) ══════════════════════════════════════════════════════════
+   Loaded AFTER desk.css (globals.css), so it wins. Presentation only: no data, no copy, no behaviour. What changes against v6:
+   - depth: white chrome (sidebar, top bar) and white cards on a soft neutral canvas (#F8FAFC) with a faint blue-indigo glow behind the page title;
+   - one brand gradient (#2563EB -> #4F46E5) for the mark, the primary button, the active navigation bar and the selected tab; nowhere else;
+   - each key figure carries its own accent (blue, indigo, teal, violet, amber) in its icon chip, top rule and corner wave; the accents name the card, never its value;
+   - workflow pills are tinted by where the state stands (wait amber, go blue, done indigo, stop red, idle slate: ui/badges.tsx stateTone), the words stay the backend's own;
+   - quieter tables (uppercase header band, soft row hover), refined fields and focus rings, and one motion vocabulary (150-320 ms, one easing), all removed under reduced motion.
+   Profit and loss keep their own colours (PnlValue) and nothing else uses them. Contrast: every text colour below is AA (4.5:1) on the background it sits on. */
+:root{
+  --bg:#f8fafc; --s1:#ffffff; --s2:#f8fafc; --s3:#f1f5f9; --s4:#e2e8f0; --rail-bg:#ffffff; --top-bg:rgba(255,255,255,.84);
+  --line:#e5e7eb; --line2:#e2e8f0; --hair:#eef2f6;
+  --tx:#0f172a; --tx2:#334155; --tx3:#526075; --tx-sub:#5b6678;
+  --accent:#2563eb; --accent-2:#4f46e5; --accent-soft:#eff6ff; --accent-line:#bfdbfe; --focus:#2563eb;
+  --v-blue:#2563eb; --v-blue-w:#eff6ff; --v-indigo:#4f46e5; --v-indigo-w:#eef2ff; --v-teal:#0d9488; --v-teal-w:#f0fdfa; --v-violet:#7c3aed; --v-violet-w:#f5f3ff; --v-amber:#d97706; --v-amber-w:#fffbeb;
+  --grad-brand:linear-gradient(135deg,#2563eb 0%,#4f46e5 100%);
+  --shadow:0 1px 2px rgba(15,23,42,.04),0 1px 1px rgba(15,23,42,.02);
+  --shadow-hover:0 1px 2px rgba(15,23,42,.05),0 14px 30px -16px rgba(37,99,235,.30);
+  --shadow-pop:0 28px 56px -20px rgba(15,23,42,.28),0 8px 16px -8px rgba(15,23,42,.10);
+  --shadow-primary:0 1px 2px rgba(37,99,235,.32),0 8px 20px -10px rgba(79,70,229,.60);
+  --ease:cubic-bezier(.2,.8,.2,1); --ease-out:cubic-bezier(.2,.8,.2,1); --d1:.15s; --d2:.2s; --d-card:.18s;
+  --radius:16px; --radius-l:18px; --radius-s:11px;
+}
+html[data-role="admin"]{--rail-mark:#4f46e5}
+body{background:var(--bg);color:var(--tx)}
+
+/* ── shell ── */
+.rail,.drawer{background:var(--rail-bg)}
+html[data-role="admin"] .rail,html[data-role="admin"] .drawer{--rail-bg:#f8fafc} /* owner rule (v5): the admin console's sidebar sits on the secondary background, so an admin session never looks like a trader session */
+.rail{border-right:1px solid var(--line)}
+.brand .logo{filter:drop-shadow(0 6px 12px rgba(79,70,229,.28))}
+.brand b{letter-spacing:-.015em}
+.nav a{position:relative;color:#334155;transition:background var(--d1) var(--ease),color var(--d1) var(--ease)}
+.nav a svg{stroke:#64748b;transition:stroke var(--d1) var(--ease)}
+.nav a:hover{background:#f1f5f9;color:#0f172a}.nav a:hover svg{stroke:#334155}
+.nav a[aria-current="page"]{background:linear-gradient(90deg,rgba(37,99,235,.10),rgba(79,70,229,.05));color:#1d4ed8;font-weight:600}
+.nav a[aria-current="page"] svg{stroke:#2563eb}
+.nav a[aria-current="page"]::before{content:"";position:absolute;left:-10px;top:9px;bottom:9px;width:3px;border-radius:3px;background:var(--grad-brand)}
+html[data-role="admin"] .nav a[aria-current="page"]{color:#4338ca;background:linear-gradient(90deg,rgba(79,70,229,.11),rgba(124,58,237,.05))}
+html[data-role="admin"] .nav a[aria-current="page"] svg{stroke:#4f46e5}
+html[data-role="admin"] .nav a[aria-current="page"]::before{background:linear-gradient(180deg,#4f46e5,#7c3aed)}
+.up:not(.foldbtn){font:600 11.5px/1.4 var(--f-ui);letter-spacing:.08em;text-transform:uppercase;color:#64748b}
+.railcard{border:1px solid var(--line);background:linear-gradient(180deg,#ffffff,#f8fafc);box-shadow:var(--shadow)}
+.top{background:var(--top-bg);-webkit-backdrop-filter:saturate(1.6) blur(14px);backdrop-filter:saturate(1.6) blur(14px);border-bottom:1px solid var(--line)}
+.jump{background:#f8fafc;border-color:var(--line);box-shadow:none;transition:border-color var(--d1) var(--ease),box-shadow var(--d1) var(--ease),background var(--d1) var(--ease)}
+.jump:hover{background:#fff;border-color:#cbd5e1}
+.safety{background:#f0fdf4;border-color:#bbf7d0;color:#166534;box-shadow:none}
+.userchip{transition:background var(--d1) var(--ease)}
+.userchip:hover{background:#f1f5f9}
+
+/* the page canvas: a faint blue-indigo glow behind the title, nothing behind the data */
+.pagewrap{position:relative;isolation:isolate}
+.pagewrap::before{content:"";position:absolute;left:0;right:0;top:0;height:340px;z-index:-1;pointer-events:none;
+  background:radial-gradient(640px 240px at 88% -60px,rgba(79,70,229,.10),transparent 70%),radial-gradient(560px 220px at 26% -90px,rgba(37,99,235,.09),transparent 72%)}
+
+/* ── page header ── */
+.pagehead h1{font:700 32px/38px var(--f-display);letter-spacing:-.03em;color:#0b1220}
+.pagehead .ph-sub{color:var(--tx-sub)}
+.pagehead::before{opacity:.75}
+/* every page opens on one header band (title, subtitle, status, actions, the page's artwork): a soft white-to-blue card with the brand line on top. No overflow clipping, so a menu
+   or "About this page" opened from the header is never cut off. Administrators get the indigo tint. */
+.pagehead{padding:24px 28px 22px;margin:0 0 24px;border:1px solid #e3e8f4;border-radius:20px;
+  background:radial-gradient(460px 200px at 100% 0%,rgba(124,58,237,.09),transparent 70%),radial-gradient(560px 220px at 0% 0%,rgba(37,99,235,.10),transparent 72%),linear-gradient(180deg,#ffffff 0%,#f6f8ff 100%);
+  box-shadow:0 1px 2px rgba(15,23,42,.04),0 18px 40px -30px rgba(37,99,235,.38)}
+.pagehead::after{content:"";position:absolute;left:28px;top:-1px;width:64px;height:3px;border-radius:0 0 3px 3px;background:var(--grad-brand)}
+html[data-role="admin"] .pagehead{border-color:#e4e3f6;background:radial-gradient(460px 200px at 100% 0%,rgba(124,58,237,.11),transparent 70%),radial-gradient(560px 220px at 0% 0%,rgba(79,70,229,.10),transparent 72%),linear-gradient(180deg,#ffffff 0%,#f7f6ff 100%)}
+html[data-role="admin"] .pagehead::after{background:linear-gradient(90deg,#4f46e5,#7c3aed)}
+.pagehead .ph-art{top:auto;bottom:8px;height:118px}
+@media (max-width:640px){.pagehead{padding:18px 18px 16px;border-radius:16px}.pagehead::after{left:18px}}
+
+/* ── cards ── */
+.panel{background:var(--s1);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);transition:box-shadow var(--d-card) var(--ease),border-color var(--d-card) var(--ease)}
+.phead>h2,.phead>div>h2,.panel[aria-labelledby]>div:first-child:not(.brand)>h2,.panel>h2:first-child{font:650 19px/26px var(--f-display);letter-spacing:-.015em;color:#0b1220}
+.panel.fold>details>summary{transition:background var(--d1) var(--ease)}
+.panel.fold>details>summary:hover{background:#f8fafc}
+
+/* ── key figures: one accent per card, by position ── */
+.kpis>.stat{--k:var(--v-blue);--kw:var(--v-blue-w)}
+.kpis>.stat:nth-child(5n+2){--k:var(--v-indigo);--kw:var(--v-indigo-w)}
+.kpis>.stat:nth-child(5n+3){--k:var(--v-teal);--kw:var(--v-teal-w)}
+.kpis>.stat:nth-child(5n+4){--k:var(--v-violet);--kw:var(--v-violet-w)}
+.kpis>.stat:nth-child(5n+5){--k:var(--v-amber);--kw:var(--v-amber-w)}
+.stat,.kpis>.stat{background:var(--s1);border:1px solid var(--line);box-shadow:var(--shadow);transition:transform var(--d-card) var(--ease),box-shadow var(--d-card) var(--ease),border-color var(--d-card) var(--ease)}
+.kpis>.stat{background:linear-gradient(165deg,#ffffff 58%,color-mix(in srgb,var(--kw) 85%,#ffffff))}
+.kpis>.stat::after{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,var(--k),color-mix(in srgb,var(--k) 0%,transparent) 85%)}
+.kpis>.stat .lbl svg{background:var(--kw);stroke:var(--k)}
+.kpis>.stat .wave-corner path{fill:color-mix(in srgb,var(--k) 9%,transparent)}
+.stat .lbl{color:#334155}
+.stat .val,.kpis .stat .val{color:#0b1220;letter-spacing:-.025em}
+.stat.hot .val{color:#1d4ed8}
+a.stat:hover,a.kpis>.stat:hover{transform:translateY(-2px);box-shadow:var(--shadow-hover);border-color:color-mix(in srgb,var(--k,#2563eb) 32%,var(--line))}
+
+/* ── buttons and fields ── */
+.btn{border-radius:var(--radius-s);transition:transform var(--d1) var(--ease),box-shadow var(--d1) var(--ease),background var(--d1) var(--ease),border-color var(--d1) var(--ease),filter var(--d1) var(--ease)}
+.btn:hover:not(:disabled){border-color:#cbd5e1}
+.btn:active:not(:disabled){transform:scale(.98)}
+.btn.primary{background:var(--grad-brand);border-color:transparent;color:#fff;box-shadow:var(--shadow-primary)}
+.btn.primary:hover:not(:disabled){filter:brightness(1.07) saturate(1.05);box-shadow:0 1px 2px rgba(37,99,235,.35),0 12px 26px -10px rgba(79,70,229,.62)}
+.btn:focus-visible,.iconbtn:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.input,textarea.input,select.input{background:#fff;border-color:#d9dee6;transition:border-color var(--d1) var(--ease),box-shadow var(--d1) var(--ease)}
+.input:hover{border-color:#c3cad4}
+.input:focus{border-color:#2563eb;box-shadow:0 0 0 4px rgba(37,99,235,.18)}
+
+/* ── tabs: the selected one carries the brand gradient ── */
+.tabs.has-ind::after,.hub-tabs.has-ind::after{background:var(--grad-brand);height:2.5px;border-radius:2px}
+.tabs button[aria-selected="true"],.tabs a[aria-current="page"]{color:#1d4ed8}
+
+/* ── tables: a quiet uppercase header band and a soft row hover ── */
+.tblwrap thead th{background:#f8fafc;color:#526075;font:600 11.5px/1.25 var(--f-ui);letter-spacing:.06em;text-transform:uppercase}
+.tblwrap tbody tr{transition:background var(--d1) var(--ease)}
+.tblwrap tbody tr:hover{background:#f7faff}
+.tblwrap tbody tr.sel{background:#eff6ff}
+
+/* ── workflow pills by where the state stands (the words are the backend's) ── */
+.badge[data-tone]::before{content:"";display:inline-block;width:6px;height:6px;margin:0 6px 1px 0;border-radius:50%;background:currentColor;vertical-align:middle;opacity:.9}
+.badge.b-dec[data-tone="wait"],.badge.b-ord[data-tone="wait"],.badge.b-pos[data-tone="wait"]{color:#92400e;background:#fffbeb;border-color:#fde68a}
+.badge.b-dec[data-tone="go"],.badge.b-ord[data-tone="go"],.badge.b-pos[data-tone="go"]{color:#1d4ed8;background:#eff6ff;border-color:#bfdbfe}
+.badge.b-dec[data-tone="done"],.badge.b-ord[data-tone="done"],.badge.b-pos[data-tone="done"]{color:#4338ca;background:#eef2ff;border-color:#c7d2fe}
+.badge.b-dec[data-tone="stop"],.badge.b-ord[data-tone="stop"],.badge.b-pos[data-tone="stop"]{color:#b91c1c;background:#fef2f2;border-color:#fecaca}
+.badge.b-dec[data-tone="idle"],.badge.b-ord[data-tone="idle"],.badge.b-pos[data-tone="idle"]{color:#475569;background:#f1f5f9;border-color:#e2e8f0}
+.b-warn{color:#92400e;background:#fffbeb;border-color:#fde68a}
+.b-ok{color:#166534;background:#f0fdf4;border-color:#bbf7d0}
+.b-alert{color:#b91c1c;background:#fef2f2;border-color:#fecaca}
+
+/* ── banners and states ── */
+.banner{border-radius:14px;border:1px solid #bfdbfe;background:linear-gradient(180deg,#f5f9ff,#eff6ff)}
+.empty-art .ea-line{stroke:#4f46e5}
+.skel{background:linear-gradient(90deg,#f1f5f9 0%,#e8eef7 40%,#f1f5f9 80%);background-size:220% 100%}
+
+/* ── artwork: page header pieces sit on a soft halo ── */
+.ph-art{filter:saturate(1.15)}
+.auth-side{background:radial-gradient(520px 380px at 20% 0%,rgba(37,99,235,.10),transparent 70%),radial-gradient(480px 360px at 100% 100%,rgba(124,58,237,.08),transparent 70%),#ffffff}
+.auth-art{width:min(280px,70%);height:210px;margin:12px 0 22px}.auth-art .artwork{height:100%;background-size:contain;background-position:left bottom}
+.auth-card{border-radius:20px;border-color:var(--line);box-shadow:var(--shadow-pop)}
+.auth-tick{border-color:#c7d2fe;color:#4f46e5;background:#eef2ff}
+.auth-seg{background:#f1f5f9;border-color:#e2e8f0}
+.auth-seg button[aria-pressed="true"],.auth-seg button[aria-selected="true"]{background:#fff;color:#1d4ed8;box-shadow:0 1px 2px rgba(15,23,42,.08),0 2px 6px -2px rgba(37,99,235,.18)}
+
+/* ── dialogs, drawers, toasts ── */
+.dlg,.drawer{border-color:var(--line);box-shadow:var(--shadow-pop)}
+.dlg::backdrop,.drawer::backdrop{background:rgba(15,23,42,.34);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+
+/* ── motion: one vocabulary, short, never on data values; all of it is removed under reduced motion (desk.css part 7) ── */
+@keyframes v7-rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes v7-pop{from{opacity:0;transform:translateY(6px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes v7-slide{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:no-preference){
+  .kpis>.stat{animation:v7-rise .28s var(--ease) both}
+  .kpis>.stat:nth-child(2){animation-delay:.03s}.kpis>.stat:nth-child(3){animation-delay:.06s}.kpis>.stat:nth-child(4){animation-delay:.09s}.kpis>.stat:nth-child(5){animation-delay:.12s}
+  .page>.panel,.page>.grid>.panel,.page>.home-grid>*{animation:v7-rise .3s var(--ease) both}
+  .dlg[open]{animation:v7-pop .22s var(--ease)}
+  .drawer[open]{animation:v7-slide .24s var(--ease)}
+  .badge[data-tone]{transition:background var(--d2) var(--ease),color var(--d2) var(--ease)}
+}
+@media (prefers-reduced-motion:reduce){.kpis>.stat,a.stat:hover{transform:none}.btn:active:not(:disabled){transform:none}}
+
+/* ── phones: the same language, tighter ── */
+@media (max-width:640px){
+  .pagehead h1{font-size:26px;line-height:32px}
+  .pagewrap::before{height:220px}
+  .nav a[aria-current="page"]::before{left:-6px}
+}

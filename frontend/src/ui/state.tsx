@@ -5,19 +5,30 @@
  */
 import type { ReactNode } from "react";
 import type { DataState } from "@twins/api-contracts";
+import { EmptyArt } from "./art";
+import { Artwork, emptyArtFor } from "./artLibrary";
 import { AvailabilityBadge } from "./badges";
-import { Button } from "./primitives";
+import { Brief, Button } from "./primitives";
 
-function StateBox({ tone, icon, title, children, role }: { tone?: "warn" | "err"; icon: string; title: ReactNode; children?: ReactNode; role?: "status" | "alert" }) {
+/** A short reason (up to 25 words, e.g. an honest empty-state hint) is shown whole; a longer one shows its first sentence and "More". */
+function StateBox({ tone, icon, title, children, role, art, picture }: { tone?: "warn" | "err"; icon: string; title: ReactNode; children?: ReactNode; role?: "status" | "alert"; art?: "chart" | "inbox" | "search" | "shield"; picture?: ReturnType<typeof emptyArtFor> }) {
   return (
-    <div className={`state ${tone ?? ""}`.trim()} role={role}>
-      <span className="ic" aria-hidden="true">{icon}</span>
-      <div><h3>{title}</h3>{children && <p>{children}</p>}</div>
+    <div className={`state ${tone ?? ""} ${picture ? "pictured" : ""}`.replace(/\s+/g, " ").trim()} role={role}>
+      {picture ? <Artwork name={picture} className="state-art" /> : art ? <EmptyArt kind={art} /> : <span className="ic" aria-hidden="true">{icon}</span>}
+      <div><h3>{title}</h3>{children && <div className="sp"><Brief minWords={26}>{children}</Brief></div>}</div>
     </div>
   );
 }
-export function Skeleton({ rows = 3 }: { rows?: number }) {
-  return <div role="status" aria-busy="true" aria-live="polite" style={{ display: "grid", gap: 10 }}><span className="sr">Loading</span>{Array.from({ length: rows }, (_, i) => <div key={i} className="skel" style={{ width: `${88 - i * 14}%` }} />)}</div>;
+/** Loading placeholder shaped like what is coming: text lines (default), table rows or figure tiles. It announces "Loading" once and shows no invented content. */
+const LINE_WIDTHS = ["88%", "74%", "60%", "46%", "68%", "52%"] as const;
+export function Skeleton({ rows = 3, shape = "lines" }: { rows?: number; shape?: "lines" | "rows" | "tiles" }) {
+  return (
+    <div role="status" aria-busy="true" aria-live="polite" className={`skels ${shape === "tiles" ? "tiles" : ""}`.trim()}>
+      <span className="sr">Loading</span>
+      {shape === "rows" && <div className="skel head" />}
+      {Array.from({ length: rows }, (_, i) => <div key={i} className={`skel ${shape === "rows" ? "row" : shape === "tiles" ? "tile" : ""}`.trim()} style={shape === "lines" ? { width: LINE_WIDTHS[i % LINE_WIDTHS.length] } : undefined} />)}
+    </div>
+  );
 }
 export interface DataRegionProps {
   state: DataState; children?: ReactNode;
@@ -29,7 +40,7 @@ export interface DataRegionProps {
 export function DataRegion({ state, children, what, emptyHint, unavailableReason, staleNote, partialNote, deniedNote, errorId, onRetry }: DataRegionProps) {
   switch (state) {
     case "LOADING": return <Skeleton />;
-    case "EMPTY": return <StateBox icon="0" title={`No ${what} yet`} role="status">{emptyHint ?? "Nothing to show here."}</StateBox>;
+    case "EMPTY": return <StateBox icon="0" art="inbox" picture={emptyArtFor(what)} title={`No ${what.replace(/^(the|your) /, "")} yet`} role="status">{emptyHint ?? "Nothing to show here."}</StateBox>;
     case "ERROR": return <StateBox tone="err" icon="!" title={`${what} could not be loaded`} role="alert">{errorId ? `Reference ${errorId}. ` : ""}Nothing was changed.{onRetry && <> <Button onClick={onRetry}>Try again</Button></>}</StateBox>;
     case "DENIED": return <StateBox icon="×" title="Not available to you" role="status">{deniedNote ?? "You don’t have access to this."}</StateBox>;
     case "UNAVAILABLE": return <StateBox icon="—" title={<><AvailabilityBadge kind="UNAVAILABLE" /> {what}</>} role="status">{unavailableReason ?? "The backend does not provide this yet."}</StateBox>;

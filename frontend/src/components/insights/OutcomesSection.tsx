@@ -5,7 +5,9 @@ import type { OutcomeRowData } from "@/api/analyticsTypes";
 import { formatIst, formatDecimal, formatMoney } from "@/lib/format";
 import { PnlValue, ProvenanceBadge } from "@/ui/badges";
 import { DataTable } from "@/ui/table";
+import { ResultBars } from "@/ui/charts";
 import { NOT_COMPUTED, Section, SectionFrame, upperWords } from "./shared";
+import { Explain } from "@/ui/primitives";
 
 const LIMITS = [25, 50, 100, 200] as const;
 const codes = (v: unknown): string => (Array.isArray(v) && v.every((x) => typeof x === "string") ? (v.length ? v.slice(0, 8).join(", ") : "none") : "not provided");
@@ -16,13 +18,17 @@ export function OutcomesSection() {
   const q = useOutcomes({ ...(finality ? { finality } : {}), limit }), env = q.data, rows = env?.data ?? [];
   return (
     <>
-      <form style={{ display: "flex", gap: 14, flexWrap: "wrap", margin: "0 0 12px" }} onSubmit={(e) => e.preventDefault()} aria-label="Outcome filters">
+      <form className="row g14 m-0 mb-3" onSubmit={(e) => e.preventDefault()} aria-label="Outcome filters">
           <div className="field"><label htmlFor="of">Finality</label><select id="of" className="input" value={finality} onChange={(e) => setFinality(e.target.value as "" | "FINAL" | "PARTIAL")}><option value="">Final and partial</option><option value="FINAL">Final only</option><option value="PARTIAL">Partial only</option></select></div>
           <div className="field"><label htmlFor="ol">Rows to load</label><select id="ol" className="input" value={limit} onChange={(e) => setLimit(Number(e.target.value) as (typeof LIMITS)[number])}>{LIMITS.map((n) => <option key={n} value={n}>{n}</option>)}</select></div>
         </form>
     <SectionFrame what="outcomes" q={q} env={env} emptyHint="No paper position has closed (or partly exited) yet, so there are no outcomes.">
+      {rows.some((r) => r.netPnl !== null && r.closedAt !== null) && <Section id="ocb-h" title="Net result per closed trade">
+        <ResultBars points={rows.filter((r) => r.netPnl !== null && r.closedAt !== null).map((r) => ({ at: r.closedAt as string, value: r.netPnl as string, label: r.instrument }))} label="Net result of each loaded outcome, by close time" />
+        <div className="chart-legend" aria-hidden="true"><span><i className="g" />Profit</span><span><i className="l" />Loss</span><span>One bar per outcome row below, by close time · the table is the exact record</span></div>
+      </Section>}
       <Section id="oc-h" title="Outcome history">
-        <p className="small muted">Showing up to {limit} outcome rows as the backend returns them. There is no next-page cursor: the backend ignores one, so older rows beyond this limit cannot be reached here. Values are the recorded paper results; nothing is recalculated.</p>
+        <Explain className="small muted">Showing up to {limit} outcome rows as the backend returns them. There is no next-page cursor: the backend ignores one, so older rows beyond this limit cannot be reached here. Values are the recorded paper results; nothing is recalculated.</Explain>
         <DataTable<OutcomeRowData> caption="Outcome history" rows={rows} rowKey={(r) => `${r.id}:${r.version}`} wide columns={[
           { key: "i", header: "Instrument", render: (r) => <><b>{r.instrument}</b> <span className="xs muted">{r.side}</span></> }, { key: "f", header: "Finality", render: (r) => <span className="badge b-neutral">{r.finality}</span> },
           { key: "d", header: "Data", render: (r) => <ProvenanceBadge kind={r.dataSource} /> }, { key: "o", header: "Origin", hideOnMobile: true, render: (r) => upperWords(r.candidateSource) }, { key: "s", header: "Setup", hideOnMobile: true, render: (r) => (r.setup ? upperWords(r.setup) : NOT_COMPUTED) },

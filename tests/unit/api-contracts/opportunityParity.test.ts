@@ -31,7 +31,7 @@ const tgOps = { channels: async () => [channelRow] } as unknown as TelegramIntel
 async function build() {
   const auth = new AuthService({ store: memoryAuthStore(), audit: async () => undefined, config: { scrypt: { N: 2 ** 10, r: 8, p: 1 }, registrationOpen: true } });
   const app = Fastify(); registerAuthRoutes(app, { auth }); registerOpportunityRoutes(app, { auth, ops: oppOps }); registerResearchRoutes(app, { auth, ops: resOps }); registerTelegramIntelRoutes(app, { auth, ops: tgOps, now: () => T });
-  await auth.register({ email: "t@example.com", password: PW }); const token = (await auth.login({ email: "t@example.com", password: PW })).token;
+  await auth.bootstrapAdmin({ email: "t@example.com", password: PW }); const token = (await auth.login({ email: "t@example.com", password: PW })).token; // D33: shared intelligence is read by an administrator
   return (u: string) => app.inject({ method: "GET", url: u, headers: { authorization: `Bearer ${token}` } }).then((r) => ({ status: r.statusCode, body: r.json() as Record<string, unknown> }));
 }
 const SHARED_URLS = ["/opportunities/candidates", `/opportunities/candidates/${ID(1)}`, "/opportunities/scans", `/research/candidates/${ID(1)}/package`, "/intelligence/channels"];
