@@ -6,7 +6,8 @@ import { deriveState } from "@/state/dataState";
 import { formatIst } from "@/lib/format";
 import { DataRegion } from "@/ui/state";
 import { MetricStrip } from "@/ui/trading";
-import { LoadedAt, Section } from "./parts";
+import { LoadedAt } from "./parts";
+import { RSection } from "@/ui/reference";
 
 /**
  * OPTION CHAIN (Phase 3, administrators: Market Intelligence). One expiry of the market feed's own chain snapshot, strike by strike: calls on the left, puts on the right, the strike in the
@@ -24,7 +25,7 @@ export function OptionChainPanel() {
   const mark = (r: Row): string[] => [a?.atmStrike === r.strike ? "ATM" : "", a?.callWall?.strike === r.strike ? "call wall" : "", a?.putWall?.strike === r.strike ? "put wall" : "", a?.maxPain?.strike === r.strike ? "max pain" : ""].filter(Boolean);
   const hint = d?.status === "NO_SNAPSHOT" ? "No option-chain snapshot from the market feed yet. Refresh the option data in the Integration Hub: nothing is estimated." : d?.status === "UNREADABLE" ? "The option-chain snapshot failed the strict checks, so nothing is shown." : d?.status === "NOT_FOUND" ? "That expiry is not in the snapshot." : "The snapshot has no rows for this expiry.";
   return (
-    <Section id="mk-chain" title="Option chain" aside={<LoadedAt updatedAt={q.dataUpdatedAt} />}>
+    <RSection n={2} icon="candles" id="mk-chain" title="Option chain" className="page-block" aside={<LoadedAt updatedAt={q.dataUpdatedAt} />}>
       {d && d.available.length > 0 && <div className="field mw-320 mb-3"><label htmlFor="oc-key">Underlying and expiry</label>
         <select id="oc-key" className="input" value={key ?? d.key ?? ""} onChange={(e) => setKey(e.target.value)}>{d.available.map((k) => <option key={k} value={k}>{k.replaceAll(":", " · ")}</option>)}</select></div>}
       <DataRegion state={st} what="the option chain" emptyHint={hint} onRetry={() => void q.refetch()}>
@@ -54,6 +55,6 @@ export function OptionChainPanel() {
           <p className="xs muted m-0 mt-1">Positioning, not a forecast: walls and max pain describe where contracts are outstanding.</p>
         </>}
       </DataRegion>
-    </Section>
+    </RSection>
   );
 }

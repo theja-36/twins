@@ -1,17 +1,16 @@
 "use client";
-import Link from "next/link";
 import { useMemo } from "react";
 import { useApprovals } from "@/api/hooks";
 import { useRiskControls } from "@/api/capitalHooks";
 import { usePaperOrders, usePaperPositions } from "@/api/controlHooks";
 import { deriveState } from "@/state/dataState";
 import { formatIst } from "@/lib/format";
-import { Banner, PageHead , Stat } from "@/ui/primitives";
+import { PageHead } from "@/ui/primitives";
+import { KV2, Note, RSection } from "@/ui/reference";
 import { HomeTabs } from "@/components/desk/HomeTabs";
 import { AvailabilityBadge } from "@/ui/badges";
 import { DataRegion } from "@/ui/state";
-import { KeyFigures, Split } from "@/ui/workstation";
-import { LoadedAt, Section } from "@/components/desk/parts";
+import { LoadedAt } from "@/components/desk/parts";
 import { useAlertReadMarker, useMarkAlertsRead } from "@/api/alertHooks";
 import { AlertList, type AlertItem, type ServerMarker } from "./AlertList";
 
@@ -48,35 +47,22 @@ export function AlertsScreen({ userId }: { userId: string }) {
       <HomeTabs current="alerts" />
       <PageHead eyebrow="Home" title="Alerts" subtitle="What needs your attention across your decisions, controls, orders and positions." status={<span className="badge b-neutral" title="Built in your browser from your own records">Derived</span>}><p>What needs your attention across your decisions, controls, orders and positions. Read-only: an alert never changes anything.</p></PageHead>
       <div className="grid">
-        <Banner tone="info" label="DERIVED">There is no notification inbox in the backend for a user. These alerts are built in your browser from your own records that the backend returned, each linking to its source. {server ? "What you have read is saved to your account." : "What you have read is kept in this browser only: the saved marker could not be loaded."}</Banner>
-        <KeyFigures label="Alerts by severity">
-          <Stat icon="alert" tone="amber" hot={items.some((i) => i.severity === "critical")} label="Critical" value={<span className="num">{items.filter((i) => i.severity === "critical").length}</span>} sub="controls and halts" />
-          <Stat icon="alert" tone="amber" label="Warnings" value={<span className="num">{items.filter((i) => i.severity === "warning").length}</span>} sub="expired, refused, restricted" />
-          <Stat icon="bell" tone="blue" label="Information" value={<span className="num">{items.filter((i) => i.severity === "info").length}</span>} sub="decisions, fills, closes" />
-        </KeyFigures>
-        <Split sideLabel="Critical alerts and sources" side={<>
-          <Section id="al-c" title="Critical now">
-            {items.filter((i) => i.severity === "critical").length === 0 ? <p className="small muted m-0" role="status">No critical alert: no halt or kill switch is in force.</p> : (
-              <ul className="plain rows-gap small">{items.filter((i) => i.severity === "critical").map((i) => <li key={i.id}><b>{i.title.replace(/ is in force$/, "")}</b><div className="xs muted">in force since {formatIst(i.at)}{i.href && <> · <Link href={i.href}>{i.hrefLabel ?? "Open"}</Link></>}</div></li>)}</ul>
-            )}
-          </Section>
-          <Section id="al-s" title="Built from">
-            <dl className="kv small">{sources.map(([n, q]) => <div key={n} className="contents"><dt>{n}</dt><dd>{q.error && !q.data ? <span className="t-alert">could not be read</span> : q.data ? "read" : "loading"}</dd></div>)}</dl>
-          </Section>
-          <Section id="al-n" title="Not available" folded>
-          <ul className="plain rows-gap">
-            {[["Push or email delivery", "The platform sends no notifications outside the application."], ["A server-side inbox", "Alerts are not stored for you in the backend; only the time you last marked them read is."], ["Data and system alerts", "Platform events are visible to administrators only."]].map(([t, d]) => (
-              <li key={t} className="cluster base"><AvailabilityBadge kind="UNAVAILABLE" /> <b>{t}</b> <span className="small muted">{d}</span></li>
-            ))}
-          </ul>
-        </Section>
-        </>}>
-        <Section id="al-h" title="Alerts" aside={<LoadedAt updatedAt={appr.dataUpdatedAt} />}>
-          <DataRegion state={state} what="alerts" emptyHint="Nothing needs your attention right now." partialNote={failed.length ? `${failed.join(", ")} could not be read, so alerts from them are missing.` : undefined} deniedNote="Alerts are private to a trader." onRetry={() => { void appr.refetch(); void ctl.refetch(); void ord.refetch(); void pos.refetch(); }}>
-            <AlertList items={items} scope={userId} {...(server ? { server } : {})} />
-          </DataRegion>
-        </Section>
-        </Split>
+        <Note tone="info" icon="info">There is no notification inbox in the backend for a user. These alerts are built in your browser from your own records that the backend returned, each linking to its source. {server ? "What you have read is saved to your account." : "What you have read is kept in this browser only: the saved marker could not be loaded."}</Note>
+        <DataRegion state={state} what="alerts" emptyHint="Nothing needs your attention right now." partialNote={failed.length ? `${failed.join(", ")} could not be read, so alerts from them are missing.` : undefined} deniedNote="Alerts are private to a trader." onRetry={() => { void appr.refetch(); void ctl.refetch(); void ord.refetch(); void pos.refetch(); }}>
+          <AlertList items={items} scope={userId} {...(server ? { server } : {})} />
+        </DataRegion>
+        <div className="rgrid">
+          <RSection n={1} icon="list" title="Built from" id="al-s" className="page-block" aside={<LoadedAt updatedAt={appr.dataUpdatedAt} />}>
+            <KV2 label="Sources" cols={2} items={sources.map(([n, q]) => [n, q.error && !q.data ? <span key={n} className="t-alert">could not be read</span> : q.data ? "read" : "loading"] as const)} />
+          </RSection>
+          <RSection n={2} icon="lock" title="Not available" id="al-n" className="page-block">
+            <ul className="plain rows-gap small">
+              {[["Push or email delivery", "The platform sends no notifications outside the application."], ["A server-side inbox", "Alerts are not stored for you in the backend; only the time you last marked them read is."], ["Data and system alerts", "Platform events are visible to administrators only."]].map(([t, d]) => (
+                <li key={t} className="cluster base"><AvailabilityBadge kind="UNAVAILABLE" /> <b>{t}</b> <span className="small muted">{d}</span></li>
+              ))}
+            </ul>
+          </RSection>
+        </div>
       </div>
     </>
   );

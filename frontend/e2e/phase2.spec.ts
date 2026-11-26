@@ -16,10 +16,12 @@ test.describe("Phase 2", () => {
   test("Learn: five modules from the rail; a lesson opens and links to the screen it explains; accessible", async ({ page }) => {
     await signIn(page, TRADER); await page.getByRole("complementary", { name: "Primary" }).getByRole("link", { name: "Learn" }).click();
     await expect(page.getByRole("heading", { name: "Learn", level: 1 })).toBeVisible();
-    await expect(page.getByTestId("learn-index").getByRole("link")).toHaveCount(5);
-    const lesson = page.locator("#lesson-limit-order"); await lesson.locator("summary").click();
-    await expect(lesson).toContainText("between the stop and the planned entry");
-    const sizing = page.locator("#lesson-sizing"); await sizing.locator("summary").click(); await sizing.getByRole("link", { name: "Your capital and limits" }).click(); await expect(page).toHaveURL(/\/settings$/);
+    await expect(page.getByTestId("learn-index").getByRole("button")).toHaveCount(6); // Phase 4: "All lessons" + the five modules, as status tabs with counts
+    await page.getByTestId("lesson-list").getByRole("button", { name: /Market and limit entries/ }).click(); const lesson = page.locator("#lesson-limit-order");
+    await expect(lesson).toContainText("between the stop and the planned entry"); await expect(page).toHaveURL(/#lesson-limit-order$/);
+    await page.getByTestId("learn-index").getByRole("button", { name: /Risk and position size/ }).click(); await expect(page.getByTestId("lesson-list").getByRole("button")).toHaveCount(3);
+    await page.getByTestId("lesson-list").getByRole("button", { name: /Why the size is decided/ }).click(); await page.locator("#lesson-sizing").getByRole("link", { name: "Your capital and limits" }).click(); await expect(page).toHaveURL(/\/settings$/);
+    await page.goto("/learn#lesson-rr"); await expect(page.locator("#lesson-rr")).toContainText("Reward-to-risk compares"); // a link from Signals opens its lesson
     await page.goto("/learn"); await a11y(page);
   });
   test("limit entry: the dialog offers Market or Limit; a limit needs a price, is sent with the request, and rests", async ({ page }) => {

@@ -1,0 +1,345 @@
+/* ════ 16. v10 "REFERENCE" (owner directive "TWINS Phase 4", 26 Nov 2026) ═════════════════════════════════════════════════════════════════════════════════════════════
+   The owner's Signals reference screen is the specification: a title row, status tabs with counts, a search with a key hint, record cards with a status pill, numbered review
+   sections ([01] …) of dense key-value blocks and tables, tinted note strips and a three-button decision row. Components: src/ui/reference.tsx. Same palette and contrast rules
+   as v8/v9: #64748B only on #FFFFFF / #F8FAFC, #475569 or darker on any tint. Light theme only; no gradients, glows or illustrations. */
+
+/* ── page title row (the reference's "Signals / Review, analyse and take action on trading signals.") ── */
+.pagehead h1{font:700 28px/36px var(--f-display);letter-spacing:-.015em;color:var(--tx)}
+.pagehead .ph-sub{font-size:15px;line-height:22px;color:var(--tx-on-grey);margin-top:2px}
+.pagehead .ph-actions{align-self:center}
+@media (max-width:640px){.pagehead h1{font-size:24px;line-height:32px}}
+
+/* ── top bar: "Paper trading only" + "Live: Disabled" pills, round icon buttons ── */
+.livepill{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:999px;background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent-tx4);font:600 13px/1 var(--f-ui);white-space:nowrap}
+.livepill svg{width:15px;height:15px;color:var(--accent-tx2)}
+@media (max-width:1439px){.livepill{display:none}}
+
+/* ── status pill ── */
+.spill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:8px;border:1px solid;font:600 13px/1 var(--f-ui);white-space:nowrap}
+.spill svg{width:15px;height:15px;flex:none}
+.spill.pending{background:var(--warn-soft);border-color:var(--warn-line);color:var(--warn-tx2)}.spill.pending svg{color:var(--warn-tx)}
+.spill.ok{background:var(--gain-soft);border-color:var(--gain-line);color:var(--gain-tx2)}.spill.ok svg{color:var(--gain)}
+.spill.bad{background:var(--loss-soft);border-color:var(--loss-line2);color:var(--loss-tx2)}.spill.bad svg{color:var(--loss-tx)}
+.spill.info{background:var(--accent-soft);border-color:var(--accent-line2);color:var(--accent-tx4)}.spill.info svg{color:var(--accent-tx2)}
+.spill.neutral{background:var(--s2);border-color:var(--line);color:var(--tx-ink)}.spill.neutral svg{color:var(--tx-on-grey)}
+
+/* ── chips ── */
+.rchip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:8px;background:var(--s3);color:var(--tx);font:500 13.5px/1 var(--f-ui);white-space:nowrap}
+.rchip svg{width:15px;height:15px;color:var(--tx-on-grey)}
+.rchip.info{background:var(--accent-soft);color:var(--accent-tx4)}.rchip.info svg{color:var(--accent-tx2)}
+
+/* ── filter row ── */
+.rtool{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 16px;margin:0 0 18px}
+.rtool-l,.rtool-r{display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-width:0}
+.rtabs{display:flex;flex-wrap:wrap;gap:8px}
+.rtab{appearance:none;display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--s1);color:var(--tx);font:500 14px/1 var(--f-ui);cursor:pointer;text-decoration:none;white-space:nowrap;transition:background var(--d1) var(--ease),border-color var(--d1) var(--ease),color var(--d1) var(--ease)}
+.rtab svg{width:16px;height:16px}
+.rtab:hover{border-color:var(--line-strong)}
+.rtab:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.rtab-n{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:22px;padding:0 7px;border-radius:999px;background:var(--s3);color:var(--tx-ink);font:600 12px/1 var(--f-ui)}
+.rtab.pending{background:var(--warn-soft);border-color:var(--warn-line);color:var(--warn-tx3)}.rtab.pending svg{color:var(--warn-tx)}.rtab.pending .rtab-n{background:var(--warn-line);color:var(--warn-tx3)}
+.rtab.ok{background:var(--gain-soft);border-color:var(--gain-line);color:var(--gain-tx3)}.rtab.ok svg{color:var(--gain)}.rtab.ok .rtab-n{background:var(--gain-line);color:var(--gain-tx3)}
+.rtab.bad{background:var(--loss-soft);border-color:var(--loss-line);color:var(--loss-tx3)}.rtab.bad svg{color:var(--loss-tx)}.rtab.bad .rtab-n{background:var(--loss-line);color:var(--loss-tx3)}
+.rtab.info{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent-tx4)}.rtab.info .rtab-n{background:var(--accent-line);color:var(--accent-tx4)}
+.rtab[aria-pressed="true"],.rtab[aria-current="page"]{background:var(--accent-fill);border-color:var(--accent-fill);color:var(--on-solid)}
+.rtab[aria-pressed="true"] svg,.rtab[aria-current="page"] svg{color:var(--on-solid)}
+.rtab[aria-pressed="true"] .rtab-n,.rtab[aria-current="page"] .rtab-n{background:var(--accent-fill3);color:var(--on-solid)}
+.rsearch{position:relative;display:flex;align-items:center;height:38px;min-width:220px;width:280px;max-width:100%;border:1px solid var(--line);border-radius:8px;background:var(--s1);transition:border-color var(--d1) var(--ease),box-shadow var(--d1) var(--ease)}
+.rsearch:focus-within{border-color:var(--accent-fill);box-shadow:0 0 0 3px rgba(37,99,235,.15)}
+.rsearch>svg{position:absolute;left:11px;width:16px;height:16px;color:var(--tx-sub);pointer-events:none}
+.rsearch-i{flex:1;min-width:0;height:100%;border:0;outline:0;background:transparent;padding:0 38px 0 34px;font:400 14px/1 var(--f-ui);color:var(--tx);border-radius:8px}
+.rsearch-i::placeholder{color:var(--tx-sub)}
+.rsearch kbd{position:absolute;right:8px;height:20px;min-width:20px;padding:0 5px;border:1px solid var(--line);border-radius:5px;background:var(--s2);color:var(--tx-on-grey);font:600 11px/18px var(--f-ui);text-align:center}
+.rsort-s{appearance:none;height:38px;padding:0 34px 0 12px;border:1px solid var(--line);border-radius:8px;background:var(--s1) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center;font:500 14px/1 var(--f-ui);color:var(--tx);cursor:pointer}
+.rsort-s:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.rround{appearance:none;display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:999px;border:1px solid var(--line);background:var(--s1);color:var(--accent-tx4);cursor:pointer;box-shadow:0 1px 2px rgba(16,24,40,.06);transition:border-color var(--d1) var(--ease),background var(--d1) var(--ease)}
+.rround svg{width:18px;height:18px}
+.rround:hover:not(:disabled){border-color:var(--accent-line2);background:var(--s2)}
+.rround:disabled{color:var(--tx4);cursor:default;box-shadow:none}
+.rround:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+@media (max-width:640px){.rsearch{width:100%}.rtool-r{width:100%}.rtool-r>*{flex:1 1 auto}}
+
+/* ── record card (left half of the reference) ── */
+.rcard{background:var(--s1);border:1px solid var(--accent-line);border-radius:16px;box-shadow:0 1px 2px rgba(16,24,40,.05),0 8px 24px rgba(37,99,235,.06);padding:18px 20px 20px;display:grid;gap:14px;min-width:0}
+.rcard-h,.rpanel-h{display:flex;align-items:center;gap:8px;min-width:0}
+.rbrand{display:inline-flex;align-items:center;gap:6px;color:var(--accent-tx2)}
+.rbrand b{font:800 17px/1 var(--f-display);letter-spacing:.01em;color:var(--accent-tx2)}
+.rbrand i{font-style:normal;color:var(--tx4);margin:0 2px}
+.rkind{font:600 15px/1.2 var(--f-display);color:var(--tx);min-width:0}
+.rpanel-s{margin-left:auto;display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.rcard-t,.rtitle{font:800 24px/1.25 var(--f-display);letter-spacing:-.01em;color:var(--tx);display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-width:0}
+.rtag{display:inline-flex;align-items:center;height:32px;padding:0 10px;border-radius:8px;background:var(--gain-soft2);border:1px solid var(--gain-line);color:var(--gain-tx2);font:800 20px/1 var(--f-display)}
+.rtag.bad{background:var(--loss-soft2);border-color:var(--loss-line);color:var(--loss-tx2)}.rtag.info{background:var(--accent-soft2);border-color:var(--accent-line);color:var(--accent-tx4)}.rtag.neutral{background:var(--s3);border-color:var(--line);color:var(--tx)}
+.rchips{display:flex;flex-wrap:wrap;gap:8px}
+.rvisual{background:var(--s2);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.rfigs{border-top:1px solid var(--line);padding-top:12px}
+.rfig-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:0}
+.rfig{padding:2px 14px;border-left:1px solid var(--line);min-width:0}
+.rfig:first-child{border-left:0;padding-left:0}
+.rfig-l{display:block;font:500 13px/18px var(--f-ui);color:var(--tx-on-grey)}
+.rfig-v{display:block;margin-top:4px;font:700 19px/26px var(--f-display);color:var(--tx);font-variant-numeric:tabular-nums}
+.rfig.pos .rfig-v{color:var(--gain)}.rfig.neg .rfig-v{color:var(--loss-tx)}.rfig.warn .rfig-v{color:var(--warn-tx)}.rfig.muted .rfig-v{color:var(--tx-on-grey);font-weight:500;font-size:15px}
+.rbar{display:block;height:6px;border-radius:999px;background:var(--track);margin-top:6px;overflow:hidden}.rbar>span{display:block;height:100%;background:var(--accent-fill);border-radius:999px}
+@media (max-width:640px){.rfig-row{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:12px}.rfig:nth-child(odd){border-left:0;padding-left:0}}
+.racts,.ractrow{display:flex;flex-wrap:wrap;gap:10px}
+.racts>*,.ractrow>*{flex:1 1 120px;justify-content:center}
+.btn.rreject{border-color:var(--loss-line2);color:var(--loss-tx);background:var(--s1)}.btn.rreject:hover:not(:disabled){background:var(--loss-soft);border-color:var(--loss-line2)}
+.btn.rinfo{border-color:var(--accent-line);color:var(--accent-tx4);background:var(--s1)}.btn.rinfo:hover:not(:disabled){background:var(--accent-soft)}
+.racts .btn,.ractrow .btn{min-height:42px;gap:8px;font-weight:600}
+.racts .btn svg,.ractrow .btn svg{width:17px;height:17px}
+
+/* ── review panel (right half) ── */
+.rpanel{background:var(--s1);border:1.5px solid var(--accent-line);border-radius:16px;box-shadow:0 1px 2px rgba(16,24,40,.05),0 12px 32px rgba(37,99,235,.08);padding:14px 16px 16px;display:grid;gap:10px;min-width:0}
+.rpanel:focus{outline:none}.rpanel:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.rback{appearance:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:999px;border:1px solid var(--line);background:var(--s1);color:var(--accent-tx4);cursor:pointer;flex:none}
+.rback svg{width:16px;height:16px}.rback:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.rpanel-t{display:grid;gap:4px;padding:2px 2px 4px}
+.rpanel .rtitle{font-size:22px}
+.rpanel .rtag{height:30px;font-size:18px}
+.rmeta{font-size:13px;color:var(--tx-on-grey);display:flex;flex-wrap:wrap;gap:4px 14px}
+.rpanel-b{display:grid;gap:8px;min-width:0}
+.rpanel-f{border-top:1px solid var(--line);padding-top:12px}
+.rpanel-f .ractrow .btn{min-height:40px}
+
+/* ── numbered section ── */
+.rsec{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--s1);display:grid;gap:8px;min-width:0}
+.rsec-h{display:flex;align-items:center;gap:8px;min-width:0}
+.rsec-i{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;color:var(--accent-tx2);flex:none}
+.rsec-i svg{width:20px;height:20px}
+.rsec-t{margin:0;font:700 14.5px/20px var(--f-display);color:var(--tx);min-width:0}
+.rsec-n{color:var(--tx);font-variant-numeric:tabular-nums}
+.rsec-a{margin-left:auto;display:inline-flex;gap:6px;align-items:center;font-size:12px;color:var(--tx-sub)}
+.rsec-b{display:grid;gap:8px;min-width:0;font-size:13px}
+/* a numbered section used as a full-width page block (not inside a review panel) */
+.rsec.page-block{padding:14px 16px;border-radius:12px;box-shadow:var(--shadow)}
+.rsec.page-block .rsec-t{font-size:16px;line-height:22px}
+
+/* ── key : value ── */
+.kv2{display:grid;gap:2px 24px;margin:0;font-size:13px}
+.kv2.c1{grid-template-columns:minmax(0,1fr)}.kv2.c2{grid-template-columns:repeat(2,minmax(0,1fr))}.kv2.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.kv2-r{display:grid;grid-template-columns:minmax(96px,40%) 10px minmax(0,1fr);align-items:baseline;min-width:0}
+.kv2-r dt{color:var(--tx-on-grey);font-weight:500;grid-column:1}
+.kv2-r::before{content:":";color:var(--tx-sub);grid-column:2;grid-row:1}
+.kv2-r dd{margin:0;color:var(--tx);font-weight:600;grid-column:3;min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+@media (max-width:720px){.kv2.c2,.kv2.c3{grid-template-columns:minmax(0,1fr)}}
+
+/* ── note strip ── */
+.rnote{display:flex;align-items:flex-start;gap:8px;margin:0;padding:6px 10px;border-radius:8px;border:1px solid;font:500 13px/18px var(--f-ui)}
+.rnote svg{width:16px;height:16px;flex:none;margin-top:1px}
+.rnote.ok{background:var(--gain-soft);border-color:var(--gain-line);color:var(--gain-tx3)}.rnote.ok svg{color:var(--gain)}
+.rnote.pending{background:var(--warn-soft);border-color:var(--warn-line);color:var(--warn-tx3)}.rnote.pending svg{color:var(--warn-tx)}
+.rnote.bad{background:var(--loss-soft);border-color:var(--loss-line);color:var(--loss-tx3)}.rnote.bad svg{color:var(--loss-tx)}
+.rnote.info{background:var(--accent-soft);border-color:var(--accent-soft2);color:var(--accent-tx4)}.rnote.info svg{color:var(--accent-tx2)}
+.rnote.neutral{background:var(--s2);border-color:var(--line);color:var(--tx-ink)}.rnote.neutral svg{color:var(--tx-on-grey)}
+
+/* ── comparison table ── */
+.rcmp-w{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+table.rcmp{width:100%;border-collapse:collapse;font-size:12.5px}
+table.rcmp th,table.rcmp td{padding:4px 10px;text-align:right;border-bottom:1px solid var(--hair);white-space:nowrap;font-variant-numeric:tabular-nums}
+table.rcmp th:first-child{text-align:left}
+table.rcmp thead th{background:var(--s2);color:var(--tx);font-weight:700;border-bottom:1px solid var(--line)}
+table.rcmp tbody th{font-weight:600;color:var(--tx)}
+table.rcmp .hl{background:var(--accent-soft)}
+table.rcmp thead .hl{background:var(--accent-soft2);color:var(--accent-tx4)}
+table.rcmp tbody tr:last-child>*{border-bottom:0}
+
+/* ── pager ── */
+.rpager{display:flex;align-items:center;justify-content:center;gap:16px;flex-wrap:wrap}
+.rpager-n{font:500 18px/1 var(--f-display);color:var(--tx-on-grey);min-width:64px;text-align:center}.rpager-n b{color:var(--tx)}
+.rdots{display:flex;gap:8px;width:100%;justify-content:center}.rdots i{width:8px;height:8px;border-radius:999px;background:var(--line-strong)}.rdots i.on{background:var(--accent-fill)}
+
+/* ── master–detail ── */
+.mdl{display:grid;grid-template-columns:minmax(0,1fr) minmax(380px,520px);gap:20px;align-items:start}
+.mdl-l{min-width:0;display:grid;gap:16px}
+.mdl-r{min-width:0;position:sticky;top:88px;max-height:calc(100vh - 104px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;border-radius:16px}
+@media (max-width:1100px){.mdl{grid-template-columns:minmax(0,1fr)}.mdl-r{position:static;max-height:none;overflow:visible}}
+
+/* ── selectable rows ── */
+.rlist{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:12px;background:var(--s1);overflow:hidden}
+.rlist>li{display:flex;align-items:stretch;border-top:1px solid var(--line);min-width:0}
+.rlist>li:first-child{border-top:0}
+.rrow{appearance:none;flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:12px 14px;border:0;background:transparent;text-align:left;cursor:pointer;color:inherit;font:inherit;transition:background var(--d1) var(--ease)}
+.rrow:hover{background:var(--s2)}
+.rrow:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.rlist>li.on{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent-fill)}
+.rlist>li.on .rrow:hover{background:var(--accent-soft)}
+.rrow-m{display:grid;gap:3px;min-width:0;flex:1}
+.rrow-t{font:600 14.5px/20px var(--f-display);color:var(--tx);display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.rrow-s{font-size:13px;line-height:18px;color:var(--tx-sub);overflow-wrap:anywhere}
+.rlist>li.on .rrow-s{color:var(--tx-on-grey)}
+.rrow-e{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;flex:none;max-width:45%}
+.rrow-k{display:flex;align-items:center;padding:0 14px 0 4px;font-size:13px;white-space:nowrap}
+.rempty{border:1px dashed var(--line-strong);border-radius:12px;padding:22px 18px;background:var(--s1);color:var(--tx-on-grey);font-size:14px}
+@media (max-width:640px){.rrow{flex-wrap:wrap}.rrow-e{max-width:100%;justify-content:flex-start}.rlist>li{flex-wrap:wrap}.rrow-k{padding:0 14px 10px}}
+
+/* ── page blocks: a grid of numbered sections on overview screens ── */
+.rgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.rgrid>.span2{grid-column:1/-1}
+@media (max-width:1100px){.rgrid{grid-template-columns:minmax(0,1fr)}}
+.rstack{display:grid;gap:16px;min-width:0}
+
+/* the Opportunities list's stacked levels cell keeps each line whole (Phase 3 polish item) */
+.lv-cell{display:grid;gap:2px;justify-items:end;white-space:nowrap}
+.tblwrap td:has(.lv-cell){white-space:nowrap}
+
+/* ── record deck (Signals): the cards behind the current one, as in the reference ── */
+.rdeck{position:relative;min-width:0}
+.rdeck.multi{padding-top:14px}
+.rdeck.multi::before,.rdeck.multi::after{content:"";position:absolute;left:24px;right:24px;top:0;height:30px;border:1px solid var(--accent-line);border-bottom:0;border-radius:14px 14px 0 0;background:var(--s1)}
+.rdeck.multi::after{left:12px;right:12px;top:7px}
+.rdeck>.rcard{position:relative;z-index:1}
+.rcenter{text-align:center}
+/* figures inside a review panel: smaller values that never break a number */
+.rpanel .rfig{padding:2px 10px}.rpanel .rfig:first-child{padding-left:0}
+.rpanel .rfig-v{font-size:16px;line-height:22px;white-space:nowrap}
+.rpanel .rfig-l{font-size:12px;line-height:16px}
+/* a numbered page block that hosts an older section component: its panel is flattened into the block */
+.rsec.page-block .panel{border:0;box-shadow:none;padding:0;background:transparent}
+.rsec.page-block .panel>.phead{margin-top:4px}
+
+/* ── Integration Hub in the reference language (Phase 4): reference tabs, record-card providers, numbered tools, a panel header per tool ── */
+.rhub-tabs{border-bottom:0;gap:8px}
+.rhub-tabs button{height:38px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--s1);color:var(--tx);font:500 14px/1 var(--f-ui);margin:0}
+.rhub-tabs button:hover{border-color:var(--line-strong);color:var(--tx)}
+.rhub-tabs button[aria-selected="true"]{background:var(--accent-fill);border-color:var(--accent-fill);color:var(--on-solid)}
+.rhub-tabs.has-ind::after{display:none}
+.hub-bar{gap:10px 12px}
+.hub-bar .input[type="search"]{height:38px;border-radius:8px;max-width:320px}
+.hub-bar .chips .chip{height:38px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--s1);font:500 14px/1 var(--f-ui);color:var(--tx)}
+.hub-bar .chips .chip[aria-pressed="true"]{background:var(--accent-fill);border-color:var(--accent-fill);color:var(--on-solid)}
+.pcard{border:1px solid var(--accent-line);border-radius:16px;box-shadow:0 1px 2px rgba(16,24,40,.05),0 8px 24px rgba(37,99,235,.06);padding:18px 20px}
+.pcard:hover{border-color:var(--accent-line2)}
+.pcard-head h3{font:700 17px/1.25 var(--f-display);color:var(--tx)}
+.pcard-foot{border-top:1px solid var(--line);padding-top:12px}
+.tool-list .rtool-row{grid-template-columns:auto minmax(0,1fr);column-gap:10px;border-radius:12px}
+.tool-list .rtool-row .rtool-n{grid-row:1/span 2;align-self:center;font:700 13px/1 var(--f-display);color:var(--accent-tx2);font-variant-numeric:tabular-nums}
+.tool-list .rtool-row b,.tool-list .rtool-row .small{grid-column:2}
+.rtoolbar-h{padding:10px 14px;border:1.5px solid var(--accent-line);border-radius:12px;background:var(--s1);flex-wrap:wrap}
+.rtoolbar-h .rtool-sub{margin-left:auto}
+
+/* ── a key-figure row in the reference figures style (Home "Today"): divided cells, no decorative wave ── */
+.kpis.rkpis{gap:0;border:1px solid var(--line);border-radius:12px;background:var(--s1);overflow:hidden;box-shadow:var(--shadow)}
+.kpis.rkpis .stat{border:0;border-left:1px solid var(--line);border-radius:0;box-shadow:none;background:transparent;padding:12px 16px;min-height:0}
+.kpis.rkpis .stat:first-child{border-left:0}
+.kpis.rkpis .wave-corner{display:none}
+.kpis.rkpis .stat .val{font:700 20px/26px var(--f-display)}
+.kpis.rkpis a.stat:hover{background:var(--s2)}
+.kpis.rkpis .stat.hot{box-shadow:inset 0 -3px 0 var(--warn-fill)}
+.home-tabs{margin:0 0 12px}
+.mdl.wide{grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr)}
+@media (max-width:1100px){.mdl.wide{grid-template-columns:minmax(0,1fr)}}
+.rsec.fold>details>summary{list-style:none;cursor:pointer;border-radius:8px}
+.rsec.fold>details>summary::-webkit-details-marker{display:none}
+.rsec.fold>details>summary::after{content:"Show";margin-left:auto;font:600 13px/1 var(--f-ui);color:var(--accent-tx2)}
+.rsec.fold>details[open]>summary::after{content:"Hide"}
+.rsec.fold>details>summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.rsec.fold>details>.rsec-b{margin-top:8px}
+
+/* sections inside a review panel or a reference side panel: flat, the panel carries the frame */
+.rpanel .rsec.page-block{box-shadow:none;padding:10px 12px;border-radius:10px}
+.rpanel .rsec.page-block .rsec-t{font-size:14.5px;line-height:20px}
+.rside .panel{border:0;box-shadow:none;padding:0;background:transparent}
+
+/* banners in the reference note-strip look (status notices across every screen) */
+.banner{border-radius:8px;padding:8px 12px;border:1px solid var(--warn-line);background:var(--warn-soft);color:var(--warn-tx3);font-size:13px;line-height:18px;box-shadow:none}
+.banner::before{display:none}
+.banner>b{font:700 11.5px/18px var(--f-ui);letter-spacing:.04em;color:var(--warn-tx2)}
+.banner.info{border-color:var(--accent-soft2);background:var(--accent-soft);color:var(--accent-tx4)}
+.banner.info>b{color:var(--accent-tx3)}
+.banner .muted{color:inherit}
+
+/* key-figure rows everywhere take the reference figures look (divided cells, no decorative wave) */
+.kpis{gap:0;border:1px solid var(--line);border-radius:12px;background:var(--s1);overflow:hidden}
+.kpis>.stat{border:0;border-left:1px solid var(--line);border-radius:0;box-shadow:none;background:transparent}
+.kpis>.stat:first-child{border-left:0}
+.kpis .wave-corner{display:none}
+
+/* Operations Centre in the reference language: horizontal status tabs over one numbered section; record-card tiles */
+.rops-layout{display:block}
+.rops-tabs{flex-wrap:wrap;gap:8px;padding:0;margin:0 0 16px;overflow:visible}
+.rops-tabs .ops-tab{height:38px;padding:0 14px;border-radius:8px;font:500 14px/1 var(--f-ui);color:var(--tx);background:var(--s1);border:1px solid var(--line)}
+.rops-tabs .ops-tab.on{background:var(--accent-fill);border-color:var(--accent-fill);color:var(--on-solid)}
+.ops-tile{border:1px solid var(--accent-line);border-radius:12px;box-shadow:0 1px 2px rgba(16,24,40,.05)}
+.ops-tile:hover{border-color:var(--accent-line2);background:var(--s1)}
+/* the trader profile as a review panel (Trader Management) */
+.mdl-r .tm-profile.rpanel{padding:14px 16px}
+.mdl-r .tm-profile .tm-profile-grid{grid-template-columns:minmax(0,1fr)}
+/* every reference grid is one constrained column: a wide table scrolls inside its own box instead of widening the column (it spilled under the review panel) */
+.rsec,.rsec-b,.mdl-l,.mdl-r,.rpanel,.rpanel-b,.rcard,.rstack,.rgrid>*{grid-template-columns:minmax(0,1fr)}
+.rsec-b>*,.rpanel-b>*,.mdl-l>*,.rcard>*{min-width:0;max-width:100%}
+/* contrast on the reference tints: the banner's "More", its bold words and every row's meta line use the darker text */
+.banner .more-inline>summary{color:inherit;text-decoration-color:currentColor}
+.banner b,.banner:not(.info) b{color:var(--warn-tx2)}
+.banner.info b{color:var(--accent-tx3)}
+.banner>span b{font:inherit;font-weight:700;letter-spacing:0;white-space:normal;color:inherit;padding:0}
+.rrow-s{color:var(--tx-on-grey)}
+/* list/review proportions (Phase 4 fix): the list column keeps most of the width so tables stay readable; a card beside its panel ("even") follows the reference's near-equal halves */
+.mdl{grid-template-columns:minmax(0,1.3fr) minmax(340px,1fr)}
+.mdl.wide{grid-template-columns:minmax(0,1.45fr) minmax(340px,1fr)}
+.mdl.even{grid-template-columns:minmax(0,1fr) minmax(360px,1.05fr)}
+@media (max-width:1100px){.mdl,.mdl.wide,.mdl.even{grid-template-columns:minmax(0,1fr)}}
+/* metric cells drawn as white cards over a 1px grid keep their own white background inside a flattened block (contrast) */
+.rsec.page-block .mgrid>.panel.flat,.rpanel .mgrid>.panel.flat{background:var(--s1);padding:14px 16px}
+/* Narrow phones: a long tab label wraps inside the tab instead of pushing the page sideways (Learn module tabs at 320px). */
+@media (max-width:420px){.rtab{white-space:normal;height:auto;min-height:38px;padding:8px 12px;line-height:1.25;max-width:100%;text-align:left}}
+/* Operations Centre: the section tabs are one wrapping row of reference tabs above the open section at every width (the old 200 px side rail stacked them in a full-width column) */
+.ops-layout.rops-layout{display:block}
+.ops-layout.rops-layout>.rops-tabs{flex-direction:row;flex-wrap:wrap;position:static;border-right:0;padding:0;margin:0 0 16px}
+.ops-layout.rops-layout>.rops-tabs>button{width:auto;justify-content:center}
+.ops-layout.rops-layout>.rops-tabs>.ops-tab:not(.on){border-color:var(--line);background:var(--s1)}
+/* top bar with the theme switch: the screen search keeps its one-line label; on a trader's bar (which also carries the paper-account selector) the "Live: Disabled" pill needs 1600 px */
+@media (min-width:1281px){.top .jump{min-width:176px}}.top .jump .jl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+@media (max-width:1599px){.top:has(.acctsel) .livepill{display:none}}
+/* ── Phase 4.1: content rebuilds of the six pattern-depth screens (tokens only, both themes) ── */
+/* Data Sources: the source board and the ingestion line */
+.srcboard{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:900px){.srcboard{grid-template-columns:minmax(0,1fr)}}
+.srccard{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-content:start;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--s1)}
+.srccard-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.srccard-i,.srcline-i,.kindcard-i{display:inline-grid;place-items:center;flex:none;width:32px;height:32px;border-radius:8px;background:var(--accent-soft);color:var(--accent)}
+.srccard-i svg,.srcline-i svg,.kindcard-i svg{width:16px;height:16px}
+.srccard-t{margin:0;flex:1;min-width:0;font:600 15px/1.3 var(--f-ui);color:var(--tx)}
+.srccard-lead{font:500 14px/1.45 var(--f-ui);color:var(--tx)}
+.srccard-m{font:400 13px/1.5 var(--f-ui);color:var(--tx-sub)}
+.srccard-a{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
+.srcline{list-style:none;margin:0;padding:0;display:grid}
+.srcline li{display:grid;grid-template-columns:32px minmax(0,1fr) auto auto;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--hair)}
+.srcline li:first-child{border-top:0;padding-top:0}
+.srcline-w{font:500 14px/1.4 var(--f-ui);color:var(--tx);min-width:0}
+.srcline-t{font:500 13px/1.3 var(--f-ui);color:var(--tx-sub);font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (max-width:560px){.srcline li{grid-template-columns:32px minmax(0,1fr)}.srcline li>.srcline-t,.srcline li>.spill{grid-column:2;justify-self:start}}
+/* Platform datasets: the guided add flow and the catalogue line */
+.addsteps{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.addsteps>li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start}
+.addsteps-n,.stage-n{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:999px;background:var(--accent-soft);color:var(--accent-tx2);font:600 12px/1 var(--f-ui);margin-top:2px}
+.catwhat{margin:12px 0 10px}
+/* Telegram intelligence: the staged import form */
+fieldset.stage{border:1px solid var(--line);border-radius:10px;padding:12px 14px 14px;margin:0;min-width:0}
+fieldset.stage>legend{display:inline-flex;align-items:center;gap:8px;padding:0 6px;font:600 13px/1.2 var(--f-ui);color:var(--tx)}
+fieldset.stage>legend .stage-n{margin-top:0}
+/* Options coverage: rules, the Greeks split and the field-by-dataset matrix */
+ol.rules{margin:0;padding-left:20px;display:grid;gap:8px;font:400 13px/1.5 var(--f-ui);color:var(--tx-ink)}
+ol.rules b{color:var(--tx)}
+.greeksplit{display:grid;gap:6px;margin:14px 0}
+.tablewrap{overflow-x:auto;max-width:100%;margin-top:14px}
+table.covmatrix{width:100%;border-collapse:collapse;font:400 13px/1.4 var(--f-ui);color:var(--tx)}
+table.covmatrix caption{text-align:left;padding:0 0 8px;color:var(--tx-sub)}
+table.covmatrix th,table.covmatrix td{padding:8px 10px;border-bottom:1px solid var(--hair);text-align:left;white-space:nowrap}
+table.covmatrix thead th{font-weight:600;background:var(--s2);color:var(--tx-ink)}
+table.covmatrix tbody th{font-weight:500}
+table.covmatrix td.num{font-variant-numeric:tabular-nums}
+.cov{display:inline-block;vertical-align:middle;width:56px;height:6px;border-radius:999px;background:var(--track);margin-right:8px;overflow:hidden}
+.cov>i{display:block;height:100%;background:var(--accent-fill);border-radius:999px}
+/* Historical signal intelligence: what the agents cite now */
+.livecard{display:grid;gap:10px;padding:16px;border:1px solid var(--gain-line);border-radius:12px;background:var(--gain-soft)}
+.livecard-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.livecard-t{font:600 16px/1.35 var(--f-ui);color:var(--tx)}
+.livecard-f{display:flex;flex-wrap:wrap;gap:6px 18px;font:400 13px/1.4 var(--f-ui);color:var(--tx-ink)}
+.livecard .muted{color:var(--tx-on-grey)}
+/* history and dataset review panels sit full width below their list */
+#ti-workspace>.rpanel,#dc-review>.rpanel{margin-top:16px}
+#dc-review>.rpanel{margin-top:14px}
+/* top bar between 1101 and 1439 px: the screen search narrows so the theme switch, the account selector and the account menu fit (a trader's bar was 5 px too wide at 1280) */
+@media (min-width:1101px) and (max-width:1439px){.top{gap:10px}.top .jump{width:clamp(160px,24vw,340px);min-width:0}.top .themetog{flex:none}}
+/* selecting a tab changes its fill and its text together, at once: a fading text colour over an instantly changed fill was unreadable for ~150 ms (down to 1.07:1); only the hover border animates */
+.rtab,.rhub-tabs button,.rops-tabs .ops-tab,.hub-tabs button{transition:border-color var(--d1) var(--ease)}

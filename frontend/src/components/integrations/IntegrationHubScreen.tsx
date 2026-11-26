@@ -34,6 +34,9 @@ import { useLoginCallback } from "./ConnectionSetup";
 import { ConnectionWizard } from "./ConnectionWizard";
 import { ConnectionActivity } from "./ConnectionActivity";
 import { IntegrationCards, ProviderMark, cardRows } from "./IntegrationCards";
+import { simpleStatus } from "./hubModel";
+import { Figures } from "@/ui/reference";
+import { Icon } from "@/ui/icons";
 import { EMPTY_CATEGORY_NOTE } from "./hubModel";
 import { useHubEvidence } from "./useHubEvidence";
 import { Brief, Explain } from "@/ui/primitives";
@@ -88,7 +91,13 @@ export function IntegrationHubScreen({ role }: { role?: HubRole } = {}) {
       <div className="grid hub-page">
         {cb.status !== "idle" && <Banner tone={cb.status === "failed" ? "warn" : "info"} label={cb.status === "working" ? "SIGNING IN" : cb.status === "done" ? "SIGNED IN" : "SIGN-IN FAILED"}><span role="status" data-testid="login-callback">{cb.message}</span></Banner>}
         {cat.data && !secretStore && !wizard && <Banner label="STORAGE">Secure credential storage is not configured on this server. Credentials cannot be stored until an administrator provides the encryption key ring.</Banner>}
-        {!wizard && <div className="hub-tabs" role="tablist" aria-label="Integration hub sections">{PRIMARY.map((t) => <button key={t.id} type="button" role="tab" id={`hub-tab-${t.id}`} className={t.id === "advanced" ? "quiet" : undefined} aria-selected={tab === t.id} aria-controls="hub-panel" onClick={() => go(t.id)}>{t.title}</button>)}</div>}
+        {!wizard && cat.data && ins.data && (() => { const sm = rows.filter((r) => r.m.hubSupport === "FULL").map((r) => simpleStatus(r.status)), on = sm.filter((x) => x === "ACTIVE" || x === "VERIFIED" || x === "CONNECTED").length, warn = sm.filter((x) => x === "NEEDS_ATTENTION" || x === "VERIFICATION_NEEDED" || x === "WAITING_FOR_DATA" || x === "BLOCKED").length; return (
+          <Figures label="Your connections at a glance" items={[
+            { label: "Your connections", value: <span className="num">{instances.length}</span> }, { label: "Working", value: <span className="num">{on}</span>, tone: on ? "pos" : "default" },
+            { label: "Need attention", value: <span className="num">{warn}</span>, tone: warn ? "warn" : "default" }, { label: "Services you can connect", value: <span className="num">{sm.length}</span> },
+            { label: "Credential storage", value: secretStore ? "ready" : "not set up", tone: secretStore ? "pos" : "warn" },
+          ]} />); })()}
+        {!wizard && <div className="hub-tabs rhub-tabs" role="tablist" aria-label="Integration hub sections">{PRIMARY.map((t) => <button key={t.id} type="button" role="tab" id={`hub-tab-${t.id}`} className={t.id === "advanced" ? "quiet" : undefined} aria-selected={tab === t.id} aria-controls="hub-panel" onClick={() => go(t.id)}>{t.title}</button>)}</div>}
         <div className="grid" {...(wizard ? {} : { role: "tabpanel", id: "hub-panel", "aria-labelledby": `hub-tab-${tab}` })}>
           {view === "integrations" && (wizard && m ? (
             <ConnectionWizard key={`${m.id}:${inst?.id ?? "new"}`} m={m} inst={inst} secretStore={secretStore} evidence={ev.evidenceFor(inst, m.id)} readiness={ev.readinessFor(m.id)}
@@ -105,12 +114,12 @@ export function IntegrationHubScreen({ role }: { role?: HubRole } = {}) {
               ? "Your connections are yours alone: your own Zerodha account (read-only) and its daily sign-in. Platform sources such as news, websites and Telegram are run by the administrator; what they yield reaches you through TWINS's own distribution."
               : role === "ADMIN" ? "Administrator tools: the platform's shared sources (news, websites, Telegram), their monitoring, AI and the Kite platform policy. Traders never see these, and you never see a trader's own Zerodha account." : ""}</p>
             <ul className="tool-list" data-testid="advanced-tools">
-              {tools.map((t) => <li key={t.id}><button type="button" className="tool" onClick={() => go(t.id)}><b>{t.title}</b><span className="small muted">{t.text}</span></button></li>)}
+              {tools.map((t, i) => <li key={t.id}><button type="button" className="tool rtool-row" onClick={() => go(t.id)}><span className="rtool-n" aria-hidden="true">[{i < 9 ? `0${i + 1}` : i + 1}]</span><b>{t.title}</b><span className="small muted">{t.text}</span></button></li>)}
             </ul>
             </>
           )}
           {adminOnly && <p className="small" data-testid="hub-admin-only">This is an administrator tool. Your own connections are under Integrations.</p>}
-          {tool && <div className="tool-head"><Button variant="ghost" onClick={() => go("advanced")}>Back to Advanced</Button></div>}
+          {tool && <div className="tool-head rpanel-h rtoolbar-h"><button type="button" className="rback" onClick={() => go("advanced")} aria-label="Back to Advanced"><Icon name="back" /></button><span className="rbrand" aria-hidden="true"><b>TWINS</b><i>|</i></span><span className="rkind">{tool.title}</span><span className="xs muted rtool-sub">{tool.text}</span></div>}
           {view === "news" && !adminOnly && <SourceManager />}
           {view === "web" && !adminOnly && <WebIntelligence />}
           {view === "telegram" && !adminOnly && <TelegramChannels />}

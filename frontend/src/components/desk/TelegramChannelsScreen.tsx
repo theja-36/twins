@@ -9,10 +9,11 @@ import { useChannels } from "@/api/hooks";
 import { useArchiveChannels, useChannelClaims, useChannelDetail, useChannelPerformance, useHistoricalMatches, useTgCandidates, useTgPipeline, type TgClaimT } from "@/api/telegramIntelHooks";
 import { deriveState } from "@/state/dataState";
 import { formatIst } from "@/lib/format";
-import { Banner, Button, PageHead, Stat } from "@/ui/primitives";
+import { Button, PageHead } from "@/ui/primitives";
+import { Figures, FilterTabs, KV2, MasterDetail, Note, RefToolbar, ReviewPanel, RSection, SearchBox, StatusPill, revealDetail } from "@/ui/reference";
 import { DataTable } from "@/ui/table";
 import { DataRegion } from "@/ui/state";
-import { Facts, KeyFigures } from "@/ui/workstation";
+import { Facts } from "@/ui/workstation";
 import { LoadedAt, Section, label } from "./parts";
 import { fixed, pct } from "@/components/quant/QuantNav";
 
@@ -45,23 +46,25 @@ function Matches({ claimId }: { claimId: string }) {
   );
 }
 
-function ChannelDetail({ id }: { id: string }) {
+function ChannelDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const det = useChannelDetail(id), perf = useChannelPerformance(id), [kind, setKind] = useState<"" | "claim" | "ambiguous" | "unsupported">(""), cl = useChannelClaims(id, kind), [open, setOpen] = useState<string | null>(null);
   const c = det.data?.channel, f = perf.data?.funnel, rows = cl.data?.claims ?? [], chosen = rows.find((x) => x.id === open);
   return (
-    <div className="grid" data-testid="tg-channel">
+    <ReviewPanel kind="Channel Review" label="Channel review" testId="tg-channel" onBack={onClose} backLabel="Close the channel" status={c ? <StatusPill tone={c.health.status === "ACTIVE" ? "ok" : c.health.status === "SILENT" || c.health.status === "STALE" ? "pending" : "neutral"}><span data-code={c.health.status}>{label(c.health.status)}</span></StatusPill> : undefined}
+      title={c ? (c.name ?? "Unnamed channel") : "Loading the channel…"} meta={c ? <code className="xs">{c.channel}</code> : undefined}>
       <DataRegion state={deriveState({ loading: det.isLoading || perf.isLoading, error: det.error ?? perf.error, hasData: !!c && !!f, empty: false })} what="the channel" onRetry={() => { void det.refetch(); void perf.refetch(); }}>
         {c && f && <>
-          <h3 className="small">{c.name ?? "Unnamed channel"} <code className="xs">{c.channel}</code> <span className="badge b-neutral" data-code={c.health.status}>{label(c.health.status)}</span></h3>
-          <KeyFigures label="What this channel claimed and what the pipeline did">
-            <Stat icon="send" tone="blue" label="Claims" value={<span className="num">{sum(f.claims)}</span>} sub={countsText(f.claims)} />
-            <Stat icon="target" tone="blue" label="Candidacy" value={<span className="num">{sum(f.candidacy)}</span>} sub={countsText(f.candidacy)} />
-            <Stat icon="target" tone="blue" label="Candidates" value={<span className="num">{sum(f.candidates)}</span>} sub={countsText(f.candidates)} />
-          </KeyFigures>
-          <Facts label="Channel facts" items={[["Claims from", f.firstClaimAt ? formatIst(f.firstClaimAt) : "none"], ["Last claim", f.lastClaimAt ? formatIst(f.lastClaimAt) : "none"], ["Messages in 24 hours", String(c.messages24h)], ["Capture", label(c.health.capture)]]} />
-          <Banner tone="info" label="RELIABILITY NOT AVAILABLE"><span data-testid="tg-no-reliability">{perf.data?.outcomes.reason}. {perf.data?.archive.note}.</span></Banner>
+          <RSection n={1} icon="send" title="Channel overview" as="h3">
+            <KV2 label="Channel facts" items={[["Claims from", f.firstClaimAt ? formatIst(f.firstClaimAt) : "none"], ["Last claim", f.lastClaimAt ? formatIst(f.lastClaimAt) : "none"], ["Messages in 24 hours", String(c.messages24h)], ["Capture", label(c.health.capture)]]} />
+          </RSection>
+          <RSection n={2} icon="target" title="Claims and pipeline" as="h3">
+            <Figures label="What this channel claimed and what the pipeline did" items={[{ label: "Claims", value: <span className="num">{sum(f.claims)}</span> }, { label: "Candidacy", value: <span className="num">{sum(f.candidacy)}</span> }, { label: "Candidates", value: <span className="num">{sum(f.candidates)}</span> }]} />
+            <KV2 label="Breakdown" cols={1} items={[["Claims", countsText(f.claims)], ["Candidacy", countsText(f.candidacy)], ["Candidates", countsText(f.candidates)]]} />
+          </RSection>
+          <RSection n={3} icon="scale" title="Reliability" as="h3"><Note tone="pending"><span data-testid="tg-no-reliability">Reliability not available: {perf.data?.outcomes.reason}. {perf.data?.archive.note}.</span></Note></RSection>
         </>}
       </DataRegion>
+      <RSection n={4} icon="list" title="Claims" as="h3">
       <div className="seg" role="group" aria-label="Claim kind">{(["", "claim", "ambiguous", "unsupported"] as const).map((k) => <button key={k || "all"} type="button" className="segbtn" aria-pressed={kind === k} onClick={() => { setKind(k); setOpen(null); }}>{k ? label(k) : "All"}</button>)}</div>
       <DataRegion state={deriveState({ loading: cl.isLoading, error: cl.error, hasData: !!cl.data, empty: rows.length === 0 })} what="claims" emptyHint="No claim of this kind from this channel." onRetry={() => void cl.refetch()}>
         <DataTable wide caption="Claims from this channel" rows={rows} rowKey={(x) => x.id} selectedKey={open ?? undefined} columns={[
@@ -71,37 +74,42 @@ function ChannelDetail({ id }: { id: string }) {
           { key: "o", header: "Open", render: (x) => <Button onClick={() => setOpen(open === x.id ? null : x.id)} aria-expanded={open === x.id} aria-label={`${open === x.id ? "Close" : "Open"} claim posted ${formatIst(x.messageTimestamp)}`}>{open === x.id ? "Close" : "Open"}</Button> }]} />
       </DataRegion>
       {chosen && <div className="grid" data-testid="tg-claim"><h4 className="small">Claim posted {formatIst(chosen.messageTimestamp)}, captured {formatIst(chosen.capturedAt)} ({label(chosen.captureMethod).toLowerCase()})</h4><p className="small">{claimText(chosen)}</p>{chosen.resultKind === "claim" ? <Matches key={chosen.id} claimId={chosen.id} /> : <p className="xs muted">Only a parsed claim is compared with history.</p>}</div>}
-    </div>
+      </RSection>
+    </ReviewPanel>
   );
 }
 
 export function TelegramChannelsScreen() {
   const ch = useChannels(100), pipe = useTgPipeline(), [sel, setSel] = useState<string | null>(null), [more, setMore] = useState({ cand: false, arch: false }), cand = useTgCandidates(more.cand), arch = useArchiveChannels(more.arch);
-  const list = ch.data?.channels ?? [], p = pipe.data;
+  const list = ch.data?.channels ?? [], p = pipe.data, [health, setHealth] = useState<string>("all"), [text, setText] = useState(""), needle = text.trim().toLowerCase();
+  const healths = [...new Set(list.map((c) => c.health.status))], shown = list.filter((c) => (health === "all" || c.health.status === health) && (!needle || `${c.name ?? ""} ${c.channel}`.toLowerCase().includes(needle)));
   return (
     <>
       <PageHead eyebrow="Intelligence" title="Telegram channels" art="source-monitoring" subtitle="What each live channel claimed and what the candidacy pipeline did with it." status={<span className="badge b-neutral">Read-only</span>} facts={<span className="small">Claims are what channels said; reliability needs resolved real outcomes and is not shown.</span>}>
         <p>The channels the bot receives, what each one claimed, what the candidacy pipeline did with it, and how each claim compares with archived history known at its time.</p>
       </PageHead>
+      <RefToolbar label="Channel filters" tabs={<FilterTabs label="Channel health" value={health} onChange={(v) => setHealth(v)} items={[{ id: "all", label: "All channels", count: ch.data ? list.length : null }, ...healths.map((h) => ({ id: h, label: label(h), count: list.filter((c) => c.health.status === h).length, tone: (h === "ACTIVE" ? "ok" : h === "SILENT" || h === "STALE" ? "pending" : "neutral") as "ok" | "pending" | "neutral" }))]} />}>
+        <SearchBox id="tg-q" label="Search channels" placeholder="Search channels…" value={text} onChange={setText} />
+      </RefToolbar>
       <div className="grid">
         <DataRegion state={deriveState({ loading: pipe.isLoading, error: pipe.error, hasData: !!p, empty: false })} what="the pipeline" onRetry={() => void pipe.refetch()}>
-          {p && <KeyFigures label="Telegram pipeline">
-            <Stat icon="send" tone="blue" label="Claims received" value={<span className="num">{p.claimsTotal}</span>} sub={`${p.claimsParsed} parsed`} />
-            <Stat icon="target" tone="blue" label="Candidates" value={<span className="num">{sum(p.candidates)}</span>} sub={countsText(p.candidates)} />
-            <Stat icon="trend" tone="green" label="Candidacy outcomes" value={<span className="num">{sum(p.byOutcome)}</span>} sub={countsText(p.byOutcome)} />
-            <Stat icon="clock" tone="amber" label="Oldest pending" value={p.oldestPendingMinutes === null ? <span className="muted">none</span> : <span className="num">{p.oldestPendingMinutes} min</span>} sub={p.policyVersion} />
-          </KeyFigures>}
+          {p && <Figures label="Telegram pipeline" items={[
+            { label: "Claims received", value: <span className="num">{p.claimsTotal}</span>, testId: "tg-fig-claims" }, { label: "Parsed", value: <span className="num">{p.claimsParsed}</span> },
+            { label: "Candidates", value: <span className="num">{sum(p.candidates)}</span> }, { label: "Candidacy outcomes", value: <span className="num">{sum(p.byOutcome)}</span> },
+            { label: "Oldest pending", value: p.oldestPendingMinutes === null ? "none" : <span className="num">{p.oldestPendingMinutes} min</span>, tone: p.oldestPendingMinutes === null ? "muted" : "warn" },
+          ]} />}
         </DataRegion>
-        <Section id="tg-ch" title="Channels" aside={<LoadedAt updatedAt={ch.dataUpdatedAt} />}>
-          <DataRegion state={deriveState({ loading: ch.isLoading, error: ch.error, hasData: !!ch.data, empty: list.length === 0 })} what="channels" emptyHint="No Telegram channel has delivered a message yet. Connect the bot in the Integration Hub." onRetry={() => void ch.refetch()}>
-            <DataTable wide caption="Telegram channels" rows={list} rowKey={(c) => c.id} selectedKey={sel ?? undefined} columns={[
-              { key: "n", header: "Channel", wrap: true, render: (c) => <><b>{c.name ?? "Unnamed"}</b> <code className="xs">{c.channel}</code></> }, { key: "h", header: "Health", render: (c) => <span className="badge b-neutral" data-code={c.health.status}>{label(c.health.status)}</span> },
-              { key: "m", header: "Messages (24 h)", render: (c) => `${c.messages} (${c.messages24h})` }, { key: "c", header: "Claims", hideOnMobile: true, render: (c) => `${c.claims.claim} parsed · ${c.claims.ambiguous} ambiguous · ${c.claims.unsupported} unsupported` },
-              { key: "l", header: "Last message", hideOnMobile: true, render: (c) => <span className="xs">{c.lastMessageAt ? formatIst(c.lastMessageAt) : "none"}</span> },
-              { key: "o", header: "Open", render: (c) => <Button onClick={() => setSel(sel === c.id ? null : c.id)} aria-expanded={sel === c.id} aria-label={`${sel === c.id ? "Close" : "Open"} channel ${c.channel}`}>{sel === c.id ? "Close" : "Open"}</Button> }]} />
-          </DataRegion>
-          {sel && <ChannelDetail key={sel} id={sel} />}
-        </Section>
+        <MasterDetail wide listLabel="Telegram channels" detailId="tg-review" list={
+          <RSection n={1} icon="send" title="Channels" id="tg-ch" className="page-block" aside={<LoadedAt updatedAt={ch.dataUpdatedAt} />}>
+            <DataRegion state={deriveState({ loading: ch.isLoading, error: ch.error, hasData: !!ch.data, empty: list.length === 0 })} what="channels" emptyHint="No Telegram channel has delivered a message yet. Connect the bot in the Integration Hub." onRetry={() => void ch.refetch()}>
+              {shown.length === 0 ? <p className="small muted m-0" role="status">No channel matches.</p> : <DataTable wide caption="Telegram channels" rows={shown} rowKey={(c) => c.id} selectedKey={sel ?? undefined} columns={[
+                { key: "n", header: "Channel", wrap: true, render: (c) => <><b>{c.name ?? "Unnamed"}</b> <code className="xs">{c.channel}</code></> }, { key: "o", header: "Open", render: (c) => <Button onClick={() => { setSel(sel === c.id ? null : c.id); revealDetail("tg-review"); }} aria-expanded={sel === c.id} aria-label={`${sel === c.id ? "Close" : "Open"} channel ${c.channel}`}>{sel === c.id ? "Close" : "Open"}</Button> },
+                { key: "h", header: "Health", render: (c) => <span className="badge b-neutral" data-code={c.health.status}>{label(c.health.status)}</span> },
+                { key: "m", header: "Messages (24 h)", render: (c) => `${c.messages} (${c.messages24h})` }, { key: "c", header: "Claims", hideOnMobile: true, render: (c) => `${c.claims.claim} parsed · ${c.claims.ambiguous} ambiguous · ${c.claims.unsupported} unsupported` },
+                { key: "l", header: "Last message", hideOnMobile: true, render: (c) => <span className="xs">{c.lastMessageAt ? formatIst(c.lastMessageAt) : "none"}</span> }]} />}
+            </DataRegion>
+          </RSection>
+        } detail={sel ? <ChannelDetail key={sel} id={sel} onClose={() => setSel(null)} /> : <p className="rempty">Open a channel to review what it claimed and what the pipeline did with it.</p>} />
         <Section id="tg-cand" title="Telegram candidates" folded>
           {!more.cand ? <Button onClick={() => setMore((m) => ({ ...m, cand: true }))}>Load Telegram candidates</Button> : (
             <DataRegion state={deriveState({ loading: cand.isLoading, error: cand.error, hasData: !!cand.data, empty: (cand.data?.candidates.length ?? 0) === 0 })} what="Telegram candidates" emptyHint="No claim has become a candidate." onRetry={() => void cand.refetch()}>

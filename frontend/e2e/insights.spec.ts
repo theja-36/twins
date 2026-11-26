@@ -75,7 +75,7 @@ test.describe("access", () => {
 
 /** Wide tables (Strategies, Outcomes): natural width, sideways scroll INSIDE the table region, nothing broken mid-word, every column present, the page itself never overflows. */
 const WIDTHS = [1440, 820, 390, 320] as const;
-for (const width of WIDTHS) for (const theme of ["light"] as const) {
+for (const width of WIDTHS) for (const theme of ["light", "dark"] as const) {
   test.describe(`wide tables at ${width}px ${theme}`, () => {
     test.use({ viewport: { width, height: 900 } });
     for (const [name, url, table, columns] of [["Strategies", "/insights?section=strategies", "Performance by Strategy (setup)", 9], ["Outcomes", "/insights?section=outcomes", "Outcome history", 15]] as const) {

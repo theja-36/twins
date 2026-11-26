@@ -1,4 +1,5 @@
 "use client";
+import { RSection } from "@/ui/reference";
 /**
  * R5 BACKTESTING STUDIO: choose a strategy version and a dataset, state every execution and cost assumption, queue the run, then read the report: validation verdict, statistics in and out of
  * sample, walk-forward folds, breakdowns, benchmark, trades and the reproducibility record. Nothing is defaulted silently for charges: the fee schedule is entered with its source, because a fee
@@ -17,7 +18,7 @@ import { formatIst } from "@/lib/format";
 import { Banner, Button, Field } from "@/ui/primitives";
 import { DataTable } from "@/ui/table";
 import { DataRegion } from "@/ui/state";
-import { Section, label } from "@/components/desk/parts";
+import { label } from "@/components/desk/parts";
 import { ErrorNote, PROVENANCE_TEXT, ProvenanceBadge, timeframe } from "./parts";
 import { Explain } from "@/ui/primitives";
 
@@ -148,7 +149,7 @@ export function BacktestStudio({ datasets, strategies }: { datasets: QuantDatase
   };
   const sel_ = (id: string, lbl: string, value: string, onChange: (e: { target: { value: string } }) => void, options: Array<[string, string]>, hint?: string) => <div className="field"><label htmlFor={id}>{lbl}</label><select id={id} className="input" value={value} onChange={onChange}>{options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>{hint && <div className="xs muted">{hint}</div>}</div>;
   return (
-    <Section id="ql-b" title="Backtesting studio">
+    <RSection n={4} icon="pulse" className="page-block" id="ql-b" title="Backtesting studio">
       <Explain className="small">A backtest replays one strategy version over one dataset version. A signal on one bar is filled at the next bar&apos;s open; charges, slippage and spread are applied to every trade; parameters are chosen on training data only. The same inputs always give the same result and checksum.</Explain>
       {datasets.length === 0 || strategies.length === 0 ? <Banner tone="info" label="FIRST"><span data-testid="studio-empty">You need a dataset and a strategy with at least one version before a backtest can be queued.</span></Banner> : (
         <form className="grid" onSubmit={(e) => { e.preventDefault(); submit(); }} aria-label="Backtest configuration">
@@ -206,6 +207,6 @@ export function BacktestStudio({ datasets, strategies }: { datasets: QuantDatase
       {cmp.length === 1 && <p className="xs muted" role="status">Choose at least one more completed run to compare.</p>}
       {cmp.length >= 2 && <CompareRuns ids={cmp} names={Object.fromEntries(list.map((r) => [r.id, r.configName]))} />}
       {sel && <RunReport key={sel} id={sel} datasets={datasets} />}
-    </Section>
+    </RSection>
   );
 }

@@ -18,9 +18,13 @@ export const ADMIN = { email: "admin@example.test", password: "admin-pass-123" }
 export const INTEL = { email: "intel2@example.test", password: "intel2-pass-123" };
 export const HUB = { email: "hub1@example.test", password: "hub1-pass-123" };
 let n = 0;
-/** Every test gets its own client address (the BFF throttles per source), so tests never throttle each other. */
+/**
+ * Every test gets its own client address (the BFF throttles sign-in per source for ten minutes), so tests never throttle each other. The addresses come from the IPv6 documentation
+ * range and never repeat within a run: the earlier 250 IPv4 addresses wrapped around inside the ten-minute window once the suite ran in two themes, and collided with the fixed
+ * 198.51.100.2xx addresses that the throttle and cross-account tests use on purpose.
+ */
 export const test = base.extend({
-  context: async ({ browser }, use) => { n += 1; const c = await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": `198.51.100.${(n % 250) + 1}` } }); await use(c); await c.close(); },
+  context: async ({ browser }, use) => { n += 1; const c = await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": `2001:db8::${(process.pid % 65536).toString(16)}:${(n % 65536).toString(16)}` } }); await use(c); await c.close(); },
   page: async ({ context }, use) => { await use(await context.newPage()); },
 });
 export { expect };
@@ -40,5 +44,5 @@ export async function openRailGroup(page: Page, group: string): Promise<void> {
   const b = page.getByRole("complementary", { name: "Primary" }).getByRole("button", { name: group, exact: true });
   if ((await b.count()) > 0 && (await b.getAttribute("aria-expanded")) === "false") await b.click();
 }
-/** The interface is light only since 22 Nov 2026 (no dark theme). Kept so the sweeps still name their theme; storing "light" changes nothing. */
-export async function setTheme(page: Page, theme: "light"): Promise<void> { await page.addInitScript((t) => { try { localStorage.setItem("twins-theme", t); } catch { /* storage blocked */ } }, theme); }
+/** The theme a page opens in (26 Nov 2026: light by default, dark by choice). The choice lives in the `twins_theme` cookie, which the server reads, exactly as the top-bar switch leaves it. */
+export async function setTheme(page: Page, theme: "light" | "dark"): Promise<void> { await page.context().addCookies([{ name: "twins_theme", value: theme, url: WEB_ORIGIN }]); }

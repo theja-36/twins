@@ -33,7 +33,7 @@ test.describe("Telegram channels (administrator)", () => {
     for (const u of ["/intelligence/channels", "/intelligence/claims", "/intelligence/pipeline", "/intelligence/candidates", "/intelligence/archive/channels"]) expect((await page.request.get(`/api/session${u}`)).status(), u).toBe(404);
   });
 
-  for (const theme of ["light"] as const) test(`accessible with a channel and a claim open (${theme})`, async ({ page }) => {
+  for (const theme of ["light", "dark"] as const) test(`accessible with a channel and a claim open (${theme})`, async ({ page }) => {
     await setTheme(page, theme); await signIn(page, ADMIN_TG); await page.goto("/channels");
     await page.getByRole("button", { name: "Open channel ***feb9" }).click(); await page.getByTestId("tg-channel").getByRole("button", { name: /^Open claim posted/ }).click(); await page.getByRole("button", { name: "Compare with history" }).click(); await expect(page.getByTestId("tg-matches")).toBeVisible();
     await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));

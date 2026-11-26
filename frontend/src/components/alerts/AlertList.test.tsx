@@ -17,9 +17,12 @@ describe("AlertList", () => {
   it("shows newest first, with severity, kind, a link only where given, and every item unread before any acknowledgement", () => {
     render(<AlertList items={ITEMS} scope="u1" />);
     const rows = screen.getAllByRole("listitem"); expect(rows).toHaveLength(3);
-    expect(rows.map((r) => r.querySelector("b")?.textContent)).toEqual(["Kill switch is in force", "Paper order rejected", "Paper order filled"]);
+    expect(rows.map((r) => r.querySelector(".rrow-t")?.textContent)).toEqual(["Kill switch is in force", "Paper order rejected", "Paper order filled"]);
     expect(screen.getByRole("status", { name: "" }).textContent).toMatch(/3 unread/); expect(rows.every((r) => r.className.includes("unread"))).toBe(true);
-    expect(screen.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/paper"]);
+    // Phase 4 (reference layout): the selected alert opens in the review panel, which carries its link; the newest (no link) is selected first
+    expect(screen.queryAllByRole("link")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: /Paper order rejected/ })); expect(screen.queryAllByRole("link")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: /Paper order filled/ })); expect(screen.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/paper"]);
   });
   it("Mark all as read stores ONE timestamp for this user, clears the unread state and a later item is unread again", () => {
     const { rerender } = render(<AlertList items={ITEMS} scope="u1" />);

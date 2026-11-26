@@ -21,7 +21,7 @@ const PAGES = [
 ] as const;
 const SHOTS = process.env["CAPTURE_DIR"];
 
-for (const v of VIEWPORTS) for (const theme of ["light"] as const) {
+for (const v of VIEWPORTS) for (const theme of ["light", "dark"] as const) {
   test.describe(`${v.name} ${theme}`, () => {
     test.use({ viewport: { width: v.width, height: v.height } });
     for (const p of PAGES) test(`${p.name}: no horizontal page scroll and no accessibility violations (axe, incl. colour contrast)`, async ({ page }) => {
@@ -62,12 +62,19 @@ test.describe("responsive layout and keyboard behaviour", () => {
   });
   test.describe("theme", () => {
   test.use({ colorScheme: "dark" });
-  test("light only (owner, 22 Nov 2026): a system dark preference and a dark choice stored by the old opt-in change nothing, and no theme switch is offered", async ({ page }) => {
+  test("light by default: a system dark preference and a choice stored by the old opt-in change nothing; the top-bar switch turns dark on, the server keeps it across refresh and navigation, and turns it off again", async ({ page }) => {
     await page.addInitScript(() => { try { localStorage.setItem("twins-theme", "dark"); } catch { /* storage blocked */ } });
-    await signIn(page, TRADER); await expect(page.locator("html")).not.toHaveAttribute("data-theme", "dark"); expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe("light");
-    await page.locator("header.top .userchip").click(); await expect(page.getByRole("button", { name: /theme|dark|light/i })).toHaveCount(0);
-    await page.goto("/account"); await expect(page.getByRole("button", { name: /theme|dark|light/i })).toHaveCount(0);
-  });
+    const scheme = () => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme), bg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    await signIn(page, TRADER); await expect(page.locator("html")).toHaveAttribute("data-theme", "light"); expect(await scheme()).toBe("light"); expect(await bg()).toBe("rgb(248, 250, 252)");
+    const tog = page.locator("header.top").getByRole("button", { name: "Dark theme" }); await expect(tog).toHaveAttribute("aria-pressed", "false");
+    await tog.click(); await expect(page.locator("html")).toHaveAttribute("data-theme", "dark"); await expect(tog).toHaveAttribute("aria-pressed", "true"); expect(await scheme()).toBe("dark"); await expect.poll(bg).toBe("rgb(11, 17, 32)"); // colours move in 150 ms
+    expect((await page.context().cookies()).find((c) => c.name === "twins_theme")?.value).toBe("dark");
+    await page.reload(); await expect(page.locator("html")).toHaveAttribute("data-theme", "dark"); // rendered dark by the server: no flash of the light theme
+    await page.getByRole("complementary", { name: "Primary" }).getByRole("link", { name: "Portfolio" }).click(); await expect(page).toHaveURL(/\/portfolio$/); await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await page.goto("/account"); await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await page.locator("header.top").getByRole("button", { name: "Dark theme" }).click(); await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await page.reload(); await expect(page.locator("html")).toHaveAttribute("data-theme", "light"); expect(await bg()).toBe("rgb(248, 250, 252)");
+  });;
   });
   test("phones: the menu button opens the full navigation as a dialog, Escape closes it and returns focus, and a destination can be reached", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 }); await signIn(page, TRADER);
@@ -97,13 +104,13 @@ test.describe("responsive layout and keyboard behaviour", () => {
     expect(longest).toBeLessThanOrEqual(1);
   });
   test("the interface is light whatever the system asks; the admin console is marked by its own sidebar and label", async ({ browser }) => {
-    // design system v5: light only (owner, 22 Nov 2026). Both roles share the TWINS blue; an administrator session is told apart by a sidebar on the secondary background and the
-    // "Administration console" label
+    // Light by default whatever the system asks (a dark theme exists since 27 Nov 2026, but only by the user's own choice in the top bar). Both roles share the TWINS blue; an administrator
+    // session is told apart by a darker sidebar and the "Administration console" label, in both themes
     for (const scheme of ["dark", "light"] as const) {
       const ctx = await browser.newContext({ colorScheme: scheme, extraHTTPHeaders: { "x-forwarded-for": scheme === "dark" ? "198.51.100.251" : "198.51.100.252" } }), page = await ctx.newPage();
       await signIn(page, TRADER); expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe("light"); await ctx.close(); // the system's dark preference does not change the default
     }
-    for (const theme of ["light"] as const) {
+    for (const theme of ["light", "dark"] as const) {
       const ctx = await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": "198.51.100.254" } }), page = await ctx.newPage(); await setTheme(page, theme);
       const railBg = () => page.locator("aside.rail").evaluate((e) => getComputedStyle(e).backgroundColor), lum = (rgb: string) => { const [r = 0, g = 0, b = 0] = (rgb.match(/\d+/g) ?? []).map(Number); return r * 0.2126 + g * 0.7152 + b * 0.0722; };
       await signIn(page, TRADER); expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe(theme); const trader = await railBg();

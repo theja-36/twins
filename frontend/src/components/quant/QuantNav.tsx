@@ -4,19 +4,22 @@
  * Nothing here computes a result: figures are shown exactly as the backend returns them.
  */
 import Link from "next/link";
+import { Note } from "@/ui/reference";
+import { Icon } from "@/ui/icons";
 import { useState, type ReactNode } from "react";
-import { Banner } from "@/ui/primitives";
 import { label } from "@/components/desk/parts";
 
 export const QUANT_SECTIONS = [
   { href: "/quant", title: "Lab" }, { href: "/quant/signals", title: "Telegram intelligence" }, { href: "/quant/knowledge", title: "Historical learning" }, { href: "/quant/data", title: "Data centre" }, { href: "/quant/validation", title: "Strategy validation" },
   { href: "/quant/opportunities", title: "Opportunity validation" }, { href: "/quant/learning", title: "Learning" }, { href: "/quant/alerts", title: "Degradation alerts" }, { href: "/quant/options", title: "Options coverage" },
 ] as const;
+export const QUANT_ICON: Record<string, string> = { "/quant": "flask", "/quant/signals": "send", "/quant/knowledge": "history", "/quant/data": "source", "/quant/validation": "shield", "/quant/opportunities": "target", "/quant/learning": "trend", "/quant/alerts": "alert", "/quant/options": "candles" };
 export function QuantNav({ current }: { current: (typeof QUANT_SECTIONS)[number]["href"] }) {
-  return <nav aria-label="Quant sections">{QUANT_SECTIONS.map((s) => <Link key={s.href} href={s.href} className={`btn${s.href === current ? " primary" : ""}`} aria-current={s.href === current ? "page" : undefined}>{s.title}</Link>)}</nav>;
+  // Phase 4: the reference status-tab row (links, one per tool; the current one is filled)
+  return <nav aria-label="Quant sections" className="rtabs quant-tabs">{QUANT_SECTIONS.map((s) => <Link key={s.href} href={s.href} className="rtab" aria-current={s.href === current ? "page" : undefined}><Icon name={QUANT_ICON[s.href] ?? "flask"} />{s.title}</Link>)}</nav>;
 }
 /** The standing reminder on every screen that shows results: what a figure is, and what it is not. */
-export function ResearchOnly({ children }: { children?: ReactNode }) { return <Banner tone="info" label="RESEARCH ONLY">{children ?? "Figures describe the past on the data supplied. They are not predictions and not advice. Anything built on fixture or simulated data is labelled and can never validate a strategy."}</Banner>; }
+export function ResearchOnly({ children }: { children?: ReactNode }) { return <Note tone="pending" icon="info">Research only. {children ?? "Figures describe the past on the data supplied. They are not predictions and not advice. Anything built on fixture or simulated data is labelled and can never validate a strategy."}</Note>; }
 /** Reads a chosen file as text and hands it on; an unreadable file or invalid JSON is reported here and nothing is sent. */
 export function useFileText(): { error: string | null; read: (file: File | undefined, o: { json: boolean; maxBytes: number }) => Promise<{ text: string; json: unknown } | null>; clear: () => void } {
   const [error, setError] = useState<string | null>(null);

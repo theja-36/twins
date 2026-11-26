@@ -56,7 +56,7 @@ describe("Integration Expert Centre", () => {
 describe("expert governance (admin)", () => {
   it("shows tool allow-lists and aggregate usage, and switches a specialist through the real admin route with the note", async () => {
     const reqs = serve({ post: () => ({ status: 200, json: { agent: AGENTS[0] } }) }); wrap(<AdminExpertsScreen />); const t = await screen.findByRole("table", { name: "Admin expert agents" });
-    expect(t.textContent).toMatch(/get_connection_status, get_recent_errors/); expect(screen.getByRole("table", { name: "Expert usage" }).textContent).toMatch(/kite-expert.*3.*18/); expect(within(t).queryByRole("button", { name: /Upstox/ })).toBeNull();
+    expect(t.textContent).toMatch(/get_connection_status, get_recent_errors/); expect(screen.getByRole("table", { name: "Expert usage" }).textContent).toMatch(/kite-expert.*3.*18/); expect(within(t).queryByRole("button", { name: /^(Enable|Disable) Upstox/ })).toBeNull(); // Phase 4: every row also has a "Details" button; a not-implemented specialist has no toggle
     fireEvent.change(screen.getByLabelText(/Note for the change/), { target: { value: "maintenance" } }); fireEvent.click(within(t).getByRole("button", { name: "Disable Kite Expert" })); await waitFor(() => expect(reqs.some((r) => r.method === "POST")).toBe(true));
     expect(reqs.find((r) => r.method === "POST")).toMatchObject({ url: "/api/session/admin/experts/settings", body: { agentId: "kite-expert", enabled: false, note: "maintenance" } });
   });

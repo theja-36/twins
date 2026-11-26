@@ -1,4 +1,5 @@
 "use client";
+import { RSection } from "@/ui/reference";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { AI_CODE, aiError, useAdminAi, useAiAgentBudgets, useAiAgentRun, useAiAnalytics, useAiGateway, useAiHealth, useAiHistory, useAiModels, useAiOverview, useAiRecommendations, useAiRequests, useAiRoutes } from "@/api/aiHooks";
@@ -9,7 +10,7 @@ import { Banner, Button, Explain, Field, PageHead, Stat } from "@/ui/primitives"
 import { KeyFigures, Meter } from "@/ui/workstation";
 import { DataTable } from "@/ui/table";
 import { DataRegion } from "@/ui/state";
-import { LoadedAt, Section } from "@/components/desk/parts";
+import { LoadedAt } from "@/components/desk/parts";
 import { price, usd } from "@/components/integrations/AiWorkspace";
 
 /**
@@ -45,7 +46,7 @@ function Overview({ o, owner }: { o: AiOverviewT; owner: boolean }) {
         <Stat icon="clock" tone="grey" label="This week" value={<span className="num">{money(s.weekCommittedUsd)}</span>} sub={<>budget {money(p.weeklyTargetUsd)}</>} />
         <Stat icon="decide" tone="blue" label="Requests" value={<span className="num">{s.monthRuns}</span>} sub={s.inFlight ? `${s.inFlight} running` : "this month"} />
       </KeyFigures>
-      <Section id="ai-budget" title="Budget" aside={<BudgetBadge state={b.state} />}>
+      <RSection n={1} icon="wallet" className="page-block" id="ai-budget" title="Budget" aside={<BudgetBadge state={b.state} />}>
         <div className="grid" data-testid="ai-meters">
           <Meter label="Month" used={s.monthCommittedUsd} limit={b.hardLimitUsd} usedText={money(s.monthCommittedUsd)} limitText={money(b.hardLimitUsd)}
             note={<span data-testid="ai-thresholds">Warning at {money(b.warnUsd)} ({p.warnPct}%) · critical at {money(b.criticalUsd)} ({p.criticalPct}%) · AI stops at {money(b.hardLimitUsd)}{b.overrideUsd !== null ? <> (includes a {money(b.overrideUsd)} override for this month)</> : null}</span>} />
@@ -54,8 +55,8 @@ function Overview({ o, owner }: { o: AiOverviewT; owner: boolean }) {
         </div>
         <p className="xs muted m-0">Monthly budget {money(p.monthlyTotalUsd)} · resets on the 1st (UTC) · USD. TWINS checks it in the database before every AI request.</p>
         <Explain summary="How spend is counted"><p className="xs m-0">{o.note} Actual this month {cents(s.monthActualUsd)}; estimated {cents(s.monthEstimatedUsd)}; uncertain {cents(s.monthUncertainUsd)}; reserved now {cents(s.reservedUsd)}.</p></Explain>
-      </Section>
-      <Section id="ai-conn" title="OpenRouter">
+      </RSection>
+      <RSection n={2} icon="plug" className="page-block" id="ai-conn" title="OpenRouter">
         <div className="grid">
           <dl className="kv stack" data-testid="ai-connection">
             <dt>Connection</dt><dd><GatewayBadge state={o.gateway.state} />{o.gateway.lastTestAt && <span className="xs muted"> · tested {formatIst(o.gateway.lastTestAt)}</span>}</dd>
@@ -72,15 +73,15 @@ function Overview({ o, owner }: { o: AiOverviewT; owner: boolean }) {
           </div>
           <p className="xs muted m-0">OpenRouter supplies the models and bills its own account. TWINS&rsquo;s budget does not depend on a limit set on openrouter.ai.</p>
         </div>
-      </Section>
-      <Section id="ai-agents-spend" title="Tasks this month">
+      </RSection>
+      <RSection n={3} icon="bars" className="page-block" id="ai-agents-spend" title="Tasks this month">
         <DataTable caption="Task spend" rows={o.agents.filter((a) => a.enabled || a.runs > 0)} rowKey={(a) => a.task} columns={[
           { key: "a", header: "Task", render: (a) => <><b>{a.agent}</b>{!a.enabled && <span className="xs muted"> · off</span>}</> },
           { key: "s", header: "Spent", render: (a) => <span className="num">{cents(a.monthCommittedUsd)}</span> },
           { key: "l", header: "Allowance", render: (a) => <span className="num">{money(a.monthlyBudgetUsd)}</span> },
           { key: "n", header: "Requests", hideOnMobile: true, render: (a) => a.runs },
         ]} />
-      </Section>
+      </RSection>
     </div>
   );
 }
@@ -89,7 +90,7 @@ function Overview({ o, owner }: { o: AiOverviewT; owner: boolean }) {
 function AiSwitch({ p, owner }: { p: AiPolicyT; owner: boolean }) {
   const gw = useAiGateway(), [reason, setReason] = useState(""), [msg, setMsg] = useState<string | null>(null);
   return (
-    <Section id="ai-switch" title="AI switch">
+    <RSection n={4} icon="shield" className="page-block" id="ai-switch" title="AI switch">
       <div className="grid" data-testid="ai-switch">
         <p className="small m-0">{p.paused ? <><span className="badge b-alert">Paused</span> since {p.pausedAt ? formatIst(p.pausedAt) : "—"}{p.pausedReason ? <> · {p.pausedReason}</> : null}</> : <><span className="badge b-ok">On</span> AI requests are allowed within the budget.</>}</p>
         {msg && <p role="status" className="small" data-testid="ai-switch-done"><b>{msg}</b></p>}
@@ -102,7 +103,7 @@ function AiSwitch({ p, owner }: { p: AiPolicyT; owner: boolean }) {
             </form>)}
         <p className="xs muted m-0">Pausing stops every AI request at once, inside the database. Validation, risk, sizing, approval and paper trading are not affected.</p>
       </div>
-    </Section>
+    </RSection>
   );
 }
 
@@ -158,7 +159,7 @@ function AgentRow({ a, owner, busy, onSave }: { a: { agent: string; label: strin
 function AgentBudgets() {
   const q = useAiAgentBudgets(), gw = useAiGateway(), [msg, setMsg] = useState<string | null>(null), owner = q.data?.canEdit === true;
   return (
-    <Section id="ai-agent-budgets" title="Agents" aside={<LoadedAt updatedAt={q.dataUpdatedAt} />}>
+    <RSection n={5} icon="brain" className="page-block" id="ai-agent-budgets" title="Agents" aside={<LoadedAt updatedAt={q.dataUpdatedAt} />}>
       <div className="grid" data-testid="ai-agent-budgets">
         {msg && <p role="status" className="small" data-testid="ai-agent-budget-done"><b>{msg}</b></p>}
         {gw.isError && <Err e={gw.error} />}
@@ -167,14 +168,14 @@ function AgentBudgets() {
         </DataRegion>
         <p className="xs muted m-0">Each AI request names the agent or module that asked for it. A switched-off agent gets no AI; a cap is checked with the task&rsquo;s own allowance (set in Routing) and the platform limits.</p>
       </div>
-    </Section>
+    </RSection>
   );
 }
 function History() {
   const h = useAiHistory();
   const label: Record<string, string> = { monthly_total_usd: "budget", hard_limit_pct: "hard %", warn_pct: "warning %", critical_pct: "critical %", daily_target_usd: "daily", weekly_target_usd: "weekly", paused: "paused", override_usd: "override" };
   return (
-    <Section id="ai-history" title="Budget history" aside={<LoadedAt updatedAt={h.dataUpdatedAt} />}>
+    <RSection n={6} icon="history" className="page-block" id="ai-history" title="Budget history" aside={<LoadedAt updatedAt={h.dataUpdatedAt} />}>
       <DataRegion state={deriveState({ loading: h.isLoading, error: h.error, hasData: !!h.data, empty: false, privateRoute: false })} what="budget history" onRetry={() => void h.refetch()}>
         {h.data && <div className="ai-two" data-testid="ai-history">
           <DataTable caption="Spend by month" rows={h.data.months} rowKey={(m) => m.month} columns={[
@@ -191,7 +192,7 @@ function History() {
         </div>}
         {h.data && <p className="xs muted m-0" data-testid="ai-history-note">{h.data.note}</p>}
       </DataRegion>
-    </Section>
+    </RSection>
   );
 }
 function BudgetTab({ o, owner }: { o: AiOverviewT; owner: boolean }) {
@@ -199,11 +200,11 @@ function BudgetTab({ o, owner }: { o: AiOverviewT; owner: boolean }) {
   return (
     <div className="grid" data-testid="ai-budget-tab">
       <AiSwitch p={o.policy} owner={owner} /> {/* not re-created per version: its confirmation must survive the refresh it causes */}
-      <Section id="ai-policy" title="Budget settings">
+      <RSection n={7} icon="scale" className="page-block" id="ai-policy" title="Budget settings">
         {msg && <p role="status" className="small" data-testid="ai-policy-done"><b>{msg}</b></p>}
         <PolicyForm key={o.policy.version} p={o.policy} owner={owner} onSaved={setMsg} />
-      </Section>
-      <Section id="ai-override-s" title="This month's override"><OverrideForm o={o} owner={owner} /></Section>
+      </RSection>
+      <RSection n={8} icon="clock" className="page-block" id="ai-override-s" title="This month's override"><OverrideForm o={o} owner={owner} /></RSection>
       <AgentBudgets />
       <History />
     </div>
@@ -276,7 +277,7 @@ function Routing({ models, routes, agents, owner }: { models: AiModelT[]; routes
       {msg && <p role="status" className="small" data-testid="admin-ai-done"><b>{msg}</b></p>}
       {(act.isError || gw.isError) && <Err e={act.error ?? gw.error} />}
       {owner && recs.data && (
-        <Section id="ai-recs" title="Recommended models">
+        <RSection n={9} icon="bulb" className="page-block" id="ai-recs" title="Recommended models">
           <div className="grid" data-testid="ai-recommendations">
             <DataTable caption="Recommended routing" rows={recs.data.tasks} rowKey={(t) => t.task} columns={[
               { key: "a", header: "Agent", render: (t) => t.agent },
@@ -288,7 +289,7 @@ function Routing({ models, routes, agents, owner }: { models: AiModelT[]; routes
               <Button variant="primary" disabled={gw.isPending} onClick={() => { setMsg(null); gw.mutate({ path: "routes/apply-recommended", body: { tasks: recs.data.tasks.map((t) => t.task), enable } }, { onSuccess: (r) => { const ok = (r.results ?? []).filter((x) => x.applied).length, no = (r.results ?? []).length - ok; setMsg(`Applied to ${ok} agent${ok === 1 ? "" : "s"}${no ? `; ${no} need an approved model first` : ""}.`); } }); }}>Apply recommended</Button></div>
             <p className="xs muted m-0">Balanced routing: economical models first (DeepSeek Flash, then Qwen Flash), DeepSeek Pro only when an answer is weak and the budget is below its critical level. Chosen by JSON reliability, availability, latency and price, never price alone. Only approved models are ever assigned.</p>
           </div>
-        </Section>
+        </RSection>
       )}
       <ul className="hub-grid" aria-label="Agent routing">{shown.map((r) => <RouteCard key={`${r.task}-${r.updatedAt}`} r={r} agent={agents[r.task] ?? say(r.task)} approved={approved} owner={owner} busy={act.isPending} onSave={(body) => { setMsg(null); act.mutate({ path: "routes", body }, { onSuccess: () => setMsg(`Saved ${agents[r.task] ?? r.task}.`) }); }} />)}</ul>
     </div>
@@ -301,7 +302,7 @@ function Spending({ o, agents }: { o: AiOverviewT; agents: Record<string, string
   const since = useMemo(() => new Date(Date.now() - Number(range) * 86_400_000).toISOString(), [range]), a = useAiAnalytics({ since, model, task });
   return (
     <div className="grid" data-testid="ai-spending">
-      <Section id="ai-usage" title="Usage" aside={<LoadedAt updatedAt={a.dataUpdatedAt} />}>
+      <RSection n={10} icon="pulse" className="page-block" id="ai-usage" title="Usage" aside={<LoadedAt updatedAt={a.dataUpdatedAt} />}>
         <div className="grid">
           <div className="row g6">{(["7", "30", "90"] as const).map((r) => <button key={r} type="button" className="chip" aria-pressed={range === r} onClick={() => setRange(r)}>{r} days</button>)}
             <select aria-label="Model" className="input input-sm" value={model} onChange={(e) => setModel(e.target.value)}><option value="">All models</option>{(a.data?.byModel ?? []).map((m) => <option key={m.key} value={m.key}>{m.key}</option>)}</select>
@@ -324,15 +325,15 @@ function Spending({ o, agents }: { o: AiOverviewT; agents: Record<string, string
             </>}
           </DataRegion>
         </div>
-      </Section>
-      <Section id="ai-reconcile" title="Estimated costs">
+      </RSection>
+      <RSection n={11} icon="coins" className="page-block" id="ai-reconcile" title="Estimated costs">
         <div className="grid" data-testid="ai-reconcile">
           <p className="small m-0">Estimated this month: <b className="num">{cents(o.spend.monthEstimatedUsd)}</b>. When OpenRouter did not report a cost with the answer, TWINS counts an estimate; checking replaces it with OpenRouter&rsquo;s actual figure.</p>
           {msg && <p role="status" className="small" data-testid="ai-reconcile-done"><b>{msg}</b></p>}
           {gw.isError && <Err e={gw.error} />}
           <div><Button disabled={gw.isPending || o.gateway.state !== "READY"} onClick={() => { setMsg(null); gw.mutate({ path: "reconcile", body: {} }, { onSuccess: (r) => setMsg(r.checked ? `Checked ${r.checked}: ${r.reconciled ?? 0} updated to actual${r.pending ? `, ${r.pending} not available yet` : ""}${r.failed ? `, ${r.failed} failed` : ""}.` : "Nothing to check: every cost is already actual.") }); }}>Check with OpenRouter</Button></div>
         </div>
-      </Section>
+      </RSection>
     </div>
   );
 }
@@ -341,12 +342,12 @@ function Monitoring({ agents }: { agents: Record<string, string> }) {
   const health = useAiHealth(), [failures, setFailures] = useState(false), rq = useAiRequests(failures);
   return (
     <div className="grid" data-testid="ai-monitoring">
-      <Section id="ai-health" title="Model health (7 days)" aside={<LoadedAt updatedAt={health.dataUpdatedAt} />}>
+      <RSection n={12} icon="gauge" className="page-block" id="ai-health" title="Model health (7 days)" aside={<LoadedAt updatedAt={health.dataUpdatedAt} />}>
         <DataRegion state={deriveState({ loading: health.isLoading, error: health.error, hasData: !!health.data, empty: (health.data?.models.length ?? 0) === 0, privateRoute: false })} what="model health" emptyHint="No approved model has been used yet." onRetry={() => void health.refetch()}>
           {health.data && <ul className="hub-grid" aria-label="Model health">{health.data.models.map((m) => <li key={m.modelId} className="pcard" data-testid={`health-${m.modelId}`}><div className="pcard-head"><span className={`hdot ${m.state.toLowerCase()}`} aria-hidden="true" /><h3>{m.displayName}</h3></div><p className="pcard-text xs">{m.attempts} requests · {m.ok} ok · {m.invalid} invalid · {m.failed} failed{m.meanLatencyMs !== null ? ` · ${m.meanLatencyMs} ms` : ""}</p><div className="pcard-foot"><span className={`badge ${HEALTH_TONE[m.state] ?? "b-neutral"}`}>{say(m.state)}</span>{m.lastFailure && <span className="xs muted">last: {say(m.lastFailure)}</span>}</div></li>)}</ul>}
         </DataRegion>
-      </Section>
-      <Section id="ai-requests" title="Requests" aside={<LoadedAt updatedAt={rq.dataUpdatedAt} />}>
+      </RSection>
+      <RSection n={13} icon="list" className="page-block" id="ai-requests" title="Requests" aside={<LoadedAt updatedAt={rq.dataUpdatedAt} />}>
         <div className="grid">
           <div className="row g6"><button type="button" className="chip" aria-pressed={!failures} onClick={() => setFailures(false)}>All</button><button type="button" className="chip" aria-pressed={failures} onClick={() => setFailures(true)} data-testid="ai-failures-only">Errors</button></div>
           <DataRegion state={deriveState({ loading: rq.isLoading, error: rq.error, hasData: !!rq.data, empty: (rq.data?.requests.length ?? 0) === 0, privateRoute: false })} what="requests" emptyHint={failures ? "No errors." : "No request yet."} onRetry={() => void rq.refetch()}>
@@ -360,7 +361,7 @@ function Monitoring({ agents }: { agents: Record<string, string> }) {
             ]} />}
           </DataRegion>
         </div>
-      </Section>
+      </RSection>
     </div>
   );
 }
@@ -370,7 +371,7 @@ function TryAgent() {
   const run = useAiAgentRun(), [agent, setAgent] = useState("telegram-extraction"), [text, setText] = useState("");
   const r = run.data, accepted = r ? (r.run.quality?.accepted === "ESCALATION" && r.escalation ? r.escalation : r.run) : null;
   return (
-    <Section id="ai-try" title="Try an agent" folded>
+    <RSection n={14} icon="flask" className="page-block" folded id="ai-try" title="Try an agent">
       <form className="grid" data-testid="ai-try" onSubmit={(e) => { e.preventDefault(); run.mutate({ agent, idempotencyKey: `try-${Date.now()}`, text }); }}>
         <div className="field"><label htmlFor="ai-try-agent">Agent</label><select id="ai-try-agent" className="input" value={agent} onChange={(e) => setAgent(e.target.value)}><option value="telegram-extraction">Telegram extraction</option><option value="signal-classification">Signal classification</option><option value="admin-assistant">Admin assistant</option></select></div>
         <div className="field"><label htmlFor="ai-try-text">Text</label><textarea id="ai-try-text" className="input" rows={3} maxLength={1600} value={text} onChange={(e) => setText(e.target.value)} /></div>
@@ -382,7 +383,7 @@ function TryAgent() {
           {r.deterministic && <p className="xs m-0">TWINS parser: <b>{String(r.deterministic["kind"])}</b>{r.agreement && <> · agrees on {Object.entries(r.agreement).filter(([, v]) => v === true).map(([k]) => k).join(", ") || "nothing"}</>}. A proposal never becomes a signal.</p>}
         </div>}
       </form>
-    </Section>
+    </RSection>
   );
 }
 
@@ -398,7 +399,7 @@ export function AdminAiScreen() {
       <div className="grid">
         {stop.map((a) => <div key={a.code} className="banner" role="alert" data-testid={`ai-alert-${a.code}`}><b>{a.level === "STOP" ? "AI STOPPED" : "AI BUDGET"}</b><span>{a.text}</span></div>) /* a reached limit is never folded (content rules): the whole text, not a Brief */}
         {o?.alerts.filter((a) => a.level === "INFO").map((a) => <p key={a.code} className="small muted m-0" data-testid={`ai-alert-${a.code}`}>{a.text}</p>)}
-        <div className="hub-tabs" role="tablist" aria-label="AI control centre sections">{TABS.map(([id, t]) => <button key={id} type="button" role="tab" id={`ai-tab-${id}`} aria-selected={tab === id} aria-controls="ai-panel" onClick={() => setTab(id)}>{t}</button>)}</div>
+        <div className="hub-tabs rhub-tabs" role="tablist" aria-label="AI control centre sections">{TABS.map(([id, t]) => <button key={id} type="button" role="tab" id={`ai-tab-${id}`} aria-selected={tab === id} aria-controls="ai-panel" onClick={() => setTab(id)}>{t}</button>)}</div>
         <div className="grid" role="tabpanel" id="ai-panel" aria-labelledby={`ai-tab-${tab}`}>
           <DataRegion state={deriveState({ loading: ov.isLoading, error: ov.error, hasData: !!o, empty: false, privateRoute: false })} what="the AI control centre" deniedNote="Only an administrator opens the AI control centre." onRetry={() => void ov.refetch()}>
             {o && tab === "overview" && <><Overview o={o} owner={owner} /><TryAgent /></>}

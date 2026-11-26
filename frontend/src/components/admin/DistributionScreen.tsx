@@ -1,4 +1,5 @@
 "use client";
+import { Figures, FilterTabs, KV2, MasterDetail, Note, RefToolbar, ReviewPanel, RSection, SearchBox, StatusPill, revealDetail } from "@/ui/reference";
 import Link from "next/link";
 import { useState } from "react";
 import { useAdminDistributions, useAdminTraders } from "@/api/hooks";
@@ -8,11 +9,11 @@ import { Banner } from "@/ui/primitives";
 import type { AdminDistributionsT } from "@/api/traderTypes";
 import { deriveState } from "@/state/dataState";
 import { formatIst } from "@/lib/format";
-import { Button, PageHead, Stat } from "@/ui/primitives";
+import { Button, PageHead } from "@/ui/primitives";
 import { DataTable } from "@/ui/table";
 import { DataRegion } from "@/ui/state";
-import { KeyFigures } from "@/ui/workstation";
-import { LoadedAt, Section } from "@/components/desk/parts";
+
+import { LoadedAt } from "@/components/desk/parts";
 
 /** Distribution (administrators, D27): which opportunity reached which trader, and why another was withheld. Read-only: it is the record the evaluation cycle wrote before sizing anything. */
 type Row = AdminDistributionsT["distributions"][number];
@@ -46,7 +47,7 @@ function ReassignHistory({ who }: { who: Map<string, string> }) {
   const q = useReassignments(), list = q.data?.reassignments ?? [];
   const state = deriveState({ loading: q.isLoading, error: q.error, hasData: !!q.data, empty: q.data !== undefined && list.length === 0, privateRoute: false });
   return (
-    <Section id="ds-ra" title="Reassignment history" aside={<LoadedAt updatedAt={q.dataUpdatedAt} />}>
+    <RSection n={2} icon="history" className="page-block" id="ds-ra" title="Reassignment history" aside={<LoadedAt updatedAt={q.dataUpdatedAt} />}>
       <DataRegion state={state} what="the reassignment history" emptyHint="No recommendation has been reassigned." onRetry={() => void q.refetch()}>
         <DataTable caption="Reassignments" rows={list} rowKey={(r) => r.id} columns={[
           { key: "t", header: "When", render: (r: ReassignmentT) => <span className="small">{formatIst(r.createdAt)}</span> },
@@ -56,7 +57,7 @@ function ReassignHistory({ who }: { who: Map<string, string> }) {
           { key: "w", header: "Why", hideOnMobile: true, render: (r: ReassignmentT) => <span className="small">{r.reason}</span> },
         ]} />
       </DataRegion>
-    </Section>
+    </RSection>
   );
 }
 export function DistributionScreen() {
@@ -64,30 +65,42 @@ export function DistributionScreen() {
   const q = useAdminDistributions({ limit: 200, ...(outcome ? { outcome } : {}) }), tr = useAdminTraders(), list = q.data?.distributions ?? [];
   const who = new Map((tr.data?.traders ?? []).map((t) => [t.id, t.displayName ?? t.email] as const));
   const state = deriveState({ loading: q.isLoading, error: q.error, hasData: !!q.data, empty: q.data !== undefined && list.length === 0, privateRoute: false });
+  const [text, setText] = useState(""), [pick, setPick] = useState<string | null>(null), needle = text.trim().toLowerCase();
+  const shown = list.filter((d) => !needle || (who.get(d.userId) ?? "").toLowerCase().includes(needle)), cur = shown.find((d) => d.id === pick) ?? shown[0] ?? null;
   return (
     <>
       <PageHead eyebrow="Traders" title="Distribution" subtitle="Which opportunity reached which trader, and why another was withheld." facts={<span>Recorded before anything is sized · newest first</span>} />
+      <RefToolbar label="Distribution filters" tabs={<FilterTabs label="Show" value={outcome ?? "ALL"} onChange={(v) => { setOutcome(v === "ALL" ? undefined : v); setPick(null); }} items={[
+        { id: "ALL" as const, label: "All", count: q.data && !outcome ? list.length : null }, { id: "DISTRIBUTED" as const, label: "Sent", count: q.data && (!outcome || outcome === "DISTRIBUTED") ? list.filter((d) => d.outcome === "DISTRIBUTED").length : null, tone: "ok" as const, icon: "send" },
+        { id: "WITHHELD" as const, label: "Withheld", count: q.data && (!outcome || outcome === "WITHHELD") ? list.filter((d) => d.outcome === "WITHHELD").length : null, tone: "pending" as const, icon: "alert" },
+      ]} />}>
+        <SearchBox id="ds-q" label="Search by trader" placeholder="Search by trader…" value={text} onChange={(v) => { setText(v); setPick(null); }} />
+      </RefToolbar>
       <div className="grid">
-        <KeyFigures label="Shown below">
-          <Stat icon="send" tone="blue" label="Sent" value={q.data ? <span className="num">{list.filter((d) => d.outcome === "DISTRIBUTED").length}</span> : <span className="muted">—</span>} />
-          <Stat icon="alert" tone="amber" label="Withheld" value={q.data ? <span className="num">{list.filter((d) => d.outcome === "WITHHELD").length}</span> : <span className="muted">—</span>} />
-          <Stat icon="candles" tone="blue" label="Traders reached" value={q.data ? <span className="num">{new Set(list.filter((d) => d.outcome === "DISTRIBUTED").map((d) => d.userId)).size}</span> : <span className="muted">—</span>} />
-        </KeyFigures>
-        <Section id="ds-h" title="Decisions" aside={<span className="inline-row"><LoadedAt updatedAt={q.dataUpdatedAt} /></span>}>
-          <div className="cluster mb-3" role="group" aria-label="Show">
-            {([["All", undefined], ["Sent", "DISTRIBUTED"], ["Withheld", "WITHHELD"]] as const).map(([t, o]) => <Button key={t} aria-pressed={outcome === o} onClick={() => setOutcome(o)}>{t}</Button>)}
-          </div>
-          <DataRegion state={state} what="the distribution record" deniedNote="Only an administrator reads the distribution record." emptyHint="Nothing distributed yet. Opportunities are distributed when the evaluation cycle runs." onRetry={() => void q.refetch()}>
-            <DataTable caption="Distribution decisions" rows={list} rowKey={(d) => d.id} columns={[
+        <Figures label="Shown below" items={[
+          { label: "Sent", value: q.data ? <span className="num">{list.filter((d) => d.outcome === "DISTRIBUTED").length}</span> : "—" }, { label: "Withheld", value: q.data ? <span className="num">{list.filter((d) => d.outcome === "WITHHELD").length}</span> : "—", tone: "warn" },
+          { label: "Traders reached", value: q.data ? <span className="num">{new Set(list.filter((d) => d.outcome === "DISTRIBUTED").map((d) => d.userId)).size}</span> : "—" },
+        ]} />
+        <DataRegion state={state} what="the distribution record" deniedNote="Only an administrator reads the distribution record." emptyHint="Nothing distributed yet. Opportunities are distributed when the evaluation cycle runs." onRetry={() => void q.refetch()}>
+          <MasterDetail listLabel="Distribution decisions" detailId="ds-review" list={
+            <RSection n={1} icon="send" className="page-block" id="ds-h" title="Decisions" aside={<LoadedAt updatedAt={q.dataUpdatedAt} />}>
+              {shown.length === 0 ? <p className="small muted m-0" role="status">No decision matches the search.</p> : <DataTable caption="Distribution decisions" rows={shown} selectedKey={cur?.id} rowKey={(d) => d.id} columns={[
               { key: "t", header: "When", render: (d: Row) => <span className="small">{formatIst(d.createdAt)}</span> },
               { key: "u", header: "Trader", render: (d: Row) => <b>{who.get(d.userId) ?? "A trader"}</b> },
+                  { key: "a", header: "Action", render: (d: Row) => <span className="cluster nowrap g6"><button type="button" className="btn sm" aria-pressed={cur?.id === d.id} aria-label={`Details of the decision for ${who.get(d.userId) ?? "this trader"}`} onClick={() => { setPick(d.id); revealDetail("ds-review"); }}>Details</button>{d.outcome === "DISTRIBUTED" ? <Button onClick={() => setMoving(d)} aria-label={`Reassign the recommendation sent to ${who.get(d.userId) ?? "this trader"}`}>Reassign…</Button> : <span className="muted small">—</span>}</span> }, 
               { key: "o", header: "Outcome", render: (d: Row) => <span className={`badge ${d.outcome === "DISTRIBUTED" ? "b-ok" : "b-neutral"}`}>{d.outcome === "DISTRIBUTED" ? "Sent" : "Withheld"}</span> },
               { key: "r", header: "Why", hideOnMobile: true, render: (d: Row) => <span className="small">{DISTRIBUTION_REASON[d.reason] ?? d.reason.replaceAll("_", " ")}{d.policyVersion !== null ? <span className="muted"> · policy v{d.policyVersion}</span> : null}</span> },
               { key: "c", header: "Opportunity", render: (d: Row) => <Link href={`/research/${d.candidateId}`}>Research</Link> },
-              { key: "a", header: "Action", render: (d: Row) => d.outcome === "DISTRIBUTED" ? <Button onClick={() => setMoving(d)} aria-label={`Reassign the recommendation sent to ${who.get(d.userId) ?? "this trader"}`}>Reassign…</Button> : <span className="muted small">—</span> },
-            ]} />
-          </DataRegion>
-        </Section>
+            ]} />}
+            </RSection>
+          } detail={cur ? (
+            <ReviewPanel kind="Distribution Review" label="Distribution review" status={<StatusPill tone={cur.outcome === "DISTRIBUTED" ? "ok" : "pending"}>{cur.outcome === "DISTRIBUTED" ? "Sent" : "Withheld"}</StatusPill>} title={who.get(cur.userId) ?? "A trader"} meta={<span>{formatIst(cur.createdAt)}</span>}
+              footer={<div className="ractrow"><Link className="btn rinfo" href={`/research/${cur.candidateId}`}>Open the research</Link>{cur.outcome === "DISTRIBUTED" ? <Button variant="primary" onClick={() => setMoving(cur)}>Reassign…</Button> : null}</div>}>
+              <RSection n={1} icon="send" title="What was decided" as="h3"><KV2 label="What was decided" cols={1} items={[["When", formatIst(cur.createdAt)], ["Trader", who.get(cur.userId) ?? "A trader"], ["Outcome", cur.outcome === "DISTRIBUTED" ? "Sent" : "Withheld"], ["Why", DISTRIBUTION_REASON[cur.reason] ?? cur.reason.replaceAll("_", " ")], ["Policy version", cur.policyVersion === null ? "—" : `v${cur.policyVersion}`]]} /></RSection>
+              <RSection n={2} icon="info" title="What it means" as="h3"><Note tone={cur.outcome === "DISTRIBUTED" ? "ok" : "neutral"}>{cur.outcome === "DISTRIBUTED" ? "Sent to this trader before anything was sized: their own capital and limits size it, and they decide it. Reassigning moves it to another eligible trader, with a reason, and is recorded." : "Withheld from this trader by their policy; nothing was sized or sent."}</Note></RSection>
+            </ReviewPanel>
+          ) : <p className="rempty">Choose Details on a decision to see it here.</p>} />
+        </DataRegion>
         <ReassignHistory who={who} />
         {moving && <ReassignDialog row={moving} traders={(tr.data?.traders ?? []).map((t) => ({ id: t.id, name: t.displayName ?? t.email }))} onClose={() => setMoving(null)} />}
       </div>

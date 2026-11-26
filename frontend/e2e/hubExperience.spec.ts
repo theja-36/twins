@@ -74,7 +74,7 @@ test.describe("Integration Hub experience", () => {
   });
 });
 
-for (const width of [1440, 1024, 820, 320] as const) for (const theme of ["light"] as const) {
+for (const width of [1440, 1024, 820, 320] as const) for (const theme of ["light", "dark"] as const) {
   test.describe(`Integration Hub wizard at ${width}px ${theme}`, () => {
     test.use({ viewport: { width, height: width < 500 ? 844 : 900 }, reducedMotion: "reduce" });
     test("the cards, every wizard step, every opened detail, the activity and Advanced: no horizontal page scroll and no accessibility violations", async ({ page }) => {

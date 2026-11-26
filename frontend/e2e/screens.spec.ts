@@ -87,7 +87,7 @@ test.describe("Market intelligence (administrators, D25)", () => {
     await signIn(page, ADMIN); await page.goto("/market"); await expect(page.getByRole("heading", { name: "Market intelligence", level: 1 })).toBeVisible();
     const ch = page.getByRole("table", { name: "Telegram channels" }); await expect(ch).toContainText("Desk alpha"); await expect(ch).toContainText("SILENT"); await expect(page.getByText("1 of 2 channels are stale, silent")).toBeVisible();
     await expect(page.getByRole("table", { name: "Latest opportunity scans" })).toContainText("FIXTURE");
-    const na = page.locator("section[aria-labelledby=na-h]"); for (const t of ["Streaming quotes", "News feed", "Options chain, Greeks, implied volatility", "Economic events calendar"]) await expect(na).toContainText(t); await expect(na).not.toContainText("Market regime");
+    const na = page.locator("section[aria-labelledby=na-h]"); for (const t of ["Streaming quotes", "News feed", "Option Greeks", "Economic events calendar"]) await expect(na).toContainText(t); await expect(na).not.toContainText("Market regime");
     const rg = page.getByRole("table", { name: "Market regime by instrument" }); await expect(rg.locator('[data-code="STRONG_UPTREND"]')).toBeVisible(); await expect(rg).toContainText("not enough history"); await expect(rg).toContainText("24512.35"); await expect(rg).toContainText("none in the snapshot");
     await expect(page.getByText("rule quant-regime-v1", { exact: false })).toBeVisible();
     await expect(page.getByText("No live market data")).toBeVisible();

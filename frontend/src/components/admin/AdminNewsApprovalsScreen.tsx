@@ -1,15 +1,16 @@
 "use client";
+import { FilterTabs, RSection, RefSplit, RefToolbar, SearchBox } from "@/ui/reference";
 import Link from "next/link";
-import { KeyFigures, Split } from "@/ui/workstation";
+
 import { useState } from "react";
 import { newsError, useAdminNewsApprovals, useDecideNewsApproval, type AdminNewsApprovalT } from "@/api/newsHooks";
 import { useAdminDecideWebRules, useAdminWebRules, useSetWebGovernance, useWebGovernance, useWebTermsHistory, webError, type AdminWebRuleT } from "@/api/webHooks";
 import { deriveState } from "@/state/dataState";
 import { formatIst } from "@/lib/format";
-import { Banner, Button, Explain, Field, PageHead, Stat } from "@/ui/primitives";
+import { Banner, Button, Explain, Field, PageHead } from "@/ui/primitives";
 import { DataTable } from "@/ui/table";
 import { DataRegion } from "@/ui/state";
-import { LoadedAt, Section } from "@/components/desk/parts";
+import { LoadedAt } from "@/components/desk/parts";
 import { Dialog } from "@/ui/dialog";
 import { TermsEvidenceFields, TermsEvidenceSummary, useTermsEvidenceForm } from "@/components/integrations/TermsEvidence";
 
@@ -35,7 +36,7 @@ const ExtLink = ({ href }: { href: string }) => <a href={href} target="_blank" r
 function GovernancePolicy() {
   const g = useWebGovernance(), set = useSetWebGovernance(), [reason, setReason] = useState(""), p = g.data?.policy, err = set.isError ? webError(set.error) : null;
   return (
-    <Section id="na-g" title="Website approval policy" aside={<LoadedAt updatedAt={g.dataUpdatedAt} />}>
+    <RSection n={1} icon="shield" className="page-block" id="na-g" title="Website approval policy" aside={<LoadedAt updatedAt={g.dataUpdatedAt} />}>
       <DataRegion state={deriveState({ loading: g.isLoading, error: g.error, hasData: !!g.data, empty: false, privateRoute: false })} what="policy" onRetry={() => void g.refetch()}>
         {p && <div className="grid" data-testid="na-policy">
           <p className="small"><b>{p.requireSecondAdmin ? "A second administrator must approve" : "The requesting administrator may approve"}</b> a website&apos;s terms and its extraction rules. <span className="muted">Version {p.version}, set {formatIst(p.updatedAt)}{p.updatedByRef ? ` by ${who(p.updatedBySelf, p.updatedByRef)}` : ""}{p.changeReason ? ` · “${p.changeReason}”` : ""}.</span></p>
@@ -49,7 +50,7 @@ function GovernancePolicy() {
           </Explain>}
         </div>}
       </DataRegion>
-    </Section>
+    </RSection>
   );
 }
 
@@ -57,26 +58,26 @@ function GovernancePolicy() {
 function RulesQueue() {
   const q = useAdminWebRules(), decide = useAdminDecideWebRules(), [note, setNote] = useState(""), rows = q.data?.versions ?? [], err = decide.isError ? webError(decide.error) : null;
   return (
-    <Section id="na-r" title="Extraction rules waiting" aside={<LoadedAt updatedAt={q.dataUpdatedAt} />}>
+    <RSection n={3} icon="list" className="page-block" id="na-r" title="Extraction rules waiting" aside={<LoadedAt updatedAt={q.dataUpdatedAt} />}>
       <div className="grid">
         {err && <Banner label={err.title.toUpperCase()}>{err.detail}</Banner>}
         <Field id="na-r-note" label="Note for the rules decision (optional)" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
         <DataRegion state={deriveState({ loading: q.isLoading, error: q.error, hasData: !!q.data, empty: rows.length === 0, privateRoute: false })} what="rule versions" emptyHint="No extraction rules are waiting." onRetry={() => void q.refetch()}>
           <DataTable wide caption="Extraction rules waiting" rows={rows} rowKey={(v: AdminWebRuleT) => v.id} columns={[
-            { key: "c", header: "Website", wrap: true, render: (v) => <span className="xs" data-testid="na-rule-site"><b>{v.connection?.name ?? "connection removed"}</b> · version {v.version} · written for {v.siteStartUrl ?? "no website"}{v.connection && v.stale ? <> · <b>now {v.connection.startUrl}</b></> : null}</span> },
-            { key: "p", header: "Proposed by", hideOnMobile: true, render: (v) => <span className="xs">{v.ownProposal ? "you" : `administrator ${v.ownerRef}`} · {formatIst(v.createdAt)}</span> },
-            { key: "h", header: "Fingerprint", hideOnMobile: true, render: (v) => <span className="xs mono" title={v.rulesSha256}>{v.rulesSha256.slice(0, 12)}</span> },
-            { key: "s", header: "Status", wrap: true, render: (v) => (v.approvable ? <span className="badge b-neutral">waiting</span> : <span className="xs" data-testid="na-rule-blocked">{BLOCKED[v.blockedReason ?? ""] ?? "cannot be approved here"}</span>) },
-            { key: "x", header: "Decision", render: (v) => (
+            { key: "c", header: "Website", wrap: true, render: (v) => <span className="xs" data-testid="na-rule-site"><b>{v.connection?.name ?? "connection removed"}</b> · version {v.version} · written for {v.siteStartUrl ?? "no website"}{v.connection && v.stale ? <> · <b>now {v.connection.startUrl}</b></> : null}</span> }, { key: "x", header: "Decision", render: (v) => (
               <span className="row nowrap">
                 <Button variant="primary" disabled={decide.isPending || !v.approvable} onClick={() => decide.mutate({ versionId: v.id, decision: "APPROVED", ...(note.trim() ? { note: note.trim() } : {}) })} aria-label={`Approve rules version ${v.version} of ${v.connection?.name ?? "a removed connection"}`}>Approve</Button>
                 <Button disabled={decide.isPending} onClick={() => decide.mutate({ versionId: v.id, decision: "REJECTED", ...(note.trim() ? { note: note.trim() } : {}) })} aria-label={`Reject rules version ${v.version} of ${v.connection?.name ?? "a removed connection"}`}>Reject</Button>
               </span>
             ) },
+            { key: "p", header: "Proposed by", hideOnMobile: true, render: (v) => <span className="xs">{v.ownProposal ? "you" : `administrator ${v.ownerRef}`} · {formatIst(v.createdAt)}</span> },
+            { key: "h", header: "Fingerprint", hideOnMobile: true, render: (v) => <span className="xs mono" title={v.rulesSha256}>{v.rulesSha256.slice(0, 12)}</span> },
+            { key: "s", header: "Status", wrap: true, render: (v) => (v.approvable ? <span className="badge b-neutral">waiting</span> : <span className="xs" data-testid="na-rule-blocked">{BLOCKED[v.blockedReason ?? ""] ?? "cannot be approved here"}</span>) }
+            
           ]} />
         </DataRegion>
       </div>
-    </Section>
+    </RSection>
   );
 }
 
@@ -84,7 +85,7 @@ function RulesQueue() {
 function TermsHistory() {
   const q = useWebTermsHistory(), rows = q.data?.approvals ?? [];
   return (
-    <Section id="na-h" title="Website terms decisions" aside={<LoadedAt updatedAt={q.dataUpdatedAt} />}>
+    <RSection n={4} icon="history" className="page-block" id="na-h" title="Website terms decisions" aside={<LoadedAt updatedAt={q.dataUpdatedAt} />}>
       <DataRegion state={deriveState({ loading: q.isLoading, error: q.error, hasData: !!q.data, empty: rows.length === 0, privateRoute: false })} what="decisions" emptyHint="No website's terms have been decided yet." onRetry={() => void q.refetch()}>
         <DataTable wide caption="Website terms decisions" rows={rows} rowKey={(a: AdminNewsApprovalT) => a.id} columns={[
           { key: "w", header: "Website", wrap: true, render: (a) => { const w = website(a); return <span className="xs">{w ? <><b>{w.name}</b> {w.startUrl}</> : a.subject}</span>; } },
@@ -94,7 +95,7 @@ function TermsHistory() {
           { key: "e", header: "Reviewed terms", wrap: true, render: (a) => (a.status === "REJECTED" ? <span className="xs muted">—</span> : <TermsEvidenceSummary evidence={a.evidence} decidedBySource={a.decidedBySource} approvalId={a.id} admin />) },
         ]} />
       </DataRegion>
-    </Section>
+    </RSection>
   );
 }
 
@@ -106,25 +107,29 @@ export function AdminNewsApprovalsScreen() {
   const closeTerms = () => { setTermsFor(null); setRead(false); ev.reset(); };
   const approveTerms = () => { const body = ev.body(); if (termsFor && body) decide.mutate({ approvalId: termsFor.id, decision: "APPROVED", note: note.trim(), evidence: body }, { onSuccess: () => { closeTerms(); setNote(""); } }); };
   const rows = q.data?.approvals ?? [], err = decide.isError ? newsError(decide.error) : null;
+  const kindOf = (a: AdminNewsApprovalT): "actor" | "website" | "licence" => (a.kind === "ACTOR" ? "actor" : website(a) ? "website" : "licence");
+  const [kind, setKind] = useState<"all" | "actor" | "website" | "licence">("all"), [text, setText] = useState(""), needle = text.trim().toLowerCase();
+  const shownN = rows.filter((a) => (kind === "all" || kindOf(a) === kind) && (!needle || a.subject.toLowerCase().includes(needle)));
   return (
     <>
       <PageHead eyebrow="Admin" title="News source approvals" art="news-intelligence" subtitle="Decide requests to use an uncertain-licence source or run a paid actor." status={<span className="badge b-neutral" title="Administration console: no private trader data">Admin console</span>}><p>Approve or reject requests to use a source whose licence is uncertain, a website&apos;s terms and extraction rules, or a paid Apify actor. Websites are set up in the <Link href="/integrations#web">Integration Hub (Web intelligence)</Link>.</p></PageHead>
-      <KeyFigures label="Requests">
-        <Stat icon="clock" tone="amber" hot={rows.length > 0} label="Pending requests" value={q.data ? <span className="num">{rows.length}</span> : <span className="muted">—</span>} sub="licence, website terms or paid actor" />
-      </KeyFigures>
-<Split sideLabel="Before approving" side={<>
-      <Section id="na-k" title="Before approving">
+      <RefToolbar label="Request filters" tabs={<FilterTabs label="Pending requests by kind" value={kind} onChange={setKind} items={[
+        { id: "all", label: "All pending", count: q.data ? rows.length : null, tone: rows.length ? "pending" : "neutral" }, { id: "licence", label: "Licence", count: q.data ? rows.filter((a) => kindOf(a) === "licence").length : null, icon: "doc" },
+        { id: "website", label: "Website terms", count: q.data ? rows.filter((a) => kindOf(a) === "website").length : null, icon: "globe" }, { id: "actor", label: "Paid actor", count: q.data ? rows.filter((a) => kindOf(a) === "actor").length : null, icon: "coins" },
+      ]} />}><SearchBox id="na-q" label="Search requests" placeholder="Search requests…" value={text} onChange={setText} /></RefToolbar>
+<RefSplit sideKind="Before approving" sideLabel="Before approving" side={<>
+      <RSection n={5} icon="info" className="page-block" id="na-k" title="Before approving">
         <ul className="plain rows-gap small"><li><b>A licence or a website&apos;s terms</b><div className="muted">only if the publisher&rsquo;s terms permit automated collection for this use; read the terms page yourself</div></li><li><b>Extraction rules</b><div className="muted">only for the website the connection points at now</div></li><li><b>A paid actor</b><div className="muted">only if its input, output and cost limit are what you expect</div></li><li><b>Every decision</b><div className="muted">is recorded with your note and cannot be changed afterwards</div></li></ul>
-      </Section>
+      </RSection>
 </>}>
       <GovernancePolicy />
-      <Section id="na" title="Pending requests" aside={<LoadedAt updatedAt={q.dataUpdatedAt} />}>
+      <RSection n={2} icon="inbox" className="page-block" id="na" title="Pending requests" aside={<LoadedAt updatedAt={q.dataUpdatedAt} />}>
         <div className="grid">
           <Banner tone="info" label="CHECK">Approve a licence only if the publisher&rsquo;s terms permit automated collection for this use. Approve an actor only if its input, output and cost cap are acceptable. UNKNOWN is not a yes.</Banner>
           {err && <Banner label={err.title.toUpperCase()}>{err.detail}</Banner>}
           <Field id="na-note" label="Note (recorded with the decision)" value={note} maxLength={500} hint={`Optional, except when approving a website's terms: then say what you checked (at least ${NOTE_MIN} characters).`} onChange={(e) => setNote(e.target.value)} />
           <DataRegion state={deriveState({ loading: q.isLoading, error: q.error, hasData: !!q.data, empty: rows.length === 0, privateRoute: false })} what="approval requests" emptyHint="No requests are waiting." onRetry={() => void q.refetch()}>
-            <DataTable wide caption="Pending approval requests" rows={rows} rowKey={(a: AdminNewsApprovalT) => a.id} columns={[
+            <DataTable wide caption="Pending approval requests" rows={shownN} rowKey={(a: AdminNewsApprovalT) => a.id} columns={[
               { key: "w", header: "Requested", render: (a) => <span className="xs">{formatIst(a.requestedAt)}</span> },
               { key: "r", header: "Requester", hideOnMobile: true, render: (a) => <span className="xs">{a.requestedBySelf ? "you" : a.requesterRef}</span> },
               { key: "k", header: "For", render: (a) => (a.kind === "ACTOR" ? "Paid actor" : website(a) ? "Website terms" : "Licence") },
@@ -150,7 +155,7 @@ export function AdminNewsApprovalsScreen() {
             ]} />
           </DataRegion>
         </div>
-      </Section>
+      </RSection>
       <Dialog open={termsFor !== null} onClose={() => { if (!decide.isPending) closeTerms(); }} title="Approve the website terms"
         actions={<Button variant="primary" disabled={decide.isPending || !(read && ev.valid && note.trim().length >= NOTE_MIN)} aria-busy={decide.isPending} onClick={approveTerms}>Approve</Button>}>
         {termsFor && (() => { const w = website(termsFor); return <>
@@ -163,7 +168,7 @@ export function AdminNewsApprovalsScreen() {
       </Dialog>
       <RulesQueue />
       <TermsHistory />
-</Split>
+</RefSplit>
     </>
   );
 }

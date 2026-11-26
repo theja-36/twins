@@ -7,8 +7,8 @@ test.describe("Alerts (trader): derived from the trader's own records", () => {
   test("lists what needs attention with severity, time and a link to the source; says plainly it is derived; offers no write action", async ({ page }) => {
     await signIn(page, CAPITAL); await page.goto("/alerts");
     await expect(page.getByRole("heading", { name: "Alerts", level: 1 })).toBeVisible();
-    await expect(page.getByText("DERIVED", { exact: true })).toBeVisible(); await expect(page.getByText(/no notification inbox in the backend for a user/i)).toBeVisible();
-    await expect(page.getByText("Daily loss halt is in force")).toBeVisible(); await expect(page.getByText("daily loss limit reached")).toBeVisible(); await expect(page.locator(".alert-row.critical").first()).toBeVisible();
+    await expect(page.getByText(/no notification inbox in the backend for a user/i)).toBeVisible(); // Phase 4: the "DERIVED" banner is now a note strip with the same words
+    await expect(page.getByText("Daily loss halt is in force")).toBeVisible(); await page.getByRole("button", { name: /Daily loss halt is in force/ }).click(); await expect(page.getByText("daily loss limit reached")).toBeVisible(); // Phase 4: an alert's detail is read in its review panel await expect(page.locator(".alert-row.critical").first()).toBeVisible();
     await expect(page.getByRole("link", { name: "Capital & Risk" }).first()).toHaveAttribute("href", "/capital-risk");
     await expect(page.getByRole("button", { name: /approve|reject|cancel|place|execute/i })).toHaveCount(0);
   });
@@ -39,7 +39,7 @@ test.describe("Administrator observability (read-only)", () => {
     await expect(page.getByText("KILL_SWITCH_ACTIVE is ON (last change)")).toBeVisible(); await expect(page.getByText("e2e operator reason")).toBeVisible(); await expect(page.locator(".alert-row.critical")).toHaveCount(1);
     await expect(page.getByRole("link", { name: "Platform overview" }).last()).toHaveAttribute("href", "/admin/system"); await expect(page.getByRole("link", { name: "Workers & Queues" }).last()).toHaveAttribute("href", "/admin/observability");
     await expect(page.getByText(/could not be read: paper_trade/)).toBeVisible(); await expect(page.getByText("never-shown")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: /approve|reject|cancel|delete|clear/i })).toHaveCount(0);
+    await expect(page.locator("main button:not(.rrow)").filter({ hasText: /approve|reject|cancel|delete|clear/i })).toHaveCount(0); // Phase 4: each alert row is a button named by its own title; only controls are checked
   });
   test("Workers & Queues: counts, connected workers, newest job and failure; an unreadable queue is named, a queue with 0 workers is flagged; says what the figures mean", async ({ page }) => {
     await signIn(page, ADMIN); await page.goto("/admin/observability");

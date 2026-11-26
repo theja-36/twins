@@ -72,9 +72,16 @@ describe("rail", () => {
 });
 
 describe("theme", () => {
-  it("is light only (owner, 22 Nov 2026): no theme switch is offered, and a dark preference stored by the old opt-in changes nothing", () => {
+  afterEach(() => { delete document.documentElement.dataset["theme"]; document.cookie = "twins_theme=; Max-Age=0; Path=/"; });
+  it("is light by default; a dark preference stored by the old opt-in (removed 22 Nov 2026) changes nothing", () => {
     try { window.localStorage.setItem("twins-theme", "dark"); } catch { /* storage blocked */ }
-    view(USER); fireEvent.click(document.querySelector("header.top .userchip") as HTMLElement);
-    expect(screen.queryByRole("button", { name: /theme|dark|light/i })).toBeNull(); expect(document.documentElement.dataset["theme"]).toBeUndefined();
+    view(USER); const tog = screen.getByRole("button", { name: "Dark theme" });
+    expect(tog.getAttribute("aria-pressed")).toBe("false"); expect(document.documentElement.dataset["theme"]).toBeUndefined();
+  });
+  it("the top-bar switch turns the dark theme on and off, and remembers the choice in this browser's twins_theme cookie", () => {
+    view(USER); const tog = screen.getByRole("button", { name: "Dark theme" });
+    expect(tog.closest("header.top")).not.toBeNull();
+    fireEvent.click(tog); expect(document.documentElement.dataset["theme"]).toBe("dark"); expect(document.cookie).toContain("twins_theme=dark"); expect(tog.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(tog); expect(document.documentElement.dataset["theme"]).toBe("light"); expect(document.cookie).toContain("twins_theme=light"); expect(tog.getAttribute("aria-pressed")).toBe("false");
   });
 });

@@ -31,17 +31,21 @@ test.describe("trader workspace (D25)", () => {
     const bar = page.getByRole("navigation", { name: "Workspaces" }); await expect(bar.getByRole("link")).toHaveText(["Home", "Signals", "Trading", "Portfolio", "Results"]);
     await bar.getByRole("link", { name: "Signals" }).click(); await expect(page).toHaveURL(/\/signals$/); await expect(page.getByRole("heading", { name: "Signals", level: 1 })).toBeVisible();
   });
-  test("Signals: one card per distributed opportunity with its levels, where it stands for my account, and one next step; nothing is ordered here", async ({ page }) => {
+  test("Signals (Phase 4 reference layout): one signal card at a time with a pager and a numbered review panel; status tabs with counts; nothing is ordered here", async ({ page }) => {
     await signIn(page, TRADER); await page.goto("/signals"); await expect(page.getByRole("heading", { name: "Signals", level: 1 })).toBeVisible();
-    const cards = page.getByTestId("signal-card"); await expect(cards).toHaveCount(3);
-    const first = cards.first(); await expect(first).toContainText("TELCO1"); await expect(first.getByTestId("signal-status")).toHaveText("Waiting for your approval");
-    await expect(first.getByRole("link", { name: "Review and decide" })).toHaveAttribute("href", `/decisions/${ID(500)}`); await expect(first.getByRole("link", { name: "Research" })).toHaveAttribute("href", `/research/${ID(1)}`);
-    await expect(cards.nth(1).getByTestId("signal-status")).toHaveText("Being evaluated for your account"); await expect(cards.nth(2).getByTestId("signal-status")).toHaveText("You rejected it");
-    await expect(page.getByRole("list", { name: "Signals" }).getByRole("button", { name: /approve|order|buy|sell/i })).toHaveCount(0); // the signal cards order nothing and approve nothing
-    // 26 Nov 2026: the one approval control on this screen is the Approval inbox's, which opens a confirmation first (e2e/approvalInbox.spec.ts); nothing on the screen orders anything
+    const tabs = page.getByRole("group", { name: "Show signals" }); await expect(tabs.getByRole("button", { name: /^All Signals/ })).toContainText("3"); await expect(tabs.getByRole("button", { name: /^Pending/ })).toContainText("1");
+    const card = page.getByTestId("signal-card"), review = page.getByTestId("signal-review"), pager = page.getByRole("navigation", { name: "Signals" });
+    await expect(card).toHaveCount(1); await expect(pager).toContainText("1 / 3");
+    await expect(card).toContainText("TELCO1"); await expect(card.getByTestId("signal-status")).toHaveText("Waiting for your approval"); await expect(card.getByTestId("trade-levels")).toBeVisible();
+    await expect(review).toContainText("Signal Overview"); await expect(review).toContainText("Entry, Target & Stop Loss"); await expect(review.getByRole("table", { name: "Levels as sent" })).toBeVisible();
+    await expect(review.getByRole("link", { name: "Review and decide" })).toHaveAttribute("href", `/decisions/${ID(500)}`); await expect(review.getByRole("link", { name: "Research" })).toHaveAttribute("href", `/research/${ID(1)}`);
+    await pager.getByRole("button", { name: "Next" }).click(); await expect(pager).toContainText("2 / 3"); await expect(card.getByTestId("signal-status")).toHaveText("Being evaluated for your account");
+    await pager.getByRole("button", { name: "Next" }).click(); await expect(card.getByTestId("signal-status")).toHaveText("You rejected it"); await expect(pager.getByRole("button", { name: "Next" })).toBeDisabled();
+    await tabs.getByRole("button", { name: /^Pending/ }).click(); await expect(pager).toContainText("1 / 1"); await expect(card).toContainText("TELCO1");
+    // the card's decision buttons open the same confirmation as the decision screen (server re-checks risk; approval orders nothing); nothing on the screen orders anything
     await expect(page.locator("main").getByRole("button", { name: /order|buy|sell/i })).toHaveCount(0);
-    await expect(page.locator("main").getByRole("button", { name: /approve/i })).toHaveText(["Approve…"]);
-    await first.getByRole("link", { name: "Research" }).click(); await expect(page).toHaveURL(new RegExp(`/research/${ID(1)}$`)); await expect(page.getByTestId("research-verdict")).toBeVisible(); await expect(page.getByTestId("choose-contract")).toHaveCount(0);
+    await card.getByRole("button", { name: /^Reject/ }).click(); await expect(page.getByRole("dialog", { name: "Reject this decision?" })).toBeVisible(); await page.getByRole("dialog").getByRole("button", { name: /close|cancel/i }).first().click();
+    await tabs.getByRole("button", { name: /^All Signals/ }).click(); await review.getByRole("link", { name: "Research" }).click(); await expect(page).toHaveURL(new RegExp(`/research/${ID(1)}$`)); await expect(page.getByTestId("research-verdict")).toBeVisible(); await expect(page.getByTestId("choose-contract")).toHaveCount(0);
     await page.goto("/signals"); await a11y(page);
   });
   test("an administrator cannot read a trader's signals", async ({ page }) => {

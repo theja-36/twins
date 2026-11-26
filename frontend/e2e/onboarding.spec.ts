@@ -129,7 +129,7 @@ test.describe("account panel", () => {
   });
 });
 
-for (const theme of ["light"] as const) test(`the sign-in, registration and recovery pages are accessible (${theme})`, async ({ page }) => {
+for (const theme of ["light", "dark"] as const) test(`the sign-in, registration and recovery pages are accessible (${theme})`, async ({ page }) => {
   await setTheme(page, theme);
   for (const p of ["/login", "/login?as=admin", "/register", "/forgot-password", "/reset-password#token=twr_" + "A".repeat(43)]) { await page.goto(p); await expect(page.locator("h1")).toBeVisible(); await a11y(page); }
   await page.goto("/register"); await page.getByRole("button", { name: "Administrator" }).click(); await expect(page.getByLabel("Confirm new password")).toBeVisible(); await a11y(page);

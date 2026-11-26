@@ -1,0 +1,73 @@
+/* TWINS themes (26 Nov 2026). The ONE place where colour tokens get their values. Every style layer (desk, v7–v10) uses these tokens; none carries a colour literal
+   outside its own historical :root block, and this file, imported last, overrides those blocks.
+   - Light (default): the existing TWINS Light Theme, value for value (#FFFFFF cards on #F8FAFC, #111827 text, #2563EB accent, #E5E7EB lines).
+   - Dark: a designed set, not an inversion. Elevation is lighter surfaces on a near-black blue canvas; text is off-white; the accent splits into a light text blue (#60A5FA) and the
+     unchanged solid blue (#2563EB) under white text; profit is green and loss is red in both themes. Every text token is AA (4.5:1) on every surface and wash it is used on.
+   The theme is chosen by <html data-theme>, which the server sets from the `twins_theme` cookie (no flash on refresh), and the toggle in the top bar changes. */
+
+:root,:root[data-theme="light"]{
+  color-scheme:light;
+  /* surfaces */
+  --bg:#f8fafc; --s1:#ffffff; --s2:#f8fafc; --s3:#f1f5f9; --s4:#e5e7eb; --field:#ffffff; --rail-bg:#ffffff; --top-bg:rgba(255,255,255,.92); --track:#e5e7eb;
+  /* lines */
+  --line:#e5e7eb; --line2:#e5e7eb; --line3:#c3cad4; --hair:#f1f5f9; --grid:#eef1f4; --line-strong:#cbd5e1; --line-stronger:#9ca3af;
+  /* text */
+  --tx:#111827; --tx2:#374151; --tx-ink:#374151; --tx-on-grey:#475569; --tx3:#64748b; --tx-sub:#64748b; --tx4:#a3adba; --on-solid:#ffffff;
+  /* accent */
+  --accent:#2563eb; --accent-2:#2563eb; --accent-strong:#1d4ed8; --accent-ink:#ffffff; --accent-fill:#2563eb; --accent-fill2:#1d4ed8; --accent-fill3:#1e40af;
+  --accent-soft:#eff6ff; --accent-faint:#f6f8ff; --accent-soft2:#dbeafe; --accent-line:#bfdbfe; --accent-line2:#93c5fd;
+  --accent-tx2:#1d4ed8; --accent-tx3:#1e40af; --accent-tx4:#1e3a8a; --focus:#2563eb; --heat:#2563eb; --info:#2563eb;
+  --btn-a:#2563eb; --btn-b:#1d4ed8; --btn-ink:#ffffff;
+  --v-blue:#2563eb; --v-blue-w:#eff6ff; --v-indigo:#2563eb; --v-indigo-w:#eff6ff; --v-teal:#2563eb; --v-teal-w:#eff6ff; --v-violet:#2563eb; --v-violet-w:#eff6ff; --v-amber:#2563eb; --v-amber-w:#eff6ff;
+  --violet-tx:#4338ca; --violet-fill:#4f46e5; --violet-fill2:#7c3aed; --violet-soft:#eef2ff; --violet-line:#c7d2fe;
+  /* profit / loss and states */
+  --gain:#15803d; --gain-bg:#ecfdf3; --gain-soft:#f0fdf4; --gain-soft2:#dcfce7; --gain-fill:#22c55e; --gain-line:#bbf7d0; --gain-tx2:#166534; --gain-tx3:#14532d;
+  --loss:#c2261d; --loss-tx:#b91c1c; --loss-tx2:#991b1b; --loss-tx3:#7f1d1d; --loss-bg:#fef3f2; --loss-soft:#fef2f2; --loss-soft2:#fee2e2; --loss-fill:#f87171; --loss-fill2:#dc2626; --loss-line:#fecaca; --loss-line2:#fca5a5;
+  --warn:#95560a; --warn-tx:#b45309; --warn-tx2:#92400e; --warn-tx3:#78350f; --warn-bg:#fff8eb; --warn-soft:#fffbeb; --warn-soft2:#fef3c7; --warn-fill:#f59e0b; --warn-line:#fde68a;
+  --alert:#b42318; --alert-bg:#fef3f2;
+  --dec:#475569; --dec-bg:#f1f5f9; --ord:#475569; --ord-bg:#f1f5f9; --pos:#475569; --pos-bg:#f1f5f9;
+  /* line art and elevation */
+  --art:#2563eb; --art-soft:rgba(37,99,235,.10); --art-faint:rgba(37,99,235,.05); --art-gain:rgba(34,197,94,.14); --art-warn:rgba(245,158,11,.16); --art-grey:rgba(100,116,139,.12);
+  --shadow:0 1px 2px rgba(17,24,39,.04); --shadow-hover:0 1px 2px rgba(17,24,39,.05),0 4px 12px -6px rgba(17,24,39,.10); --shadow-pop:0 16px 40px -16px rgba(17,24,39,.22),0 2px 6px rgba(17,24,39,.06);
+  --shadow-btn:0 1px 2px rgba(16,24,40,.06); --scrim:rgba(15,23,42,.32);
+}
+
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  /* surfaces: canvas, then cards one step lighter, then fills inside cards lighter again */
+  --bg:#0b1120; --s1:#111827; --s2:#151e2e; --s3:#1b2536; --s4:#243044; --field:#0f1724; --rail-bg:#0e1524; --top-bg:rgba(14,21,36,.94); --track:#263043;
+  --line:#263043; --line2:#2b364a; --line3:#3a465c; --hair:#1d2636; --grid:#1d2636; --line-strong:#3a465c; --line-stronger:#56627a;
+  --tx:#e5e7eb; --tx2:#c4ccd8; --tx-ink:#cbd5e1; --tx-on-grey:#b4becc; --tx3:#a3aebe; --tx-sub:#98a3b3; --tx4:#6b7789; --on-solid:#ffffff;
+  /* accent: --accent is the TEXT blue; solid fills under white text keep #2563EB */
+  --accent:#60a5fa; --accent-2:#60a5fa; --accent-strong:#93c5fd; --accent-ink:#ffffff; --accent-fill:#2563eb; --accent-fill2:#1d4ed8; --accent-fill3:#1e40af;
+  --accent-soft:#14213b; --accent-faint:#111c30; --accent-soft2:#182a4a; --accent-line:#1e3a66; --accent-line2:#2d5591;
+  --accent-tx2:#93c5fd; --accent-tx3:#bfdbfe; --accent-tx4:#dbeafe; --focus:#60a5fa; --heat:#3b82f6; --info:#60a5fa;
+  --btn-a:#2563eb; --btn-b:#1d4ed8; --btn-ink:#ffffff;
+  --v-blue:#60a5fa; --v-blue-w:#14213b; --v-indigo:#60a5fa; --v-indigo-w:#14213b; --v-teal:#60a5fa; --v-teal-w:#14213b; --v-violet:#60a5fa; --v-violet-w:#14213b; --v-amber:#60a5fa; --v-amber-w:#14213b;
+  --violet-tx:#a5b4fc; --violet-fill:#4f46e5; --violet-fill2:#7c3aed; --violet-soft:#1c1a3a; --violet-line:#3b3675;
+  /* profit stays green and loss red: lighter text tones on dark washes */
+  --gain:#4ade80; --gain-bg:#0e2a1b; --gain-soft:#0e2a1b; --gain-soft2:#12351f; --gain-fill:#22c55e; --gain-line:#1e5a36; --gain-tx2:#86efac; --gain-tx3:#bbf7d0;
+  --loss:#f87171; --loss-tx:#f87171; --loss-tx2:#fca5a5; --loss-tx3:#fecaca; --loss-bg:#2c1316; --loss-soft:#2c1316; --loss-soft2:#3a171b; --loss-fill:#f87171; --loss-fill2:#dc2626; --loss-line:#5c2228; --loss-line2:#7f2d33;
+  --warn:#fbbf24; --warn-tx:#fbbf24; --warn-tx2:#fcd34d; --warn-tx3:#fde68a; --warn-bg:#2a1f0b; --warn-soft:#2a1f0b; --warn-soft2:#33260d; --warn-fill:#f59e0b; --warn-line:#5a4512;
+  --alert:#f87171; --alert-bg:#2c1316;
+  --dec:#b4becc; --dec-bg:#1b2536; --ord:#b4becc; --ord-bg:#1b2536; --pos:#b4becc; --pos-bg:#1b2536;
+  --art:#60a5fa; --art-soft:rgba(96,165,250,.14); --art-faint:rgba(96,165,250,.07); --art-gain:rgba(34,197,94,.18); --art-warn:rgba(245,158,11,.18); --art-grey:rgba(148,163,184,.14);
+  /* elevation in the dark comes from surface steps and lines; shadows only separate floating layers */
+  --shadow:0 1px 2px rgba(0,0,0,.35); --shadow-hover:0 1px 2px rgba(0,0,0,.4),0 6px 14px -8px rgba(0,0,0,.55); --shadow-pop:0 18px 44px -16px rgba(0,0,0,.7),0 2px 8px rgba(0,0,0,.45);
+  --shadow-btn:none; --scrim:rgba(2,6,23,.62);
+}
+/* the sidebar: a trader's sits one step below the cards; an administrator's is darker still, so an admin session is told apart in the dark theme as in the light one
+   (light: white for a trader, #F8FAFC for an administrator, set in v8.css) */
+:root[data-theme="dark"] .rail,:root[data-theme="dark"] .drawer{--rail-bg:#0e1524;background:#0e1524}
+:root[data-theme="dark"][data-role="admin"] .rail,:root[data-theme="dark"][data-role="admin"] .drawer{--rail-bg:#090e1a;background:#090e1a}
+/* native controls (scrollbars, date pickers, selects) follow the theme through color-scheme; the selection colour stays readable */
+:root[data-theme="dark"] ::selection{background:#1e3a66;color:#f8fafc}
+/* switching themes: colours move together in 150 ms, never on first paint */
+:root.theme-anim *,:root.theme-anim *::before,:root.theme-anim *::after{transition:background-color .15s ease,border-color .15s ease,color .15s ease,fill .15s ease,stroke .15s ease !important}
+@media (prefers-reduced-motion:reduce){:root.theme-anim *,:root.theme-anim *::before,:root.theme-anim *::after{transition:none !important}}
+
+/* the theme switch in the top bar */
+.themetog{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--s1);color:var(--tx2);cursor:pointer;transition:background var(--d1) var(--ease),border-color var(--d1) var(--ease),color var(--d1) var(--ease)}
+.themetog:hover{background:var(--s3);color:var(--tx)}
+.themetog:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.themetog svg{width:18px;height:18px}

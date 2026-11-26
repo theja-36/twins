@@ -1,4 +1,5 @@
 "use client";
+import { FilterTabs, RSection, RefSplit, RefToolbar, SearchBox, revealDetail } from "@/ui/reference";
 /**
  * R5 STRATEGY VALIDATION and OPPORTUNITY VALIDATION STATUS.
  * Strategy validation: each strategy's verdict criterion by criterion, the gates in force and how the verdict moves when a gate is changed, and rollback to an earlier definition.
@@ -10,11 +11,11 @@ import { useQuantStrategies, useQuantStrategy } from "@/api/quantHooks";
 import { useOpportunityLinks, useRollbackStrategy, useRunSensitivity } from "@/api/quantIntelHooks";
 import { deriveState } from "@/state/dataState";
 import { formatIst } from "@/lib/format";
-import { Banner, Button, Field, PageHead, Stat } from "@/ui/primitives";
+import { Banner, Button, Field, PageHead } from "@/ui/primitives";
 import { DataTable } from "@/ui/table";
 import { DataRegion } from "@/ui/state";
-import { KeyFigures, Split } from "@/ui/workstation";
-import { LoadedAt, Section, label } from "@/components/desk/parts";
+
+import { LoadedAt, label } from "@/components/desk/parts";
 import { ErrorNote, StateBadge } from "./parts";
 import { Code, Hash, QuantNav, ResearchOnly } from "./QuantNav";
 import { Explain } from "@/ui/primitives";
@@ -59,34 +60,34 @@ function StrategyValidation({ id, maxAgeDays }: { id: string; maxAgeDays: number
 
 export function StrategyValidationScreen() {
   const st = useQuantStrategies(), links = useOpportunityLinks(), [sel, setSel] = useState<string | null>(null), list = st.data?.strategies ?? [], v = links.data?.validation, facts = links.data?.strategies ?? [];
+  const [state, setState] = useState("all"), [text, setText] = useState(""), needle = text.trim().toLowerCase(), shown = list.filter((x) => (state === "all" || x.state === state) && (!needle || x.name.toLowerCase().includes(needle)));
   return (
     <>
       <PageHead eyebrow="Research workspace" title="Strategy validation" art="model-calibration" subtitle="Whether each research strategy cleared the published gates, criterion by criterion." status={<span className="badge b-neutral">Research only</span>}><p>Whether each research strategy has cleared the published gates, criterion by criterion, and how firmly. Only a passing report on real data marks a strategy validated; only you can approve it for paper.</p></PageHead>
       <QuantNav current="/quant/validation" />
       <div className="grid">
         <ResearchOnly>Validation gates are research gates on past data, not guarantees of profit. A validated strategy can lose money, and every paper trade it proposes still passes the risk engine and your approval.</ResearchOnly>
-        <KeyFigures label="Strategies by state">
-          <Stat icon="book" tone="grey" label="Strategies" value={st.data ? <span className="num">{list.length}</span> : <span className="muted">—</span>} />
-          {[...new Set(list.map((x) => x.state))].map((k) => <Stat icon="bars" tone="grey" key={k} label={label(k).toLowerCase().replace(/^./, (c) => c.toUpperCase())} value={<span className="num">{list.filter((x) => x.state === k).length}</span>} />)}
-        </KeyFigures>
-        <Split sideLabel="Validation gates" side={<>
-          <Section id="sv-g" title="The gates in force" aside={<LoadedAt updatedAt={links.dataUpdatedAt} />}>
+        <RefToolbar label="Strategy filters" tabs={<FilterTabs label="Strategies by state" value={state} onChange={(v) => { setState(v); setSel(null); }} items={[{ id: "all", label: "All strategies", count: st.data ? list.length : null }, ...[...new Set(list.map((x) => x.state))].map((k) => ({ id: k, label: label(k).toLowerCase().replace(/^./, (c) => c.toUpperCase()), count: list.filter((x) => x.state === k).length, tone: (k === "VALIDATED" || k === "APPROVED_FOR_PAPER" ? "ok" : k === "REJECTED" ? "bad" : k === "VALIDATION_PENDING" ? "pending" : "neutral") as "ok" | "bad" | "pending" | "neutral" }))]} />}>
+          <SearchBox id="sv-q" label="Search strategies" placeholder="Search strategies…" value={text} onChange={setText} />
+        </RefToolbar>
+        <RefSplit sideId="sv-side" sideLabel="Validation review" sideKind={sel ? "Strategy Validation Review" : "Validation gates"} side={<>
+          {sel && <StrategyValidation key={sel} id={sel} maxAgeDays={links.data?.gate.maxValidationAgeDays} />}
+          <RSection n={2} icon="shield" className="page-block" folded={!!sel} id="sv-g" title="The gates in force" aside={<LoadedAt updatedAt={links.dataUpdatedAt} />}>
           <DataRegion state={deriveState({ loading: links.isLoading, error: links.error, hasData: !!v, empty: false, privateRoute: true })} what="the validation policy" deniedNote="Strategy validation is private to a trading account." onRetry={() => void links.refetch()}>
             {v && <><p className="small" data-testid="policy-version">Policy <b>{v.policyVersion}</b> ({v.isDefault ? "the default gates" : "gates changed by the operator: the version records exactly which"}). Every stored report names the policy that produced its verdict.</p>
               <DataTable caption="Validation gates" rows={Object.entries(v.thresholds)} rowKey={([k]) => k} columns={[{ key: "g", header: "Gate", wrap: true, render: ([k]) => GATE_TEXT[k] ?? k }, { key: "v", header: "Value", render: ([, x]) => x }]} />
               <h3 className="small">What a pass does not mean</h3><ul className="small">{LIMITS.map((x) => <li key={x}>{x}</li>)}</ul></>}
           </DataRegion>
-        </Section>
+        </RSection>
         </>}>
-        <Section id="sv-s" title="Strategies" aside={<LoadedAt updatedAt={st.dataUpdatedAt} />}>
+        <RSection n={1} icon="list" className="page-block" id="sv-s" title="Strategies" aside={<LoadedAt updatedAt={st.dataUpdatedAt} />}>
           <DataRegion state={deriveState({ loading: st.isLoading, error: st.error, hasData: !!st.data, empty: list.length === 0, privateRoute: true })} what="strategies" emptyHint="No research strategy yet. Record one in the Lab; there is nothing to validate until then." onRetry={() => void st.refetch()}>
-            <DataTable wide caption="Strategy validation status" rows={list} rowKey={(s) => s.id} selectedKey={sel ?? undefined} columns={[{ key: "n", header: "Strategy", wrap: true, render: (s) => <b>{s.name}</b> }, { key: "s", header: "State", render: (s) => <StateBadge value={s.state} /> }, { key: "v", header: "Version", render: (s) => (s.currentVersion === 0 ? <span className="muted">none</span> : `v${s.currentVersion}`) },
+            {shown.length === 0 && list.length > 0 ? <p className="small muted m-0" role="status">No strategy matches.</p> : null}<DataTable wide caption="Strategy validation status" rows={shown} rowKey={(s) => s.id} selectedKey={sel ?? undefined} columns={[{ key: "n", header: "Strategy", wrap: true, render: (s) => <b>{s.name}</b> }, { key: "s", header: "State", render: (s) => <StateBadge value={s.state} /> }, { key: "v", header: "Version", render: (s) => (s.currentVersion === 0 ? <span className="muted">none</span> : `v${s.currentVersion}`) },
               { key: "e", header: "Passing report for this definition", wrap: true, render: (s) => { const f = facts.find((x) => x.strategyId === s.id); return f?.pass ? <span className="xs">{formatIst(f.pass.createdAt)} · {f.pass.policyVersion}{f.pass.fromVersion !== f.version ? ` · earned by version ${f.pass.fromVersion} (identical definition)` : ""}</span> : <span className="muted">none{f?.latestVerdict ? ` (latest verdict ${label(f.latestVerdict).toLowerCase()})` : ""}</span>; } },
-              { key: "o", header: "Open", render: (s) => <Button onClick={() => setSel(sel === s.id ? null : s.id)} aria-expanded={sel === s.id} aria-label={`${sel === s.id ? "Close" : "Open"} ${s.name}`}>{sel === s.id ? "Close" : "Open"}</Button> }]} />
+              { key: "o", header: "Open", render: (s) => <Button onClick={() => { setSel(sel === s.id ? null : s.id); revealDetail("sv-side"); }} aria-expanded={sel === s.id} aria-label={`${sel === s.id ? "Close" : "Open"} ${s.name}`}>{sel === s.id ? "Close" : "Open"}</Button> }]} />
           </DataRegion>
-          {sel && <StrategyValidation key={sel} id={sel} maxAgeDays={links.data?.gate.maxValidationAgeDays} />}
-        </Section>
-        </Split>
+        </RSection>
+        </RefSplit>
       </div>
     </>
   );
@@ -94,38 +95,38 @@ export function StrategyValidationScreen() {
 
 const STATUS_TEXT: Record<string, string> = { ELIGIBLE: "May continue to the decision path", NO_STRATEGY: "Research-only: no strategy for this setup", RESEARCH_ONLY: "Research-only: the strategy is not validated", REJECTED: "Research-only: the strategy was rejected", SUSPENDED: "Research-only: the strategy is suspended", RETIRED: "Research-only: the strategy is retired", VALIDATION_EXPIRED: "Research-only: the validation has expired", NOT_APPLICABLE: "Not gated: a channel signal" };
 export function OpportunityValidationScreen() {
-  const q = useOpportunityLinks(), d = q.data, links = d?.links ?? [];
+  const q = useOpportunityLinks(), d = q.data, links = d?.links ?? [], [finding, setFinding] = useState("all"), [text, setText] = useState(""), needle = text.trim().toLowerCase();
+  const shownLinks = links.filter((l) => (finding === "all" || l.status === finding) && (!needle || `${l.candidate?.underlying ?? ""} ${l.strategyName ?? ""}`.toLowerCase().includes(needle)));
   return (
     <>
       <PageHead eyebrow="Research workspace" title="Opportunity validation status" subtitle="Why each independently found opportunity is eligible for paper, or stays research-only." status={<span className="badge b-neutral">Research only</span>}><p>For each opportunity the engine found on its own: which of your strategy versions stands behind its setup, on which validation report, or why it stayed research-only. This is the record the decision itself carries.</p></PageHead>
       <QuantNav current="/quant/opportunities" />
       <div className="grid">
-        <KeyFigures label="Opportunity findings">
-          <Stat icon="target" tone="blue" label="Opportunities examined" value={d ? <span className="num">{links.length}</span> : <span className="muted">—</span>} />
-          {[...new Set(links.map((l) => l.status))].map((k) => <Stat icon="bars" tone="grey" key={k} label={label(k).toLowerCase().replace(/^./, (c) => c.toUpperCase())} value={<span className="num">{links.filter((l) => l.status === k).length}</span>} sub={STATUS_TEXT[k]} />)}
-        </KeyFigures>
-        <Split sideLabel="The gate" side={<>
-          <Section id="ov-g" title="The gate" aside={<LoadedAt updatedAt={q.dataUpdatedAt} />}>
+        <RefToolbar label="Finding filters" tabs={<FilterTabs label="Opportunity findings" value={finding} onChange={setFinding} items={[{ id: "all", label: "All examined", count: d ? links.length : null }, ...[...new Set(links.map((l) => l.status))].map((k) => ({ id: k, label: label(k).toLowerCase().replace(/^./, (c) => c.toUpperCase()), count: links.filter((l) => l.status === k).length, tone: (k === "ELIGIBLE" ? "ok" : k === "REJECTED" ? "bad" : "pending") as "ok" | "bad" | "pending" }))]} />}>
+          <SearchBox id="ov-q" label="Search opportunities" placeholder="Search opportunities…" value={text} onChange={setText} />
+        </RefToolbar>
+        <RefSplit sideLabel="The gate" side={<>
+          <RSection n={3} icon="shield" className="page-block" id="ov-g" title="The gate" aside={<LoadedAt updatedAt={q.dataUpdatedAt} />}>
           <DataRegion state={deriveState({ loading: q.isLoading, error: q.error, hasData: !!d, empty: false, privateRoute: true })} what="the gate" deniedNote="Opportunity validation is private to a trading account." onRetry={() => void q.refetch()}>
             {d && <><p className="small" data-testid="gate-mode">Mode <Code value={d.gate.mode} title={d.gate.version} />: {d.gate.mode === "ENFORCE" ? "an independently discovered opportunity can qualify for your approval only when a validated or approved strategy version, with a passing report no older than " + d.gate.maxValidationAgeDays + " days, stands behind its setup. Otherwise it is research-only." : d.gate.mode === "ANNOTATE" ? "the finding is recorded beside each opportunity but does not restrict it." : "the gate is switched off on this deployment: no finding is recorded."}</p>
               <Banner tone="info" label="WHAT ELIGIBLE MEANS">Eligible lets an opportunity continue to the unchanged decision path. The independent research challenger, the capital and risk engine, the mandatory stop-loss rule and your approval all still apply, and each can still refuse it. Channel signals are your own instructions and are not gated here.</Banner></>}
           </DataRegion>
-        </Section>
+        </RSection>
         </>}>
-        <Section id="ov-l" title="Opportunities and the evidence behind them">
+        <RSection n={1} icon="target" className="page-block" id="ov-l" title="Opportunities and the evidence behind them">
           <DataRegion state={deriveState({ loading: q.isLoading, error: q.error, hasData: !!d, empty: links.length === 0, privateRoute: true })} what="opportunity findings" emptyHint="No opportunity has been examined for your account yet. Findings appear when the decision cycle runs on an independent candidate." onRetry={() => void q.refetch()}>
-            <DataTable wide caption="Opportunity validation" rows={links} rowKey={(l) => l.id} columns={[{ key: "c", header: "Opportunity", wrap: true, render: (l) => (l.candidate ? <><b>{l.candidate.underlying}</b> {l.candidate.side} <span className="xs muted">{l.candidate.setup ? label(l.candidate.setup).toLowerCase() : ""}</span></> : <span className="muted">candidate not available</span>) }, { key: "f", header: "Setup rule", hideOnMobile: true, render: (l) => label(l.family) },
+            <DataTable wide caption="Opportunity validation" rows={shownLinks} rowKey={(l) => l.id} columns={[{ key: "c", header: "Opportunity", wrap: true, render: (l) => (l.candidate ? <><b>{l.candidate.underlying}</b> {l.candidate.side} <span className="xs muted">{l.candidate.setup ? label(l.candidate.setup).toLowerCase() : ""}</span></> : <span className="muted">candidate not available</span>) }, { key: "f", header: "Setup rule", hideOnMobile: true, render: (l) => label(l.family) },
               { key: "s", header: "Finding", render: (l) => <Code value={l.status} title={STATUS_TEXT[l.status]} /> },               { key: "v", header: "Strategy version", wrap: true, render: (l) => (l.strategyName ? <span className="xs"><b>{l.strategyName}</b> v{l.strategyVersion ?? "?"}{l.strategyVersionId ? <> · <Hash value={l.strategyVersionId} /></> : null}</span> : <span className="muted">none</span>) }, { key: "r", header: "Validation report", hideOnMobile: true, render: (l) => (l.validationReportId ? <Hash value={l.validationReportId} /> : <span className="muted">none</span>) },
               { key: "d", header: "Detail", wrap: true, hideOnMobile: true, render: (l) => <span className="xs">{String(l.detail["detail"] ?? "")}</span> }, { key: "w", header: "Recorded", hideOnMobile: true, render: (l) => <span className="xs">{formatIst(l.createdAt)}</span> }]} />
           </DataRegion>
-        </Section>
-        <Section id="ov-s" title="Your strategies, as the gate sees them">
+        </RSection>
+        <RSection n={2} icon="book" className="page-block" id="ov-s" title="Your strategies, as the gate sees them">
           <DataRegion state={deriveState({ loading: q.isLoading, error: q.error, hasData: !!d, empty: (d?.strategies.length ?? 0) === 0, privateRoute: true })} what="strategies" emptyHint="No strategy has a version yet, so every independent opportunity is research-only." onRetry={() => void q.refetch()}>
             <DataTable wide caption="Strategies and their standing" rows={d?.strategies ?? []} rowKey={(s) => s.strategyVersionId} columns={[{ key: "n", header: "Strategy", wrap: true, render: (s) => <><b>{s.strategyName}</b> v{s.version}</> }, { key: "f", header: "Setup rule", render: (s) => label(s.family) }, { key: "s", header: "State", render: (s) => <StateBadge value={s.state} /> },
               { key: "p", header: "Passing report", wrap: true, render: (s) => (s.pass ? <span className="xs">{formatIst(s.pass.createdAt)} · {s.pass.policyVersion}</span> : <span className="muted">none{s.latestVerdict ? ` (latest ${label(s.latestVerdict).toLowerCase()})` : ""}</span>) }]} />
           </DataRegion>
-        </Section>
-        </Split>
+        </RSection>
+        </RefSplit>
       </div>
     </>
   );

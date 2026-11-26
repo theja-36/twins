@@ -110,6 +110,7 @@ test.describe("Quantitative intelligence (R5 continued)", () => {
     await page.setInputFiles("#dc-csv", csvFile()); await page.getByRole("button", { name: "Check and import" }).click(); await expect(page.getByTestId("dc-csv-done")).toHaveText("Imported e2e-csv v1: 12 bars, quality OK.");
     const ds = page.getByRole("table", { name: "Datasets" }); await expect(ds.locator("[data-provenance='FIXTURE']")).toHaveText("FIXTURE · NOT MARKET DATA"); await expect(ds.getByTestId("master-status")).toHaveText("in master (lot 25, tick 0.05)"); await expect(ds).toContainText("NSE:SYNTH · 5 minutes · 12 bars");
     // provider import: one honest state per provider, and no pretended import
+    await page.getByRole("group", { name: "Import from" }).getByRole("button", { name: "Provider" }).click(); // the import doors are tabs (Phase 4.1)
     const p = page.getByTestId("provider-import"); await expect(p.locator('h3 [data-code="DISABLED"]')).toBeVisible(); await expect(p).toContainText("no request leaves this platform for market data");
     for (const [l, v] of [["Dataset key", "kite-e2e"], ["Version", "v1"], ["Instrument (EXCHANGE:SYMBOL)", "NSE:SYNTH"], ["The provider's own instrument id", "NSE:SYNTH"]] as const) await p.getByLabel(l, { exact: true }).fill(v);
     await p.getByLabel("From (YYYY-MM-DD)").fill("2026-01-05"); await p.getByLabel("To (YYYY-MM-DD)").fill("2026-01-06"); await p.getByRole("button", { name: "Request import" }).click();
@@ -201,7 +202,7 @@ test.describe("Quantitative intelligence (R5 continued)", () => {
 });
 
 const SCREENS = [["/quant/signals", "Telegram intelligence"], ["/quant/data", "Historical data centre"], ["/quant/validation", "Strategy validation"], ["/quant/opportunities", "Opportunity validation status"], ["/quant/learning", "Learning and performance"], ["/quant/alerts", "Strategy degradation alerts"], ["/quant/options", "Options data coverage"]] as const;
-for (const width of [1440, 1024, 390, 320] as const) for (const theme of ["light"] as const) {
+for (const width of [1440, 1024, 390, 320] as const) for (const theme of ["light", "dark"] as const) {
   test.describe(`Quantitative intelligence at ${width}px ${theme}`, () => {
     test.use({ viewport: { width, height: width < 500 ? 844 : 900 }, reducedMotion: "reduce" });
     test("all seven screens with content open: no horizontal page scroll and no accessibility violations", async ({ page, request }) => {

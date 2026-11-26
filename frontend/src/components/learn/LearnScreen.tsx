@@ -1,7 +1,9 @@
 "use client";
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { PageHead } from "@/ui/primitives";
-import { Section } from "@/components/desk/parts";
+import { Icon } from "@/ui/icons";
+import { FilterTabs, MasterDetail, Note, RefToolbar, ReviewPanel, RowList, RSection, SearchBox, StatusPill, revealDetail } from "@/ui/reference";
 
 /**
  * TRADING EDUCATION (owner directive "TWINS — Phase 2", 26 Nov 2026, priority 3). Structured explanations of the concepts every TWINS screen uses, each linked to the screen where the trader meets
@@ -58,26 +60,41 @@ const MODULES: ReadonlyArray<{ id: string; title: string; lessons: readonly Less
   ] },
 ];
 
+const ALL = MODULES.flatMap((m) => m.lessons.map((l) => ({ ...l, module: m.id, moduleTitle: m.title })));
+type Mod = "all" | (typeof MODULES)[number]["id"];
+const MOD_ICON: Record<string, string> = { basics: "doc", risk: "shield", options: "candles", process: "decide", learning: "trend" };
+
+/**
+ * Phase 4 (reference layout): module tabs with lesson counts and a search above; the lessons as rows on the left and the open lesson in a numbered panel on the right ([01] In short,
+ * [02] Key points, [03] In TWINS). A link to /learn#lesson-<id> opens that lesson (Signals and the decision screen link here).
+ */
 export function LearnScreen() {
+  const [mod, setMod] = useState<Mod>("all"), [text, setText] = useState(""), [pick, setPick] = useState<string>(ALL[0]?.id ?? "");
+  useEffect(() => { const h = typeof window !== "undefined" ? window.location.hash.replace(/^#lesson-/, "") : ""; if (h && ALL.some((l) => l.id === h)) setPick(h); }, []);
+  const needle = text.trim().toLowerCase();
+  const shown = ALL.filter((l) => (mod === "all" || l.module === mod) && (!needle || `${l.title} ${l.summary} ${l.points.join(" ")} ${l.inTwins}`.toLowerCase().includes(needle)));
+  const cur = shown.find((l) => l.id === pick) ?? shown[0] ?? null;
+  const choose = (id: string) => { setPick(id); try { window.history.replaceState(null, "", `#lesson-${id}`); } catch { /* the address bar is a convenience */ } revealDetail("learn-review"); };
+  const idx = cur ? ALL.findIndex((l) => l.id === cur.id) : -1;
   return (
     <>
       <PageHead eyebrow="Trade" title="Learn" subtitle="The ideas behind every TWINS screen, and how TWINS applies each one to your own recommendations." facts={<span>Teaching content only · no market figures · not advice</span>} />
-      <div className="grid">
-        <nav aria-label="Lessons" className="panel learn-index" data-testid="learn-index">
-          <ol className="plain m-0">{MODULES.map((m) => <li key={m.id}><a href={`#learn-${m.id}`}>{m.title}</a></li>)}</ol>
-        </nav>
-        {MODULES.map((m) => (
-          <Section key={m.id} id={`learn-${m.id}`} title={m.title}>
-            {m.lessons.map((l) => (
-              <details key={l.id} id={`lesson-${l.id}`} className="disclosure" data-testid="lesson">
-                <summary><b>{l.title}</b><span className="small muted"> · {l.summary}</span></summary>
-                <ul className="small">{l.points.map((p, i) => <li key={i}>{p}</li>)}</ul>
-                <p className="small m-0"><b>In TWINS:</b> {l.inTwins}{l.link ? <> <Link href={l.link.href}>{l.link.label}</Link></> : null}</p>
-              </details>
-            ))}
-          </Section>
-        ))}
-      </div>
+      <RefToolbar label="Lesson filters" tabs={<div data-testid="learn-index"><FilterTabs label="Modules" value={mod} onChange={(v) => setMod(v)} items={[{ id: "all" as Mod, label: "All lessons", count: ALL.length }, ...MODULES.map((m) => ({ id: m.id as Mod, label: m.title.replace(/^\d+\. /, ""), count: m.lessons.length, icon: MOD_ICON[m.id] }))]} /></div>}>
+        <SearchBox id="learn-q" label="Search lessons" placeholder="Search lessons…" value={text} onChange={setText} />
+      </RefToolbar>
+      {shown.length === 0 ? <p className="rempty" role="status">No lesson matches “{text}”.</p> : (
+        <MasterDetail listLabel="Lessons" detailId="learn-review" list={
+          <RowList label="Lessons" testId="lesson-list" rows={shown} rowKey={(l) => l.id} selected={cur?.id ?? null} onSelect={choose}
+            title={(l) => l.title} meta={(l) => l.summary} end={(l) => <span className="rchip">{l.moduleTitle.replace(/^\d+\. /, "")}</span>} />
+        } detail={cur ? (
+          <ReviewPanel kind="Lesson" label={`Lesson: ${cur.title}`} id={`lesson-${cur.id}`} testId="lesson" status={<StatusPill tone="info" icon="book">{cur.moduleTitle.replace(/^\d+\. /, "")}</StatusPill>} title={cur.title}
+            footer={<div className="ractrow">{idx > 0 ? <button type="button" className="btn" onClick={() => { const p = ALL[idx - 1]; if (p) { setMod("all"); choose(p.id); } }}><Icon name="prev" />Previous lesson</button> : null}{cur.link ? <Link className="btn rinfo" href={cur.link.href}>{cur.link.label}</Link> : null}{idx < ALL.length - 1 ? <button type="button" className="btn primary" onClick={() => { const n = ALL[idx + 1]; if (n) { setMod("all"); choose(n.id); } }}>Next lesson<Icon name="next" /></button> : null}</div>}>
+            <RSection n={1} icon="bulb" title="In short" as="h3"><p className="small m-0">{cur.summary}</p></RSection>
+            <RSection n={2} icon="list" title="Key points" as="h3"><ul className="small m-0 rpoints">{cur.points.map((p, i) => <li key={i}>{p}</li>)}</ul></RSection>
+            <RSection n={3} icon="shield" title="In TWINS" as="h3"><Note tone="info" icon="info">{cur.inTwins}</Note></RSection>
+          </ReviewPanel>
+        ) : null} />
+      )}
     </>
   );
 }

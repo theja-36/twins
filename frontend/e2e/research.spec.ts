@@ -83,7 +83,7 @@ test.describe("access", () => {
 });
 
 /** Wide tables of this stage: natural width, internal sideways scroll, every column present, no broken words, no page overflow. */
-for (const width of [1440, 820, 390, 320] as const) for (const theme of ["light"] as const) {
+for (const width of [1440, 820, 390, 320] as const) for (const theme of ["light", "dark"] as const) {
   test.describe(`research tables at ${width}px ${theme}`, () => {
     test.use({ viewport: { width, height: 900 } });
     for (const [name, url, table, columns, rowMax] of [["Candidates", "/research", "Research candidates", 7, 110], ["Agent registry", "/research", "Research agents", 10, 400], ["Agent reports", `/research/${ID(5)}`, "Agent reports", 8, 700]] as const) {

@@ -5,6 +5,7 @@
  * (the library scales its own axis). The bars fade in over 800ms; under reduced motion they appear at once. The caller always keeps the same values in a table or list as text.
  */
 import { useEffect, useRef } from "react";
+import { useTheme } from "@/lib/useTheme";
 import { formatPrice } from "@/lib/format";
 
 export interface ResultPoint { at: string; value: string; label: string }
@@ -13,7 +14,7 @@ const WHEN = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", day: "
 const css = (name: string, fallback: string): string => { if (typeof window === "undefined") return fallback; const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim(); return v || fallback; };
 
 export function ResultBars({ points, label, height = 260 }: { points: readonly ResultPoint[]; label: string; height?: number }) {
-  const host = useRef<HTMLDivElement>(null);
+  const host = useRef<HTMLDivElement>(null), theme = useTheme();
   useEffect(() => {
     const el = host.current; if (!el || points.length === 0) return;
     if (typeof window.matchMedia !== "function") return; // no canvas host (a DOM without layout, such as the unit-test environment): nothing is drawn; the figure keeps its label and notice
@@ -34,7 +35,7 @@ export function ResultBars({ points, label, height = 260 }: { points: readonly R
       cleanup = () => chart.remove();
     });
     return () => { disposed = true; cleanup?.(); };
-  }, [points]);
+  }, [points, theme]);
   return (
     <figure className="m-0" aria-label={label}>
       {/* no role on the host: the library puts its attribution link inside it, and an image role may not contain a link (axe nested-interactive) */}

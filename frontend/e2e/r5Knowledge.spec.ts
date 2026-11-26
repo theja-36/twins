@@ -59,7 +59,7 @@ test.describe("Historical signal intelligence (D32)", () => {
     const r = await page.request.get("/api/session/quant/knowledge"); expect(r.status()).toBe(404);
   });
 
-  for (const theme of ["light"] as const) test(`accessible with a model open (${theme})`, async ({ page, request }) => {
+  for (const theme of ["light", "dark"] as const) test(`accessible with a model open (${theme})`, async ({ page, request }) => {
     await setTheme(page, theme); await signIn(page, who("intel2")); await seed(request, "intel2@example.test");
     await page.goto("/quant/knowledge"); const form = page.getByRole("form", { name: "Build a model" });
     await form.getByRole("checkbox", { name: /Fixture history/ }).check(); await form.getByLabel("Name for this model").fill("Fixture model"); await form.getByRole("button", { name: "Build model" }).click();

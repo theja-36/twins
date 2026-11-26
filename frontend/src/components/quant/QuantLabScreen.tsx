@@ -1,4 +1,5 @@
 "use client";
+import { Figures, MasterDetail, Note, ReviewPanel, RSection, StatusPill, revealDetail } from "@/ui/reference";
 /**
  * R5 QUANT LAB: the Historical Data Centre, the Strategy Research Lab and the Backtesting Studio in one workspace. Every figure on this screen comes from the backend; nothing is computed here.
  * A dataset's provenance is always shown: FIXTURE and SIMULATED data are labelled as not being market data, and results from them are labelled the same way.
@@ -12,8 +13,8 @@ import { formatIst } from "@/lib/format";
 import { Banner, Button, Field, PageHead } from "@/ui/primitives";
 import { DataTable } from "@/ui/table";
 import { DataRegion } from "@/ui/state";
-import { Meter, Split, StepTrack } from "@/ui/workstation";
-import { LoadedAt, Section, label } from "@/components/desk/parts";
+import { Meter, StepTrack } from "@/ui/workstation";
+import { LoadedAt, label } from "@/components/desk/parts";
 import { BacktestStudio } from "./BacktestStudio";
 import { ErrorNote, ProvenanceBadge, StateBadge, TIMEFRAME, timeframe } from "./parts";
 import { QuantNav } from "./QuantNav";
@@ -31,7 +32,7 @@ function DataCentre({ datasets, loading, error, updatedAt, retry }: { datasets: 
     imp.mutate({ dataset }, { onSuccess: (r) => setMsg(r.created ? `Imported ${r.dataset.datasetKey} ${r.dataset.version}: ${r.dataset.barCount} bars, quality ${r.dataset.quality}.` : `${r.dataset.datasetKey} ${r.dataset.version} is already stored with identical content.`) });
   };
   return (
-    <Section id="ql-d" title="Historical data centre" aside={<LoadedAt updatedAt={updatedAt} />}>
+    <RSection n={3} icon="source" className="page-block" id="ql-d" title="Historical data centre" aside={<LoadedAt updatedAt={updatedAt} />}>
       <Explain className="small">A dataset is one immutable, content-hashed version of historical bars. Nothing is repaired on import: a defective file is refused whole, and missing bars are reported, never filled. Private datasets are yours alone; platform datasets are shared and read-only.</Explain>
       <DataRegion state={deriveState({ loading, error, hasData: !loading && !error, empty: datasets.length === 0, privateRoute: true })} what="datasets" emptyHint="No dataset yet. Import a twins-quant-bars-v1 file below. Until then there is nothing to backtest: no data is invented." deniedNote="The Quant Lab is private to a trading account." onRetry={retry}>
         <DataTable wide caption="Datasets" rows={datasets} rowKey={(d) => d.id} columns={[
@@ -51,7 +52,7 @@ function DataCentre({ datasets, loading, error, updatedAt, retry }: { datasets: 
       {msg && <p role="status" className="small" data-testid="dataset-done"><b>{msg}</b></p>}
       {bad && <Banner tone="info" label="REFUSED"><span role="alert">{bad}</span></Banner>}
       {imp.isError && <ErrorNote e={imp.error} />}
-    </Section>
+    </RSection>
   );
 }
 
@@ -108,16 +109,15 @@ function StrategyDetail({ id, overview }: { id: string; overview: QuantOverviewT
 function StrategyLab({ strategies, overview, loading, error, retry, selected, onSelect }: { strategies: QuantStrategyT[]; overview: QuantOverviewT | undefined; loading: boolean; error: unknown; retry: () => void; selected: string | null; onSelect: (id: string | null) => void }) {
   const create = useCreateStrategy(), [name, setName] = useState(""), [category, setCategory] = useState("BREAKOUT"), [hypothesis, setHypothesis] = useState("");
   return (
-    <Section id="ql-s" title="Strategy research lab">
+    <RSection n={2} icon="book" className="page-block" id="ql-s" title="Strategy research lab">
       <Explain className="small">A research strategy starts as a hypothesis. It becomes a candidate, is validated only by an out-of-sample backtest on real data, and reaches paper trading only with your approval. A category is a research label, not a claim that the idea is profitable.</Explain>
       <DataRegion state={deriveState({ loading, error, hasData: !loading && !error, empty: strategies.length === 0, privateRoute: true })} what="strategies" emptyHint="No research strategy yet. Record a hypothesis below." onRetry={retry}>
         <DataTable wide caption="Research strategies" rows={strategies} rowKey={(s) => s.id} columns={[
           { key: "n", header: "Strategy", wrap: true, render: (s) => <b>{s.name}</b> }, { key: "c", header: "Category", hideOnMobile: true, render: (s) => label(s.category) }, { key: "s", header: "State", render: (s) => <StateBadge value={s.state} /> },
           { key: "v", header: "Version", render: (s) => (s.currentVersion === 0 ? <span className="muted">none</span> : `v${s.currentVersion}`) }, { key: "u", header: "Updated", hideOnMobile: true, render: (s) => <span className="xs">{formatIst(s.updatedAt)}</span> },
-          { key: "o", header: "Open", render: (s) => <Button onClick={() => onSelect(selected === s.id ? null : s.id)} aria-label={`${selected === s.id ? "Close" : "Open"} ${s.name}`} aria-expanded={selected === s.id}>{selected === s.id ? "Close" : "Open"}</Button> },
+          { key: "o", header: "Open", render: (s) => <Button onClick={() => { onSelect(selected === s.id ? null : s.id); revealDetail("ql-review"); }} aria-label={`${selected === s.id ? "Close" : "Open"} ${s.name}`} aria-expanded={selected === s.id}>{selected === s.id ? "Close" : "Open"}</Button> },
         ]} />
       </DataRegion>
-      {selected && <StrategyDetail key={selected} id={selected} overview={overview} />}
       <form className="grid" onSubmit={(e) => { e.preventDefault(); if (name.trim() === "" || hypothesis.trim().length < 10) return; create.mutate({ name: name.trim(), category, hypothesis: hypothesis.trim() }, { onSuccess: (r) => { setName(""); setHypothesis(""); onSelect(r.strategy.id); } }); }}>
         <h3 className="small">Record a hypothesis</h3>
         <Field id="st-name" label="Name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
@@ -126,7 +126,7 @@ function StrategyLab({ strategies, overview, loading, error, retry, selected, on
         <div><Button type="submit" variant="primary" disabled={create.isPending || name.trim() === "" || hypothesis.trim().length < 10}>Record hypothesis</Button></div>
         {create.isError && <ErrorNote e={create.error} />}
       </form>
-    </Section>
+    </RSection>
   );
 }
 
@@ -138,20 +138,36 @@ export function QuantLabScreen() {
       <PageHead eyebrow="Research workspace" title="Quant lab" art="data-to-insight" subtitle="Study history, record hypotheses, backtest with realistic costs and read the validation." status={<span className="badge b-neutral" title="Nothing here trades">Research only</span>}><p>Study historical data, record strategy hypotheses, backtest them with realistic costs, and see whether the evidence holds out of sample. Nothing here trades: an approved strategy still passes the risk engine and your approval for every paper trade.</p></PageHead>
       <QuantNav current="/quant" />
       <div className="grid">
-        <Banner tone="info" label="RESEARCH ONLY">Backtest results describe the past on the data supplied. They are not predictions and not advice. Results from fixture or simulated data are labelled and can never validate a strategy.</Banner>
-        {ov.data && u && <StepTrack label="Your research pipeline" steps={[
-          { name: "Data", state: u.datasets > 0 ? "done" : "current", note: `${u.datasets} ${u.datasets === 1 ? "dataset" : "datasets"}` },
-          { name: "Strategy hypothesis", state: u.strategies > 0 ? "done" : u.datasets > 0 ? "current" : "todo", note: `${u.strategies} recorded` },
-          { name: "Backtest", state: u.openRuns > 0 ? "current" : "todo", note: `${u.openRuns} waiting or running` },
-          { name: "Validated", state: strategies.some((x) => x.state === "VALIDATED") ? "done" : "todo", note: `${strategies.filter((x) => x.state === "VALIDATED").length} validated` },
-          { name: "Approved for paper", state: strategies.some((x) => x.state === "APPROVED_FOR_PAPER") ? "done" : "todo", note: `${strategies.filter((x) => x.state === "APPROVED_FOR_PAPER").length} · research only otherwise` },
+        {ov.data && u && <Figures label="Your research at a glance" items={[
+          { label: "Datasets", value: <span className="num">{u.datasets}</span> }, { label: "Real-data datasets", value: <span className="num">{datasets.filter((d) => d.provenance === "REAL" || d.provenance === "DELAYED").length}</span>, tone: datasets.some((d) => d.provenance === "REAL" || d.provenance === "DELAYED") ? "pos" : "warn" },
+          { label: "Strategies", value: <span className="num">{u.strategies}</span> }, { label: "Validated", value: <span className="num">{strategies.filter((x) => x.state === "VALIDATED").length}</span> },
+          { label: "Approved for paper", value: <span className="num">{strategies.filter((x) => x.state === "APPROVED_FOR_PAPER").length}</span> }, { label: "Backtests running", value: <span className="num">{u.openRuns}</span> },
         ]} />}
-        {ov.data && u && <div className="panel"><div className="meters">
-          <Meter label="Bars stored" used={u.bars} limit={ov.data.limits["maxBarsPerUser"] ?? null} usedText={<span className="num">{u.bars}</span>} limitText={<span className="num">{String(ov.data.limits["maxBarsPerUser"] ?? "no limit stated")}</span>} />
-          <Meter label="Backtests waiting or running" used={u.openRuns} limit={ov.data.limits["maxOpenRuns"] ?? null} usedText={<span className="num">{u.openRuns}</span>} limitText={<span className="num">{String(ov.data.limits["maxOpenRuns"] ?? "no limit stated")}</span>} />
-        </div></div>}
-        <Split wideSide sideLabel="Research at a glance" side={<>
-          <Section id="ql-o" title="Research at a glance" aside={<LoadedAt updatedAt={ov.dataUpdatedAt} />}>
+        <Note tone="pending" icon="info">Research only. Backtest results describe the past on the data supplied. They are not predictions and not advice. Results from fixture or simulated data are labelled and can never validate a strategy.</Note>
+        {ov.data && u && <RSection n={1} icon="arrow" title="Your research pipeline" className="page-block">
+          <StepTrack label="Your research pipeline" steps={[
+            { name: "Data", state: u.datasets > 0 ? "done" : "current", note: `${u.datasets} ${u.datasets === 1 ? "dataset" : "datasets"}` },
+            { name: "Strategy hypothesis", state: u.strategies > 0 ? "done" : u.datasets > 0 ? "current" : "todo", note: `${u.strategies} recorded` },
+            { name: "Backtest", state: u.openRuns > 0 ? "current" : "todo", note: `${u.openRuns} waiting or running` },
+            { name: "Validated", state: strategies.some((x) => x.state === "VALIDATED") ? "done" : "todo", note: `${strategies.filter((x) => x.state === "VALIDATED").length} validated` },
+            { name: "Approved for paper", state: strategies.some((x) => x.state === "APPROVED_FOR_PAPER") ? "done" : "todo", note: `${strategies.filter((x) => x.state === "APPROVED_FOR_PAPER").length} · research only otherwise` },
+          ]} />
+          <div className="meters">
+            <Meter label="Bars stored" used={u.bars} limit={ov.data.limits["maxBarsPerUser"] ?? null} usedText={<span className="num">{u.bars}</span>} limitText={<span className="num">{String(ov.data.limits["maxBarsPerUser"] ?? "no limit stated")}</span>} />
+            <Meter label="Backtests waiting or running" used={u.openRuns} limit={ov.data.limits["maxOpenRuns"] ?? null} usedText={<span className="num">{u.openRuns}</span>} limitText={<span className="num">{String(ov.data.limits["maxOpenRuns"] ?? "no limit stated")}</span>} />
+          </div>
+        </RSection>}
+        <MasterDetail listLabel="Quant research" detailId="ql-review" list={<>
+          <StrategyLab strategies={strategies} overview={ov.data} loading={st.isLoading} error={st.error} retry={() => void st.refetch()} selected={sel} onSelect={setSel} />
+          <DataCentre datasets={datasets} loading={ds.isLoading} error={ds.error} updatedAt={ds.dataUpdatedAt} retry={() => void ds.refetch()} />
+          <BacktestStudio datasets={datasets} strategies={strategies} />
+          {ov.data && ov.data.setupEvidence.length > 0 && <RSection n={5} icon="target" className="page-block span2" id="ql-se" title="Opportunity engine setups: your historical evidence">
+              <Explain className="xs muted">The opportunity engine detects these setups live. This table says whether you have backtested each one and with what result. It is evidence to read beside an opportunity; it does not change how opportunities are found, ranked or approved.</Explain>
+              <DataTable wide caption="Setup evidence" rows={ov.data.setupEvidence} rowKey={(e) => e.family} columns={[{ key: "s", header: "Setup", render: (e) => label(e.setup) }, { key: "t", header: "Evidence", render: (e) => <span className={`badge ${e.status === "VALIDATED" || e.status === "APPROVED_FOR_PAPER" ? "b-ok" : e.status === "REJECTED" ? "b-warn" : "b-na"}`} data-evidence={e.status}>{e.status === "NOT_TESTED" ? "NOT BACKTESTED" : label(e.status)}</span> }, { key: "d", header: "Your strategies", wrap: true, render: (e) => (e.strategies.length ? <span className="xs">{e.strategies.map((x) => `${x.name} v${x.version}: ${label(x.state).toLowerCase()}${x.latestVerdict ? `, last verdict ${label(x.latestVerdict).toLowerCase()}` : ", no report yet"}`).join("; ")}</span> : <span className="muted">none</span>) }]} />
+          </RSection>}
+        </>} detail={
+          <ReviewPanel kind="Strategy Review" label="Strategy review" onBack={sel ? () => setSel(null) : undefined} backLabel="Close the strategy" status={<StatusPill tone="info" icon="flask">Research only</StatusPill>} title={sel ? (strategies.find((x) => x.id === sel)?.name ?? "Strategy") : "Research at a glance"}>
+            {sel ? <StrategyDetail key={sel} id={sel} overview={ov.data} /> : <RSection n={7} icon="bars" as="h3" id="ql-o" title="Research at a glance" aside={<LoadedAt updatedAt={ov.dataUpdatedAt} />}>
           <DataRegion state={deriveState({ loading: ov.isLoading, error: ov.error, hasData: !!ov.data, empty: false, privateRoute: true })} what="the overview" deniedNote="The Quant Lab is private to a trading account." onRetry={() => void ov.refetch()}>
             {ov.data && u && <dl className="kv stack" data-testid="quant-overview">
               <dt>Your datasets</dt><dd>{u.datasets} · {u.bars} bars stored (limit {ov.data.limits["maxBarsPerUser"]})</dd>
@@ -162,16 +178,9 @@ export function QuantLabScreen() {
               <dt>Validation needs</dt><dd className="xs">real data without warnings; at least {ov.data.validationThresholds["minOutOfSampleTrades"]} out-of-sample trades; positive expectancy after costs; profit factor at least {ov.data.validationThresholds["minProfitFactor"]}; drawdown at most {ov.data.validationThresholds["maxDrawdownPct"]}%; walk-forward over at least {ov.data.validationThresholds["minFolds"]} folds</dd>
             </dl>}
           </DataRegion>
-        </Section>
-        </>}>
-          {ov.data && ov.data.setupEvidence.length > 0 && <Section id="ql-se" title="Opportunity engine setups: your historical evidence">
-              <Explain className="xs muted">The opportunity engine detects these setups live. This table says whether you have backtested each one and with what result. It is evidence to read beside an opportunity; it does not change how opportunities are found, ranked or approved.</Explain>
-              <DataTable wide caption="Setup evidence" rows={ov.data.setupEvidence} rowKey={(e) => e.family} columns={[{ key: "s", header: "Setup", render: (e) => label(e.setup) }, { key: "t", header: "Evidence", render: (e) => <span className={`badge ${e.status === "VALIDATED" || e.status === "APPROVED_FOR_PAPER" ? "b-ok" : e.status === "REJECTED" ? "b-warn" : "b-na"}`} data-evidence={e.status}>{e.status === "NOT_TESTED" ? "NOT BACKTESTED" : label(e.status)}</span> }, { key: "d", header: "Your strategies", wrap: true, render: (e) => (e.strategies.length ? <span className="xs">{e.strategies.map((x) => `${x.name} v${x.version}: ${label(x.state).toLowerCase()}${x.latestVerdict ? `, last verdict ${label(x.latestVerdict).toLowerCase()}` : ", no report yet"}`).join("; ")}</span> : <span className="muted">none</span>) }]} />
-          </Section>}
-          <DataCentre datasets={datasets} loading={ds.isLoading} error={ds.error} updatedAt={ds.dataUpdatedAt} retry={() => void ds.refetch()} />
-          <StrategyLab strategies={strategies} overview={ov.data} loading={st.isLoading} error={st.error} retry={() => void st.refetch()} selected={sel} onSelect={setSel} />
-          <BacktestStudio datasets={datasets} strategies={strategies} />
-        </Split>
+        </RSection>}
+          </ReviewPanel>
+        } />
       </div>
     </>
   );

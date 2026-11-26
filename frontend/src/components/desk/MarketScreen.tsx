@@ -6,19 +6,19 @@ import { OptionChainPanel } from "./OptionChainPanel";
 import { deriveState } from "@/state/dataState";
 import { formatIst } from "@/lib/format";
 import { AvailabilityBadge } from "@/ui/badges";
-import { Banner, PageHead , Stat } from "@/ui/primitives";
+import { PageHead } from "@/ui/primitives";
+import { Figures, KV2, Note, RSection } from "@/ui/reference";
 import { DataRegion } from "@/ui/state";
 import { DataTable } from "@/ui/table";
-import { KeyFigures, Split } from "@/ui/workstation";
 import { SplitBar } from "@/ui/viz";
-import { DataSourceBadge, LoadedAt, Section, SOURCE_LABEL, label } from "./parts";
+import { DataSourceBadge, LoadedAt, SOURCE_LABEL, label } from "./parts";
 
 /** What the platform genuinely cannot show today, each with its reason. Nothing here is a placeholder for data that exists elsewhere. */
 const NOT_AVAILABLE: ReadonlyArray<[string, string]> = [
   ["Streaming quotes", "Only the feed's last snapshot price is shown, with its age; nothing here streams or refreshes faster than the feed's own refresh."],
   ["News feed", "The platform stores no news items a trader can read; Telegram claims are parsed signals, not news."],
   ["Technical indicators", "Not served as a standalone feed. Any technical reading appears only inside a candidate’s recorded evidence."],
-  ["Options chain, Greeks, implied volatility", "No options-data route exists."],
+  ["Option Greeks", "The provider sends none, and TWINS computes none of its own until a risk-free rate is set (decision D9). The option chain and implied volatility by expiry are shown above, with any missing value said."],
   ["Economic events calendar", "No events source is connected."],
   ["Instrument reference data", "No instrument master route exists; instruments appear only as named on a candidate."],
 ];
@@ -30,7 +30,7 @@ const ageText = (s: number): string => (s < 120 ? `${s} s old` : s < 7200 ? `${(
 function RegimePanel() {
   const q = useMarketRegime(), d = q.data, rows = d?.instruments ?? [];
   return (
-    <Section id="mk-regime" title="Market regime" aside={<LoadedAt updatedAt={q.dataUpdatedAt} />}>
+    <RSection n={1} icon="trend" id="mk-regime" title="Market regime" className="page-block span2" aside={<LoadedAt updatedAt={q.dataUpdatedAt} />}>
       <DataRegion state={deriveState({ loading: q.isLoading, error: q.error, hasData: !!d, empty: !!d && (d.status !== "OK" || rows.length === 0) })} what="the market regime" emptyHint={d ? REGIME_TEXT[d.status] ?? "The snapshot has no series." : undefined} onRetry={() => void q.refetch()}>
         {d && d.status === "OK" && <>
           <p className="xs muted m-0 mb-2">From {d.source} · snapshot {d.asOf ? formatIst(d.asOf) : "time unknown"} · rule {d.version} (the same rule that labels every backtest). A label describes the latest bar only; it is not a forecast.</p>
@@ -40,7 +40,7 @@ function RegimePanel() {
             { key: "p", header: "Last price", render: (r) => (r.lastPrice ? <span className="xs">{r.lastPrice.price} <span className="muted">({ageText(r.lastPrice.ageSeconds)})</span></span> : <span className="muted xs">none in the snapshot</span>) }]} />
         </>}
       </DataRegion>
-    </Section>
+    </RSection>
   );
 }
 
@@ -50,7 +50,7 @@ const WHY_NO_IV: Record<string, string> = { NO_IMPLIED_VOLATILITY: "no implied v
 function TermStructurePanel() {
   const q = useTermStructure(), d = q.data, list = d?.underlyings ?? [];
   return (
-    <Section id="mk-term" title="Implied volatility by expiry (term structure)" aside={<LoadedAt updatedAt={q.dataUpdatedAt} />}>
+    <RSection n={3} icon="gauge" id="mk-term" title="Implied volatility by expiry (term structure)" className="page-block span2" aside={<LoadedAt updatedAt={q.dataUpdatedAt} />}>
       <DataRegion state={deriveState({ loading: q.isLoading, error: q.error, hasData: !!d, empty: !!d && (d.status !== "OK" || list.length === 0) })} what="the term structure" emptyHint={d?.status === "NO_SNAPSHOT" ? "No option-chain snapshot from the market feed yet. Refresh the option data in the Integration Hub: nothing is estimated." : d?.status === "UNREADABLE" ? "The option-chain snapshot failed the strict checks, so nothing is shown." : "The snapshot has no chains."} onRetry={() => void q.refetch()}>
         {d && d.status === "OK" && <>
           <p className="xs muted m-0 mb-2" data-testid="term-source">From {d.source} · snapshot {d.asOf ? formatIst(d.asOf) : "time unknown"}{d.ageSeconds !== null ? ` (${ageText(d.ageSeconds)})` : ""} · days to expiry are counted from the snapshot, not from now. Implied volatility is the provider&rsquo;s; TWINS computes none of its own until a risk-free rate is set (decision D9).</p>
@@ -66,7 +66,7 @@ function TermStructurePanel() {
           ))}
         </>}
       </DataRegion>
-    </Section>
+    </RSection>
   );
 }
 
@@ -82,31 +82,31 @@ export function MarketScreen() {
     <>
       <PageHead eyebrow="Research workspace" title="Market intelligence" art="trading-bull-bear" subtitle="Channel, claim and playbook intelligence from the archive." status={<span className="badge b-neutral">Read-only</span>} actions={<Link className="btn" href="/opportunities">Opportunities</Link>}><p>The evidence the platform has captured: Telegram channel activity, opportunity scans and the candidates they produced. There is no live market feed.</p></PageHead>
       <div className="grid">
-        <Banner label="No live market data">Nothing here streams: prices and regimes come from the market feed's last snapshot, each with its time. Channel reliability is NOT AVAILABLE: it needs resolved real outcomes.</Banner>
-        <RegimePanel />
-        <OptionChainPanel />
-        <TermStructurePanel />
-        <KeyFigures label="Intelligence at a glance">
-          <Stat icon="send" tone="blue" label="Telegram channels" value={ch.data ? <span className="num">{channels.length}</span> : <span className="muted">—</span>} />
-          <Stat icon="alert" tone="amber" label="Stale, silent or no data" value={ch.data ? <span className="num">{bad}</span> : <span className="muted">—</span>} sub={ch.data && bad > 0 ? "needs attention" : undefined} />
-          <Stat icon="target" tone="blue" label="Latest scan" value={scanRows[0] ? <span className="fig-s">{label(scanRows[0].status)}</span> : <span className="muted">—</span>} sub={scanRows[0] ? formatIst(scanRows[0].startedAt) : undefined} />
-          <Stat icon="send" tone="blue" label="Channel reliability" value={<span className="fig-s"><AvailabilityBadge kind="UNAVAILABLE" /></span>} sub="needs resolved real outcomes" />
-        </KeyFigures>
-        <Split sideLabel="Candidates and what is not available" side={<>
-        <Section id="ev-h" title="Candidates found" aside={<LoadedAt updatedAt={cands.dataUpdatedAt} />}>
-          <DataRegion state={cState} what="candidates" emptyHint="No candidates yet." onRetry={() => void cands.refetch()}>
-            <SplitBar label="Candidates by origin" parts={[{ name: SOURCE_LABEL["TELEGRAM"] ?? "Telegram", count: by("TELEGRAM"), tone: "a" }, { name: SOURCE_LABEL["INDEPENDENT"] ?? "Independent", count: by("INDEPENDENT"), tone: "b" }]} />
-            <dl className="kv mt-3"><dt>{SOURCE_LABEL["TELEGRAM"]}</dt><dd className="num">{by("TELEGRAM")}</dd><dt>{SOURCE_LABEL["INDEPENDENT"]}</dt><dd className="num">{by("INDEPENDENT")}</dd></dl>
-            <p className="small muted">Counts are of the {list.length} most recent candidates loaded, not an all-time total. <Link href="/opportunities">Browse the opportunities</Link> to see each one with its evidence.</p>
-          </DataRegion>
-        </Section>
-        <Section id="na-h" title="Not available" folded>
-          <ul className="plain rows-gap">
-            {NOT_AVAILABLE.map(([t, why]) => <li key={t}><AvailabilityBadge kind="UNAVAILABLE" /> <b>{t}</b><div className="small muted">{why}</div></li>)}
-          </ul>
-        </Section>
-        </>}>
-        <Section id="ch-h" title="Channel health" aside={<LoadedAt updatedAt={ch.dataUpdatedAt} />}>
+        <Figures label="Intelligence at a glance" items={[
+          { label: "Telegram channels", value: ch.data ? <span className="num">{channels.length}</span> : "—" },
+          { label: "Stale, silent or no data", value: ch.data ? <span className="num">{bad}</span> : "—", tone: ch.data && bad > 0 ? "warn" : "default" },
+          { label: "Latest scan", value: scanRows[0] ? <span className="small">{label(scanRows[0].status)}</span> : "—", tone: "muted" },
+          { label: "Candidates loaded", value: cands.data ? <span className="num">{list.length}</span> : "—" },
+          { label: "Channel reliability", value: <AvailabilityBadge kind="UNAVAILABLE" />, tone: "muted" },
+        ]} />
+        <Note tone="pending">No live market data: nothing here streams. Prices and regimes come from the market feed's last snapshot, each with its time. Channel reliability is NOT AVAILABLE: it needs resolved real outcomes.</Note>
+        <div className="rgrid">
+          <RegimePanel />
+          <div className="span2"><OptionChainPanel /></div>
+          <TermStructurePanel />
+          <RSection n={4} icon="target" id="ev-h" title="Candidates found" className="page-block" aside={<LoadedAt updatedAt={cands.dataUpdatedAt} />}>
+            <DataRegion state={cState} what="candidates" emptyHint="No candidates yet." onRetry={() => void cands.refetch()}>
+              <SplitBar label="Candidates by origin" parts={[{ name: SOURCE_LABEL["TELEGRAM"] ?? "Telegram", count: by("TELEGRAM"), tone: "a" }, { name: SOURCE_LABEL["INDEPENDENT"] ?? "Independent", count: by("INDEPENDENT"), tone: "b" }]} />
+              <KV2 label="Candidates by origin" cols={1} items={[[SOURCE_LABEL["TELEGRAM"] ?? "Telegram", String(by("TELEGRAM"))], [SOURCE_LABEL["INDEPENDENT"] ?? "Independent", String(by("INDEPENDENT"))]]} />
+              <p className="small muted m-0">Counts are of the {list.length} most recent candidates loaded, not an all-time total. <Link href="/opportunities">Browse the opportunities</Link> to see each one with its evidence.</p>
+            </DataRegion>
+          </RSection>
+          <RSection n={7} icon="lock" id="na-h" title="Not available" className="page-block">
+            <ul className="plain rows-gap">
+              {NOT_AVAILABLE.map(([t, why]) => <li key={t}><AvailabilityBadge kind="UNAVAILABLE" /> <b>{t}</b><div className="small muted">{why}</div></li>)}
+            </ul>
+          </RSection>
+          <RSection n={5} icon="send" id="ch-h" title="Channel health" className="page-block span2" aside={<LoadedAt updatedAt={ch.dataUpdatedAt} />}>
           <DataRegion state={chState} what="channels" emptyHint="No Telegram channel is connected yet, so no channel evidence exists." staleNote="Every channel is stale or silent; the latest messages may be old." partialNote={`${bad} of ${channels.length} channels are stale, silent or have no data; the others are active.`} onRetry={() => void ch.refetch()}>
             <ul className="board" aria-label="Channel health board">
               {channels.map((c) => (
@@ -130,8 +130,8 @@ export function MarketScreen() {
             ]} />
             {ch.data && <p className="small muted">{ch.data.reliabilityNote}</p>}
           </DataRegion>
-        </Section>
-        <Section id="sc-h" title="Opportunity scans" aside={<LoadedAt updatedAt={scans.dataUpdatedAt} />}>
+          </RSection>
+          <RSection n={6} icon="search" id="sc-h" title="Opportunity scans" className="page-block span2" aside={<LoadedAt updatedAt={scans.dataUpdatedAt} />}>
           <DataRegion state={scState} what="scans" emptyHint="No scan has run yet." staleNote="The most recent scan did not complete." onRetry={() => void scans.refetch()}>
             <DataTable caption="Latest opportunity scans" rows={scanRows} rowKey={(s) => s.id} columns={[
               { key: "k", header: "Scan", render: (s) => label(s.kind) }, { key: "st", header: "Status", render: (s) => <span className="badge b-neutral">{label(s.status)}</span> },
@@ -143,8 +143,8 @@ export function MarketScreen() {
               { key: "e", header: "Error", hideOnMobile: true, render: (s) => s.errorKind ?? "—" },
             ]} />
           </DataRegion>
-        </Section>
-        </Split>
+          </RSection>
+        </div>
       </div>
     </>
   );

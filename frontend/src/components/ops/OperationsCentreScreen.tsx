@@ -1,4 +1,5 @@
 "use client";
+import { RSection } from "@/ui/reference";
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { deriveState, type ApiError } from "@/state/dataState";
 import { formatIst } from "@/lib/format";
@@ -6,7 +7,7 @@ import { Banner, Button, PageHead } from "@/ui/primitives";
 import { DataTable } from "@/ui/table";
 import { DataRegion } from "@/ui/state";
 import { Dialog } from "@/ui/dialog";
-import { LoadedAt, Section } from "@/components/desk/parts";
+import { LoadedAt } from "@/components/desk/parts";
 import { OPS_SECTIONS, RECONCILE_REFUSAL, useOpsAlerts, useOpsApi, useOpsAudit, useOpsBackups, useOpsBudgets, useOpsDatabase, useOpsOverview, useOpsProviders, useOpsReconciliations, useOpsRedis, useOpsReservations, useOpsScheduler, useOpsWorkers, useReconcile, type OpsSection } from "@/api/opsHooks";
 import type { OpsScheduler, OpsState, UncertainItemT } from "@/api/opsTypes";
 import { Explain } from "@/ui/primitives";
@@ -27,11 +28,13 @@ const age = (s: number | null | undefined): string => (s === null || s === undef
 const mib = (b: number | null | undefined): string | null => (b === null || b === undefined ? null : `${(b / 1048576).toFixed(0)} MiB`);
 type Q = { isLoading: boolean; error: unknown; data?: unknown; dataUpdatedAt: number; refetch: () => unknown };
 const regionState = (q: Q, empty = false) => deriveState({ loading: q.isLoading, error: q.error, hasData: !!q.data, empty, privateRoute: false });
+/** Phase 4: each frame is a numbered reference section; the number is the frame's place in the Operations Centre, so [05] always means queues and workers. */
+const FRAME_N: Record<string, [number, string]> = { "ops-overview": [1, "gauge"], "ops-api": [2, "server"], "ops-db": [3, "source"], "ops-redis": [4, "layers"], "ops-workers": [5, "queue"], "ops-history": [6, "history"], "ops-scheduler": [7, "clock"], "ops-providers": [8, "plug"], "ops-budgets": [9, "coins"], "ops-reservations": [10, "hourglass"], "ops-alerts": [11, "alert"], "ops-backups": [12, "shield"], "ops-ledger": [13, "doc"], "ops-audit": [14, "audit"] };
 function Frame({ id, title, q, what, children, empty, emptyHint, health }: { id: string; title: string; q: Q; what: string; children: ReactNode; empty?: boolean; emptyHint?: string; health?: string }) {
   return (
-    <Section id={id} title={title} aside={<span className="cluster g10">{health && <OpsStateBadge state={health} />}<LoadedAt updatedAt={q.dataUpdatedAt} /><Button onClick={() => void q.refetch()}>Refresh</Button></span>}>
+    <RSection n={FRAME_N[id]?.[0] ?? 1} icon={FRAME_N[id]?.[1] ?? "server"} id={id} title={title} className="page-block" aside={<span className="cluster g10">{health && <OpsStateBadge state={health} />}<LoadedAt updatedAt={q.dataUpdatedAt} /><Button onClick={() => void q.refetch()}>Refresh</Button></span>}>
       <DataRegion state={regionState(q, empty)} what={what} emptyHint={emptyHint} deniedNote="Only an administrator may view the Operations Centre." unavailableReason="This section could not be read right now; nothing is assumed healthy." onRetry={() => void q.refetch()}>{children}</DataRegion>
-    </Section>
+    </RSection>
   );
 }
 const Kv = ({ items }: { items: Array<[string, ReactNode]> }) => (
@@ -335,8 +338,8 @@ export function OperationsCentreScreen() {
   return (
     <>
       <PageHead eyebrow="Admin" title="Operations Centre" subtitle="Platform operations from recorded progress: services, queues, providers, spend and recovery." status={<span className="badge b-neutral" title="Administration console: no private trader data">Admin console</span>}><p>Health from recorded progress: heartbeats, job and loop progress, schedule history, alerts and backup evidence. Read-only except one evidenced action: reconciling uncertain provider spend.</p></PageHead>
-      <div className="ops-layout">
-      <div className="ops-tabs" role="tablist" aria-label="Operations Centre sections">
+      <div className="ops-layout rops-layout">
+      <div className="ops-tabs rops-tabs" role="tablist" aria-label="Operations Centre sections">
         {OPS_SECTIONS.map((s, i) => <button key={s} ref={(el) => { refs.current[s] = el; }} type="button" role="tab" id={`${ids}-t-${s}`} aria-selected={tab === s} aria-controls={`${ids}-p`} tabIndex={tab === s ? 0 : -1} className={`ops-tab${tab === s ? " on" : ""}`} onClick={() => setTab(s)} onKeyDown={(e) => onKey(e, i)}>{LABEL[s]}</button>)}
       </div>
       <div className="grid" role="tabpanel" id={`${ids}-p`} aria-labelledby={`${ids}-t-${tab}`} tabIndex={0}>{body[tab]}</div>

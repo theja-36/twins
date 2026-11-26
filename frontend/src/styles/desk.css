@@ -41,7 +41,7 @@
 }
 /* ADMIN console: the same blue and the same white language; the sidebar sits on the secondary background (#F8FAFC) and carries the "Administration console" label and an admin
    mark, so an administrator session never looks like a trader session. */
-html[data-role="admin"] .rail,html[data-role="admin"] .drawer{--rail-bg:#f8fafc}
+html[data-role="admin"] .rail,html[data-role="admin"] .drawer{--rail-bg:var(--s2)}
 
 /* ════ 2. BASE ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 *{box-sizing:border-box}
@@ -961,7 +961,7 @@ body{font-size:15px;line-height:1.5}
 .safety{height:40px;padding:0 16px;font-size:14px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
 .mkt{font-size:14px}.clock b{font:600 14.5px var(--f-ui)}.clock small{font-size:13px;color:var(--tx-sub)}
 .rail{padding:24px 16px 16px}.brand{padding:2px 10px 30px}.brand b{font:700 20px/1.1 var(--f-display);letter-spacing:-.01em}.brand small{font-size:13.5px;color:var(--tx-sub)}
-.nav{gap:4px}.nav a{min-height:46px;padding:10px 14px;font:500 15.5px/1.2 var(--f-ui);color:#1f2937;border-radius:var(--radius-s)}
+.nav{gap:4px}.nav a{min-height:46px;padding:10px 14px;font:500 15.5px/1.2 var(--f-ui);color:var(--tx);border-radius:var(--radius-s)}
 .nav a svg{width:20px;height:20px}.nav a[aria-current="page"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
 .nav a.sub{min-height:40px;font-size:14.5px}
 .up{font:500 12.5px/1.4 var(--f-ui);color:var(--tx-sub);letter-spacing:.01em}
@@ -989,7 +989,7 @@ body{font-size:15px;line-height:1.5}
 .kpis,.stats{gap:20px}
 .kpis{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
 .stat,.kpis>.stat{gap:8px;padding:22px 22px 20px;border-radius:var(--radius);box-shadow:var(--shadow)}
-.stat .lbl{gap:12px;font:500 15px/1.3 var(--f-ui);color:#374151}
+.stat .lbl{gap:12px;font:500 15px/1.3 var(--f-ui);color:var(--tx-ink)}
 .stat .lbl svg{box-sizing:content-box;width:18px;height:18px;padding:9px;border-radius:10px;background:var(--accent-soft);stroke:var(--accent);stroke-width:1.8}
 .stat .val,.kpis .stat .val{font:700 clamp(26px,2.1vw,32px)/38px var(--f-display);letter-spacing:-.02em;margin-top:8px}
 .stat .val.na{font:500 16px/38px var(--f-ui)}
@@ -1014,7 +1014,7 @@ table{font-size:14.5px}
 th{font:500 13px var(--f-ui);color:var(--tx-sub);padding:12px 16px;background:var(--s2);border-bottom:1px solid var(--line)}
 td{padding:15px 16px;border-bottom:1px solid var(--hair)}
 tbody tr:last-child>td{border-bottom:0}
-tbody tr{transition:background-color var(--d1) var(--ease)}tbody tr:hover{background:#fbfcfe}
+tbody tr{transition:background-color var(--d1) var(--ease)}tbody tr:hover{background:var(--s1)}
 .tblwrap{border-radius:14px}
 .panel>.tblwrap,.panel>.dataregion>.tblwrap,.panel>div>.tblwrap{margin-left:-24px;margin-right:-24px;border-left:0;border-right:0;border-radius:0}
 .panel>.tblwrap:last-child,.panel>.dataregion:last-child>.tblwrap:last-child,.panel>div:last-child>.tblwrap:last-child{margin-bottom:-24px;border-bottom:0;border-radius:0 0 var(--radius) var(--radius)}
@@ -1026,14 +1026,14 @@ tbody tr{transition:background-color var(--d1) var(--ease)}tbody tr:hover{backgr
 .badge.b-dec::first-letter,.badge.b-ord::first-letter,.badge.b-pos::first-letter,.badge.b-fix::first-letter,.badge.b-na::first-letter{text-transform:uppercase}
 .badge.b-dec::before,.badge.b-ord::before,.badge.b-pos::before{content:none}
 .badge.b-dec,.badge.b-ord,.badge.b-pos{color:var(--tx2);background:var(--s2);border-color:var(--line)}
-.badge.b-fix{font-family:var(--f-ui);color:#b45309;background:#fff7ed;border-color:#fed7aa}
+.badge.b-fix{font-family:var(--f-ui);color:var(--warn-tx);background:var(--warn-soft);border-color:var(--warn-line)}
 .badge.b-na{border-radius:var(--radius-pill);padding:0 11px;font-weight:500}
 .fresh{font-size:13px}
 /* ── lists inside cards ── */
 .queue>li{padding:16px 0;border-bottom-color:var(--hair)}.q-title{font-size:15.5px}.q-meta{font-size:13.5px;color:var(--tx-sub);gap:6px 14px;margin-top:5px}
 .activity-rows>li{padding:14px 0;border-bottom-color:var(--hair);gap:14px}.activity-rows a{font-size:15.5px}.activity-rows .xs{font-size:13.5px;color:var(--tx-sub)}
-.act-ic{width:44px;height:44px;border-radius:11px;border-color:#eef1f5}
-.legend-rows{gap:12px}.legend-rows li{font-size:15px}.legend-rows li>span{color:#374151}
+.act-ic{width:44px;height:44px;border-radius:11px;border-color:var(--hair)}
+.legend-rows{gap:12px}.legend-rows li{font-size:15px}.legend-rows li>span{color:var(--tx-ink)}
 .cap-total b{font:700 22px/28px var(--f-display);letter-spacing:-.015em}
 .chart-legend{font-size:13.5px;color:var(--tx-sub)}
 .meter{height:8px;border-radius:999px}.meter i{border-radius:999px;background:var(--accent)}
@@ -1072,10 +1072,10 @@ tbody tr{transition:background-color var(--d1) var(--ease)}tbody tr:hover{backgr
 .pagetabs{display:flex;flex-wrap:wrap;gap:4px 28px;margin:-4px 0 24px;border-bottom:1px solid var(--line)}
 .page .pagetabs a{display:inline-flex;align-items:center;gap:8px;min-height:46px;font:500 15.5px var(--f-ui);color:var(--tx2);text-decoration:none;box-shadow:inset 0 -2px 0 transparent;transition:color var(--d1) var(--ease),box-shadow var(--d2) var(--ease)}
 .page .pagetabs a:hover{color:var(--tx)}.page .pagetabs a[aria-current="page"]{color:var(--accent);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}
-.pagetabs .count{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 7px;border-radius:999px;background:var(--accent-soft);color:#1d4ed8;font:600 12.5px var(--f-ui);font-variant-numeric:tabular-nums}
+.pagetabs .count{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent-tx2);font:600 12.5px var(--f-ui);font-variant-numeric:tabular-nums}
 /* v6 sidebar groups: a group header is a row like a destination (icon, name, chevron); its screens sit indented under it without icons; only one group is open at a time */
 .ws.fold{margin-top:4px}.ws:not(.fold)+.ws.fold{margin-top:14px}
-.ws.fold>.foldbtn{min-height:46px;padding:10px 12px 10px 14px;gap:12px;justify-content:flex-start;border-radius:var(--radius-s);font:500 15.5px/1.2 var(--f-ui);letter-spacing:0;color:#1f2937;transition:background-color var(--d1) var(--ease),color var(--d1) var(--ease)}
+.ws.fold>.foldbtn{min-height:46px;padding:10px 12px 10px 14px;gap:12px;justify-content:flex-start;border-radius:var(--radius-s);font:500 15.5px/1.2 var(--f-ui);letter-spacing:0;color:var(--tx);transition:background-color var(--d1) var(--ease),color var(--d1) var(--ease)}
 .ws.fold>.foldbtn:hover{background:var(--s2);color:var(--tx)}
 .ws.fold>.foldbtn>svg:first-child{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .ws.fold>.foldbtn .fb-l{flex:1;min-width:0;text-align:left}
@@ -1093,8 +1093,8 @@ tbody tr{transition:background-color var(--d1) var(--ease)}tbody tr:hover{backgr
 /* banners sit back: a quiet line with a small label, not a coloured bar */
 .banner,.banner.info{border:1px solid var(--hair);border-left:1px solid var(--hair);background:var(--s2);box-shadow:none;color:var(--tx2)}
 .banner>b:first-child{font:600 12.5px var(--f-ui);letter-spacing:.02em;color:var(--tx-sub)}
-.banner:not(.info){background:#fffaf0;border-color:#fdecc8}.banner:not(.info)>b:first-child{color:#b45309}
-.banner::before,.banner.info::before{content:none}.banner{padding:12px 18px}.banner b,.banner.info b{color:var(--tx-sub)}.banner:not(.info) b{color:#b45309}
+.banner:not(.info){background:var(--warn-soft);border-color:var(--warn-line)}.banner:not(.info)>b:first-child{color:var(--warn-tx)}
+.banner::before,.banner.info::before{content:none}.banner{padding:12px 18px}.banner b,.banner.info b{color:var(--tx-sub)}.banner:not(.info) b{color:var(--warn-tx)}
 .kv{column-gap:0}.kv dt,.kv dd{padding:12px 0;border-bottom-color:var(--hair)}.kv dt{font-size:14.5px;color:var(--tx-sub)}.kv dd{font-size:15px}
 .kv>dt:nth-last-child(2),.kv>dd:last-child{border-bottom:0}
 /* Portfolio (v6): the four figures are page-level cards; the account card under them holds the allocation meters beside the capital facts */
@@ -1113,7 +1113,7 @@ tbody tr{transition:background-color var(--d1) var(--ease)}tbody tr:hover{backgr
 /* many-column tables keep their first column in view while the rest scrolls: on a wide screen only (on a tablet or phone a pinned column would cover the cells, and their buttons, beside it) */
 @media (min-width:1101px){.tblwrap table.tbl-wide th:first-child,.tblwrap table.tbl-wide td:first-child{position:sticky;left:0;z-index:2;background:var(--s1);box-shadow:1px 0 0 var(--hair)}
   .tblwrap table.tbl-wide th:first-child{background:var(--s2);z-index:3}
-  .tblwrap table.tbl-wide tbody tr:hover td:first-child{background:#fbfcfe}}
+  .tblwrap table.tbl-wide tbody tr:hover td:first-child{background:var(--s1)}}
 .limitnote{color:var(--tx-sub);font-size:13.5px}.limitnote b{color:var(--tx2)}
 .toolbar{gap:12px 16px;margin-bottom:12px}.toolbar .field{display:flex;align-items:center;gap:10px;margin:0}.toolbar .field label{margin:0;font-size:14px;color:var(--tx-sub)}
 /* Trader Management: the administrator's own ID is a compact strip beside the title, not a card */

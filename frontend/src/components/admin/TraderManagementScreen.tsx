@@ -1,4 +1,5 @@
 "use client";
+import { MasterDetail, RSection } from "@/ui/reference";
 import { useEffect, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAccountProfile, useAccountRequests, useAdministrators, useAdminTraders, useTraderPortfolio, useCreateGroup, useCreateTrader, useDecideRequest, useDisableTrader, useGroupMember, useGroupPolicy, useInviteAdministrator, useRecentTraderActivity, useReissueAccessCode, useRenameTrader, useRevokeAccessCode, useRevokeInvitation, useRevokeSessions, useSetTraderActive, useSetTraderPolicy, useTraderActivity, useTraderGroups } from "@/api/hooks";
@@ -11,8 +12,8 @@ import { DataRegion } from "@/ui/state";
 import { Dialog } from "@/ui/dialog";
 import { useToast } from "@/ui/toast";
 import { Facts, StepTrack, Timeline, byDay, timeOf, type StepState } from "@/ui/workstation";
-import { MetricStrip, WorkArea } from "@/ui/trading";
-import { LoadedAt, Section } from "@/components/desk/parts";
+import { MetricStrip } from "@/ui/trading";
+import { LoadedAt } from "@/components/desk/parts";
 
 /**
  * Trader Management (administrators; D27-D29, D34, D39, D42-D45, D51). An administrator sees and manages ONLY their own traders: the requests addressed to their Admin ID, the traders they
@@ -351,7 +352,7 @@ function TraderProfile({ t, channel, onClose }: { t: Trader; channel: DeliveryT[
   const a = useTraderActivity(t.id), [limitsOpen, setLimitsOpen] = useState(false), [notice, setNotice] = useState<Notice | null>(null), st = statusOf(t), code = codeOf(t);
   const aState = deriveState({ loading: a.isLoading, error: a.error, hasData: !!a.data, empty: a.data !== undefined && a.data.events.length === 0, privateRoute: false });
   return (
-    <section className="panel tm-profile" aria-labelledby="tm-profile-h" data-testid="trader-profile">
+    <section className="panel rpanel tm-profile" aria-labelledby="tm-profile-h" data-testid="trader-profile">
       <div className="phead"><h2 id="tm-profile-h">Trader profile: {nameOf(t)}</h2><Button onClick={onClose} aria-label="Close the trader profile">Close</Button></div>
       <div className="tm-profile-grid">
         <div className="cluster tm-wide"><span className={`badge ${STATUS_TONE[st]}`}>{STATUS_TEXT[st]}</span><span className={`badge ${code === "ACTIVE" ? "b-ok" : "b-na"}`}>{CODE_TEXT[code]}</span>{canSignIn(t) ? <span className="xs muted">can sign in</span> : <span className="xs t-alert">cannot sign in</span>}</div>
@@ -547,8 +548,8 @@ export function TraderManagementScreen() {
           { label: "Cannot sign in", value: fig(cannot), tone: cannot ? "neg" : "default", sub: "inactive or no working code" },
         ]} />
         <CreateTraderDialog open={creating} onClose={() => setCreating(false)} channel={channel} myAdminId={myAdminId} onOpenProfile={(id, isActive) => { setTab(isActive ? "active" : "suspended"); setSelected(id); }} />
-        <WorkArea railLabel="Recent trader activity" rail={<Section id="tm-activity" title="Recent activity" aside={<span className="xs muted">onboarding and Access Codes</span>}><RecentActivity /></Section>} main={<>
-        <Section id="tm-list" title="Traders and requests" aside={<LoadedAt updatedAt={q.dataUpdatedAt} />}>
+        <MasterDetail listLabel="Traders and requests" detailId="tm-review" list={<>
+        <RSection n={1} icon="users" className="page-block" id="tm-list" title="Traders and requests" aside={<LoadedAt updatedAt={q.dataUpdatedAt} />}>
           <DeliveryNotice channel={channel} />
           {noCode > 0 && <div data-testid="no-code-notice"><Banner tone="warn" label="Cannot sign in">{noCode} trader{noCode === 1 ? " has" : "s have"} no working Access Code (never issued, or revoked), so they cannot sign in. Traders sign in only with Admin ID, Trader ID and Access Code: open the trader and use Issue Access Code.</Banner></div>}
           <DecidedNote d={decided} onForget={() => setDecided((x) => (x ? { ...x, r: { ...x.r, accessCode: null } } : x))} />
@@ -578,11 +579,10 @@ export function TraderManagementScreen() {
               </DataRegion>
             )}
           </div>
-        </Section>
-        <div id="tm-profile">{sel && <TraderProfile key={sel.id} t={sel} channel={channel} onClose={() => setSelected(null)} />}</div>
-        </>} />
-        <Section id="tm-groups" title="Groups" aside={<span className="xs muted">one policy for many traders</span>}><Groups traders={list} /></Section>
-        {profile.data?.superAdmin && <Section id="tm-admins" title="Administrators" aside={<span className="xs muted">platform owner only</span>}><Administrators requests={requests} /></Section>}
+        </RSection>
+        </>} detail={<div className="rstack"><div id="tm-profile">{sel ? <TraderProfile key={sel.id} t={sel} channel={channel} onClose={() => setSelected(null)} /> : null}</div><RSection n={4} icon="history" id="tm-activity" title="Recent activity" aside={<span className="xs muted">onboarding and Access Codes</span>}><RecentActivity /></RSection></div>} />
+        <RSection n={2} icon="layers" className="page-block" id="tm-groups" title="Groups" aside={<span className="xs muted">one policy for many traders</span>}><Groups traders={list} /></RSection>
+        {profile.data?.superAdmin && <RSection n={3} icon="shield" className="page-block" id="tm-admins" title="Administrators" aside={<span className="xs muted">platform owner only</span>}><Administrators requests={requests} /></RSection>}
       </div>
     </>
   );

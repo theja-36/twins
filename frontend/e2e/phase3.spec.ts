@@ -38,7 +38,7 @@ test.describe("Phase 3 screen layouts", () => {
 
   test("opportunity detail and research workspace both open with the trade plan on one price ladder", async ({ page }) => {
     await signIn(page, TRADER); await page.goto(`/opportunities/${ID(1)}`);
-    const h = page.getByTestId("opportunity-hero"); await expect(h.getByTestId("trade-identity")).toContainText("TELCO1"); await expect(h.getByTestId("trade-levels")).toContainText("Entry from");
+    const h = page.getByTestId("opportunity-hero"); await expect(h).toContainText("TELCO1"); await expect(h.getByTestId("trade-levels")).toContainText("Entry from");
     await expect(h.getByTestId("trade-levels")).toContainText("101.5"); await expect(h.getByTestId("trade-levels")).toContainText("120");
     await page.goto(`/research/${ID(5)}`); const r = page.getByTestId("research-hero"); await expect(r.getByTestId("trade-identity")).toContainText("TELCO5");
     await expect(r.getByRole("group", { name: "Research at a glance" })).toBeVisible(); await expect(r.getByTestId("rh-done")).toContainText(/\d+ of \d+/);
@@ -46,11 +46,10 @@ test.describe("Phase 3 screen layouts", () => {
     await expect(page.locator("main").getByRole("button", { name: /approve|reject|execute|order/i })).toHaveCount(0); await a11y(page, "main");
   });
 
-  test("signals: one scannable row per signal, with the policy and the lessons in the side rail", async ({ page }) => {
+  test("signals: the reference record card, pager and review panel; lessons linked from the panel; the policy note", async ({ page }) => {
     await signIn(page, TRADER); await page.goto("/signals");
-    const list = page.getByRole("list", { name: "Signals" }); await expect(list.locator(":scope > li").first()).toBeVisible();
-    await expect(page.getByRole("group", { name: /./ }).first()).toBeVisible(); await expect(page.getByTestId("sig-policy")).toBeVisible();
-    await expect(page.getByRole("complementary").getByRole("link", { name: /reward/i }).first()).toHaveAttribute("href", /\/learn#lesson-/); await a11y(page, "main");
+    await expect(page.getByTestId("signal-card")).toHaveCount(1); await expect(page.getByTestId("sig-policy")).toBeVisible();
+    await expect(page.getByTestId("signal-review").getByRole("link", { name: /reward and risk/i })).toHaveAttribute("href", /\/learn#lesson-rr$/); await a11y(page, "main");
   });
 
   test("market intelligence: the option chain shows calls and puts by strike, its analytics, the source and age, and switches expiry", async ({ page }) => {

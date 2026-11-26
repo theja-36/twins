@@ -1,5 +1,6 @@
 "use client";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { Icon } from "@/ui/icons";
 import { newIdempotencyKey, refusalCopy, useApprovalAction, type ApprovalVerb } from "@/api/approvalHooks";
 import { Banner, Button } from "@/ui/primitives";
 import { Dialog } from "@/ui/dialog";
@@ -16,7 +17,7 @@ const COPY: Record<ApprovalVerb, { open: string; title: string; confirm: string;
  * Approve / reject / cancel for ONE decision, with a confirmation dialog. The buttons shown follow the state the server last reported (PENDING: approve and reject; APPROVED: cancel), but the server decides every request:
  * ownership, state, expiry, risk re-validation and idempotency are enforced there, so a stale screen can only get a clear refusal, never a wrong transition.
  */
-export function DecisionActions({ d, onResult }: { d: Subject; onResult?: (r: { ok: boolean; text: string }) => void }) {
+export function DecisionActions({ d, onResult, layout = "row", middle }: { d: Subject; onResult?: (r: { ok: boolean; text: string }) => void; layout?: "row" | "reference"; middle?: ReactNode }) {
   const [verb, setVerb] = useState<ApprovalVerb | null>(null), [reason, setReason] = useState(""), [done, setDone] = useState<string | null>(null);
   const key = useRef<string>(""), inflight = useRef(false);
   const m = useApprovalAction();
@@ -40,7 +41,15 @@ export function DecisionActions({ d, onResult }: { d: Subject; onResult?: (r: { 
       {done && <p role="status" className="small" data-testid="action-done"><b>{done}</b></p>}
       {can.length === 0 && !done && <p className="small muted" role="status">No action is available: this decision is {withdrawn ? "withdrawn (invalidated)" : d.workflowState.toLowerCase()}.</p>}
       {pending && d.outcome !== "QUALIFIED" && <p className="small muted">Only a QUALIFIED decision can be approved; this one can only be rejected.</p>}
-      {can.length > 0 && <div className="row">{can.map((v) => <Button key={v} onClick={() => open(v)}>{COPY[v].open}</Button>)}</div>}
+      {can.length > 0 && layout === "row" && <div className="row">{can.map((v) => <Button key={v} onClick={() => open(v)}>{COPY[v].open}</Button>)}</div>}
+      {layout === "reference" && (can.length > 0 || middle) && (
+        /* v10 reference decision row: the cautious action first, the information action in the middle, the primary last (each still opens the same confirmation) */
+        <div className="ractrow" role="group" aria-label="Decide">
+          {can.filter((v) => v !== "approve").map((v) => <Button key={v} className="rreject" onClick={() => open(v)}><Icon name="close" />{COPY[v].open}</Button>)}
+          {middle}
+          {can.includes("approve") && <Button variant="primary" onClick={() => open("approve")}><Icon name="check" />{COPY.approve.open}</Button>}
+        </div>
+      )}
       <Dialog open={verb !== null} onClose={close} title={verb ? COPY[verb].title : ""} actions={verb ? <Button variant="primary" disabled={bad || m.isPending} aria-busy={m.isPending} onClick={submit}>{m.isPending ? "Working…" : COPY[verb].confirm}</Button> : undefined}>
         {verb && <>
           <p>{COPY[verb].body}</p>

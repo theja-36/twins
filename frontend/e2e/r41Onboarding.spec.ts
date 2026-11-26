@@ -190,7 +190,7 @@ test.describe("Integration Hub: connect Kite with no terminal (R4.1)", () => {
   });
 });
 
-for (const width of WIDTHS) for (const theme of ["light"] as const) {
+for (const width of WIDTHS) for (const theme of ["light", "dark"] as const) {
   test.describe(`Integration Hub R4.1 connection panel at ${width}px ${theme}`, () => {
     test.use({ viewport: { width, height: width < 500 ? 844 : 900 }, reducedMotion: "reduce" });
     test("no horizontal page scroll and no accessibility violations (setup steps, credential facts, sign-in started, signed in)", async ({ page }) => {

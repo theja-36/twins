@@ -64,7 +64,7 @@ export function OpportunitiesScreen() {
               <DataTable<CandidateView> caption="Candidates" rows={rows} rowKey={(c) => c.id} columns={[
                 { key: "inst", header: "Instrument", render: (c) => <div className="cell-stack"><span><span className={`tr-side sm ${c.side === "BUY" ? "buy" : "sell"}`} title={c.side}>{c.side === "BUY" ? "Buy" : "Sell"}</span> <CandidateLink c={c} /></span><span className="xs muted">{c.setup ? label(c.setup) : "setup not provided"}</span></div> },
                 { key: "src", header: "Origin and data", render: (c) => <div className="cluster g6"><SourceBadge source={c.source} /><DataSourceBadge dataSource={c.dataSource} /></div> },
-                { key: "lv", header: "Entry · stop · targets", hideOnMobile: true, render: (c) => <div className="cell-stack"><span className="num">entry {entryText(c)}</span><span className="xs muted num">stop {num(c.stopLoss)} · targets {targetsText(c.targets)}</span></div> },
+                { key: "lv", header: "Entry · stop · targets", hideOnMobile: true, render: (c) => <div className="lv-cell"><span className="num">entry {entryText(c)}</span><span className="xs muted num">stop {num(c.stopLoss)} · targets {targetsText(c.targets)}</span></div> },
                 { key: "rank", header: "Rank (backend)", hideOnMobile: true, align: "right", render: (c) => <span className="num">{num(c.rankScore)}</span> },
                 { key: "state", header: "State", render: (c) => <CandidateStateBadge state={c.state} /> },
                 { key: "seen", header: "Found", hideOnMobile: true, render: (c) => <span className="xs">{formatIst(c.createdAt)}</span> },

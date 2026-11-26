@@ -20,92 +20,92 @@
   --ease:cubic-bezier(.2,0,0,1); --ease-out:cubic-bezier(.2,0,0,1); --d1:.15s; --d2:.18s; --d-card:.18s;
   --radius:12px; --radius-l:12px; --radius-s:8px;
 }
-html[data-role="admin"]{--rail-mark:#2563eb}
+html[data-role="admin"]{--rail-mark:var(--accent-fill)}
 body{background:var(--bg);color:var(--tx)}
 
 /* ── shell: white rail and top bar (the administrator's rail on #F8FAFC), one blue for the active item for both roles ── */
-.rail,.drawer{--rail-bg:#ffffff;background:#ffffff}
-html[data-role="admin"] .rail,html[data-role="admin"] .drawer{--rail-bg:#f8fafc;background:#f8fafc} /* owner rule (v5), kept: the administrator console's sidebar sits on the secondary background (#F8FAFC), so an admin session never looks like a trader session */
+.rail,.drawer{--rail-bg:var(--s1);background:var(--s1)}
+html[data-role="admin"] .rail,html[data-role="admin"] .drawer{--rail-bg:var(--s2);background:var(--s2)} /* owner rule (v5), kept: the administrator console's sidebar sits on the secondary background (#F8FAFC), so an admin session never looks like a trader session */
 .brand .logo{filter:none}
-.nav a{color:#374151;border-radius:8px}
-.nav a svg{stroke:#64748b}
-.nav a:hover{background:#f8fafc;color:#111827}.nav a:hover svg{stroke:#374151}
-.nav a[aria-current="page"],html[data-role="admin"] .nav a[aria-current="page"]{background:#eff6ff;color:#1d4ed8;font-weight:600}
-.nav a[aria-current="page"] svg,html[data-role="admin"] .nav a[aria-current="page"] svg{stroke:#2563eb}
-.nav a[aria-current="page"]::before,html[data-role="admin"] .nav a[aria-current="page"]::before{background:#2563eb}
-.railcard{background:#ffffff;box-shadow:none}
+.nav a{color:var(--tx-ink);border-radius:8px}
+.nav a svg{stroke:var(--tx-sub)}
+.nav a:hover{background:var(--s2);color:var(--tx)}.nav a:hover svg{stroke:var(--tx-ink)}
+.nav a[aria-current="page"],html[data-role="admin"] .nav a[aria-current="page"]{background:var(--accent-soft);color:var(--accent-tx2);font-weight:600}
+.nav a[aria-current="page"] svg,html[data-role="admin"] .nav a[aria-current="page"] svg{stroke:var(--accent-fill)}
+.nav a[aria-current="page"]::before,html[data-role="admin"] .nav a[aria-current="page"]::before{background:var(--accent-fill)}
+.railcard{background:var(--s1);box-shadow:none}
 
 /* ── page head: a plain white header card; no halo, no brand line, no artwork; a 24 px title ── */
-.pagehead,html[data-role="admin"] .pagehead{background:#ffffff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:20px 24px;margin:0 0 20px}
+.pagehead,html[data-role="admin"] .pagehead{background:var(--s1);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:20px 24px;margin:0 0 20px}
 .pagehead::before,.pagehead::after,html[data-role="admin"] .pagehead::after{display:none}
-.pagehead h1{font:650 24px/32px var(--f-display);letter-spacing:-.02em;color:#111827}
-.pagehead .ph-sub{color:#64748b}
+.pagehead h1{font:650 24px/32px var(--f-display);letter-spacing:-.02em;color:var(--tx)}
+.pagehead .ph-sub{color:var(--tx-sub)}
 .pagehead .ph-art,.ph-art{display:none}
 .pagewrap::before{display:none}
 
 /* ── panels and section heads ── */
-.panel{background:#ffffff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
-.phead>h2,.phead>div>h2,.panel[aria-labelledby]>div:first-child:not(.brand)>h2,.panel>h2:first-child{font:650 16px/24px var(--f-display);letter-spacing:-.01em;color:#111827}
-.panel.fold>details>summary:hover{background:#f8fafc}
+.panel{background:var(--s1);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.phead>h2,.phead>div>h2,.panel[aria-labelledby]>div:first-child:not(.brand)>h2,.panel>h2:first-child{font:650 16px/24px var(--f-display);letter-spacing:-.01em;color:var(--tx)}
+.panel.fold>details>summary:hover{background:var(--s2)}
 
 /* ── key figures: white cards, one blue accent for the icon only; the value is the hierarchy ── */
-.kpis>.stat,.kpis>.stat:nth-child(n){--k:#2563eb;--kw:#eff6ff;background:#ffffff}
+.kpis>.stat,.kpis>.stat:nth-child(n){--k:var(--accent-fill);--kw:var(--accent-soft);background:var(--s1)}
 .kpis>.stat::after,.stat .wave-corner,.kpis>.stat .wave-corner{display:none}
-.stat .lbl{color:#64748b}
-.stat .val,.kpis .stat .val{color:#111827;letter-spacing:-.02em}
-.stat.hot .val{color:#1d4ed8}
-a.stat:hover,a.kpis>.stat:hover{transform:none;box-shadow:var(--shadow-hover);border-color:#cbd5e1}
+.stat .lbl{color:var(--tx-sub)}
+.stat .val,.kpis .stat .val{color:var(--tx);letter-spacing:-.02em}
+.stat.hot .val{color:var(--accent-tx2)}
+a.stat:hover,a.kpis>.stat:hover{transform:none;box-shadow:var(--shadow-hover);border-color:var(--line-strong)}
 
 /* ── buttons and fields: solid blue primary, neutral secondary, 8 px rounding, a clear focus ring ── */
-.btn{border-radius:8px;border:1px solid var(--line);background:#ffffff;color:#111827;transition:background var(--d1) var(--ease),border-color var(--d1) var(--ease),color var(--d1) var(--ease),box-shadow var(--d1) var(--ease)}
-.btn:hover:not(:disabled){background:#f8fafc;border-color:#cbd5e1}
-.btn:active:not(:disabled){transform:none;background:#f1f5f9;color:var(--tx-on-grey)}
-.btn.primary{background:#2563eb;border-color:#2563eb;color:#ffffff;box-shadow:none}
-.btn.primary:hover:not(:disabled){background:#1d4ed8;border-color:#1d4ed8;filter:none;box-shadow:none}
-.btn.primary:active:not(:disabled){background:#1e40af;color:#ffffff}
+.btn{border-radius:8px;border:1px solid var(--line);background:var(--s1);color:var(--tx);transition:background var(--d1) var(--ease),border-color var(--d1) var(--ease),color var(--d1) var(--ease),box-shadow var(--d1) var(--ease)}
+.btn:hover:not(:disabled){background:var(--s2);border-color:var(--line-strong)}
+.btn:active:not(:disabled){transform:none;background:var(--s3);color:var(--tx-on-grey)}
+.btn.primary{background:var(--accent-fill);border-color:var(--accent-fill);color:var(--on-solid);box-shadow:none}
+.btn.primary:hover:not(:disabled){background:var(--accent-fill2);border-color:var(--accent-fill2);filter:none;box-shadow:none}
+.btn.primary:active:not(:disabled){background:var(--accent-fill3);color:var(--on-solid)}
 .btn:disabled{opacity:.55}
-.btn[aria-pressed="true"]{background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8}
-.input,textarea.input,select.input{border-radius:8px;border-color:#d1d5db;background-color:#ffffff;color:#111827}
-.input:hover{border-color:#9ca3af}
-.input:focus{border-color:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.15)}
+.btn[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent-tx2)}
+.input,textarea.input,select.input{border-radius:8px;border-color:var(--line-strong);background-color:var(--s1);color:var(--tx)}
+.input:hover{border-color:var(--line-stronger)}
+.input:focus{border-color:var(--accent-fill);box-shadow:0 0 0 3px rgba(37,99,235,.15)}
 
 /* ── tabs ── */
-.tabs.has-ind::after,.hub-tabs.has-ind::after{background:#2563eb;height:2px}
-.tabs button[aria-selected="true"],.tabs a[aria-current="page"]{color:#1d4ed8}
+.tabs.has-ind::after,.hub-tabs.has-ind::after{background:var(--accent-fill);height:2px}
+.tabs button[aria-selected="true"],.tabs a[aria-current="page"]{color:var(--accent-tx2)}
 
 /* ── tables: a #F8FAFC header band in readable slate, a quiet hover ── */
 .tblwrap{border-radius:10px}
-.tblwrap thead th{background:#f8fafc;color:#64748b;font:600 12px/1.25 var(--f-ui);letter-spacing:.02em;text-transform:none;border-bottom:1px solid var(--line)}
-.tblwrap tbody tr:hover{background:#f8fafc}
-.tblwrap tbody tr.sel{background:#eff6ff}
+.tblwrap thead th{background:var(--s2);color:var(--tx-sub);font:600 12px/1.25 var(--f-ui);letter-spacing:.02em;text-transform:none;border-bottom:1px solid var(--line)}
+.tblwrap tbody tr:hover{background:var(--s2)}
+.tblwrap tbody tr.sel{background:var(--accent-soft)}
 
 /* ── badges: workflow tones; the "done" tone is blue-grey instead of indigo (fewer colours) ── */
 .badge{border-radius:6px}
-.badge.b-dec[data-tone="done"],.badge.b-ord[data-tone="done"],.badge.b-pos[data-tone="done"]{color:#1e40af;background:#eff6ff;border-color:#bfdbfe}
+.badge.b-dec[data-tone="done"],.badge.b-ord[data-tone="done"],.badge.b-pos[data-tone="done"]{color:var(--accent-tx3);background:var(--accent-soft);border-color:var(--accent-line)}
 .badge.b-dec[data-tone="idle"],.badge.b-ord[data-tone="idle"],.badge.b-pos[data-tone="idle"]{color:var(--tx-on-grey)}
-.b-neutral{color:var(--tx-on-grey);background:#f8fafc;border-color:var(--line)}
+.b-neutral{color:var(--tx-on-grey);background:var(--s2);border-color:var(--line)}
 
 /* ── banners and states: flat, no illustrations ── */
-.banner{border-radius:10px;border:1px solid #bfdbfe;background:#eff6ff}
+.banner{border-radius:10px;border:1px solid var(--accent-line);background:var(--accent-soft)}
 .empty-art,.auth-art{display:none}
-.skel{background:linear-gradient(90deg,#f1f5f9 0%,#e5e7eb 50%,#f1f5f9 100%);background-size:220% 100%;border-radius:6px} /* the loading shimmer is the one moving gradient, and it is removed under reduced motion */
+.skel{background:linear-gradient(90deg,var(--s3) 0%,var(--track) 50%,var(--s3) 100%);background-size:220% 100%;border-radius:6px} /* the loading shimmer is the one moving gradient, and it is removed under reduced motion */
 
 /* ── authentication pages ── */
-.auth-side{background:#f8fafc}
+.auth-side{background:var(--s2)}
 .auth-card{border-radius:12px;box-shadow:var(--shadow-pop)}
-.auth-tick{border-color:#bfdbfe;color:#2563eb;background:#eff6ff}
-.auth-seg button[aria-pressed="true"],.auth-seg button[aria-selected="true"]{color:#1d4ed8;box-shadow:0 1px 2px rgba(17,24,39,.08)}
+.auth-tick{border-color:var(--accent-line);color:var(--accent);background:var(--accent-soft)}
+.auth-seg button[aria-pressed="true"],.auth-seg button[aria-selected="true"]{color:var(--accent-tx2);box-shadow:0 1px 2px rgba(17,24,39,.08)}
 
 /* ── dialogs, drawers and disclosures ── */
 .dlg{border-radius:12px}
 .dlg::backdrop,.drawer::backdrop{background:rgba(17,24,39,.32);-webkit-backdrop-filter:none;backdrop-filter:none}
-details.disclosure{border:1px solid var(--line);border-radius:10px;background:#ffffff;padding:0 14px;margin:0 0 8px;transition:border-color var(--d1) var(--ease)}
+details.disclosure{border:1px solid var(--line);border-radius:10px;background:var(--s1);padding:0 14px;margin:0 0 8px;transition:border-color var(--d1) var(--ease)}
 details.disclosure>summary{cursor:pointer;padding:12px 0;list-style:none}
 details.disclosure>summary::-webkit-details-marker{display:none}
-details.disclosure>summary::before{content:"";display:inline-block;width:6px;height:6px;margin:0 10px 2px 2px;border-right:1.5px solid #64748b;border-bottom:1.5px solid #64748b;transform:rotate(-45deg);transition:transform var(--d1) var(--ease)}
+details.disclosure>summary::before{content:"";display:inline-block;width:6px;height:6px;margin:0 10px 2px 2px;border-right:1.5px solid var(--line-stronger);border-bottom:1.5px solid var(--line-stronger);transform:rotate(-45deg);transition:transform var(--d1) var(--ease)}
 details.disclosure[open]>summary::before{transform:rotate(45deg)}
-details.disclosure[open]{border-color:#cbd5e1;padding-bottom:12px}
-details.disclosure:hover{border-color:#cbd5e1}
+details.disclosure[open]{border-color:var(--line-strong);padding-bottom:12px}
+details.disclosure:hover{border-color:var(--line-strong)}
 
 /* ── motion: 150-200 ms only; nothing animates on load (no rising cards); all of it is removed under reduced motion ── */
 @media (prefers-reduced-motion:no-preference){
@@ -139,6 +139,6 @@ details.disclosure:hover{border-color:#cbd5e1}
 
 /* ── Learn: the module index as spaced, 36 px targets (WCAG 2.2 target size) ── */
 .learn-index ol{display:flex;flex-wrap:wrap;gap:8px}
-.learn-index a{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:#ffffff;color:#1d4ed8;font-size:14px;text-decoration:none;transition:background var(--d1) var(--ease),border-color var(--d1) var(--ease)}
-.learn-index a:hover{background:#f8fafc;border-color:#cbd5e1}
-html[data-role="admin"] .nav a:hover{background:#f1f5f9;color:#111827} /* the hover stays visible on the administrator's #F8FAFC rail; #111827 on #F1F5F9 is 16.2:1 */
+.learn-index a{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--s1);color:var(--accent-tx2);font-size:14px;text-decoration:none;transition:background var(--d1) var(--ease),border-color var(--d1) var(--ease)}
+.learn-index a:hover{background:var(--s2);border-color:var(--line-strong)}
+html[data-role="admin"] .nav a:hover{background:var(--s3);color:var(--tx)} /* the hover stays visible on the administrator's #F8FAFC rail; #111827 on #F1F5F9 is 16.2:1 */

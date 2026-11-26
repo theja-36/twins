@@ -79,7 +79,7 @@ test.describe("Operations Centre: reconciliation", () => {
   });
 });
 
-for (const width of WIDTHS) for (const theme of ["light"] as const) {
+for (const width of WIDTHS) for (const theme of ["light", "dark"] as const) {
   test.describe(`Operations Centre at ${width}px ${theme}`, () => {
     test.use({ viewport: { width, height: width < 500 ? 844 : 900 }, reducedMotion: "reduce" }); // reduced motion: axe measures settled colours, not a mid-animation fade
     test("no horizontal page scroll and no accessibility violations (overview, workers, reservations, the reconcile dialog)", async ({ page }) => {

@@ -67,7 +67,7 @@ describe("Telegram intelligence", () => {
     expect(calls.some((c) => /\/signals\?limit=200&relation=ORIGINAL$/.test(c.path))).toBe(true);
     expect(within(msgs).getAllByText(/BUY SYNTH · entry at/).length).toBeGreaterThan(3); expect(within(msgs).getAllByText(/^BUY SYNTH @/).length).toBeGreaterThan(3); // the reconstruction beside the untouched source text
     expect(within(msgs).getByText(/missing: entry, stop_loss, targets/)).toBeTruthy(); // nothing filled in
-    fireEvent.click(screen.getByRole("button", { name: "Needs review" })); await waitFor(() => expect(calls.some((c) => /state=NEEDS_REVIEW/.test(c.path))).toBe(true));
+    fireEvent.click(screen.getByRole("button", { name: /^Needs review/ })); await waitFor(() => expect(calls.some((c) => /state=NEEDS_REVIEW/.test(c.path))).toBe(true));
     const replays = await screen.findByRole("table", { name: "Replays" }); fireEvent.click(within(replays).getAllByRole("button", { name: /^Open replay/ })[0] as HTMLElement);
     const result = await screen.findByTestId("replay-result");
     expect(await within(result).findByText(/It demonstrates the calculation; it is not the channel's performance/)).toBeTruthy();
@@ -104,16 +104,17 @@ describe("Historical data centre", () => {
     const t = await screen.findByRole("table", { name: "Datasets" }); const master = within(t).getAllByTestId("master-status").map((x) => x.textContent);
     expect(master.some((x) => /in master \(lot 25, tick 0\.05\)/.test(x ?? ""))).toBe(true); expect(master.some((x) => /not in master/.test(x ?? ""))).toBe(true);
     expect(within(t).getAllByText(/FIXTURE · NOT MARKET DATA/).length).toBeGreaterThan(0);
+    fireEvent.click(await screen.findByRole("button", { name: "Provider" })); // the import doors are tabs (Phase 4.1)
     const p = await screen.findByTestId("provider-import"); expect(p.querySelector('[data-code="DISABLED"]')).toBeTruthy(); expect(within(p).getByText(/no request leaves this platform for market data/)).toBeTruthy(); expect(within(p).getByText(/No historical-candle adapter exists for Dhan/)).toBeTruthy();
     expect(await screen.findByRole("table", { name: "Instrument terms" })).toBeTruthy(); expect(await screen.findByRole("table", { name: "Fee schedules" })).toBeTruthy();
   });
   it("a provider request reports the state it got and never pretends to have imported; a CSV needs its provenance and licence before it can be sent", async () => {
     const calls = serve({}, { "/quant/datasets/provider": { status: "DISABLED", reason: "provider import is not enabled on this deployment", dataset: null }, "/quant/datasets/csv": { status: 422, error: "VALIDATION", message: "x", reasons: ["time_without_offset"] } }); wrap(<DataCentreScreen />);
-    const p = await screen.findByTestId("provider-import");
+    fireEvent.click(await screen.findByRole("button", { name: "Provider" })); const p = await screen.findByTestId("provider-import");
     for (const [l, v] of [["Dataset key", "kite-test"], ["Version", "v1"], ["Instrument (EXCHANGE:SYMBOL)", "NSE:TEST"], ["The provider's own instrument id", "NSE:TEST"], ["From (YYYY-MM-DD)", "2026-01-05"], ["To (YYYY-MM-DD)", "2026-01-06"]] as const) fireEvent.change(within(p).getByLabelText(l), { target: { value: v } });
     fireEvent.click(within(p).getByRole("button", { name: "Request import" }));
     expect((await within(p).findByTestId("pi-state")).textContent).toMatch(/No request was sent to any provider/); expect(within(p).queryByTestId("pi-done")).toBeNull();
-    const csvBtn = screen.getByRole("button", { name: "Check and import" }); expect((csvBtn as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "CSV file" })); const csvBtn = screen.getByRole("button", { name: "Check and import" }); expect((csvBtn as HTMLButtonElement).disabled).toBe(true);
     for (const [l, v] of [[/^Dataset key \(lower-case/, "csv-test"], [/^Version \(a version/, "v1"], [/provider\)$/, "broker-export"], [/^Licence note/, "my own export"]] as const) fireEvent.change(screen.getByLabelText(l), { target: { value: v } });
     const f = new File(["timestamp,open,high,low,close\n2026-01-05 09:15,1,2,1,1.5\n"], "bars.csv", { type: "text/csv" }); Object.defineProperty(f, "text", { value: async () => "timestamp,open,high,low,close\n2026-01-05 09:15,1,2,1,1.5\n" });
     fireEvent.change(screen.getByLabelText("CSV file"), { target: { files: [f] } }); await screen.findByTestId("dc-csv-ready"); fireEvent.click(csvBtn);
@@ -197,7 +198,7 @@ describe("Options data coverage and platform data", () => {
   });
   it("administrators: the licence warning, the platform tables, and an upload that names its kind", async () => {
     const calls = serve({}, { "/admin/quant/platform": { kind: "INSTRUMENTS", status: "CREATED", id: null, count: 2 } }); wrap(<AdminPlatformDataScreen />);
-    expect(await screen.findByText(/Add only data this platform is licensed to share/)).toBeTruthy(); expect(within(await screen.findByRole("table", { name: "Platform datasets" })).getAllByRole("row").length).toBeGreaterThan(1); expect(await screen.findByRole("table", { name: "Platform instrument terms" })).toBeTruthy();
+    expect(await screen.findByText(/Add only data this platform is licensed to share/)).toBeTruthy(); expect(within(await screen.findByRole("table", { name: "Platform datasets" })).getAllByRole("row").length).toBeGreaterThan(1); fireEvent.click(screen.getByRole("button", { name: /^Instrument terms/ })); expect(await screen.findByRole("table", { name: "Platform instrument terms" })).toBeTruthy(); // one catalogue, a tab per kind (Phase 4.1)
     const add = screen.getByRole("button", { name: "Add as platform data" }); expect((add as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("What the file holds"), { target: { value: "INSTRUMENTS" } }); fireEvent.change(screen.getByLabelText("File (JSON)"), { target: { files: [fileOf("terms.json", JSON.stringify({ format: "twins-quant-instruments-v1", instruments: [] }))] } });
     await screen.findByTestId("pd-ready"); fireEvent.click(add); expect((await screen.findByTestId("pd-done")).textContent).toMatch(/Added: 2 row/);

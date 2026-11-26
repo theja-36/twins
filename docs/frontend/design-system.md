@@ -244,3 +244,48 @@ v8 set the tokens; v9 (`frontend/src/styles/v9.css`, components in `frontend/src
 | Rail links | `.linklist` (36 px rows, WCAG 2.5.8) |
 
 Unchanged: the frontend calculates nothing financial (the ladder only places markers), every figure keeps its provenance tag, light theme only, paper trading only.
+
+## v10 "Signals reference" (Phase 4, 26 Nov 2026)
+
+The owner's Signals screen image is the design specification for every rebuilt screen. v10 (`frontend/src/styles/v10.css`, imported after v9; components in `frontend/src/ui/reference.tsx`) reproduces its header, filters, cards, review panel and density. Tokens are unchanged (#FFFFFF, #F8FAFC, #2563EB, #111827, #E5E7EB, Geist, light only, 150–200 ms transitions).
+
+| Pattern | Component | Rule |
+|---|---|---|
+| Filters | `RefToolbar` + `FilterTabs` / `FilterLinks`, `SearchBox`, `SortSelect` | status tabs with counts on the left (`aria-pressed`, or `aria-current` for URL tabs), search and order on the right; the local search hint is "/" (⌘K stays the global search) |
+| Status | `StatusPill`, `Chip` | one pill per record state; chips for small facts (timeframe, source, role) |
+| Sections | `RSection` | numbered `[01]` blocks with an icon and a title; the number is `aria-hidden`; `folded` only for reference material a test or a user does not need first |
+| Records | `RecordCard`, `Figures`, `KV2`, `Note`, `Pager` | one record per card; figures as named groups; key : value blocks; note strips in four tones |
+| Review | `MasterDetail` + `ReviewPanel`, or `RefSplit` | a list on the left and the selected record in a numbered review panel on the right; under 1100 px the panel follows the list and `revealDetail` scrolls to it |
+| Rows | `RowList` (`.rlist` / `.rrow`) | selectable rows with `aria-pressed`; row meta in #475569 |
+| Actions | `ActionRow` | Reject / More info / Approve order on decision screens; every write goes through the existing confirmation dialog and the server re-check |
+
+Rules that tests enforce: grid children need `grid-template-columns:minmax(0,1fr)` (a wide table must not widen the page); #64748B text only on #FFFFFF / #F8FAFC (use #475569 on tints); a tab label wraps at ≤ 420 px; the "Live: Disabled" pill shows only from 1440 px so the top bar never overflows. Not adopted from the image: the decorative illustration (the real price ladder takes its place) and "Request More Info" (no backend for it). The dark theme came in Phase 4.1 (below).
+
+## Dual theme (Phase 4.1, 27 Nov 2026)
+
+Light stays the default and is unchanged value for value. Dark is a designed token set, not an inversion.
+
+- **One source of colour.** `frontend/src/styles/theme.css` (imported last) gives every colour token its value, for `:root` (light) and for `:root[data-theme="dark"]`. The style layers (desk, v7–v10) use tokens only: no colour literal outside a token definition. A new rule uses an existing token. A new token gets a light AND a dark value in theme.css, checked at 4.5:1 for text against every surface it sits on.
+- **Roles.**
+
+  | Role | Tokens | Light | Dark |
+  |---|---|---|---|
+  | Canvas | `--bg` | #F8FAFC | #0B1120 |
+  | Cards | `--s1` | #FFFFFF | #111827 |
+  | Fills inside cards | `--s2`, `--s3`, `--s4` | #F8FAFC, #F1F5F9, #E5E7EB | #151E2E, #1B2536, #243044 |
+  | Lines | `--line`, `--line2`, `--line3`, `--hair` | #E5E7EB, #E5E7EB, #C3CAD4, #F1F5F9 | #263043, #2B364A, #3A465C, #1D2636 |
+  | Text | `--tx`, `--tx-ink`, `--tx-on-grey`, `--tx-sub` (muted), `--tx4` (decorative only) | #111827, #374151, #475569, #64748B, #A3ADBA | #E5E7EB, #CBD5E1, #B4BECC, #98A3B3, #6B7789 |
+  | Accent text | `--accent` | #2563EB | #60A5FA |
+  | Accent solid, under white text | `--accent-fill`, `--btn-a` | #2563EB | #2563EB |
+  | Washes and borders | `--accent-soft`, `--accent-line` | #EFF6FF, #BFDBFE | #14213B, #1E3A66 |
+  | States | `--gain*`, `--loss*`, `--warn*`, `--alert*` | text, soft wash, line and fill each | same set |
+
+  Profit is green and loss is red in both themes.
+- **Never** use `--accent` as a background under white text (it is light in the dark theme): use `--accent-fill`. Never hard-code white for text on a fill: use `--on-solid`.
+- **Choosing the theme.**
+  - The top-bar "Dark theme" toggle (`aria-pressed`) calls `applyTheme()` (`src/lib/theme.ts`). It sets `<html data-theme>`, writes the `twins_theme` cookie (one year, this browser) and fires `twins:theme`.
+  - The root layout reads the cookie, so the server renders the chosen theme (no flash). `generateViewport` sets the browser chrome colour.
+  - A canvas chart lists `useTheme()` in its effect dependencies to redraw.
+  - The old localStorage key `twins-theme` is ignored on purpose.
+- **Elevation in the dark** comes from surface steps and lines; shadows only separate floating layers. No gradients, glows or artwork.
+- **Tests.** Every themed sweep runs in light and dark (`setTheme(page, "light" | "dark")` sets the cookie). The responsive/accessibility sweep runs both themes at 1440, 1280, 1024, 820, 390 and 320 px with axe colour contrast.

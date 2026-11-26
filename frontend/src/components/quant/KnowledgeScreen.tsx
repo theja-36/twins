@@ -1,9 +1,13 @@
 "use client";
+import { Note, RSection, RefSplit, ReviewPanel, StatusPill } from "@/ui/reference";
 /**
  * D32 HISTORICAL SIGNAL INTELLIGENCE (administrator). A learned model built from replayed channel histories: what was collected, what the replay could verify, the chronological train / validation /
  * out-of-sample split, each channel's strategy fingerprint, and performance per channel x strategy x regime with training and out-of-sample results apart. Publishing a model (with a reason) lets the
  * research agents cite it as evidence for independently found opportunities; it never creates a strategy, changes a risk rule, sizes, approves or orders. Every figure is the server's.
  * Simple by default: the headline figures and the publish decision; the tables fold open.
+ *
+ * Phase 4.1 content rebuild: what the research agents cite NOW leads (the published model with its figures and the reason it was published, or a plain statement that none is); the
+ * models list opens one model in a numbered review panel (what it learned from, how, the publish decision, then the folded tables); building a model is a guided panel beside them.
  */
 import { useState } from "react";
 import { useBuildKnowledge, useKnowledge, useKnowledgeDecision, useKnowledgeModel, useSignalSets } from "@/api/quantIntelHooks";
@@ -13,8 +17,8 @@ import { formatIst } from "@/lib/format";
 import { Banner, Button, Explain, Field, PageHead, Stat } from "@/ui/primitives";
 import { DataTable } from "@/ui/table";
 import { DataRegion } from "@/ui/state";
-import { Facts, KeyFigures, Split } from "@/ui/workstation";
-import { LoadedAt, Section, label } from "@/components/desk/parts";
+import { Facts, KeyFigures } from "@/ui/workstation";
+import { LoadedAt, label } from "@/components/desk/parts";
 import { ErrorNote, ProvenanceBadge } from "./parts";
 import { Code, Hash, QuantNav, ResearchOnly, fixed, pct } from "./QuantNav";
 
@@ -61,11 +65,12 @@ function Decision({ m, published }: { m: KnowledgeModelT; published: boolean }) 
   );
 }
 
-function ModelDetail({ m }: { m: KnowledgeModelT }) {
+function ModelDetail({ m, onClose }: { m: KnowledgeModelT; onClose: () => void }) {
   const q = useKnowledgeModel(m.id), d: KnowledgeDetailT["model"] | undefined = q.data?.model.model, c = m.summary.coverage, sp = m.summary.split;
   return (
-    <div className="grid" data-testid="kn-detail">
-      <h3 className="small">{m.name} <ProvenanceBadge value={m.provenance} /> {m.published && <span className="badge b-ok" data-code="PUBLISHED">Published</span>}</h3>
+    <ReviewPanel kind="Model Review" label={`Model ${m.name}`} testId="kn-detail" onBack={onClose} backLabel={`Close ${m.name}`} status={m.published ? <StatusPill tone="ok">Published</StatusPill> : <StatusPill tone="neutral">Not published</StatusPill>}
+      title={m.name} meta={<span className="cluster"><ProvenanceBadge value={m.provenance} /><span className="xs muted">built {formatIst(m.createdAt)}</span></span>}>
+      <RSection n={1} icon="bars" as="h3" title="What it learned from">
       <KeyFigures label="What the model learned from">
         <Stat icon="trend" tone="green" label="Signals scored" value={<span className="num">{c.samples}</span>} sub={`${c.channels} channel${c.channels === 1 ? "" : "s"}`} />
         <Stat icon="candles" tone="blue" label="Entered" value={<span className="num">{c.entered}</span>} sub="filled at a realistic price" />
@@ -73,6 +78,8 @@ function ModelDetail({ m }: { m: KnowledgeModelT }) {
         <Stat icon="alert" tone="amber" label="Unverifiable" value={<span className="num">{c.unverifiable}</span>} sub="never a win or a loss" hot={c.unverifiable > 0} />
         <Stat icon="book" tone="grey" label="Patterns with enough evidence" value={<span className="num">{m.summary.patterns.sufficient}</span>} sub={`of ${m.summary.patterns.total}`} />
       </KeyFigures>
+      </RSection>
+      <RSection n={2} icon="layers" as="h3" title="How it was learned">
       <Facts label="How it was learned" items={[
         ["Period", period(c.first, c.last)],
         ["Chronological split", <span key="s" className="xs">training {sp.counts.TRAIN} · validation {sp.counts.VALIDATION} · out-of-sample {sp.counts.TEST} · {sp.purged} set aside at a boundary (their trade was still open)</span>],
@@ -80,72 +87,87 @@ function ModelDetail({ m }: { m: KnowledgeModelT }) {
         ["Sources", <span key="src" className="xs">{m.sources.map((s) => `${s.setName} (${s.channel}): ${s.scored} of ${s.signals} scored, replay ${s.strategyName} v${s.strategyVersion}`).join("; ")}</span>],
         ["Algorithm", <span key="a" className="xs">{m.algorithmVersion} · inputs <Hash value={m.datasetSha256} /></span>],
       ]} />
-      <Decision m={m} published={m.published} />
+      </RSection>
+      <RSection n={3} icon="gavel" as="h3" title={m.published ? "Withdraw from the research agents" : "Publish to the research agents"}><Decision m={m} published={m.published} /></RSection>
       <DataRegion state={deriveState({ loading: q.isLoading, error: q.error, hasData: !!q.data, empty: false, privateRoute: true })} what="the model" onRetry={() => void q.refetch()}>
         {d && <>
-          <Section id="kn-table" title="Performance by channel, strategy and market regime" folded>
+          <RSection n={4} icon="table" as="h3" folded id="kn-table" title="Performance by channel, strategy and market regime">
             <p className="xs muted">Training and out-of-sample results side by side. A thin cell has too few trades to compare and is never ranked.</p>
             <DataTable wide caption="Channel, strategy and regime" rows={d.table} rowKey={(r) => `${r.channel}|${r.strategy}|${r.regime}`} columns={[
               { key: "c", header: "Channel", wrap: true, render: (r) => r.channel }, { key: "s", header: "Strategy", render: (r) => label(r.strategy) }, { key: "g", header: "Regime", render: (r) => label(r.regime) },
               { key: "t", header: "Training win rate", render: (r) => win(r.train) }, { key: "tr", header: "Training mean", hideOnMobile: true, render: (r) => meanR(r.train) },
               { key: "o", header: "Out-of-sample win rate", render: (r) => win(r.outOfSample) }, { key: "or", header: "Out-of-sample mean", hideOnMobile: true, render: (r) => meanR(r.outOfSample) },
               { key: "n", header: "Sample", render: (r) => (r.thin ? <span className="badge b-warn" data-code="THIN">Too few</span> : <span className="badge b-neutral" data-code="OK">Enough</span>) }]} />
-          </Section>
-          <Section id="kn-channels" title="Channel fingerprints" folded>
+          </RSection>
+          <RSection n={5} icon="send" as="h3" folded id="kn-channels" title="Channel fingerprints">
             <p className="xs muted">A hypothesis about each channel&apos;s style from what its messages and the market showed, with the evidence. Event-driven styles are not inferred.</p>
             <DataTable wide caption="Channel fingerprints" rows={d.channels} rowKey={(r) => r.channel} columns={[
               { key: "c", header: "Channel", wrap: true, render: (r) => r.channel }, { key: "n", header: "Signals", render: (r) => `${r.scored} scored of ${r.signals}` },
               { key: "d", header: "Dominant style", render: (r) => (r.dominant ? <>{label(r.dominant)} <span className="xs muted">{pct(r.dominantShare, 0)}</span></> : <span className="muted">none clear</span>) },
               { key: "m", header: "Mix", wrap: true, hideOnMobile: true, render: (r) => <span className="xs">{Object.entries(r.mix).map(([k, v]) => `${label(k)} ${pct(v, 0)}`).join(" · ")}</span> }, { key: "w", header: "Note", wrap: true, render: (r) => <span className="xs">{r.note}</span> }]} />
-          </Section>
-          <Section id="kn-patterns" title={`Setups learned (${d.patterns.length})`} folded>
+          </RSection>
+          <RSection n={6} icon="layers" as="h3" folded id="kn-patterns" title={`Setups learned (${d.patterns.length})`}>
             <p className="xs muted">The same setup keys the research agents use for every candidate. &quot;Enough evidence&quot; needs enough training trades AND an out-of-sample result that agrees.</p>
             <DataTable wide caption="Setups" rows={d.patterns.slice(0, 300)} rowKey={(p) => p.keyText} columns={[
               { key: "k", header: "Setup", wrap: true, render: (p) => <span className="xs">{keyText(p.keyText)}</span> }, { key: "s", header: "Status", render: (p) => <Code value={p.status} title={p.why} /> },
               { key: "t", header: "Training", render: (p) => win(p.train) }, { key: "v", header: "Validation", hideOnMobile: true, render: (p) => win(p.validation) }, { key: "o", header: "Out-of-sample", render: (p) => win(p.test) },
               { key: "e", header: "Excursion (mean favourable / adverse)", hideOnMobile: true, render: (p) => (p.train.entered === 0 ? "no trade" : `${fixed(p.train.meanMfeR)} R / ${fixed(p.train.meanMaeR)} R`) }]} />
             {d.patterns.length > 300 && <p className="xs muted">Showing the first 300 setups.</p>}
-          </Section>
-          <Section id="kn-gaps" title="Data gaps" folded>
+          </RSection>
+          <RSection n={7} icon="alert" as="h3" folded id="kn-gaps" title="Data gaps">
             <ul className="small">
               {Object.entries(d.coverage.unverifiableReasons).map(([k, v]) => <li key={k}>{v} signal{v === 1 ? "" : "s"} unverifiable: {label(k).toLowerCase()}</li>)}
               {d.notAssessed.map((x) => <li key={x}>Not assessed: {x}</li>)}
             </ul>
-          </Section>
+          </RSection>
         </>}
       </DataRegion>
-    </div>
+    </ReviewPanel>
   );
 }
 
 export function KnowledgeScreen() {
   const k = useKnowledge(), [sel, setSel] = useState<string | null>(null), models = k.data?.models ?? [], chosen = models.find((m) => m.id === sel), live = models.find((m) => m.published);
+  const since = live ? (k.data?.publications ?? []).filter((p) => p.modelId === live.id && p.action === "PUBLISHED").sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] : undefined;
   return (
     <>
-      <PageHead eyebrow="Research workspace" title="Historical signal intelligence" art="knowledge-graph" subtitle="What replayed channel histories teach, checked out of sample." status={<span className="badge b-neutral">Research only</span>}
-        facts={<span className="small" data-testid="kn-live">{live ? <>Research agents cite <b>{live.name}</b>.</> : "No model is published: the research agents report historical evidence as unavailable."}</span>}>
+      <PageHead eyebrow="Research workspace" title="Historical signal intelligence" art="knowledge-graph" subtitle="What replayed channel histories teach, checked out of sample." status={<span className="badge b-neutral">Research only</span>} actions={<LoadedAt updatedAt={k.dataUpdatedAt} />}>
         <p>Learn from replayed channel histories which setups held up out of sample, in which market regimes, and for which channels. Telegram is one input: a published model only adds evidence to opportunities TWINS finds on its own.</p>
       </PageHead>
       <QuantNav current="/quant/knowledge" />
       <div className="grid">
         <ResearchOnly>Results describe how signals would have fared on past data with realistic fills and charges. Channel performance is kept apart from independently verified strategy performance. Nothing here sizes, approves or places a trade.</ResearchOnly>
-        <Split sideLabel="Build" side={<Section id="kn-build" title="Build a model"><BuildForm /></Section>}>
-          <Section id="kn-models" title="Models" aside={<LoadedAt updatedAt={k.dataUpdatedAt} />}>
+        <RSection n={1} icon="brain" className="page-block" id="kn-now" title="What the research agents cite now">
+          {k.isLoading && !k.data ? <p className="small muted m-0" role="status">Loading the published model…</p> : live ? (
+            <div className="livecard">
+              <div className="livecard-h"><StatusPill tone="ok">Published</StatusPill><ProvenanceBadge value={live.provenance} /></div>
+              <p className="livecard-t m-0" data-testid="kn-live">Research agents cite <b>{live.name}</b>.</p>
+              <div className="livecard-f">
+                <span><b className="num">{live.summary.coverage.samples}</b> signals scored</span><span><b className="num">{live.summary.patterns.sufficient}</b> of <span className="num">{live.summary.patterns.total}</span> setups with enough evidence</span><span>{live.summary.coverage.channels} channel{live.summary.coverage.channels === 1 ? "" : "s"}</span>
+              </div>
+              {since && <p className="small m-0">Published {formatIst(since.createdAt)}: <span className="muted">{since.reason}</span></p>}
+              <div><Button onClick={() => setSel(live.id)} aria-label={`Review ${live.name}`}>Review this model</Button></div>
+            </div>
+          ) : <Note tone="neutral"><span data-testid="kn-live">No model is published: the research agents report historical evidence as unavailable.</span></Note>}
+        </RSection>
+        <RefSplit sideKind="Build a model" sideLabel="Build" side={<RSection n={4} icon="flask" className="page-block" id="kn-build" title="Build a model"><BuildForm /></RSection>}>
+          <RSection n={2} icon="list" className="page-block" id="kn-models" title="Models">
             <DataRegion state={deriveState({ loading: k.isLoading, error: k.error, hasData: !!k.data, empty: models.length === 0, privateRoute: true })} what="models" emptyHint="No model yet. Build one from your replayed histories: nothing is learned until then." onRetry={() => void k.refetch()}>
               <DataTable wide caption="Models" rows={models} rowKey={(m) => m.id} selectedKey={sel ?? undefined} columns={[
-                { key: "n", header: "Model", wrap: true, render: (m) => <><b>{m.name}</b> {m.published && <span className="badge b-ok" data-code="PUBLISHED">Published</span>}</> }, { key: "p", header: "Content", render: (m) => <ProvenanceBadge value={m.provenance} /> },
-                { key: "s", header: "Signals scored", render: (m) => m.summary.coverage.samples }, { key: "e", header: "Setups with enough evidence", render: (m) => `${m.summary.patterns.sufficient} of ${m.summary.patterns.total}` },
-                { key: "c", header: "Built", hideOnMobile: true, render: (m) => <span className="xs">{formatIst(m.createdAt)}</span> },
-                { key: "x", header: "Open", render: (m) => <Button onClick={() => setSel(sel === m.id ? null : m.id)} aria-expanded={sel === m.id} aria-label={`${sel === m.id ? "Close" : "Open"} ${m.name}`}>{sel === m.id ? "Close" : "Open"}</Button> }]} />
+                { key: "n", header: "Model", wrap: true, render: (m) => <><b>{m.name}</b> {m.published && <span className="badge b-ok" data-code="PUBLISHED">Published</span>}</> },
+                { key: "x", header: "Open", render: (m) => <Button onClick={() => setSel(sel === m.id ? null : m.id)} aria-expanded={sel === m.id} aria-label={`${sel === m.id ? "Close" : "Open"} ${m.name}`}>{sel === m.id ? "Close" : "Open"}</Button> },
+                { key: "p", header: "Content", render: (m) => <ProvenanceBadge value={m.provenance} /> },
+                { key: "s", header: "Signals scored", align: "right", render: (m) => <span className="num">{m.summary.coverage.samples}</span> }, { key: "e", header: "Setups with enough evidence", render: (m) => `${m.summary.patterns.sufficient} of ${m.summary.patterns.total}` },
+                { key: "c", header: "Built", hideOnMobile: true, render: (m) => <span className="xs">{formatIst(m.createdAt)}</span> }]} />
             </DataRegion>
-            {chosen && <ModelDetail key={chosen.id} m={chosen} />}
-          </Section>
-          {(k.data?.publications.length ?? 0) > 0 && <Section id="kn-pubs" title="Publication history" folded>
+            {chosen && <ModelDetail key={chosen.id} m={chosen} onClose={() => setSel(null)} />}
+          </RSection>
+          {(k.data?.publications.length ?? 0) > 0 && <RSection n={3} icon="history" className="page-block" folded id="kn-pubs" title="Publication history">
             <DataTable wide caption="Publication history" rows={k.data?.publications ?? []} rowKey={(p) => p.id} columns={[
               { key: "a", header: "Decision", render: (p) => <Code value={p.action} /> }, { key: "m", header: "Model", render: (p) => models.find((m) => m.id === p.modelId)?.name ?? p.modelId.slice(0, 8) },
               { key: "r", header: "Reason", wrap: true, render: (p) => <span className="xs">{p.reason}</span> }, { key: "t", header: "When", render: (p) => <span className="xs">{formatIst(p.createdAt)}</span> }]} />
-          </Section>}
-        </Split>
+          </RSection>}
+        </RefSplit>
       </div>
     </>
   );

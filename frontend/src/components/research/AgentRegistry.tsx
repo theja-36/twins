@@ -5,7 +5,7 @@ import { formatDecimal } from "@/lib/format";
 import { Banner } from "@/ui/primitives";
 import { DataRegion } from "@/ui/state";
 import { DataTable } from "@/ui/table";
-import { Section } from "@/components/desk/parts";
+import { RSection } from "@/ui/reference";
 import { upperWords } from "@/components/insights/shared";
 
 const list = (v: readonly string[]): string => (v.length ? v.join(", ") : "none");
@@ -14,7 +14,7 @@ const list = (v: readonly string[]): string => (v.length ? v.join(", ") : "none"
 export function AgentRegistry() {
   const q = useAgentRegistry(), d = q.data, state = deriveState({ loading: q.isLoading, error: q.error, hasData: !!d, empty: !!d && d.agents.length === 0 });
   return (
-    <Section id="reg-h" title="Research agents">
+    <RSection n={2} icon="brain" title="Research agents" id="reg-h" className="page-block">
       <DataRegion state={state} what="the agent registry" emptyHint="The registry lists no agents." onRetry={() => void q.refetch()}>
         {d && <>
           <Banner tone="info" label="Read-only">{d.note} This page cannot change any agent, weight, dependency or permission.</Banner>
@@ -30,6 +30,6 @@ export function AgentRegistry() {
           <DataTable wide caption="Research roles" rows={d.roles} rowKey={(r) => r.role} columns={[{ key: "r", header: "Role", render: (r) => <b>{upperWords(r.role)}</b> }, { key: "n", header: "Specification name", render: (r) => r.name }, { key: "k", header: "Kind", render: (r) => upperWords(r.kind) }, { key: "c", header: "Components", wrap: true, render: (r) => list(r.components) }]} />
         </>}
       </DataRegion>
-    </Section>
+    </RSection>
   );
 }

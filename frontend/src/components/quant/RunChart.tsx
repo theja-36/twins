@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { useTheme } from "@/lib/useTheme";
 import type { QuantRunChartT } from "@/api/quantTypes";
 import { useQuantRunChart } from "@/api/quantHooks";
 import { deriveState } from "@/state/dataState";
@@ -23,7 +24,7 @@ const css = (name: string, fallback: string): string => { if (typeof window === 
 const secs = (iso: string): number => Date.parse(iso) / 1000;
 
 function Chart({ data, on, lower, drawings, tool, onPoint }: { data: QuantRunChartT; on: ReadonlySet<Overlay>; lower: Lower; drawings: readonly Drawing[]; tool: Tool; onPoint: (p: { time: number; price: number }) => void }) {
-  const el = useRef<HTMLDivElement>(null), toolRef = useRef(tool), pointRef = useRef(onPoint);
+  const el = useRef<HTMLDivElement>(null), toolRef = useRef(tool), pointRef = useRef(onPoint), theme = useTheme();
   toolRef.current = tool; pointRef.current = onPoint;
   useEffect(() => {
     const host = el.current; if (!host || data.bars.length === 0) return;
@@ -78,7 +79,7 @@ function Chart({ data, on, lower, drawings, tool, onPoint }: { data: QuantRunCha
       cleanup = () => { host.removeEventListener("click", onPick); chart.remove(); };
     });
     return () => { disposed = true; cleanup?.(); };
-  }, [data, on, lower, drawings]);
+  }, [data, on, lower, drawings, theme]);
   return <div ref={el} className={`runchart${lower !== "none" ? " tall" : ""}`} role="figure" aria-label={`Candlestick chart of ${data.instrument ?? "the instrument"}: ${data.bars.length} bars and ${data.trades.length} trades marked at entry and exit`} data-testid="run-chart" data-tool={tool} style={tool === "none" ? undefined : { cursor: "crosshair" }} />;
 }
 

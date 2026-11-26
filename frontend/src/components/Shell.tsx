@@ -13,6 +13,8 @@ import type { PublicUser } from "@twins/api-contracts";
 import { signOut, useSession } from "@/api/hooks";
 import { breadcrumbFor, mobileNavFor, navFor, screensFor, workspaceFor, WORKSPACE_LABEL } from "@/nav/registry";
 import { istClock, marketByClock } from "@/lib/marketClock";
+import { applyTheme } from "@/lib/theme";
+import { useTheme } from "@/lib/useTheme";
 import { Logo, RailWave } from "@/ui/art";
 import { Artwork } from "@/ui/artLibrary";
 import { TabIndicator } from "@/ui/motion";
@@ -107,6 +109,12 @@ function MarketAndClock() {
   );
 }
 
+/** The theme switch (light is the default): a toggle button, pressed while the dark theme is on. The choice is kept in this browser (see lib/theme.ts). */
+function ThemeToggle() {
+  const dark = useTheme() === "dark";
+  return <button type="button" className="themetog" aria-pressed={dark} aria-label="Dark theme" title={dark ? "Dark theme on: switch to light" : "Switch to the dark theme"} onClick={() => applyTheme(dark ? "light" : "dark")}><Icon name={dark ? "sun" : "moon"} /></button>;
+}
+
 /** The account menu: who is signed in and their role in words; Account, Settings and sign-out. A disclosure (button and panel), closed by Escape or a click outside. */
 function AccountMenu({ user, admin }: { user: PublicUser; admin: boolean }) {
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null), box = useRef<HTMLDivElement>(null), btn = useRef<HTMLButtonElement>(null), pid = useId();
@@ -172,8 +180,10 @@ export function Shell({ initialUser, children }: { initialUser: PublicUser; chil
             <button type="button" className="jump" aria-haspopup="dialog" title="Search screens (⌘K or Ctrl+K)" onClick={() => setJump(true)}><Icon name="search" /><span className="jl">Search screens…</span><kbd aria-hidden="true">⌘K</kbd></button>
             <span className="sp" />
             <div className="safety" role="status" tabIndex={0} data-tip={`Paper trading only${SAFETY_REST}`}><span className="dot" aria-hidden="true" /><b>Paper trading only</b><span className="sr">{SAFETY_REST}</span></div>
+            <span className="livepill" title="Live trading is disabled: no broker order is ever placed"><Icon name="info" />Live: Disabled</span>
             <MarketAndClock />
             {!admin && <Suspense fallback={null}><span className="acctsel"><AccountSelector /></span></Suspense>}
+            <ThemeToggle />
             <IconButton className="bell" label="Notifications" onClick={() => setBell(true)}><Icon name="bell" /></IconButton>
             <AccountMenu user={user} admin={admin} />
           </header>
