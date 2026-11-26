@@ -270,12 +270,12 @@ Owner's next steps, in order: ~~start the capture client~~ (done 23:42 UTC); Kit
 | Deployed | **DEPLOYED 26 Nov 2026 08:50:04 UTC** (`build-frontend` + `restart-api` + `restart-frontend`; worker, capture, Redis and PostgreSQL untouched). Backup `twins-local-20261126T084831Z.dump` (sha256 OK; restore-check live = restored, 7/7 credentials). Web rollback `~/.twins-local/frontend.before-admintrader-20261126T084831Z`. verify-db 58/58; new routes 401 without a session; data unchanged. Fixed before deploy: the policy view's redirect address now comes from the server (`http://127.0.0.1:8765/callback`). | `ADMIN_TRADER_INTEGRATION_ARCHITECTURE.md` §11 |
 | New gaps | G-24 (admin aggregate health, migration), G-25 (per-trader Telegram, by design), G-26 (Actor terms reviews) | `MISSING_CAPABILITIES_ROADMAP.md` |
 
-## 0m. Full advanced trading intelligence platform mission (26 November 2026; repository only, NOT deployed)
+## 0m. Full advanced trading intelligence platform mission (26 November 2026; DEPLOYED 26 Nov 15:49 UTC with Phases 2 and 3, see 0o)
 
 | Item | State | Evidence |
 |---|---|---|
 | Approval and notification engine | **built**: approval requests reach each trader's in-app inbox (before: only logged); version-bound by card fingerprint; viewed / acknowledged / approve / reject / expiry / cancel; single-use hashed links; delivery log per channel; Telegram and WhatsApp adapters NOT_CONFIGURED (never "sent") | `APPROVAL_AND_EXECUTION_SPEC.md`; `tests/integration/auth/traderInboxApi.test.ts` (10, incl. the real API role) |
-| Migration 0086 (3 additive tables) | **in the repository; NOT applied to the persistent DB**; deploying it needs the owner's yes + backup | `packages/database/drizzle/0086_trader_inbox.sql` |
+| Migration 0086 (3 additive tables) | **APPLIED to the persistent DB 26 Nov 15:49 UTC** (see 0o) | `packages/database/drizzle/0086_trader_inbox.sql` |
 | Approval inbox screen | on Signals (trader) | component (5), browser `approvalInbox.spec.ts` (5) |
 | IV term structure | library function (not wired to an agent yet) | `tests/unit/shared/ivTermStructure.test.ts` (5) |
 | Survivorship criterion | in every validation report; mandatory only when a universe is declared | `tests/unit/quant/r5Validation.test.ts` |
@@ -283,7 +283,7 @@ Owner's next steps, in order: ~~start the capture client~~ (done 23:42 UTC); Kit
 | UI/UX redesign addition | **not done in this mission** (v7 stays; screen coverage matrix in the tracker §2) | `MODULE_COMPLETION_TRACKER.md` §2 |
 | Not built | trader reassignment; external-channel retry worker; limit-entry requests; Trading Education | tracker |
 
-## 0n. Phase 2: premium UI/UX + remaining functional gaps (26 November 2026; repository only, NOT deployed)
+## 0n. Phase 2: premium UI/UX + remaining functional gaps (26 November 2026; DEPLOYED 26 Nov 15:49 UTC with Phase 3, see 0o)
 
 | Item | State | Evidence |
 |---|---|---|
@@ -293,7 +293,18 @@ Owner's next steps, in order: ~~start the capture client~~ (done 23:42 UTC); Kit
 | Dataset universe + survivorship | **built** (0089) | `datasetUniverse.test.ts`, `r5Validation.test.ts` |
 | Term structure UI, Learn | **built** | `termStructureView.test.ts`, `phase2.spec.ts` |
 | v8 design system on every screen | **built** | responsive/a11y sweep; [SCREEN_ACCEPTANCE_MATRIX.md](SCREEN_ACCEPTANCE_MATRIX.md) |
-| Deployed | **no** (needs the owner's yes; 4 migrations + role scripts) | [PHASE2_COMPLETION_REPORT.md](PHASE2_COMPLETION_REPORT.md) |
+| Deployed | **DEPLOYED 26 Nov 2026 15:49 UTC** (0086–0089 + role scripts, `up`; see 0o) | [PHASE2_COMPLETION_REPORT.md](PHASE2_COMPLETION_REPORT.md) |
+
+## 0o. Phase 3: screen-level UI redesign + deploy of Phases 1–3 (26 November 2026; DEPLOYED 15:49 UTC)
+
+| Item | State | Evidence |
+|---|---|---|
+| Screen layouts | **10 REDESIGNED, 5 PARTIAL, 32 SYSTEM-ONLY** (the 32 are not counted as redesigned) | [PHASE3_SCREEN_MATRIX.md](PHASE3_SCREEN_MATRIX.md), [PHASE3_COMPLETION_REPORT.md](PHASE3_COMPLETION_REPORT.md) |
+| Option chain | read-only `GET /quant/options-chain` + Market Intelligence panel; the live chain has no implied volatility | `termStructureView.test.ts`, `phase3.spec.ts` |
+| Tests (synthetic) | root unit 5 372/0, integration 1 940/0/57, frontend unit 819/0, full browser 761/0 | report §6 |
+| Committed | `3ce349f` on `feat/master-build` (owner's "Commit, then deploy"); screenshot images under `docs/` not committed; NOT pushed | git |
+| Deployed | **DEPLOYED 26 Nov 2026 15:49:24–15:49:32 UTC** (`build-frontend` + `up`): migrations 0086–0089 (90 of 90), role scripts, API + worker + web restarted. Backup `twins-local-20261126T154719Z.dump` (restore-checked); rehearsed on the scratch copy first (identical result); web rollback copy `frontend.before-phase3-20261126T154850Z`. `verify-db` 59/59 after teaching it the reviewed 0087 exception; audit chains PASS (`audit_events` 842); integrity 75/0; every fingerprint difference explained; accounts, sessions and all other data unchanged | [PHASE3_DEPLOY_PLAN.md](PHASE3_DEPLOY_PLAN.md) §7 |
+| Real data | not yet seen on the redesigned screens (the owner's own check in the browser) | — |
 
 ## 1. Data in
 

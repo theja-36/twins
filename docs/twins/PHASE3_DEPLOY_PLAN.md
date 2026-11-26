@@ -99,3 +99,22 @@ That last row is the main weakness of deploying an uncommitted tree. A commit be
 2. **Commit first?** Recommended: it gives the deploy a code rollback point. Without it, the deploy runs the uncommitted tree as all earlier deploys did.
 3. **When**: now (market closed) or a time you name.
 4. **The :3190 preview** after the deploy: leave it stopped (one URL, as you asked before) or start it again.
+
+## 7. Executed (26 Nov 2026, on your "Commit, then deploy")
+
+| Step | Time (UTC) | Result |
+|---|---|---|
+| Commit | 15:45 | `3ce349f` on `feat/master-build` (1 252 files; screenshot images under `docs/` left uncommitted, about 209 MB); not pushed. Secret scan: only deliberate fake test fixtures; no full e-mail address |
+| Before-fingerprint | 15:46 | 86 migrations, 4 accounts, 36 sessions, 826 audit events, no alerts |
+| Backup + restore-check | 15:47 | `twins-local-20261126T154719Z.dump` (1.9 MB), checksum OK; restored copy equal to live; 9 of 9 credentials open with the Keychain key |
+| Rehearsal (scratch copy, same container) | 15:47–15:48 | migrator + 5 role scripts: 90 migrations, +4 tables, RLS + 2 policies on `audit_events`, +3 columns, 16 migration audit rows, 2 alerts raised and resolved inside the migration; integrity 75/0; audit chains PASS. Role attributes in the scripts already equal the live roles, so nothing shared changed. Scratch dropped |
+| Keep web build | 15:48 | `~/.twins-local/frontend.before-phase3-20261126T154850Z` |
+| Stop preview, build | 15:48–15:49 | :3190 stopped; `build-frontend` from `3ce349f` |
+| `pending-migrations`, `up` | 15:49:24–15:49:32 | exactly 0086–0089 pending; `up` OK: 90 of 90, API `ok` (paper, live trading off), worker running, scheduler off, ledger export off |
+| `verify-db` | 15:50 | first run 57 PASS / 1 FAIL: its "RLS forced wherever enabled" rule knew only one reviewed exception and not 0087's deliberate one. The rule now names both and a new strict check requires `audit_events` to have exactly its two reviewed policies; rerun **59/59 PASS** |
+| Audit chains (read-only) | 15:50 | PASS, 32 chains; `audit_events` 842 rows unbroken |
+| Routes | 15:51 | `/inbox`, `/admin/distribution/reassignments`, `/quant/options-chain`, `/quant/options-term-structure`: API 401 without a session; BFF 401 `no-store`; `/login` 200; `/` redirects to sign-in; the v9 stylesheet is served |
+| Logs | 15:51 | API and worker: 0 errors since start |
+| After-fingerprint | 15:51 | every difference explained: the structural changes above (identical to the rehearsal), +16 audit rows, 2 resolved alerts, +2 heartbeat rows (the restarted API and worker), capture state and transaction identity (runtime). Accounts, sessions and every other table unchanged |
+
+Not done here: your own check of the screens with your accounts (I never sign in as them). The :3190 preview stays stopped (one URL), and nothing is pushed.
