@@ -6,7 +6,7 @@ This report has two parts:
 
 **DEPLOYED to :3180 on 26 Nov 2026 at 22:11 UTC (27 Nov 03:41 IST), on the owner's yes (record in §A9).**
 - Web app only, with no migration (90 of 90).
-- **Not committed, not pushed.**
+- Committed as `2cb4698` on `feat/master-build`. **Not pushed.**
 
 ---
 
@@ -257,7 +257,7 @@ After step 7, :3180 is again the only preview.
 
 ## A8. What is still not done, and the real-data limits
 
-- **Deployed (§A9), not committed.** :3180 serves the working-tree build `zcObz6goHaElRis0wF2m5` since 26 Nov 22:11 UTC.
+- **Deployed (§A9) and committed (`2cb4698`, not pushed).** :3180 serves the build `zcObz6goHaElRis0wF2m5` since 26 Nov 22:11 UTC.
 - **Never looked at with a real account.** Every result above comes from synthetic test data. The owner's accounts are never used for testing.
 - **Live data is mostly empty.** Read-only counts:
   - 2 administrators and 2 traders;
@@ -273,7 +273,9 @@ After step 7, :3180 is again the only preview.
 
 ## A9. Deploy record: Phase 4 + 4.1 on :3180 (26 Nov 2026, 22:10–22:12 UTC = 27 Nov 03:40–03:42 IST)
 
-**Approval.** The owner wrote "Yes, deploy now" in this session, after their "Yes, deploy Phase 4" was relayed by the coordinating session. The approval covered the deploy only: **nothing was committed or pushed**.
+**Approval.** The owner wrote "Yes, deploy now" in this session, after their "Yes, deploy Phase 4" was relayed by the coordinating session.
+
+**Commit.** Afterwards, on the owner's separate "Yes, commit it", the work was committed as **`2cb4698`** on `feat/master-build`. Its frontend is byte-for-byte the source of the deployed build. **Not pushed.** Screenshot images under `docs/` stay uncommitted, as in Phase 3.
 
 | Step | Result |
 |---|---|
