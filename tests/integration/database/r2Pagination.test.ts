@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { migrateWithRetry } from "../../../packages/database/src/migrateRetry";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb, pageDecisions, pagePaperOrders, pagePaperPositions, runWithSessionCredential, type KeysetCursor, type Page } from "../../../packages/database/src/index";
 import { URL_ } from "../support/tradingPipeline";
@@ -57,7 +57,7 @@ const expected = async (l: (typeof LISTS)[number], u: string): Promise<string[]>
 
 beforeAll(async () => {
   admin = new pg.Client({ connectionString: URL_ }); await admin.connect(); await admin.query(`create database ${NAME}`);
-  ownerDb = createDb(url); await migrate(ownerDb, { migrationsFolder: DRIZZLE });
+  ownerDb = createDb(url); await migrateWithRetry(ownerDb, { migrationsFolder: DRIZZLE });
   o = new pg.Client({ connectionString: url }); await o.connect();
   await o.query(`create role ${APP} nologin`);
   await o.query(readFileSync("infrastructure/staging/app-role.sql", "utf8").replaceAll(':"app_role"', `"${APP}"`).replaceAll(":'app_role'", `'${APP}'`));

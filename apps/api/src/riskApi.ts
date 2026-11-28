@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Db } from "@twins/database";
 import {
-  assessApprovalEligibility, createApprovalCard, getRiskDecision, listRecentApprovals, listRecentDecisionSummaries, recordRiskApproval, RiskDecisionError, safeEligibility, summarizeDecision, RISK_DECISION_STATUSES,
+  assessApprovalEligibility, createApprovalCard, databaseNow, getRiskDecision, listRecentApprovals, listRecentDecisionSummaries, loadExpiryConfig, recordRiskApproval, RiskDecisionError, safeEligibility, summarizeDecision, RISK_DECISION_STATUSES,
 } from "@twins/risk";
 import { recordPlatformAudit } from "./platformAudit.js";
 
@@ -43,7 +43,7 @@ export function registerRiskRoutes(app: FastifyInstance, deps: { db: Db; authori
     if (!UUID.test(request.params.id)) return reply.code(400).send({ error: "invalid_input" });
     try {
       const d = await getRiskDecision(db, request.params.id);
-      return d ? summarizeDecision(d) : reply.code(404).send({ error: "not_found" });
+      return d ? summarizeDecision(d, { now: await databaseNow(db), expiry: loadExpiryConfig() }) : reply.code(404).send({ error: "not_found" });
     } catch (error) {
       return fail(reply, error);
     }

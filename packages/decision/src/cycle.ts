@@ -1,6 +1,6 @@
 import { createDecision, endDecision, getCandidate, getPositionForDecision, getLatestEvaluationBundle, getResearchPackageById, hasPaperPermission, invalidateDecision, listActiveAccounts, listCandidates, listDecisions, type StoredCandidate } from "@twins/database";
 import type { ResearchPackage } from "@twins/agents";
-import type { RiskDecision, SizingResultV2, EvaluationDeps } from "@twins/planning";
+import { accountsInScope, type CycleScope, type RiskDecision, type SizingResultV2, type EvaluationDeps } from "@twins/planning";
 import { isQualifiedOutcome } from "@twins/types";
 import { decide, DEFAULT_DECISION_POLICY, type DecisionPolicy, type DecisionResult, type StrategyValidationRef } from "./engine";
 import { buildApprovalCard, approvalNotification, type ApprovalNotification } from "./approval";
@@ -24,7 +24,7 @@ export const emptyReport = (): DecisionCycleReport => ({ skipped: null, examined
  * One decision cycle: (1) expire PENDING decisions past their window, (2) revalidate APPROVED decisions that have not opened a position and invalidate those whose basis failed, (3) for every READY candidate x account that
  * has a stored evaluation, produce a decision from the STORED evidence (superseding an older PENDING one when the evidence changed). QUALIFIED decisions yield an approval notification for the caller to deliver.
  */
-export async function runDecisionCycle(d: EvaluationDeps & { config: DecisionConfig; scope?: { underlyings: readonly string[] };
+export async function runDecisionCycle(d: EvaluationDeps & { config: DecisionConfig; scope?: CycleScope;
   /** R5: looks up (and records) the strategy-validation evidence for one user and candidate. Absent = no gate. A gate that THROWS fails that account's cycle closed: no decision is created without its answer. */
   strategyGate?: (userId: string, candidate: StoredCandidate) => Promise<StrategyValidationRef | null>;
   /** Phase 2 (0088): true when an administrator reassigned this candidate AWAY from this trader (the worker passes the store's withdrawnFrom); no new decision is created for them. */
@@ -34,7 +34,7 @@ export async function runDecisionCycle(d: EvaluationDeps & { config: DecisionCon
   const r = emptyReport();
   if (!d.config.enabled) return { ...r, skipped: "DISABLED" };
   const now = (d.now ?? (() => new Date()))();
-  const accounts = await listActiveAccounts(d.db);
+  const accounts = accountsInScope(await listActiveAccounts(d.db), d.scope); // unset: every active account, as before
   for (const a of accounts) {
     try {
       // (1) + (2) housekeeping
@@ -55,7 +55,7 @@ export async function runDecisionCycle(d: EvaluationDeps & { config: DecisionCon
       }
       // (3) new decisions from stored evidence. Market feed scope (D3): none for a user the feed is not licensed to; the housekeeping above (expiry, revalidation, loss of standing) ran for them as for everyone.
       if (d.marketDataUsers && !d.marketDataUsers(a.userId)) continue;
-      const cands = await listCandidates(d.db, { states: ["READY_FOR_DECISION"], limit: d.config.batchLimit, ...(d.scope ? { scope: d.scope } : {}) });
+      const cands = await listCandidates(d.db, { states: ["READY_FOR_DECISION"], limit: d.config.batchLimit, ...(d.scope ? { scope: { underlyings: d.scope.underlyings } } : {}) });
       const paperEnabled = await hasPaperPermission(d.db, a.userId, a.accountId);
       for (const c of cands) {
         r.examined++;

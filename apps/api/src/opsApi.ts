@@ -8,7 +8,7 @@ import { PlatformError, toErrorBody } from "@twins/types";
 import type { AuthService } from "@twins/auth";
 import type { Db } from "@twins/database";
 import { aiBudgetUsage, aiPlatformBreakdown, budgetUncertainList, budgetUncertainSummary, firstSlots, integrationSummary, listAlerts, listHeartbeats, platformBudgetUsage, recentScheduleRuns, reconcileBudget, reconciliationLog, type HeartbeatRecord } from "@twins/database";
-import { heartbeatVerdict, loadExchangeCalendar, OPS_ALERT_RULES, queueVerdict, scheduleStatus, worstState, type HeartbeatRow, type OpsState, type PublishedSchedule, type QueueProgress } from "@twins/shared";
+import { heartbeatVerdict, loadExchangeCalendar, OPS_ALERT_RULES, queueVerdict, replacedInstances, scheduleStatus, worstState, type HeartbeatRow, type OpsState, type PublishedSchedule, type QueueProgress } from "@twins/shared";
 import { requireAdmin, requireSession } from "./authApi.js";
 import { apiMetrics } from "./opsMetrics.js";
 import { OBSERVED_QUEUES } from "./adminObservability.js";
@@ -91,7 +91,13 @@ async function liveQueue(redis: Redis, name: string): Promise<{ name: string; av
 }
 async function workersView(d: OpsDeps, now: number): Promise<Record<string, unknown>> {
   const hbs = await section(() => listHeartbeats(d.db));
-  const rows = hbs.data ?? []; const dbNow = rows[0] ? Date.parse(rows[0].dbNow) : now;
+  const all = hbs.data ?? []; const dbNow = all[0] ? Date.parse(all[0].dbNow) : now;
+  // D-1: an instance a later start replaced is history (listed under `previous`), never part of the health below; the newest instance of each component always stays
+  const replaced = replacedInstances(all.map(asRow), dbNow);
+  const rows = all.filter((h) => !replaced.has(h.instanceId));
+  const earlier = all.filter((h) => replaced.has(h.instanceId)).sort((a, z) => Date.parse(z.lastBeatAt) - Date.parse(a.lastBeatAt));
+  const previous = { count: earlier.length, recent: earlier.slice(0, 10).map((h) => ({ component: h.component, instanceId: h.instanceId, pid: h.pid, startedAt: h.startedAt, lastBeatAt: h.lastBeatAt, endedAs: h.state === "STOPPED" ? "STOPPED" : "NO_FINAL_BEAT" })),
+    note: "Earlier instances that a later start replaced. STOPPED ended cleanly; NO_FINAL_BEAT ended without its last heartbeat (a crash, a kill or a reboot). They are not counted in the health." };
   const processes = rows.map((h) => ({ component: h.component, instanceId: h.instanceId, dbRole: h.dbRole, pid: h.pid, version: h.version, startedAt: h.startedAt, lastBeatAt: h.lastBeatAt, beatAgeSeconds: ageS(h.lastBeatAt, dbNow), beats: h.beats, state: h.state,
     verdict: heartbeatVerdict(asRow(h), dbNow), details: { queues: (h.details["queues"] as unknown[] | undefined) ?? [], loops: (h.details["loops"] as unknown[] | undefined) ?? [], eventLoopMaxBlockMs: h.details["eventLoopMaxBlockMs"] ?? null, notes: h.details["notes"] ?? [] } }));
   const reports: QueueProgress[] = rows.filter((h) => h.component === "worker" && dbNow - Date.parse(h.lastBeatAt) < 120_000).flatMap((h) => (h.details["queues"] as QueueProgress[] | undefined) ?? []);
@@ -101,7 +107,7 @@ async function workersView(d: OpsDeps, now: number): Promise<Record<string, unkn
     queues.push({ ...live, oldestWaitingAgeSeconds: ageS((live as { oldestWaitingAt?: string | null }).oldestWaitingAt ?? null, now), verdict: queueVerdict(live, reports.filter((r) => r.name === name), dbNow), consumers: reports.filter((r) => r.name === name) });
   }
   const worker = processes.filter((p) => p.component === "worker" && p.state !== "STOPPED");
-  return { processes, queues, workerState: hbs.state === "UNAVAILABLE" ? "UNAVAILABLE" : worker.length ? worstState(worker.map((w) => w.verdict.state)) : "UNKNOWN",
+  return { processes, previous, queues, workerState: hbs.state === "UNAVAILABLE" ? "UNAVAILABLE" : worker.length ? worstState(worker.map((w) => w.verdict.state)) : "UNKNOWN",
     note: "Health is judged from each process's own heartbeat and job progress, never from a process existing, Redis answering or a queue being reachable." };
 }
 

@@ -38,6 +38,7 @@ import { loadOpportunityConfig } from "@twins/opportunity";
 import { runScheduledJob, type ScheduledJobSpec } from "./scheduledJob.js";
 import { DurableSchedules, opportunityJobId } from "./durable.js";
 import { evaluateOpsAlertsOnce } from "./opsAlerts.js";
+import { jobEnabled, providerJobsEnabled } from "./jobPolicy.js";
 
 enforceLiveTradingGuard("scheduler");
 const config = loadConfig();
@@ -89,7 +90,9 @@ function parseWatchlist(raw: string | undefined): WatchlistEntry[] {
     });
 }
 
-const watchlist = parseWatchlist(process.env["MARKET_WATCHLIST"]);
+// D-4: provider-free mode (TWINS_SCHEDULER_PROVIDER_JOBS=off) refuses a non-empty watchlist and leaves the default one unused (the job that reads it is disabled)
+const providerJobs = providerJobsEnabled(process.env);
+const watchlist = providerJobs ? parseWatchlist(process.env["MARKET_WATCHLIST"]) : [];
 const lookbackDays = Number(process.env["MARKET_LOOKBACK_DAYS"] ?? "7");
 const providerName = process.env["MARKET_DATA_PROVIDER"] ?? YAHOO_PROVIDER_NAME;
 const cronExpression = process.env["MARKET_CRON_EXPRESSION"] ?? "0 4 * * 1-5";
@@ -102,7 +105,7 @@ if (!cron.validate(cronExpression)) {
 console.log(
   `[scheduler] watchlist: ${watchlist.map((w) => `${w.symbol}:${w.exchange}`).join(", ")}`,
 );
-console.log(`[scheduler] schedule: "${cronExpression}" (provider: ${providerName}, lookback: ${lookbackDays}d)`);
+console.log(providerJobs ? `[scheduler] schedule: "${cronExpression}" (provider: ${providerName}, lookback: ${lookbackDays}d)` : "[scheduler] market-bars schedule: DISABLED (provider-free mode)");
 
 // ─── Queue ──────────────────────────────────────────────────────────────────
 
@@ -177,7 +180,8 @@ async function enqueueMarketBarsForWatchlist(): Promise<void> {
 
 // ─── Cron schedule ──────────────────────────────────────────────────────────
 
-schedule("market_bars_enqueue", { name: "market_bars_enqueue", effect: "market_data" }, enqueueMarketBarsForWatchlist);
+schedule("market_bars_enqueue", { name: "market_bars_enqueue", effect: "market_data" }, enqueueMarketBarsForWatchlist, jobEnabled("market_bars_enqueue", process.env));
+if (!providerJobs) console.log("[scheduler] provider-free mode (TWINS_SCHEDULER_PROVIDER_JOBS=off): market_bars_enqueue is DISABLED; no job leads to an outside provider call");
 
 // ─── Risk housekeeping (Stage 3 / Task 4) ───────────────────────────────────
 // Expires stale risk decisions (appends EXPIRED versions) and records / alerts the daily and weekly loss circuit breakers. Both only remove exposure or record
@@ -265,4 +269,4 @@ async function shutdown(signal: string): Promise<void> {
 process.on("SIGTERM", () => { void shutdown("SIGTERM"); });
 process.on("SIGINT",  () => { void shutdown("SIGINT"); });
 
-console.log(`[scheduler] running. Next tick at cron: "${cronExpression}"`);
+console.log(providerJobs ? `[scheduler] running. Next tick at cron: "${cronExpression}"` : "[scheduler] running (provider-free: operational and risk housekeeping jobs only)");

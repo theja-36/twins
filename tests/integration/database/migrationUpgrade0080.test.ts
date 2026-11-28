@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { migrateWithRetry } from "../../../packages/database/src/migrateRetry";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb } from "../../../packages/database/src/index";
 import { describeMigrationMismatch, loadExpectedMigrations } from "../migrationState";
@@ -35,7 +35,7 @@ beforeAll(async () => {
   const ju = JSON.parse(readFileSync(join(upto, "meta/_journal.json"), "utf8")) as { entries: Array<{ tag: string }> }; ju.entries = ju.entries.filter((e) => e.tag < "0081"); writeFileSync(join(upto, "meta/_journal.json"), JSON.stringify(ju));
   name = `twins_m80_${randomBytes(4).toString("hex")}`; const u = new URL(URL_); u.pathname = `/${name}`; url = u.toString();
   await admin.query(`create database ${name}`);
-  const db = createDb(url); await migrate(db, { migrationsFolder: before }); await (db as unknown as { $client: { end: () => Promise<void> } }).$client.end();
+  const db = createDb(url); await migrateWithRetry(db, { migrationsFolder: before }); await (db as unknown as { $client: { end: () => Promise<void> } }).$client.end();
   c = new pg.Client({ connectionString: url }); await c.connect();
   expect((await c.query("select count(*)::int n from drizzle.__drizzle_migrations")).rows[0].n).toBe(80);
   await admin.query(`do $$ begin if not exists (select 1 from pg_roles where rolname = '${APP}') then create role ${APP} nologin; end if; end $$`);
@@ -72,7 +72,7 @@ describe("upgrade 0079 -> 0080 (real migrator, a populated scratch database)", (
     const pre: Record<string, unknown> = {}; for (const [t, k] of Object.entries(UNCHANGED)) pre[t] = await digest(t, k);
     const preFeed = (await c.query("select to_jsonb(a) j from news_source_approvals a where id = $1", [feedAppr])).rows[0].j, preRules = (await c.query("select id, status, decided_by, decided_at, created_by, rules_sha256 from web_source_rule_versions order by version")).rows;
     const preGrants = await grants(), auditIds = (await c.query("select id from audit_events")).rows.map((r) => r.id as string), preAudit = await digest("audit_events", "id");
-    const t0 = Date.now(), db = createDb(url); await migrate(db, { migrationsFolder: upto }); await (db as unknown as { $client: { end: () => Promise<void> } }).$client.end(); const ms = Date.now() - t0;
+    const t0 = Date.now(), db = createDb(url); await migrateWithRetry(db, { migrationsFolder: upto }); await (db as unknown as { $client: { end: () => Promise<void> } }).$client.end(); const ms = Date.now() - t0;
     for (const [t, k] of Object.entries(UNCHANGED)) expect(await digest(t, k), t).toEqual(pre[t]);
     expect(await grants()).toEqual(preGrants);
     const added = (await c.query("select event_type from audit_events where not (id = any($1::uuid[]))", [auditIds])).rows.map((r) => r.event_type as string); expect(added.filter((e) => !e.startsWith("ddl."))).toEqual([]);
@@ -114,7 +114,7 @@ describe("upgrade 0079 -> 0080 (real migrator, a populated scratch database)", (
     const at80 = (await c.query("select hash, created_at from drizzle.__drizzle_migrations order by created_at")).rows as Array<{ hash: string; created_at: string }>;
     expect(createHash("sha256").update(readFileSync(join(DRIZZLE, "0080_web_governance.sql"))).digest("hex")).toBe(at80.at(-1)?.hash);
     // and on to the repository head (0081 and later): every migration recorded exactly as in the repository, the 0080 guards still hold
-    const db = createDb(url); await migrate(db, { migrationsFolder: DRIZZLE }); await (db as unknown as { $client: { end: () => Promise<void> } }).$client.end();
+    const db = createDb(url); await migrateWithRetry(db, { migrationsFolder: DRIZZLE }); await (db as unknown as { $client: { end: () => Promise<void> } }).$client.end();
     const rec = (await c.query("select hash, created_at from drizzle.__drizzle_migrations order by created_at")).rows as Array<{ hash: string; created_at: string }>;
     expect(rec).toHaveLength(loadExpectedMigrations().length); expect(describeMigrationMismatch(loadExpectedMigrations(), rec)).toBeNull();
     await expect(bound(P.a, () => c.query("update news_source_approvals set decided_by = $2 where id = $1", [REVOKED, P.a]))).rejects.toThrow(/decision is never rewritten/);

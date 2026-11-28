@@ -21,12 +21,22 @@ const pgCode = (e: unknown): string | null => { const o = e as { code?: unknown;
 /** SQLSTATE 42501 (insufficient privilege) and 42883 (undefined function): the runtime role cannot call the halt door. Not retried. */
 const CONFIG_FAULT = new Set(["42501", "42883"]);
 /** Evaluates every READY_FOR_DECISION candidate (either source) for every active account that has a capital profile and a risk policy, and records the daily-loss / drawdown halts the portfolio state calls for. One account's failure never stops the others. */
-export async function runEvaluationCycle(d: EvaluationDeps & { config: EvaluationConfig; distribution?: DistributionDeps; scope?: { underlyings: readonly string[] }; /** Market feed scope (D3): candidates are evaluated only for users this allows. Halts are established for every account regardless. Absent: every account, as before. */ marketDataUsers?: (userId: string) => boolean }): Promise<EvaluationCycleReport> {
+/**
+ * Isolation for tests and staged roll-outs; production leaves it unset.
+ * - `underlyings` limits the candidates.
+ * - `users` (27 Nov 2026) limits the accounts.
+ *
+ * Without `users`, every active account is evaluated, as the product requires. Inside a shared test database that also means every account earlier tests left behind: about 10 ms per account
+ * per cycle (measured on 27 Nov 2026, 605 accounts: 6.4 s for one candidate), which pushed cycle tests past their time limit.
+ */
+export interface CycleScope { underlyings: readonly string[]; users?: readonly string[] }
+export function accountsInScope<A extends { userId: string }>(accounts: readonly A[], scope?: CycleScope): A[] { const users = scope?.users; return users ? accounts.filter((a) => users.includes(a.userId)) : [...accounts]; }
+export async function runEvaluationCycle(d: EvaluationDeps & { config: EvaluationConfig; distribution?: DistributionDeps; scope?: CycleScope; /** Market feed scope (D3): candidates are evaluated only for users this allows. Halts are established for every account regardless. Absent: every account, as before. */ marketDataUsers?: (userId: string) => boolean }): Promise<EvaluationCycleReport> {
   const r: EvaluationCycleReport = { skipped: null, candidates: 0, accounts: 0, distributed: 0, withheld: 0, evaluated: 0, recent: 0, notConfigured: 0, failed: 0, haltsSet: 0, haltCheckFailed: 0, haltConfigFault: false, verdicts: {} };
   if (!d.config.enabled) return { ...r, skipped: "DISABLED" };
   const now = (d.now ?? (() => new Date()))(), X = d.extras ?? DEFAULT_RISK_EXTRAS;
-  const cands = await listCandidates(d.db, { states: ["READY_FOR_DECISION"], limit: d.config.batchLimit, ...(d.scope ? { scope: d.scope } : {}) });
-  const accounts = await listActiveAccounts(d.db);
+  const cands = await listCandidates(d.db, { states: ["READY_FOR_DECISION"], limit: d.config.batchLimit, ...(d.scope ? { scope: { underlyings: d.scope.underlyings } } : {}) });
+  const accounts = accountsInScope(await listActiveAccounts(d.db), d.scope);
   const dist = d.distribution, policies = dist ? new Map((await dist.policies()).map((p) => [p.userId, p] as const)) : null;
   r.candidates = cands.length; r.accounts = accounts.length;
   for (const a of accounts) {

@@ -125,6 +125,14 @@ function WorkersSection() {
           { key: "l", header: "Loops", hideOnMobile: true, render: (r) => <span className="xs">{r.details.loops.map((l) => `${l.name} ${l.lastTickAt ? "ticked" : "not yet"}${l.lastFailureCode ? ` (${l.lastFailureCode})` : ""}`).join(" · ") || "—"}</span> },
           { key: "e", header: "Worst event-loop block", align: "right", hideOnMobile: true, render: (r) => <span className="num">{ms(r.details.eventLoopMaxBlockMs)}</span> },
         ]} />
+        {d.previous && d.previous.count > 0 && <details data-testid="ops-previous-instances"><summary className="small">Earlier instances: {d.previous.count} (replaced by a later start; not counted in the health)</summary>
+          <DataTable wide caption="Most recent earlier instances" rowKey={(r) => r.instanceId} rows={d.previous.recent} columns={[
+            { key: "c", header: "Process", render: (r) => <><b>{r.component}</b><div className="xs muted">{r.instanceId}</div></> },
+            { key: "e", header: "How it ended", render: (r) => <span>{r.endedAs === "STOPPED" ? "Stopped cleanly" : "No final heartbeat (a crash, a kill or a reboot)"}</span> },
+            { key: "s", header: "Started", hideOnMobile: true, render: (r) => when(r.startedAt) }, { key: "b", header: "Last beat", render: (r) => when(r.lastBeatAt) },
+          ]} />
+          <p className="small muted">{d.previous.note}</p>
+        </details>}
         <DataTable wide caption="Queues (live counts, judged by consumer progress)" rowKey={(r) => r.name} rows={d.queues} columns={[
           { key: "n", header: "Queue", render: (r) => <b>{r.name}</b> }, { key: "s", header: "Health", render: (r) => <><OpsStateBadge state={r.verdict.state} />{r.verdict.reasons.length > 0 && <div className="xs muted">{r.verdict.reasons.join(", ")}</div>}</> },
           { key: "w", header: "Waiting", align: "right", render: (r) => <span className="num">{r.waiting ?? "—"}</span> }, { key: "a", header: "Active", align: "right", render: (r) => <span className="num">{r.active ?? "—"}</span> },

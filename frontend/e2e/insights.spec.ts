@@ -2,7 +2,8 @@ import { ADMIN, TRADER, expect, setTheme, signIn, test, openDetails } from "./fi
 
 const who = (name: string) => ({ email: `${name}@example.test`, password: `${name}-pass-123` });
 const isAnalytics = (url: string): boolean => new URL(url).pathname.startsWith("/api/session/analytics/");
-const track = (page: import("@playwright/test").Page): string[] => { const seen: string[] = []; page.on("request", (r) => { if (isAnalytics(r.url())) seen.push(new URL(r.url()).pathname + new URL(r.url()).search); }); return seen; };
+/** Records the session API reads the page makes, counting only from the NEXT main-frame navigation on (27 Nov 2026). Under load, the previous page (Home, where sign-in lands) can still issue a late read after "networkidle"; that read belongs to Home, not to the page under test, and it once failed these assertions. After the next navigation commits, the old document can issue nothing. */
+const track = (page: import("@playwright/test").Page): string[] => { const seen: string[] = []; let armed = false; page.on("framenavigated", (f) => { if (f === page.mainFrame()) armed = true; }); page.on("request", (r) => { if (!armed) return; if (isAnalytics(r.url())) seen.push(new URL(r.url()).pathname + new URL(r.url()).search); }); return seen; };
 const SECTIONS: Array<[string, string, RegExp]> = [["overview", "Overview", /Performance overview/], ["strategies", "Strategies", /Performance by dimension/], ["channels", "Channels", /Telegram channels in the analytics/], ["independent", "Independent", /Independent opportunity pipeline/], ["agents", "Agents", /Research agents/], ["decisions", "Decisions", /Decision tallies/], ["drift", "Drift", /Drift findings/], ["data-quality", "Data quality", /How reliable the analytics inputs are/], ["calibration", "Calibration", /Confidence calibration/], ["outcomes", "Outcomes", /Outcome history/], ["insights", "Insights", /Generated insights/]];
 
 test.describe("Learning & Insights (TRADER)", () => {

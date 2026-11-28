@@ -75,6 +75,16 @@ describe("Operations Centre: states", () => {
       tab(t); expect((await screen.findAllByText(text)).length, t).toBeGreaterThan(0);
     }
   });
+  it("D-1: earlier instances a later start replaced are folded away as history, said to be outside the health, and never listed as failing processes", async () => {
+    serve({ workers: F.variants["workersWithPrevious"] }); mount();
+    tab("Queues & workers");
+    const fold = await screen.findByTestId("ops-previous-instances");
+    expect(fold.textContent).toMatch(/Earlier instances: 46 \(replaced by a later start; not counted in the health\)/);
+    expect(fold.textContent).toMatch(/No final heartbeat \(a crash, a kill or a reboot\)/); expect(fold.textContent).toMatch(/Stopped cleanly/);
+    expect(fold.hasAttribute("open")).toBe(false);
+    cleanup(); serve(); mount(); tab("Queues & workers"); await screen.findAllByText(/Processes \(own heartbeat\)/);
+    expect(screen.queryByTestId("ops-previous-instances")).toBeNull(); // an API from before the fix sends no `previous`: nothing is invented
+  });
   it("backup claims are shown exactly as the evidence allows", async () => {
     serve(); mount(); tab("Recovery & reconciliation");
     await screen.findByText(/Backup evidence/);

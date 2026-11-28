@@ -78,7 +78,7 @@ describe("distribution inside the evaluation cycle (D27)", () => {
     const queue = createCandidateQueue(db, { underlyings: [U] }); await queue.claimNext(new Date(), []); await queue.complete(cand);
     await storeResearchPackage(db, { candidateId: cand, agentResults: fixtureResearchPackage(cand), assessment: "RESEARCH_SUPPORTIVE", haltReason: null });
     const recorded: string[] = [];
-    const deps = { ...evalDeps(), specs: memorySpecProvider({ instruments: [{ ...SPEC, underlying: U }], fees: [FEES] }), config: { ...DEFAULT_EVALUATION_CONFIG, enabled: true }, scope: { underlyings: [U] },
+    const deps = { ...evalDeps(), specs: memorySpecProvider({ instruments: [{ ...SPEC, underlying: U }], fees: [FEES] }), config: { ...DEFAULT_EVALUATION_CONFIG, enabled: true }, scope: { underlyings: [U], users: [allowed.userId, capped.userId, wrongSource.userId, capitalOver.userId, capitalWithin.userId] }, // this test's traders only (CycleScope): unscoped, the cycle walks every account in the shared database
       distribution: { policies: () => distributionPolicies(db), dflt: "none" as const, record: async (userId: string, x: { candidateId: string; outcome: "DISTRIBUTED" | "WITHHELD"; reason: string; policyVersion: number | null }) => { recorded.push(userId); return recordDistribution(db, userId, x); } } };
     const r1 = await runEvaluationCycle(deps);
     expect(r1.distributed).toBeGreaterThanOrEqual(1);

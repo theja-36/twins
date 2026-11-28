@@ -27,7 +27,8 @@ const U = (): string => user.userId;
 type Prov = { strategyValidation?: { mode: string; status: string; family: string | null; strategyId: string | null; strategyVersionId: string | null; strategyVersion: number | null; validationReportId: string | null; linkId: string | null } };
 const decisionOf = async (p: Pipe) => { const d = await getDecision(db, p.userId, p.decisionId); if (!d) throw new Error("no decision"); const e = d.explanation as { reasons?: Array<{ code: string }>; provenance?: Prov }; return { d, codes: (e.reasons ?? []).map((r) => r.code), sv: e.provenance?.strategyValidation ?? null }; };
 const gated = (): Promise<Pipe> => pipeline(user, { strategyGate: gate });
-const cycleFor = (u: string) => runDecisionCycle({ ...evalDeps(), config: { ...DEFAULT_DECISION_CONFIG, enabled: true }, scope: { underlyings: [u] }, strategyGate: gate });
+/** Scoped to this file's user: unscoped, the cycle works through every active account in the shared test database (about 10 ms each per cycle, 27 Nov 2026), which pushed "standing can be LOST" past 20 s late in the suite. */
+const cycleFor = (u: string) => runDecisionCycle({ ...evalDeps(), config: { ...DEFAULT_DECISION_CONFIG, enabled: true }, scope: { underlyings: [u], users: [user.userId] }, strategyGate: gate });
 /** Approve, fill at 100, then let the price fall through the stop at 98: one closed losing paper trade. */
 async function lose(p: Pipe): Promise<void> {
   px.current = { price: 100, asOf: NOW.toISOString() };

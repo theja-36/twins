@@ -68,7 +68,8 @@ export async function pipeline(user?: { userId: string; accountId: string }, o: 
   const q = createCandidateQueue(db, { underlyings: [u] }); await q.claimNext(new Date(), []); await q.complete(candId);
   await storeResearchPackage(db, { candidateId: candId, agentResults: fixtureResearchPackage(candId), assessment: "RESEARCH_SUPPORTIVE", haltReason: null });
   await evaluateCandidateForAccount(evalDeps(), { userId, accountId, candidate: (await getCandidate(db, candId))! });
-  await runDecisionCycle({ ...evalDeps(), config: { ...DEFAULT_DECISION_CONFIG, enabled: true }, scope: { underlyings: [u] }, ...(o.strategyGate ? { strategyGate: o.strategyGate } : {}) });
+  // scoped to this pipeline's own user: unscoped, the cycle's housekeeping walks every active account in the shared test database (about 10 ms each, 27 Nov 2026), so every pipeline() call slowed as the suite went on
+  await runDecisionCycle({ ...evalDeps(), config: { ...DEFAULT_DECISION_CONFIG, enabled: true }, scope: { underlyings: [u], users: [userId] }, ...(o.strategyGate ? { strategyGate: o.strategyGate } : {}) });
   const d = (await listDecisions(db, userId, { candidateId: candId, limit: 5 }))[0];
   return { u, userId, accountId, candId, decisionId: d?.id ?? "" };
 }
@@ -78,14 +79,15 @@ export async function trade(p: Pipe, upTo: "open" | "partial" | "close"): Promis
   await approveDecision(evalDeps(), { userId: p.userId, decisionId: p.decisionId, idempotencyKey: `approve-${p.decisionId.slice(0, 8)}` });
   await requestPaperExecution(execDeps(), { userId: p.userId, decisionId: p.decisionId, mode: "PAPER", idempotencyKey: `exec-${p.decisionId.slice(0, 8)}` });
   if (upTo === "open") return;
-  px.current = { price: 104.2, asOf: NOW.toISOString() }; await monitorPositions(execDeps());
+  px.current = { price: 104.2, asOf: NOW.toISOString() }; await monitorPositions(execDeps(), { users: [p.userId] }); // scoped to this pipeline's trader (see monitorPositions)
   if (upTo === "partial") return;
-  await finish();
+  await finish(p);
 }
 /** Continues a partially exited trade: price holds (the stop is tightened), then falls through the stop and the position closes. */
-export async function finish(): Promise<void> {
-  px.current = { price: 105, asOf: NOW.toISOString() }; await monitorPositions(execDeps());
-  px.current = { price: 99, asOf: NOW.toISOString() }; await monitorPositions(execDeps());
+export async function finish(p?: Pipe): Promise<void> {
+  const scope = p ? { users: [p.userId] } : undefined; // without a pipeline: every active user, as before
+  px.current = { price: 105, asOf: NOW.toISOString() }; await monitorPositions(execDeps(), scope);
+  px.current = { price: 99, asOf: NOW.toISOString() }; await monitorPositions(execDeps(), scope);
   px.current = { price: 100, asOf: NOW.toISOString() };
 }
 export { getDecision, getPositionForDecision };

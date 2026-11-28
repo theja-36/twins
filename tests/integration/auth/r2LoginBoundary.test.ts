@@ -152,7 +152,10 @@ describe("[HTTP] the real API with every pool under its own role", () => {
   it("the admin's user list and every trader route return no hash; a trader cannot reach another user's credential through any route", async () => {
     const adm = (await login(U["adm"]!.email, PW)).json().token as string, a = "tws_" + randomBytes(32).toString("base64url"); // a TRADER's session (they sign in with Admin ID + Trader ID + Access Code)
     await o.query("insert into user_sessions (id, user_id, token_hash, created_at, expires_at) values (gen_random_uuid(), $1, encode(sha256(convert_to($2, 'utf8')), 'hex'), now(), now() + interval '1 hour')", [U["trd"]!.id, a]);
-    const list = await call("GET", "/admin/users", adm); expect(list.statusCode).toBe(200); expect(list.body).toContain(U["b"]!.email); expect(list.body).not.toMatch(/scrypt\$|password/i);
+    const list = await call("GET", "/admin/users", adm); expect(list.statusCode).toBe(200); expect(list.body).not.toMatch(/scrypt\$|password/i);
+    // the list is the oldest 500 accounts and says so (`truncated`); on a reused CI database the new user can be past the cut, so B is looked for only when the list is complete (27 Nov 2026, N-1)
+    const lj = list.json() as { users: Array<{ email: string }>; total: number; truncated: boolean }; expect(lj.users.length).toBeGreaterThan(0);
+    if (lj.truncated) expect(lj.total).toBeGreaterThan(lj.users.length); else expect(lj.users.map((x) => x.email)).toContain(U["b"]!.email);
     expect((await call("GET", "/admin/users", a)).statusCode).toBe(403);
     for (const p of ["/auth/me", "/accounts", "/decisions", "/execution/positions"]) { const r = await call("GET", p, a); expect(r.body, p).not.toMatch(/scrypt\$|password_hash/); }
   }, 60_000);

@@ -65,6 +65,7 @@ import { registerRateLimitHook } from "./rateLimit/hook.js";
 import { registerAuthRoutes } from "./authApi.js";
 import { registerSessionCredentialHook } from "./sessionCredential.js";
 import { listUsersForAdmin } from "./adminReads.js";
+import { installGracefulShutdown } from "./shutdown.js";
 import { auditTrail, dataSources, queueHealth } from "./adminObservability.js";
 import { registerUserRoutes } from "./userApi.js";
 import { buildUserOps } from "./userOps.js";
@@ -930,5 +931,7 @@ if (isDirectRun) {
   server.addHook("onClose", async () => { await apiHeartbeat.stop("STOPPED"); });
   // HOST defaults to 0.0.0.0 (previous behaviour); set HOST=127.0.0.1 for loopback-only local runs.
   const host = readEnv("HOST") ?? "0.0.0.0";
+  // D-1: SIGTERM/SIGINT close the server, which runs the onClose hooks above, so the heartbeat ends STOPPED instead of staying RUNNING for ever
+  installGracefulShutdown({ close: () => server.close(), log: (event, fields) => observedApi.logger.info(event, fields) });
   await server.listen({ port, host });
 }

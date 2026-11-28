@@ -138,6 +138,20 @@ describe("R3 metrics hygiene and the sections' honesty", () => {
     expect(ov.tiles.queues.state).toBe("UNAVAILABLE"); expect(["HEALTHY", "DEGRADED", "FAILED", "UNKNOWN", "UNAVAILABLE", "STALE"]).toContain(ov.overall);
     expect(ov.tiles.scheduler.state === "UNKNOWN" || ov.tiles.scheduler.state === "HEALTHY" || ov.tiles.scheduler.state === "DEGRADED" || ov.tiles.scheduler.state === "FAILED").toBe(true);
   });
+  it("D-1: a worker that died without its final beat, and that a later start replaced, is listed under 'previous' and never makes the worker state FAILED", async () => {
+    // the live shape of 27 Nov 2026: a worker killed by a reboot stays RUNNING with an old last beat; the worker started afterwards is beating
+    await o.query("insert into ops_process_heartbeats (component, instance_id, db_role, pid, version, started_at, last_beat_at, beats, state, details) values ('worker', $1, 'twins_system', 17480, null, now() - interval '5 days', now() - interval '4 days', 5407, 'RUNNING', '{\"intervalMs\":15000}'::jsonb)", [`w-dead-${sfx}`]);
+    try {
+      const w = (await call("GET", "/admin/operations/workers", U["adm"]!.token)).json();
+      expect(w.processes.map((p: { instanceId: string }) => p.instanceId)).not.toContain(`w-dead-${sfx}`);
+      expect(w.processes.find((p: { instanceId: string }) => p.instanceId === `w-${sfx}`)).toMatchObject({ verdict: { state: "HEALTHY" } });
+      expect(w.previous.count).toBeGreaterThan(0);
+      expect(w.processes.filter((p: { component: string; verdict: { state: string } }) => p.component === "worker" && p.verdict.state === "FAILED")).toEqual([]);
+      expect(w.workerState).not.toBe("FAILED");
+      const ov = (await call("GET", "/admin/operations/overview", U["adm"]!.token)).json();
+      expect(ov.tiles.workers.state).not.toBe("FAILED");
+    } finally { await o.query("delete from ops_process_heartbeats where instance_id = $1", [`w-dead-${sfx}`]); }
+  });
   it("database: per-pool figures and per-role usage come from THIS role's own sessions (no superuser monitoring)", async () => {
     const d = (await call("GET", "/admin/operations/database", U["adm"]!.token)).json();
     const labels = d.pools.map((p: { pool: string }) => p.pool); expect(labels).toEqual(["runtime", "auth", "platform"]);

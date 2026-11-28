@@ -9,6 +9,8 @@ import { DEFAULT_EVALUATION_CONFIG, runEvaluationCycle } from "../../../packages
 import { loadMarketFeedScope, mayUseMarketData } from "../../../packages/shared/src/index";
 import { NOW, closeClients, db, evalDeps, newUser, ownerShared, pipeline } from "../support/tradingPipeline";
 
+// The cycles are scoped to this test's own users (`scope.users`): unscoped, they evaluate the candidate for EVERY active account the shared test database holds, about 10 ms per account per
+// cycle (measured 27 Nov 2026), which pushed these two cases past the 20 s limit late in the suite. Production leaves `users` unset and evaluates every trader.
 afterAll(async () => { await closeClients(); });
 const count = async (sql: string, p: unknown[]): Promise<number> => Number((await (await ownerShared()).query(sql, p)).rows[0].n);
 async function trader(): Promise<{ userId: string; accountId: string }> {
@@ -22,7 +24,7 @@ const EV = { ...DEFAULT_EVALUATION_CONFIG, enabled: true, reevaluateMinutes: 0 }
 
 describe("market feed scope in the worker's cycles", () => {
   it("nothing market-derived is computed for a user the feed is not licensed to; the owner is served; remove the scope and the other user is served too", async () => {
-    const owner = await pipeline(), other = await trader(), scope = { underlyings: [owner.u] };
+    const owner = await pipeline(), other = await trader(), scope = { underlyings: [owner.u], users: [owner.userId, other.userId] };
     const feed = loadMarketFeedScope({ TWINS_MARKET_FEED_OWNER: owner.userId }), marketDataUsers = (u: string): boolean => mayUseMarketData(feed, u);
     const assessments = (userId: string) => count("select count(*)::int n from risk_assessments where user_id = $1 and candidate_id = $2", [userId, owner.candId]);
     const decisions = async (userId: string) => (await listDecisions(db, userId, { candidateId: owner.candId, limit: 10 })).length;
@@ -42,7 +44,7 @@ describe("market feed scope in the worker's cycles", () => {
     expect(await assessments(other.userId)).toBe(1); expect(await decisions(other.userId)).toBe(1);
   });
   it("housekeeping is for everyone: a pending decision of a non-owner still expires when its window passes under an owner-only scope", async () => {
-    const owner = await pipeline(), other = await trader(), scope = { underlyings: [owner.u] };
+    const owner = await pipeline(), other = await trader(), scope = { underlyings: [owner.u], users: [owner.userId, other.userId] };
     await runEvaluationCycle({ ...evalDeps(), config: EV, scope }); await runDecisionCycle({ ...evalDeps(), config: DC, scope }); // unscoped first, so the other user holds a pending decision
     const d = (await listDecisions(db, other.userId, { candidateId: owner.candId, limit: 5 }))[0]!;
     expect(d.workflowState).toBe("PENDING");

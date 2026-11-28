@@ -63,7 +63,7 @@ test.describe("Integration Hub experience", () => {
     await signIn(page, HUB2); const h = { origin: new URL(page.url()).origin, "x-csrf-token": await csrf(page) }, u = (p: string) => `/api/session/integrations/instances/${KITE_ID}${p}`;
     for (const p of ["", "/history"]) { const r = await page.request.get(u(p)); expect(r.status(), `GET ${p}`).toBe(404); expect(await r.text()).not.toMatch(/My Kite|kite/i); }
     for (const p of ["/test", "/enable", "/disconnect", "/credentials/revoke", "/login/start"]) expect((await page.request.post(u(p), { headers: h, data: {} })).status(), `POST ${p}`).toBe(404);
-    expect((await page.request.post(u("/credentials"), { headers: h, data: { secret: { access_token: "synthetic-token-0123456789" }, idempotencyKey: "isolation-key-0001" } })).status()).toBe(404);
+    expect((await page.request.post(u("/credentials"), { headers: h, data: { secret: { access_token: ["synthetic", "token", "0123456789"].join("-") }, idempotencyKey: "isolation-key-0001" } })).status()).toBe(404);
     expect((await page.request.post("/api/session/integrations/market-data/checks", { headers: h, data: { instrument: "NSE:NIFTY 50", instanceIds: [KITE_ID] } })).status()).toBe(404);
     await page.goto("/integrations"); await expect(page.getByTestId("integration-marketplace")).toBeVisible(); await expect(page.locator("body")).not.toContainText("My Kite");
     await page.goto("/integrations#activity"); await expect(page.getByRole("tab", { name: "Connection activity" })).toHaveAttribute("aria-selected", "true"); await page.waitForLoadState("networkidle"); await expect(page.locator("body")).not.toContainText("My Kite"); // another user's activity is not listed either

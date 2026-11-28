@@ -226,7 +226,12 @@ export interface ExpiredLease {
   attemptCount: number;
 }
 
-/** PROCESSING rows whose lease expired (the worker died): FAILED and immediately due again, or DEAD_LETTER when attempts are exhausted. */
+/**
+ * PROCESSING rows whose lease expired (the worker died): FAILED and immediately due again, or DEAD_LETTER when attempts are exhausted.
+ * "Immediately due" must hold for the claim, which decides by the DATABASE clock (claimOutboxRow). The row is therefore due at the EARLIER of the reconciler's clock and the database's own
+ * now(). With available_at = the reconciler's clock alone, a database clock even a millisecond behind it (measured 1-2 ms on 27 Nov 2026) made the recovered row unclaimable until the
+ * database caught up: an immediate retry found nothing (a flaky durableIntake case, and a needless delay in production).
+ */
 export async function recoverExpiredLeases(db: Db, now: Date, leaseMs: number): Promise<ExpiredLease[]> {
   const cutoff = new Date(now.getTime() - leaseMs);
   const rows = await db
@@ -236,7 +241,7 @@ export async function recoverExpiredLeases(db: Db, now: Date, leaseMs: number): 
       lastError: "lease_expired",
       lockedAt: null,
       lockedBy: null,
-      availableAt: now,
+      availableAt: sql`least(${now.toISOString()}::timestamptz, now())`,
       enqueuedAt: null,
     })
     .where(and(eq(table.status, "PROCESSING"), lte(table.lockedAt, cutoff)))

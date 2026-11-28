@@ -6,7 +6,7 @@
  */
 import { randomBytes, randomUUID } from "node:crypto";
 import pg from "pg";
-import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { migrateWithRetry } from "../../../packages/database/src/migrateRetry";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -22,7 +22,7 @@ const deps = (): ExecutionDeps => ({ eval: { db, now: () => NOW } as never, pric
 
 beforeAll(async () => {
   admin = new pg.Client({ connectionString: URL_ }); await admin.connect(); await admin.query(`create database ${NAME}`);
-  db = createDb(url); await migrate(db, { migrationsFolder: DRIZZLE });
+  db = createDb(url); await migrateWithRetry(db, { migrationsFolder: DRIZZLE });
   c = new pg.Client({ connectionString: url }); await c.connect();
   await c.query("begin"); await c.query("set local session_replication_role = replica");
   await c.query("insert into users (id, email, password_hash, role, is_active) values ($1, $2, 'x', 'TRADER', true)", [U, `${U}@example.invalid`]);

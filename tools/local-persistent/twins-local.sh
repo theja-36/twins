@@ -13,18 +13,21 @@
 #   bash tools/local-persistent/twins-local.sh pending-migrations   which repository migrations `up` would apply (reads only)
 #   bash tools/local-persistent/twins-local.sh agents [status | on --reason "<why>" | off --reason "<why>"]   the research agents: changes the database's audited control (takes effect at the next `up`)
 #   bash tools/local-persistent/twins-local.sh pipeline [status | on --reason "<why>" | off --reason "<why>"]   the PAPER stages after research (off by default; takes effect at the next `up`)
+#   bash tools/local-persistent/twins-local.sh scheduler [status | on --reason "<why>" | off --reason "<why>"]   the scheduler, PROVIDER-FREE only: ops alerts, retention, risk housekeeping (off by default; takes effect at the next `up`)
 #   bash tools/local-persistent/twins-local.sh web-crawl [status | on --reason "<why>" | off --reason "<why>"]   the web-intelligence crawl worker (off by default; takes effect at the next `up`)
 #   bash tools/local-persistent/twins-local.sh ledger-export [status | run | on --reason "<why>" | agent --reason "<why>" | off --reason "<why>"]   evidence ledger -> news file (off by default)
 #   bash tools/local-persistent/twins-local.sh telegram-capture [status | setup | build | login | start | stop | logout]   the Telegram capture client (off until you set it up and start it)
 #   bash tools/local-persistent/twins-local.sh setup-code      FIRST RUN (web): a one-time code for the /setup page (shown once, 30 minutes, 5 tries); refused once an administrator exists
 #   bash tools/local-persistent/twins-local.sh outbox [n]      the last n e-mails the instance "sent" (verification codes, reset links, invitations) when no SMTP server is configured
+#   bash tools/local-persistent/twins-local.sh build-backend   pin ONE COMMITTED state of the API, worker, scheduler, migrations and role scripts into ~/.twins-local/backend (refused with uncommitted runtime changes); the next `up` / restart-api runs it
 #   bash tools/local-persistent/twins-local.sh verify-db | vault-check | build-frontend | restart-frontend | restart-api | restore-drop
 #   bash tools/local-persistent/twins-local.sh pg-tools        the host PostgreSQL client tools: where they are, their versions against the server, and a readiness check (no credential used)
 #
 # Secrets (database passwords, Redis password, service keys, the credential-vault key ring) are generated on this machine and kept ONLY in the macOS
 # login Keychain (service "twins-<instance>"). They are never written to the repository, a file, a Docker image, a process argument or this script's
 # output: they travel on standard input or in the environment of the process that needs them. Everything listens on 127.0.0.1 only.
-# The scheduler is NEVER started here: its daily market-data job would make the worker call an external provider (Yahoo Finance).
+# The scheduler is started here ONLY in its provider-free mode and only once switched on (`scheduler on`): its daily market-data job, which would make the worker call an external provider
+# (Yahoo Finance), is then disabled (TWINS_SCHEDULER_PROVIDER_JOBS=off, D-4 of the 27 Nov 2026 acceptance audit).
 # Never run with `bash -x`: tracing would print secrets.
 set -euo pipefail
 case "$-" in *x*) echo "refusing to run under xtrace (it would print secrets)" >&2; exit 2;; esac
@@ -38,7 +41,11 @@ INSTANCE="${TWINS_LOCAL_INSTANCE:-local}"
 if [ "$INSTANCE" = local ]; then PG_PORT=55470; REDIS_PORT=56470; API_PORT=4100; FE_PORT=3180; FE_OLD_PORT=3300; CB_PORT=8765; else PG_PORT=55471; REDIS_PORT=56471; API_PORT=4101; FE_PORT=3301; CB_PORT=8766; fi
 # The ONE address a broker's browser sign-in (Kite, Upstox) returns to: the API's loopback callback receiver. This exact address is what must be saved as the redirect URL in the broker's developer console.
 CALLBACK_URL="http://127.0.0.1:$CB_PORT/callback"
-STATE="$HOME/.twins-local/$INSTANCE"; LOGS="$STATE/logs"; BACKUPS="$STATE/backups"; FE_BUILD="$HOME/.twins-local/frontend"
+STATE="$HOME/.twins-local/$INSTANCE"; LOGS="$STATE/logs"; BACKUPS="$STATE/backups"; FE_BUILD="$HOME/.twins-local/frontend"; BE_BUILD="$HOME/.twins-local/backend"
+# R-1 (27 Nov 2026 acceptance audit): the API, worker and scheduler ran from the repository WORKING TREE, so any restart shipped whatever the tree held, committed or not. Once `build-backend` has
+# pinned a commit, services, migrations, the role scripts, verify-db and pending-migrations all use that copy; without a copy they use the repository exactly as before.
+be_root() { if [ -f "$BE_BUILD/BUILD_INFO" ]; then printf %s "$BE_BUILD"; else printf %s "$ROOT"; fi; }
+BACKEND_PATHS=(apps services packages adapters scripts infrastructure package.json package-lock.json tsconfig.base.json tsconfig.json)   # the launcher itself (tools/) always runs from the repository
 PGC="twins-pg-$INSTANCE"; RDC="twins-redis-$INSTANCE"; PGV="twins_${INSTANCE}_pgdata"; RDV="twins_${INSTANCE}_redisdata"
 DB="twins_$INSTANCE"; OWNER=twins_owner; KC="twins-$INSTANCE"; SCRATCH="${DB}_restore_check"
 TSX="$ROOT/node_modules/.bin/tsx"; MARK="--twins-instance=$INSTANCE"
@@ -116,11 +123,11 @@ redis_up() {
   wait_for "Redis" redis_ready
 }
 migrate_and_grant() {
-  ( clean_env; base_env; export DATABASE_URL REDIS_URL; DATABASE_URL="$(db_url owner)"; REDIS_URL="$(redis_url)"; npm run db:migrate -w @twins/database ) >"$LOGS/migrate.log" 2>&1 || die "migration failed (see $LOGS/migrate.log)"
+  ( clean_env; base_env; cd "$(be_root)"; export DATABASE_URL REDIS_URL; DATABASE_URL="$(db_url owner)"; REDIS_URL="$(redis_url)"; npm run db:migrate -w @twins/database ) >"$LOGS/migrate.log" 2>&1 || die "migration failed (see $LOGS/migrate.log)"
   apply_role_scripts
 }
 apply_role_scripts() {   # the repository's own least-privilege scripts, in the order the staging runbook and the demo use
-  local s=infrastructure/staging
+  local s; s="$(be_root)/infrastructure/staging"
   pgq -v app_role=twins_app -f - <"$s/app-role.sql" >/dev/null
   pgq -v app_role=twins_system -f - <"$s/app-role.sql" >/dev/null
   pgq -v system_role=twins_system -f - <"$s/system-role.sql" >/dev/null
@@ -201,6 +208,28 @@ pipeline_cmd() {
        printf '%s %s operator:%s %s\n' "$at" "$arg" "${USER:-unknown}" "${reason:0:300}" >>"$PIPELINE_LOG"
        echo "paper pipeline $arg; takes effect at the next 'up'";;
     *) die "usage: pipeline [status | on --reason \"...\" | off --reason \"...\"]";;
+  esac
+}
+# ── the scheduler, PROVIDER-FREE only (D-4, 27 November 2026 acceptance audit) ──────────────────────────────────────────────────────────────────────────
+# The operational alert rules (a dead worker, a stuck queue, a missed schedule, a stale backup), their retention, risk-decision expiry and the periodic loss circuit-breaker evaluation run in the
+# scheduler. Without it none of them runs here, and no operational alert can fire. OFF unless the owner turns it on: `scheduler on --reason "<why>"`. ONE recorded switch, like the pipeline's;
+# takes effect at the next 'up'. It is ALWAYS started with TWINS_SCHEDULER_PROVIDER_JOBS=off and an empty watchlist, so the market-bars job (the Yahoo fetch) is DISABLED. The opportunity
+# enqueue stays off, and neither the pipeline nor the feed settings are passed to it. Alerts stay in the app (NOT_CONFIGURED) until an alert destination exists.
+# Note for the owner: once on, risk-decision expiry appends an EXPIRED version to each stale PENDING risk decision. That is the designed housekeeping (append-only, audited).
+SCHED_FILE="$STATE/scheduler-ops"; SCHED_LOG="$STATE/scheduler-ops.log"
+scheduler_on() { [ -f "$SCHED_FILE" ] && [ "$(head -1 "$SCHED_FILE")" = on ]; }
+scheduler_pid() { pgrep -f -- "services/scheduler/src/./index.ts $MARK\$" 2>/dev/null | head -1; }
+scheduler_cmd() {
+  local arg="${1:-status}" reason="${3:-}"
+  case "$arg" in
+    status) if scheduler_on; then echo "scheduler ON (provider-free): $(sed -n 2,3p "$SCHED_FILE" | tr '\n' ' ')"; else echo "scheduler off (no operational alert rule runs; the loss circuit breakers are still enforced whenever a trade is sized or approved)"; fi
+       if [ -n "$(scheduler_pid)" ]; then echo "  running now (pid $(scheduler_pid), provider-free)"; else echo "  not running now"; fi;;
+    on|off) [ "${2:-}" = --reason ] && [ "${#reason}" -ge 10 ] || die "usage: scheduler [status | on --reason \"<at least 10 characters>\" | off --reason \"...\"]"
+       umask 077; mkdir -p "$STATE"; local at; at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+       printf '%s\n%s\n%s\n' "$arg" "set $at by operator:${USER:-unknown}" "reason: ${reason:0:300}" >"$SCHED_FILE"
+       printf '%s %s operator:%s %s\n' "$at" "$arg" "${USER:-unknown}" "${reason:0:300}" >>"$SCHED_LOG"
+       echo "scheduler $arg (provider-free); takes effect at the next 'up'";;
+    *) die "usage: scheduler [status | on --reason \"...\" | off --reason \"...\"]";;
   esac
 }
 # ── web intelligence (Crawlee, migration 0079) ────────────────────────────────────────────────────────────────────────────────────
@@ -393,7 +422,8 @@ agents_cmd() {
 # Reads only: which repository migrations the next 'up' would apply, and whether the applied ones still match the repository files byte for byte.
 pending_migrations() {
   pg_ready 2>/dev/null || die "the database is not running"
-  pgq -At -c "select hash from drizzle.__drizzle_migrations order by id" | node -e '
+  [ "$(be_root)" = "$ROOT" ] || echo "(compared with the pinned backend copy: $(head -1 "$BE_BUILD/BUILD_INFO"))"
+  pgq -At -c "select hash from drizzle.__drizzle_migrations order by id" | ( cd "$(be_root)" && node -e '
     const fs = require("fs"), c = require("crypto"), j = require("./packages/database/drizzle/meta/_journal.json").entries;
     const applied = fs.readFileSync(0, "utf8").split("\n").filter(Boolean);
     const sha = (e) => c.createHash("sha256").update(fs.readFileSync("packages/database/drizzle/" + e.tag + ".sql")).digest("hex");
@@ -401,10 +431,10 @@ pending_migrations() {
     console.log("applied: " + applied.length + " of " + j.length + " in the repository");
     console.log("applied but different from the repository file: " + (changed.length ? changed.join(", ") : "none"));
     console.log("pending: " + (pending.length ? pending.join(", ") : "none"));
-    process.exit(changed.length || applied.length > j.length ? 1 : 0);'
+    process.exit(changed.length || applied.length > j.length ? 1 : 0);' )
 }
 
-# ── services (API, worker, frontend; never the scheduler) ───────────────────────────────────────────────────────────────────────────────
+# ── services (API, worker, frontend; the scheduler only provider-free, once switched on) ───────────────────────────────────────────────────────────────────────────────
 rotate_log() { [ ! -f "$LOGS/$1.log" ] || mv "$LOGS/$1.log" "$LOGS/$1.log.prev"; }   # one earlier generation is kept
 # The Next.js server renames its own process ("next-server"), so it is found by the loopback port this instance owns, and only if it is that server.
 # It also looks at the port this instance used before the move to :3180 (local: 3300), so a server left from an older run is stopped too, and only if it runs from this build copy.
@@ -428,7 +458,7 @@ start_api() {
     case "$INSTANCE" in verify*) export TWINS_INTEGRATIONS_TEST_PROVIDER=true;; esac   # the simulated provider exists ONLY in a verification instance
     mail_env
     ! kc_has capture-ingest-token || export TWINS_CAPTURE_INGEST_TOKEN="$(kc_get capture-ingest-token)"   # ADR-030: the internal capture endpoints exist only once telegram-capture setup ran
-    exec nohup "$TSX" apps/api/src/./index.ts "$MARK" >>"$LOGS/api.log" 2>&1 ) &
+    cd "$(be_root)"; exec nohup "$(be_root)/node_modules/.bin/tsx" apps/api/src/./index.ts "$MARK" >>"$LOGS/api.log" 2>&1 ) &
   wait_for "the API" curl -fs -m 2 "http://127.0.0.1:$API_PORT/health"
 }
 start_worker() {
@@ -436,8 +466,14 @@ start_worker() {
   local owner ag=false; owner="$(feed_owner_id)" || exit 1; if agents_on; then ag=true; fi
   # owner decision D18 ("advisory until sourced"): with the agents on, a research agent whose data source is not configured is recorded but not required; it is required again once its source is set
   ( clean_env; base_env; feed_env worker "$owner"; pipeline_env; web_crawl_env; ledger_agent_env; [ "$ag" != true ] || export TWINS_AGENT_ENGINE_ENABLED=true TWINS_AGENT_UNSOURCED_ADVISORY=true; export DATABASE_URL REDIS_URL; DATABASE_URL="$(db_url system)"; REDIS_URL="$(redis_url)"
-    exec nohup "$TSX" services/worker/src/./index.ts "$MARK" >>"$LOGS/worker.log" 2>&1 ) &
+    cd "$(be_root)"; exec nohup "$(be_root)/node_modules/.bin/tsx" services/worker/src/./index.ts "$MARK" >>"$LOGS/worker.log" 2>&1 ) &
   wait_for "the worker" grep -q "listening on" "$LOGS/worker.log"
+}
+start_scheduler() {
+  rotate_log scheduler
+  ( clean_env; base_env; export DATABASE_URL REDIS_URL TWINS_SCHEDULER_PROVIDER_JOBS=off MARKET_WATCHLIST="" TWINS_OPPORTUNITY_ENABLED=false; DATABASE_URL="$(db_url system)"; REDIS_URL="$(redis_url)"
+    cd "$(be_root)"; exec nohup "$(be_root)/node_modules/.bin/tsx" services/scheduler/src/./index.ts "$MARK" >>"$LOGS/scheduler.log" 2>&1 ) &
+  wait_for "the scheduler (provider-free)" grep -q "provider-free mode" "$LOGS/scheduler.log"
 }
 start_frontend() {
   [ -f "$FE_BUILD/frontend/server.js" ] || die "no frontend build yet: run 'build-frontend' first"
@@ -471,6 +507,7 @@ up() {
   pg_up; redis_up; migrate_and_grant
   stop_services
   start_api; start_worker; start_frontend; start_ledger_export
+  if scheduler_on; then start_scheduler; fi   # D-4: provider-free only, and only once switched on
   status
 }
 down() { stop_services; docker stop "$PGC" "$RDC" >/dev/null 2>&1 || true; echo "stopped (data is kept in volumes $PGV and $RDV)"; }
@@ -485,7 +522,9 @@ status() {
     local at; at="$(lsof -nP -iTCP:"${p##*:}" -sTCP:LISTEN 2>/dev/null | awk 'NR>1 {print $9}' | sort -u | tr '\n' ' ' || true)"; echo "  ${p%%:*}  ${at:-NOT LISTENING}"
   done
   echo "  worker  $(pgrep -f -- "services/worker/src/./index.ts $MARK\$" >/dev/null 2>&1 && echo running || echo "not running")"
-  echo "  scheduler  $(pgrep -f "services/scheduler/src" >/dev/null 2>&1 && echo "RUNNING (it must not be)" || echo "not running (by design)")"
+  if [ -n "$(scheduler_pid)" ]; then echo "  scheduler  running (provider-free: ops alerts, retention, risk housekeeping; no provider job)"
+  elif pgrep -f "services/scheduler/src" >/dev/null 2>&1; then echo "  scheduler  a scheduler this launcher did not start is RUNNING (it must not be)"
+  elif scheduler_on; then echo "  scheduler  NOT RUNNING (switched on: it starts at the next 'up')"; else echo "  scheduler  not running (off)"; fi
   echo "  ledger export  $(pgrep -f -- "scripts/ops/ledger-news-export.ts .*$MARK\$" >/dev/null 2>&1 && echo "running ($(ledger_mode))" || echo "not running ($(ledger_mode))")"
   echo "── API"; echo "  $(curl -fs -m 3 "http://127.0.0.1:$API_PORT/health" || echo "not answering")"
   if docker inspect "$PGC" >/dev/null 2>&1 && pg_ready 2>/dev/null; then
@@ -514,6 +553,7 @@ SQL
     for f in owner-feed.instrument-reference.json owner-feed.quotes.json owner-feed.option-quotes.json owner-feed.option-chain.json; do if [ -f "$FEED_DIR/$f" ]; then echo "  $f  written $(date -u -r "$FEED_DIR/$f" +%Y-%m-%dT%H:%M:%SZ)  $(wc -c <"$FEED_DIR/$f" | tr -d ' ') bytes"; else echo "  $f  not written yet (no option-data refresh has written it)"; fi; done
   else echo "  no feed owner on file (not gated; scanner off)"; fi
   echo "── frontend"; echo "  http://localhost:$FE_PORT   $([ -f "$FE_BUILD/BUILD_INFO" ] && cat "$FE_BUILD/BUILD_INFO")"
+  echo "── backend (API, worker, scheduler)"; if [ -f "$BE_BUILD/BUILD_INFO" ]; then echo "  pinned copy $BE_BUILD: $(cat "$BE_BUILD/BUILD_INFO")"; else echo "  runs from the repository WORKING TREE ($ROOT, HEAD $(git -C "$ROOT" rev-parse --short HEAD)$([ -n "$(git -C "$ROOT" status --porcelain -- "${BACKEND_PATHS[@]}" | grep -v "^??")" ] && echo ", with UNCOMMITTED runtime changes: a restart would ship them")); no pinned copy (build-backend)"; fi
 }
 
 # ── e-mail (D36): SMTP when its settings are in the Keychain (smtp-host, smtp-port, smtp-user, smtp-password, mail-from; optional smtp-security, mail-from-name, mail-access-code-in-email), else the local OUTBOX folder ───────────────────────────
@@ -551,7 +591,23 @@ admin_init() { ( clean_env; base_env; export TWINS_AUTH_DATABASE_URL; TWINS_AUTH
 user_add() { ( clean_env; base_env; export TWINS_LOCAL_API_URL="http://127.0.0.1:$API_PORT"; exec "$TSX" scripts/ops/local-persistent/account.ts user-add ); }
 
 # ── checks, backup, restore ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
-verify_db() { ( clean_env; base_env; export V_OWNER V_APP V_AUTH V_PLATFORM V_SYSTEM; V_OWNER="$(db_url owner)"; V_APP="$(db_url app)"; V_AUTH="$(db_url auth)"; V_PLATFORM="$(db_url platform)"; V_SYSTEM="$(db_url system)"; exec "$TSX" scripts/ops/local-persistent/verify-db.ts ); }
+# R-1: pins ONE COMMITTED state. Refused while the runtime code has uncommitted changes, so what runs is always a named commit. The copy is made from `git archive HEAD` (never from the
+# working tree), and the repository's installed node_modules are copied in (their workspace links are relative, so they resolve inside the copy). The previous copy is kept as
+# backend.prev for a rollback (`mv`). Nothing restarts here: the copy is used at the next `up` or restart-api, which needs the owner's yes like any restart.
+build_backend() {
+  local dirty; dirty="$(git -C "$ROOT" status --porcelain -- "${BACKEND_PATHS[@]}" 2>/dev/null | grep -v '^??' || true)"
+  [ -z "$dirty" ] || die "the runtime code has uncommitted changes ($(printf '%s\n' "$dirty" | wc -l | tr -d ' ') files): commit them first, then build (a pinned backend is one commit)"
+  local head tmp="$BE_BUILD.new"; head="$(git -C "$ROOT" rev-parse --short HEAD)"
+  rm -rf "$tmp"; mkdir -p "$tmp"
+  git -C "$ROOT" archive --format=tar HEAD -- "${BACKEND_PATHS[@]}" | tar -x -C "$tmp"
+  rsync -a --delete "$ROOT/node_modules/" "$tmp/node_modules/"
+  ( cd "$tmp" && "$tmp/node_modules/.bin/tsx" -e 'import("@twins/database").then(() => process.exit(0), () => process.exit(1))' ) || { rm -rf "$tmp"; die "the copy cannot load its own packages; nothing was changed"; }
+  printf 'built %s from %s (committed; %s)\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$head" "$(git -C "$ROOT" log -1 --format=%s HEAD | cut -c1-80)" >"$tmp/BUILD_INFO"
+  if [ -d "$BE_BUILD" ]; then rm -rf "$BE_BUILD.prev"; mv "$BE_BUILD" "$BE_BUILD.prev"; fi
+  mv "$tmp" "$BE_BUILD"
+  echo "pinned backend: $(cat "$BE_BUILD/BUILD_INFO")"; echo "the services use it from the next 'up' or restart-api (each needs the owner's yes); previous copy: $([ -d "$BE_BUILD.prev" ] && echo "$BE_BUILD.prev" || echo none)"
+}
+verify_db() { ( clean_env; base_env; cd "$(be_root)"; export V_OWNER V_APP V_AUTH V_PLATFORM V_SYSTEM; V_OWNER="$(db_url owner)"; V_APP="$(db_url app)"; V_AUTH="$(db_url auth)"; V_PLATFORM="$(db_url platform)"; V_SYSTEM="$(db_url system)"; exec "$TSX" scripts/ops/local-persistent/verify-db.ts ); }
 # ONLY_KEY=<id> opens with that single key instead of the whole ring (used to prove that a credential needs the key it was sealed with).
 vault_check() { local db="${1:-$DB}" only="${ONLY_KEY:-}"; ( clean_env; base_env; export V_OWNER; V_OWNER="$(db_url owner "$db")"; vault_env; [ -z "$only" ] || { TWINS_SECRET_KEYS="{\"$only\":\"$(kc_get "vault-key.$only")\"}"; TWINS_SECRET_ACTIVE_KEY="$only"; }; exec "$TSX" scripts/ops/local-persistent/vault-check.ts "$db" ); }
 backup() {
@@ -611,9 +667,9 @@ destroy() {   # verification instances only: it can never be pointed at the real
 }
 
 case "${1:-}" in
-  up) up;; down) down;; status) status;; restart-api) restart_api;; build-frontend) build_frontend;; restart-frontend) restart_frontend;;
+  up) up;; down) down;; status) status;; restart-api) restart_api;; build-frontend) build_frontend;; build-backend) build_backend;; restart-frontend) restart_frontend;;
   admin-init) admin_init;; user-add) user_add;; rotate-key) rotate_key;; verify-db) verify_db;; vault-check) vault_check "${2:-$DB}";;
-  feed-owner) feed_owner_cmd "${2:-}";; feed-coholders) feed_coholders_cmd "${2:-}";; pending-migrations) pending_migrations;; agents) agents_cmd "${2:-}" "${3:-}" "${4:-}";; pipeline) pipeline_cmd "${2:-}" "${3:-}" "${4:-}";; web-crawl) web_crawl_cmd "${2:-}" "${3:-}" "${4:-}";; ledger-export) ledger_export_cmd "${2:-}" "${3:-}" "${4:-}";; telegram-capture) telegram_capture_cmd "${2:-}";;
+  feed-owner) feed_owner_cmd "${2:-}";; feed-coholders) feed_coholders_cmd "${2:-}";; pending-migrations) pending_migrations;; agents) agents_cmd "${2:-}" "${3:-}" "${4:-}";; pipeline) pipeline_cmd "${2:-}" "${3:-}" "${4:-}";; scheduler) scheduler_cmd "${2:-}" "${3:-}" "${4:-}";; web-crawl) web_crawl_cmd "${2:-}" "${3:-}" "${4:-}";; ledger-export) ledger_export_cmd "${2:-}" "${3:-}" "${4:-}";; telegram-capture) telegram_capture_cmd "${2:-}";;
   backup) backup;; restore-check) restore_check "${2:-}";; restore-drop) restore_drop;; destroy) destroy;;
   setup-code) setup_code;; outbox) outbox_cmd "${2:-3}";; pg-tools) pg_tools_cmd;;
   *) sed -n '2,21p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2;;

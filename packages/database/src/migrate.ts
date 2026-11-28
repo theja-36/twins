@@ -1,12 +1,15 @@
-import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { enforceLiveTradingGuard, loadConfig } from "@twins/config";
 import { createDb } from "./client";
+import { migrateWithRetry } from "./migrateRetry";
 
 async function main(): Promise<void> {
   enforceLiveTradingGuard("migrate");
   const config = loadConfig();
   const db = createDb(config.databaseUrl);
-  await migrate(db, { migrationsFolder: new URL("../drizzle", import.meta.url).pathname });
+  // one transaction for every pending migration; a deadlock with a concurrent session (autovacuum's ANALYZE) rolls it ALL back and is retried (see migrateRetry.ts)
+  await migrateWithRetry(db, { migrationsFolder: new URL("../drizzle", import.meta.url).pathname }, {
+    onRetry: (attempt, code) => console.warn(`[database] migration rolled back by a deadlock with a concurrent session (${code}); nothing was applied; retrying (attempt ${attempt + 1} of 3)`),
+  });
   console.log("[database] migrations applied");
   process.exit(0);
 }

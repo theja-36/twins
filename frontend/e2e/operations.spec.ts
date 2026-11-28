@@ -88,6 +88,7 @@ for (const width of WIDTHS) for (const theme of ["light", "dark"] as const) {
       for (const step of ["overview", "Queues & workers", "Uncertain reservations", "dialog"] as const) {
         if (step === "dialog") { await page.getByRole("button", { name: "Reconcile…" }).first().click(); await expect(page.getByRole("dialog")).toBeVisible(); }
         else if (step !== "overview") { await page.getByRole("tab", { name: step }).click(); await page.waitForLoadState("networkidle"); }
+        if (step === "Queues & workers") { const fold = page.getByTestId("ops-previous-instances"); await fold.locator("summary").click(); await expect(fold.getByText("Stopped cleanly")).toBeVisible(); } // D-1: the open fold is checked too
         const o = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
         expect(o.sw, `${step}: page scroll width ${o.sw} > viewport ${o.iw}`).toBeLessThanOrEqual(o.iw);
         const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();

@@ -1194,6 +1194,7 @@ http.createServer((req, res) => {
       }
       if (req.method !== "GET") return err(res, 405, "FORBIDDEN", "method not allowed");
       if (sec === "reservations") return send(res, 200, { ...OPS.real.reservations, items: OPS.real.reservations.items.filter((i) => !opsState.decided.has(i.runId)) });
+      if (sec === "workers") return send(res, 200, OPS.variants.workersWithPrevious); // D-1: the real shape plus the earlier instances a later start replaced
       const body = OPS.real[sec]; return body ? send(res, 200, body) : err(res, 404, "NOT_FOUND", "not found");
     }
     if (url.pathname === "/auth/me") { const rec = USERS[user.email], trader = user.role === "TRADER"; return send(res, 200, { user, profile: { traderId: trader ? (rec?.traderId ?? "TRD-0000-0001") : null, adminId: trader ? null : adminIdOf(rec), traderAdminId: trader && rec ? adminIdOf(USERS[ownerOf(rec)]) : null, emailVerified: !!rec?.verified, superAdmin: !!rec?.superAdmin, signIn: trader ? "ACCESS_CODE" : "EMAIL" } }); }

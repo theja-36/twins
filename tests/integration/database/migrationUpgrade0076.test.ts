@@ -16,7 +16,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { migrateWithRetry } from "../../../packages/database/src/migrateRetry";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { hashPassword } from "../../../packages/auth/src/index";
 import { createDb } from "../../../packages/database/src/index";
@@ -42,7 +42,7 @@ beforeAll(async () => {
   j.entries = j.entries.filter((e) => e.tag < "0076"); writeFileSync(join(before, "meta/_journal.json"), JSON.stringify(j));
   name = `twins_m76_${randomBytes(4).toString("hex")}`; const u = new URL(URL_); u.pathname = `/${name}`; url = u.toString();
   await admin.query(`create database ${name}`);
-  const db = createDb(url); await migrate(db, { migrationsFolder: before }); await (db as unknown as { $client: { end: () => Promise<void> } }).$client.end();
+  const db = createDb(url); await migrateWithRetry(db, { migrationsFolder: before }); await (db as unknown as { $client: { end: () => Promise<void> } }).$client.end();
   c = new pg.Client({ connectionString: url }); await c.connect();
   expect((await c.query("select count(*)::int n from drizzle.__drizzle_migrations")).rows[0].n).toBe(76);
   for (const r of [APP, AUTH]) await admin.query(`do $$ begin if not exists (select 1 from pg_roles where rolname = '${r}') then create role ${r} nologin; end if; end $$`);
@@ -74,7 +74,7 @@ describe("upgrade 0075 -> 0076 (real migrator, a populated scratch database)", (
   it("every existing row unchanged (no request closed by the migration); the doors keep their owner and grants; the stale request is then replaced and the waiting ones are still duplicates", async () => {
     const pre = { users: await digest("users"), sessions: await digest("user_sessions"), requests: await digest("account_requests"), audit: await digest("audit_events"), auditIds: (await c.query("select id from audit_events")).rows.map((r) => r.id as string), acl: await acl(), src: (await c.query("select md5(string_agg(prosrc, '|' order by oid::regprocedure::text)) m from pg_proc where oid = any($1::regprocedure[])", [doors])).rows[0].m };
     const t0 = Date.now(), db = createDb(url);
-    try { await migrate(db, { migrationsFolder: DRIZZLE }); } finally { await (db as unknown as { $client: { end: () => Promise<void> } }).$client.end(); }
+    try { await migrateWithRetry(db, { migrationsFolder: DRIZZLE }); } finally { await (db as unknown as { $client: { end: () => Promise<void> } }).$client.end(); }
     const ms = Date.now() - t0;
     expect(await digest("users")).toEqual(pre.users); expect(await digest("user_sessions")).toEqual(pre.sessions);
     expect(await digest("account_requests"), "no request is closed or changed by the migration itself").toEqual(pre.requests);

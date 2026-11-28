@@ -42,6 +42,24 @@ export function heartbeatVerdict(hb: HeartbeatRow | null, now: number, t: Health
 }
 
 /**
+ * The instances a LATER START of the same component has replaced: history, not health (27 Nov 2026 acceptance audit, D-1). An instance is replaced when another instance of its component started
+ * AFTER its last beat and it is no longer beating (STOPPED, or its beat is late). A process killed without its final beat (a reboot, a `pkill` before the API handled SIGTERM) otherwise stays
+ * RUNNING in the table for ever and is judged FAILED, which made the whole platform read FAILED while the instance actually running was healthy.
+ * The newest instance of a component is never replaced, so a component that is really down (its newest instance dead, nothing started since) is still FAILED. Two instances running side by side
+ * are never replaced either: each is beating, or the other one started before its last beat.
+ */
+export function replacedInstances(rows: readonly HeartbeatRow[], now: number, t: HealthThresholds = DEFAULT_HEALTH): Set<string> {
+  const out = new Set<string>();
+  for (const r of rows) {
+    const quiet = r.state === "STOPPED" || (age(r.lastBeatAt, now) ?? Number.POSITIVE_INFINITY) > Math.max(1000, r.details?.intervalMs ?? 15_000) * t.staleAfterBeats;
+    if (!quiet) continue;
+    const last = Date.parse(r.lastBeatAt);
+    if (rows.some((q) => q.component === r.component && q.instanceId !== r.instanceId && Date.parse(q.startedAt) > last)) out.add(r.instanceId);
+  }
+  return out;
+}
+
+/**
  * A queue's consumption, combining the live Redis counts with the consumers' own progress reports: waiting work older than `queueStuckMs` while no consumer completed or failed anything in that
  * time is NOT_PROGRESSING, whatever the worker count says. No consumer at all with work waiting is FAILED.
  */

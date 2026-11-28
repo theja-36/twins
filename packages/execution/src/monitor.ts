@@ -13,10 +13,16 @@ export interface MonitorReport { positions: number; monitored: number; unmonitor
 const rulesOf = (p: PaperPositionRow): PositionRules & { plannedMaxLoss?: string | null } => p.rules as unknown as PositionRules & { plannedMaxLoss?: string | null };
 const MON_KIND: Record<string, string> = { STOP_HIT: "STOP_HIT", TARGET_HIT: "TARGET_HIT", TIME_EXIT: "TIME_EXIT", EXPIRY_EXIT: "EXPIRY_EXIT" };
 
-export async function monitorPositions(d: ExecutionDeps): Promise<MonitorReport> {
+/**
+ * `scope.users` (27 Nov 2026): isolation for tests, as for the planning and decision cycles (CycleScope); production leaves it unset and every active user's positions are monitored.
+ * Each user is one bounded transaction (about 10 ms), so on a shared test database with hundreds of accounts four monitor ticks took seconds and pushed tests past their time limit.
+ * (Monitoring every user in ONE pass is the Phase 8 scaling item; this changes nothing for production.)
+ */
+export async function monitorPositions(d: ExecutionDeps, scope?: { users?: readonly string[] }): Promise<MonitorReport> {
   const db = d.eval.db, t = (d.eval.now ?? (() => new Date()))(), r: MonitorReport = { positions: 0, monitored: 0, unmonitored: 0, exits: 0, stopMoves: 0, breaches: 0, alerts: 0, reconciled: 0, mismatches: 0, closed: 0 };
   const alert = (a: AlertEvent): void => { r.alerts++; d.alert?.(a); };
-  const users = [...new Set((await listActiveAccounts(db)).map((a) => a.userId))];
+  const all = [...new Set((await listActiveAccounts(db)).map((a) => a.userId))], only = scope?.users;
+  const users = only ? all.filter((u) => only.includes(u)) : all;
   for (const userId of users) {
     for await (const pos of eachPaperPosition(db, userId, { status: "OPEN" })) { // R2-D01: every OPEN position in bounded pages (was the oldest 200 only)
       r.positions++;

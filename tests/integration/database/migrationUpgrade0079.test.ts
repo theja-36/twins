@@ -16,7 +16,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { migrateWithRetry } from "../../../packages/database/src/migrateRetry";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb } from "../../../packages/database/src/index";
 import { describeMigrationMismatch, loadExpectedMigrations } from "../migrationState";
@@ -40,7 +40,7 @@ beforeAll(async () => {
   const ju = JSON.parse(readFileSync(join(upto, "meta/_journal.json"), "utf8")) as { entries: Array<{ tag: string }> }; ju.entries = ju.entries.filter((e) => e.tag < "0080"); writeFileSync(join(upto, "meta/_journal.json"), JSON.stringify(ju));
   name = `twins_m79_${randomBytes(4).toString("hex")}`; const u = new URL(URL_); u.pathname = `/${name}`; url = u.toString();
   await admin.query(`create database ${name}`);
-  const db = createDb(url); await migrate(db, { migrationsFolder: before }); await (db as unknown as { $client: { end: () => Promise<void> } }).$client.end();
+  const db = createDb(url); await migrateWithRetry(db, { migrationsFolder: before }); await (db as unknown as { $client: { end: () => Promise<void> } }).$client.end();
   c = new pg.Client({ connectionString: url }); await c.connect();
   expect((await c.query("select count(*)::int n from drizzle.__drizzle_migrations")).rows[0].n).toBe(79);
   await admin.query(`do $$ begin if not exists (select 1 from pg_roles where rolname = '${APP}') then create role ${APP} nologin; end if; end $$`);
@@ -74,7 +74,7 @@ describe("upgrade 0078 -> 0079 (real migrator, a populated scratch database)", (
   it("changes nothing that existed; adds four empty owner-only tables, the door role and two worker-only doors; the new rules hold on the upgraded data", async () => {
     const pre: Record<string, unknown> = {}; for (const t of Object.keys(TABLES)) pre[t] = await digest(t);
     const preGrants = await grants(), auditIds = (await c.query("select id from audit_events")).rows.map((r) => r.id as string);
-    const t0 = Date.now(), db = createDb(url); await migrate(db, { migrationsFolder: upto }); await (db as unknown as { $client: { end: () => Promise<void> } }).$client.end(); const ms = Date.now() - t0;
+    const t0 = Date.now(), db = createDb(url); await migrateWithRetry(db, { migrationsFolder: upto }); await (db as unknown as { $client: { end: () => Promise<void> } }).$client.end(); const ms = Date.now() - t0;
     for (const t of Object.keys(TABLES)) expect(await digest(t), t).toEqual(pre[t]);
     expect(await grants()).toEqual(preGrants);
     expect((await c.query("select event_type from audit_events where not (id = any($1::uuid[]))", [auditIds])).rows.map((r) => r.event_type as string).filter((e) => !e.startsWith("ddl."))).toEqual([]);
@@ -92,7 +92,7 @@ describe("upgrade 0078 -> 0079 (real migrator, a populated scratch database)", (
     process.stdout.write(`[web] 0078 -> 0079 upgrade on a populated scratch database: ${ms} ms (migrator run incl. connect)\n`);
   }, 120_000);
   it("on the upgraded data, the runtime path works and refuses what it must", async () => {
-    const db2 = createDb(url); await migrate(db2, { migrationsFolder: DRIZZLE }); await (db2 as unknown as { $client: { end: () => Promise<void> } }).$client.end(); // to the repository head (0080 included)
+    const db2 = createDb(url); await migrateWithRetry(db2, { migrationsFolder: DRIZZLE }); await (db2 as unknown as { $client: { end: () => Promise<void> } }).$client.end(); // to the repository head (0080 included)
     const W = randomUUID();
     await c.query("insert into integration_instances (id, user_id, provider_id, name, config, config_state, admin_state) values ($1, $2, 'web-crawler', 'Site', $3, 'CONFIGURED', 'ENABLED')", [W, P.a, JSON.stringify({ start_url: "https://example.org/news/", allowed_domains: "example.org", frequency_minutes: 60 })]);
     // the head now includes 0080 (website governance): a version names its website, and a second administrator approves it (the policy's default)

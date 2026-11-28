@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { migrateWithRetry } from "../../../packages/database/src/migrateRetry";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb } from "../../../packages/database/src/index";
 import { closeClients, owner, pipeline, type Pipe } from "../support/tradingPipeline";
@@ -139,10 +139,10 @@ describe("upgrades with legacy rows (real migrator, scratch databases)", () => {
     const dir = join(tmp, before); cpSync(DRIZZLE, dir, { recursive: true });
     const j = JSON.parse(readFileSync(join(dir, "meta/_journal.json"), "utf8")) as { entries: Array<{ tag: string }> }; j.entries = j.entries.filter((e) => e.tag < before); writeFileSync(join(dir, "meta/_journal.json"), JSON.stringify(j));
     const name = `twins_r2o_${randomBytes(4).toString("hex")}`, u = new URL(URL_); u.pathname = `/${name}`; await admin.query(`create database ${name}`);
-    const db = createDb(u.toString()); await migrate(db, { migrationsFolder: dir }); const c = new pg.Client({ connectionString: u.toString() }); await c.connect(); made.push({ name, c, db });
+    const db = createDb(u.toString()); await migrateWithRetry(db, { migrationsFolder: dir }); const c = new pg.Client({ connectionString: u.toString() }); await c.connect(); made.push({ name, c, db });
     return { url: u.toString(), c };
   };
-  const finish = async (url: string): Promise<unknown> => { const db = createDb(url); try { await migrate(db, { migrationsFolder: DRIZZLE }); return null; } catch (e) { return e; } finally { await (db as unknown as { $client?: { end: () => Promise<void> } }).$client?.end?.().catch(() => undefined); } };
+  const finish = async (url: string): Promise<unknown> => { const db = createDb(url); try { await migrateWithRetry(db, { migrationsFolder: DRIZZLE }); return null; } catch (e) { return e; } finally { await (db as unknown as { $client?: { end: () => Promise<void> } }).$client?.end?.().catch(() => undefined); } };
   const legacy = async (c: pg.Client) => {
     const u = randomUUID(), acct = randomUUID(), cand = randomUUID(), dec = randomUUID();
     await c.query("begin"); await c.query("set local session_replication_role = replica");

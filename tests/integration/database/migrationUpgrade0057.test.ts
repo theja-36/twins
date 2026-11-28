@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { migrateWithRetry } from "../../../packages/database/src/migrateRetry";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { claimMarketplaceJob, createDb } from "../../../packages/database/src/index";
 import { describeMigrationMismatch, loadExpectedMigrations } from "../migrationState";
@@ -27,7 +27,7 @@ beforeAll(async () => {
   before = mkdtempSync(join(tmpdir(), "twins-mig-")); cpSync(DRIZZLE, before, { recursive: true });
   const j = JSON.parse(readFileSync(join(before, "meta/_journal.json"), "utf8")) as { entries: Array<{ tag: string }> };
   j.entries = j.entries.filter((e) => e.tag < "0057"); writeFileSync(join(before, "meta/_journal.json"), JSON.stringify(j));
-  db = createDb(url); await migrate(db, { migrationsFolder: before });
+  db = createDb(url); await migrateWithRetry(db, { migrationsFolder: before });
   c = new pg.Client({ connectionString: url }); await c.connect();
 }, 120_000);
 afterAll(async () => { await c?.end(); await (db as unknown as { $client?: { end: () => Promise<void> } }).$client?.end?.().catch(() => undefined); await admin?.query(`drop database if exists ${NAME} with (force)`); await admin?.end(); if (before) rmSync(before, { recursive: true, force: true }); });
@@ -47,7 +47,7 @@ describe("upgrade 0056 -> 0057 with legacy data (real migrator, scratch database
     await c.query("insert into news_budget_reservations (run_id, user_id, reserved_usd) values ($1, $2, 3.5)", [run, U]);
     const mi = (await c.query("insert into marketplace_installations (user_id, module_id) values ($1, 'twins-reference-sma') returning id", [U])).rows[0].id as string;
     await c.query("insert into marketplace_jobs (id, user_id, installation_id, kind, idempotency_key, status, started_at, runner_id) values ($1, $2, $3, 'HEALTH', $4, 'RUNNING', now() - interval '1 hour', 'old-runner')", [JOB, U, mi, `idem-${randomUUID()}`]);
-    await migrate(db, { migrationsFolder: DRIZZLE }); // the real folder: applies 0057 only
+    await migrateWithRetry(db, { migrationsFolder: DRIZZLE }); // the real folder: applies 0057 only
     expect(describeMigrationMismatch(loadExpectedMigrations(DRIZZLE), await recorded())).toBeNull();
     expect((await c.query("select relforcerowsecurity from pg_class where relname = 'news_budget_reservations'")).rows[0].relforcerowsecurity).toBe(true);
     expect((await c.query("select count(*)::int as n from news_budget_reservations where run_id = $1", [run])).rows[0].n).toBe(1);

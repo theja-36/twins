@@ -31,7 +31,9 @@ export async function upsertHeartbeat(db: X, h: HeartbeatInput): Promise<void> {
     values (${h.component}, ${h.instanceId}, ${h.pid}, ${h.version}, ${h.startedAt.toISOString()}::timestamptz, now(), 1, ${h.state}, ${JSON.stringify(boundDetails(h.details))}::jsonb)
     on conflict (component, instance_id) do update set pid = excluded.pid, version = excluded.version, started_at = excluded.started_at, last_beat_at = now(), beats = ops_process_heartbeats.beats + 1, state = excluded.state, details = excluded.details`);
 }
-export async function listHeartbeats(db: X, limit = 100): Promise<HeartbeatRecord[]> {
+/** Every recorded instance, newest beat first within each component. The default is the store's maximum (500): every restart adds a row, and a smaller page cut the newer components' rows
+ * off once one component had many (27 Nov 2026 audit, D-1); the readers decide what is current (`replacedInstances`). */
+export async function listHeartbeats(db: X, limit = 500): Promise<HeartbeatRecord[]> {
   return rowsOf(await db.execute(sql`select h.*, now() as db_now from ops_process_heartbeats h order by h.component, h.last_beat_at desc limit ${Math.min(Math.max(limit, 1), 500)}`)).map((r) => ({
     component: r["component"] as string, instanceId: r["instance_id"] as string, dbRole: r["db_role"] as string, pid: num(r["pid"]), version: (r["version"] as string | null) ?? null, startedAt: iso(r["started_at"])!, lastBeatAt: iso(r["last_beat_at"])!,
     beats: Number(r["beats"]), state: r["state"] as HeartbeatInput["state"], details: (r["details"] ?? {}) as Record<string, unknown>, dbNow: iso(r["db_now"])! }));

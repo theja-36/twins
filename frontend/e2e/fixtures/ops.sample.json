@@ -1566,6 +1566,173 @@
    ],
    "workerState": "DEGRADED",
    "note": "Health is judged from each process's own heartbeat and job progress, never from a process existing, Redis answering or a queue being reachable."
+  },
+  "workersWithPrevious": {
+   "asOf": "2026-11-15T00:46:45.456Z",
+   "processes": [
+    {
+     "component": "worker",
+     "instanceId": "w-d812cc",
+     "dbRole": "r3c_sys_d812cc",
+     "pid": 11,
+     "version": "r3-test",
+     "startedAt": "2026-11-15T00:46:45.062Z",
+     "lastBeatAt": "2026-11-15T00:46:45.071Z",
+     "beatAgeSeconds": 0,
+     "beats": 1,
+     "state": "RUNNING",
+     "verdict": {
+      "state": "HEALTHY",
+      "reasons": []
+     },
+     "details": {
+      "queues": [
+       {
+        "name": "signal_queue",
+        "concurrency": 2,
+        "active": 0,
+        "completed": 5,
+        "failed": 1,
+        "retried": 2,
+        "stalled": 0,
+        "lastStartedAt": "2026-11-15T00:46:45.062Z",
+        "lastCompletedAt": "2026-11-15T00:46:45.062Z",
+        "lastFailedAt": null,
+        "lastFailureCode": null,
+        "maxDurationMs": 120,
+        "lockDurationMs": 60000
+       }
+      ],
+      "loops": [
+       {
+        "name": "management",
+        "intervalMs": 15000,
+        "ticks": 9,
+        "failures": 0,
+        "lastTickAt": "2026-11-15T00:46:45.062Z",
+        "lastOkAt": "2026-11-15T00:46:45.062Z",
+        "lastFailureCode": null,
+        "running": false
+       }
+      ],
+      "eventLoopMaxBlockMs": 12,
+      "notes": []
+     }
+    },
+    {
+     "component": "scheduler",
+     "instanceId": "s-d812cc",
+     "dbRole": "r3c_sys_d812cc",
+     "pid": 12,
+     "version": null,
+     "startedAt": "2026-11-14T23:46:45.074Z",
+     "lastBeatAt": "2026-11-15T00:46:45.073Z",
+     "beatAgeSeconds": 0,
+     "beats": 1,
+     "state": "RUNNING",
+     "verdict": {
+      "state": "HEALTHY",
+      "reasons": []
+     },
+     "details": {
+      "queues": [],
+      "loops": [],
+      "eventLoopMaxBlockMs": null,
+      "notes": []
+     }
+    },
+    {
+     "component": "r3ghostbc746d",
+     "instanceId": "g1",
+     "dbRole": "twins_ci",
+     "pid": 1,
+     "version": null,
+     "startedAt": "2026-11-15T00:30:46.051Z",
+     "lastBeatAt": "2026-11-14T23:30:46.059Z",
+     "beatAgeSeconds": 4559,
+     "beats": 1,
+     "state": "RUNNING",
+     "verdict": {
+      "state": "FAILED",
+      "reasons": [
+       "HEARTBEAT_MISSING"
+      ]
+     },
+     "details": {
+      "queues": [],
+      "loops": [],
+      "eventLoopMaxBlockMs": null,
+      "notes": []
+     }
+    }
+   ],
+   "queues": [
+    {
+     "name": "signal_queue",
+     "available": false,
+     "oldestWaitingAgeSeconds": null,
+     "verdict": {
+      "state": "UNAVAILABLE",
+      "reasons": [
+       "REDIS_UNREADABLE"
+      ]
+     }
+    },
+    {
+     "name": "market_queue",
+     "available": false,
+     "oldestWaitingAgeSeconds": null,
+     "verdict": {
+      "state": "UNAVAILABLE",
+      "reasons": [
+       "REDIS_UNREADABLE"
+      ]
+     }
+    },
+    {
+     "name": "opportunity_queue",
+     "available": false,
+     "oldestWaitingAgeSeconds": null,
+     "verdict": {
+      "state": "UNAVAILABLE",
+      "reasons": [
+       "REDIS_UNREADABLE"
+      ]
+     }
+    }
+   ],
+   "workerState": "FAILED",
+   "note": "Health is judged from each process's own heartbeat and job progress, never from a process existing, Redis answering or a queue being reachable.",
+   "previous": {
+    "count": 46,
+    "recent": [
+     {
+      "component": "api",
+      "instanceId": "api:host:5723:4998",
+      "pid": 5723,
+      "startedAt": "2026-11-26T08:50:02.414Z",
+      "lastBeatAt": "2026-11-26T15:49:19.588Z",
+      "endedAs": "NO_FINAL_BEAT"
+     },
+     {
+      "component": "worker",
+      "instanceId": "worker:host:59802:59e1",
+      "pid": 59802,
+      "startedAt": "2026-11-26T00:38:53.003Z",
+      "lastBeatAt": "2026-11-26T15:49:27.530Z",
+      "endedAs": "STOPPED"
+     },
+     {
+      "component": "worker",
+      "instanceId": "worker:host:17480:abf1",
+      "pid": 17480,
+      "startedAt": "2026-11-21T22:48:17.004Z",
+      "lastBeatAt": "2026-11-22T21:19:54.497Z",
+      "endedAs": "NO_FINAL_BEAT"
+     }
+    ],
+    "note": "Earlier instances that a later start replaced. STOPPED ended cleanly; NO_FINAL_BEAT ended without its last heartbeat (a crash, a kill or a reboot). They are not counted in the health."
+   }
   }
  }
 }

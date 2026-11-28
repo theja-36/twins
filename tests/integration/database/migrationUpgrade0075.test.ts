@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { migrateWithRetry } from "../../../packages/database/src/migrateRetry";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AuthService, hashPassword, sqlAuditSink, sqlAuthStore } from "../../../packages/auth/src/index";
 import { createDb, type Db } from "../../../packages/database/src/index";
@@ -39,7 +39,7 @@ beforeAll(async () => {
   j.entries = j.entries.filter((e) => e.tag < "0075"); writeFileSync(join(before, "meta/_journal.json"), JSON.stringify(j));
   name = `twins_m75_${randomBytes(4).toString("hex")}`; const u = new URL(URL_); u.pathname = `/${name}`; url = u.toString();
   await admin.query(`create database ${name}`);
-  const db = createDb(url); await migrate(db, { migrationsFolder: before }); await (db as unknown as { $client: { end: () => Promise<void> } }).$client.end();
+  const db = createDb(url); await migrateWithRetry(db, { migrationsFolder: before }); await (db as unknown as { $client: { end: () => Promise<void> } }).$client.end();
   c = new pg.Client({ connectionString: url }); await c.connect();
   expect((await c.query("select count(*)::int n from drizzle.__drizzle_migrations")).rows[0].n).toBe(75);
   const hash = await hashPassword(PW, FAST);
@@ -67,7 +67,7 @@ describe("upgrade 0074 -> 0075 (real migrator, a populated scratch database)", (
   it("existing users, sessions and audit rows unchanged; Admin IDs given; traders assigned to the platform owner; no Access Code; no password changed; the chain up to the repository head", async () => {
     const pre = { users: await digest("users"), sessions: await digest("user_sessions"), audit: await digest("audit_events"), auditIds: (await c.query("select id from audit_events")).rows.map((r) => r.id as string), hashes: (await c.query("select id, password_hash from users order by id")).rows };
     const t0 = Date.now(), db = createDb(url);
-    try { await migrate(db, { migrationsFolder: DRIZZLE }); } finally { await (db as unknown as { $client: { end: () => Promise<void> } }).$client.end(); }
+    try { await migrateWithRetry(db, { migrationsFolder: DRIZZLE }); } finally { await (db as unknown as { $client: { end: () => Promise<void> } }).$client.end(); }
     const ms = Date.now() - t0;
     expect(await digest("users", NEW), "every pre-existing column of every user").toEqual(pre.users);
     expect(await digest("user_sessions")).toEqual(pre.sessions);

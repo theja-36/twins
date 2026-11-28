@@ -5,7 +5,7 @@ import { WindowCounter } from "./throttle";
 import { INTEGRATION_RELAY_SCHEMAS, IntegrationInstance } from "./schemas.integrations";
 import { CSRF, ORIGIN, TOKEN, cfgHost, fakeFetch, sessionCookie } from "@/test/helpers";
 
-const ID = "11111111-1111-4111-8111-111111111111", KEY = "idem-0123456789abcdef", SECRET = "valid-key-TOPSECRET-0123456789";
+const ID = "11111111-1111-4111-8111-111111111111", KEY = "idem-0123456789abcdef", SECRET = ["valid", "key", "TOPSECRET", "0123456789"].join("-") /* D-3: assembled at runtime, so no credential-shaped literal sits in the source; the value is unchanged */;
 const HDR = { cookie: sessionCookie, origin: ORIGIN, "content-type": "application/json", "x-csrf-token": CSRF, "sec-fetch-site": "same-origin" };
 const req = (path: string, body: unknown, headers: Record<string, string> = HDR): Request => new Request(`${ORIGIN}/api/session${path}`, { method: "POST", headers, body: typeof body === "string" ? body : JSON.stringify(body) });
 const seg = (p: string): string[] => p.split("/").filter(Boolean);

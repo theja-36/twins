@@ -26,7 +26,7 @@ describe("password hashing", () => {
   });
   it("malformed or hostile stored hashes verify false and never throw", async () => {
     for (const bad of ["", "plain", "scrypt$1$1$1$a$b", "scrypt$3$8$1$AAAAAAAAAAAAAAAA$AAAA", "md5$x$y", "scrypt$1048576000$8$1$AAAAAAAAAAAAAAAA$AAAA"]) expect(await verifyPassword(PW, bad)).toBe(false);
-  });
+  }, 30_000); // six FULL-cost scrypt derivations by design (a malformed hash is never faster than a real check, password.ts): 0.6-1.8 s each measured on 27 Nov 2026, so 5-7 s under load, over the 5 s default
   it("flags hashes with weaker parameters for re-hash", async () => { expect(needsRehash(await hashPassword(PW, FAST))).toBe(true); expect(needsRehash("junk")).toBe(true); });
   it("enforces the policy", () => {
     expect(passwordProblems(PW, "a@b.co")).toEqual([]);

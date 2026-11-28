@@ -46,6 +46,8 @@ export const OpsWorkersRelay = z.object({
     details: z.object({ queues: z.array(QueueProgress).max(12), loops: z.array(LoopProgress).max(16), eventLoopMaxBlockMs: n.nullable(), notes: z.array(txt(80)).max(10) }),
   })).max(100),
   queues: z.array(z.object({ name: txt(60), available: z.boolean(), waiting: int.optional(), active: int.optional(), delayed: int.optional(), failed: int.optional(), completed: int.optional(), workers: int.optional(), oldestWaitingAt: ts.nullable().optional(), oldestWaitingAgeSeconds: int.nullable(), verdict: Verdict })).max(20),
+  // D-1 (27 Nov 2026): earlier instances a later start replaced; history only, not counted in the health. Optional: an API from before the fix does not send it.
+  previous: z.object({ count: int.nonnegative(), recent: z.array(z.object({ component: txt(40), instanceId: id, pid: int.nullable(), startedAt: ts, lastBeatAt: ts, endedAs: z.enum(["STOPPED", "NO_FINAL_BEAT"]) })).max(10), note: txt(300) }).optional(),
   workerState: OpsStateE, note: txt(400),
 });
 const RunRow = z.object({ id: id.optional(), scheduleId: txt(64), slot: ts, instanceId: id, dbRole: txt(64).optional(), outcome: z.enum(["RUNNING", "RAN", "SKIPPED_BY_SAFETY", "SKIPPED_BY_POLICY", "FAILED", "MISSED"]), catchUp: z.boolean(), startedAt: ts, finishedAt: ts.nullable(), durationMs: n.nullable(), errorCode: txt(60).nullable() });

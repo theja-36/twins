@@ -21,10 +21,11 @@ docker run -d --name "$PGC" -e POSTGRES_USER=twins_ci -e POSTGRES_PASSWORD=ci_on
 docker run -d --name "$RDC" -p "$RDP:6379" redis:7-alpine >/dev/null
 until docker exec "$PGC" pg_isready -U twins_ci -d twins_ci >/dev/null 2>&1; do sleep 1; done; sleep 2
 DEMO_KEK="$(openssl rand -base64 32)"   # Stage 10.1: a throwaway key-encryption key for the DISPOSABLE demo database only (never written to a file, never reused); the integration hub stores credentials encrypted under it
+DEMO_PW="$(openssl rand -hex 16)"   # D-3 (27 Nov 2026): the demo database's role passwords, new for every run (the demo always rebuilds its containers); never a literal in the source
 export TWINS_CI=1 LIVE_TRADING=false DATABASE_URL="postgresql://twins_ci:ci_only_not_a_secret@127.0.0.1:$PGP/twins_ci" REDIS_URL="redis://127.0.0.1:$RDP"
 npm run db:migrate -w @twins/database >"$LOG/migrate.log" 2>&1
 pg() { docker exec -i "$PGC" psql -U twins_ci -d twins_ci -v ON_ERROR_STOP=1 -q "$@"; }
-for r in twins_app twins_system twins_auth twins_platform; do echo "create role $r login password 'demo_local_only'" | pg -f - ; done          # demo-only passwords on a throwaway database
+for r in twins_app twins_system twins_auth twins_platform; do echo "create role $r login password '$DEMO_PW'" | pg -f - ; done          # demo-only passwords on a throwaway database
 pg -v app_role=twins_app -f - < infrastructure/staging/app-role.sql >/dev/null
 pg -v app_role=twins_system -f - < infrastructure/staging/app-role.sql >/dev/null
 pg -v system_role=twins_system -f - < infrastructure/staging/system-role.sql >/dev/null
@@ -37,7 +38,7 @@ mkdir -p "$LOG/snapshots" "$LOG/providers"; cp "$LOG/last-price.json" "$LOG/snap
 npx tsx scripts/ops/safety-control.ts set --control INTAKE_ENABLED --value false --reason "local demo: intake paused to illustrate a safety-control event" --changed-by operator:local-demo >>"$LOG/seed.log" 2>&1
 npx tsx scripts/ops/safety-control.ts set --control INTAKE_ENABLED --value true --reason "local demo: intake resumed after the illustration" --changed-by operator:local-demo >>"$LOG/seed.log" 2>&1
 ( NODE_ENV=development APP_ENV=development LIVE_TRADING=false TRADING_MODE=paper PORT=$API_PORT HOST=127.0.0.1 \
-  TWINS_INTEGRATIONS_TEST_PROVIDER=true TWINS_SECRET_KEYS="{\"demo\":\"$DEMO_KEK\"}" TWINS_SECRET_ACTIVE_KEY=demo TWINS_AGENT_SNAPSHOT_DIR="$PWD/$LOG/snapshots" TWINS_PROVIDERS_DIR="$PWD/$LOG/providers" TWINS_EXECUTION_ENABLED=true TWINS_AGENT_LAST_PRICE_FILE="$PWD/$LOG/last-price.json" TWINS_EXEC_MAX_PRICE_AGE_SECONDS=3600 TWINS_SPECS_FILE="$PWD/$LOG/specs.json" DATABASE_URL="postgresql://twins_app:demo_local_only@127.0.0.1:$PGP/twins_ci" TWINS_AUTH_DATABASE_URL="postgresql://twins_auth:demo_local_only@127.0.0.1:$PGP/twins_ci" TWINS_PLATFORM_DATABASE_URL="postgresql://twins_platform:demo_local_only@127.0.0.1:$PGP/twins_ci" REDIS_URL="$REDIS_URL" TWINS_API_KEY=local-demo-service-key-not-a-secret TELEGRAM_WEBHOOK_SECRET=local-demo-webhook-not-a-secret \
+  TWINS_INTEGRATIONS_TEST_PROVIDER=true TWINS_SECRET_KEYS="{\"demo\":\"$DEMO_KEK\"}" TWINS_SECRET_ACTIVE_KEY=demo TWINS_AGENT_SNAPSHOT_DIR="$PWD/$LOG/snapshots" TWINS_PROVIDERS_DIR="$PWD/$LOG/providers" TWINS_EXECUTION_ENABLED=true TWINS_AGENT_LAST_PRICE_FILE="$PWD/$LOG/last-price.json" TWINS_EXEC_MAX_PRICE_AGE_SECONDS=3600 TWINS_SPECS_FILE="$PWD/$LOG/specs.json" DATABASE_URL="postgresql://twins_app:$DEMO_PW@127.0.0.1:$PGP/twins_ci" TWINS_AUTH_DATABASE_URL="postgresql://twins_auth:$DEMO_PW@127.0.0.1:$PGP/twins_ci" TWINS_PLATFORM_DATABASE_URL="postgresql://twins_platform:$DEMO_PW@127.0.0.1:$PGP/twins_ci" REDIS_URL="$REDIS_URL" TWINS_API_KEY=local-demo-service-key-not-a-secret TELEGRAM_WEBHOOK_SECRET=local-demo-webhook-not-a-secret \
   nohup npx tsx ${TWINS_DEMO_CLOCK:+--import ./tests/dev/demo-clock.mjs} apps/api/src/index.ts >"$LOG/api.log" 2>&1 & )
 until curl -fs "http://127.0.0.1:$API_PORT/health" >/dev/null 2>&1; do sleep 1; done
 ( cd frontend && TWINS_API_BASE_URL="http://127.0.0.1:$API_PORT" TWINS_COOKIE_MODE=dev nohup npx next dev -p $FE_PORT -H 127.0.0.1 >"../$LOG/frontend.log" 2>&1 & )

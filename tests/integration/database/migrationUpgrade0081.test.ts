@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { migrateWithRetry } from "../../../packages/database/src/migrateRetry";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb } from "../../../packages/database/src/index";
 import { verifyAuditChains } from "../../../packages/audit-chain/src/index";
@@ -30,7 +30,7 @@ const folder = (tag: string, prefix: string): string => {
   const d = mkdtempSync(join(tmpdir(), prefix)); cpSync(DRIZZLE, d, { recursive: true });
   const j = JSON.parse(readFileSync(join(d, "meta/_journal.json"), "utf8")) as { entries: Array<{ tag: string }> }; j.entries = j.entries.filter((e) => e.tag < tag); writeFileSync(join(d, "meta/_journal.json"), JSON.stringify(j)); return d;
 };
-const run = async (dir: string) => { const db = createDb(url); await migrate(db, { migrationsFolder: dir }); await (db as unknown as { $client: { end: () => Promise<void> } }).$client.end(); };
+const run = async (dir: string) => { const db = createDb(url); await migrateWithRetry(db, { migrationsFolder: dir }); await (db as unknown as { $client: { end: () => Promise<void> } }).$client.end(); };
 const bind = async (u: string) => { await c.query("begin"); await c.query("select public.twins_bind_system_user($1)", [u]); };
 const bound = async <T>(u: string, fn: () => Promise<T>): Promise<T> => { await bind(u); try { return await fn(); } finally { await c.query("rollback"); } };
 const asApp = async <T>(u: string, fn: () => Promise<T>): Promise<T> => { await bind(u); await c.query(`set local role ${APP}`); try { return await fn(); } finally { await c.query("rollback"); } };

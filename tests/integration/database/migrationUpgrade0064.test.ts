@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { migrateWithRetry } from "../../../packages/database/src/migrateRetry";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb } from "../../../packages/database/src/index";
 import { describeMigrationMismatch, loadExpectedMigrations } from "../migrationState";
@@ -37,7 +37,7 @@ beforeAll(async () => {
   j.entries = j.entries.filter((e) => e.tag < "0064"); writeFileSync(join(before, "meta/_journal.json"), JSON.stringify(j));
   name = `twins_m64_${randomBytes(4).toString("hex")}`; const u = new URL(URL_); u.pathname = `/${name}`; url = u.toString();
   await admin.query(`create database ${name}`);
-  const db = createDb(url); await migrate(db, { migrationsFolder: before }); await (db as unknown as { $client: { end: () => Promise<void> } }).$client.end();
+  const db = createDb(url); await migrateWithRetry(db, { migrationsFolder: before }); await (db as unknown as { $client: { end: () => Promise<void> } }).$client.end();
   c = new pg.Client({ connectionString: url }); await c.connect();
   expect((await c.query("select count(*)::int n from drizzle.__drizzle_migrations")).rows[0].n).toBe(64);
   U = randomUUID();
@@ -58,7 +58,7 @@ describe("upgrade 0063 -> 0064 (real migrator, a populated scratch database)", (
   it("existing integration rows byte-identical, the new table empty and protected, the chain one entry longer", async () => {
     const pre = Object.fromEntries(await Promise.all(TABLES.map(async (t) => [t, await digest(t)] as const)));
     const t0 = Date.now(), db = createDb(url);
-    try { await migrate(db, { migrationsFolder: DRIZZLE }); } finally { await (db as unknown as { $client: { end: () => Promise<void> } }).$client.end(); }
+    try { await migrateWithRetry(db, { migrationsFolder: DRIZZLE }); } finally { await (db as unknown as { $client: { end: () => Promise<void> } }).$client.end(); }
     migrationMs = Date.now() - t0;
     for (const t of TABLES) expect(await digest(t), t).toEqual(pre[t]);
     // R4.1 (0065): every existing connection gets the defaults: no stored-field list, no expiry, no proof time. Nothing is invented for an existing credential.

@@ -1,7 +1,8 @@
 import { ADMIN, TRADER, expect, signIn, test, openDetails } from "./fixtures";
 
 const who = (name: string) => ({ email: `${name}@example.test`, password: `${name}-pass-123` });
-const track = (page: import("@playwright/test").Page): string[] => { const seen: string[] = []; page.on("request", (r) => { const u = new URL(r.url()); if (u.pathname.startsWith("/api/session/")) seen.push(u.pathname.replace("/api/session", "") + u.search); }); return seen; };
+/** Records the session API reads the page makes, counting only from the NEXT main-frame navigation on (27 Nov 2026). Under load, the previous page (Home, where sign-in lands) can still issue a late read after "networkidle"; that read belongs to Home, not to the page under test, and it once failed these assertions. After the next navigation commits, the old document can issue nothing. */
+const track = (page: import("@playwright/test").Page): string[] => { const seen: string[] = []; let armed = false; page.on("framenavigated", (f) => { if (f === page.mainFrame()) armed = true; }); page.on("request", (r) => { if (!armed) return; const u = new URL(r.url()); if (u.pathname.startsWith("/api/session/")) seen.push(u.pathname.replace("/api/session", "") + u.search); }); return seen; };
 const WRITE = /approve|reject|watch|unwatch|execute|activate|deactivate|retire|create|edit|enable|disable|submit/i; // Stage 09.9 adds Manage / Cancel order on this screen (confirm-gated, server-enforced)
 
 test.describe("Portfolio", () => {

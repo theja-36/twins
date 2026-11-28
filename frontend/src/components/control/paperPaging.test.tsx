@@ -54,7 +54,7 @@ describe("Paper Trading: older rows by cursor (R2-E)", () => {
     wrap();
     expect(await screen.findByText(/The limit of 200 was reached, so older simulated orders exist that are not shown/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Show older/ })).toBeNull();
-  });
+  }, 15_000); // renders a FULL page of 200 rows: 0.8-3.2 s on this machine, 5.6 s with the CPU starved by a parallel regression (27 Nov 2026). A stated budget for the work; the assertions are unchanged
   it("the scope statement says latest first and no total, and never claims a complete account history", async () => {
     serve({ "": { orders: [ord(1)], nextCursor: null } });
     wrap(); await screen.findByRole("table", { name: "Simulated orders" });

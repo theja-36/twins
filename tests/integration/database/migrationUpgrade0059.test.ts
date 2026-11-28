@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { migrateWithRetry } from "../../../packages/database/src/migrateRetry";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb } from "../../../packages/database/src/index";
 import { describeMigrationMismatch, loadExpectedMigrations } from "../migrationState";
@@ -26,11 +26,11 @@ const scratch: Array<{ name: string; c: pg.Client; db: ReturnType<typeof createD
 async function at0058(): Promise<{ url: string; c: pg.Client }> {
   const name = `twins_m59_${randomBytes(4).toString("hex")}`, u = new URL(URL_); u.pathname = `/${name}`;
   await admin.query(`create database ${name}`);
-  const db = createDb(u.toString()); await migrate(db, { migrationsFolder: before });
+  const db = createDb(u.toString()); await migrateWithRetry(db, { migrationsFolder: before });
   const c = new pg.Client({ connectionString: u.toString() }); await c.connect(); scratch.push({ name, c, db });
   return { url: u.toString(), c };
 }
-const upgrade = async (url: string): Promise<void> => { const db = createDb(url); try { await migrate(db, { migrationsFolder: DRIZZLE }); } finally { await (db as unknown as { $client?: { end: () => Promise<void> } }).$client?.end?.().catch(() => undefined); } };
+const upgrade = async (url: string): Promise<void> => { const db = createDb(url); try { await migrateWithRetry(db, { migrationsFolder: DRIZZLE }); } finally { await (db as unknown as { $client?: { end: () => Promise<void> } }).$client?.end?.().catch(() => undefined); } };
 const recorded = async (c: pg.Client) => (await c.query("select hash, created_at from drizzle.__drizzle_migrations order by created_at")).rows as Array<{ hash: string; created_at: string }>;
 const digest = async (c: pg.Client, t: string) => (await c.query(`select count(*)::int n, md5(coalesce(string_agg(x::text, '|' order by x.id), '')) h from "${t}" x`)).rows[0];
 

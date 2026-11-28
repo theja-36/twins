@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { migrateWithRetry } from "../../../packages/database/src/migrateRetry";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb } from "../../../packages/database/src/index";
 import { describeMigrationMismatch, loadExpectedMigrations } from "../migrationState";
@@ -34,7 +34,7 @@ beforeAll(async () => {
   j.entries = j.entries.filter((e) => e.tag < "0063"); writeFileSync(join(before, "meta/_journal.json"), JSON.stringify(j));
   name = `twins_m63_${randomBytes(4).toString("hex")}`; const u = new URL(URL_); u.pathname = `/${name}`; url = u.toString();
   await admin.query(`create database ${name}`);
-  const db = createDb(url); await migrate(db, { migrationsFolder: before }); await (db as unknown as { $client: { end: () => Promise<void> } }).$client.end();
+  const db = createDb(url); await migrateWithRetry(db, { migrationsFolder: before }); await (db as unknown as { $client: { end: () => Promise<void> } }).$client.end();
   c = new pg.Client({ connectionString: url }); await c.connect();
   expect((await c.query("select count(*)::int n from drizzle.__drizzle_migrations")).rows[0].n).toBe(63);
   U = randomUUID();
@@ -60,7 +60,7 @@ describe("upgrade 0062 -> 0063 (real migrator, a populated scratch database)", (
   it("rows byte-identical, committed spend unchanged, the chain one entry longer and matching the repository", async () => {
     const tables = ["ai_budget_reservations", "news_budget_reservations", "ai_task_runs", "news_collection_runs"];
     const pre = Object.fromEntries(await Promise.all(tables.map(async (t) => [t, await digest(t)] as const))); const preCommitted = await committed();
-    const db = createDb(url); try { await migrate(db, { migrationsFolder: DRIZZLE }); } finally { await (db as unknown as { $client: { end: () => Promise<void> } }).$client.end(); }
+    const db = createDb(url); try { await migrateWithRetry(db, { migrationsFolder: DRIZZLE }); } finally { await (db as unknown as { $client: { end: () => Promise<void> } }).$client.end(); }
     // the new nullable column changes the row text only by its NULL: compare the rows without it
     for (const t of tables) {
       // ...and the columns later migrations add (0077, D49: the reservation's task; the run's agent, route role, parent, quality, upstream provider), all NULL or defaulted on existing rows

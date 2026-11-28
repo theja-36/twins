@@ -16,3 +16,4 @@ export { withUser, runWithSessionCredential, hasSessionCredential, makeTransacti
 export * from "./stores/index";
 export * from "./opsHeartbeat";
 export * from "./evidenceGuards";
+export { MIGRATION_RETRY_CODES, migrateWithRetry } from "./migrateRetry";

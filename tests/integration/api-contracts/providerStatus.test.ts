@@ -22,6 +22,8 @@ import { closeClients, db, evalDeps, execDeps, NOW as TEST_NOW, owner, pipeline,
 
 const store = sqlAuthStore(db), auth = new AuthService({ store, audit: sqlAuditSink(db), config: { scrypt: { N: 2 ** 10, r: 8, p: 1 } } });
 const app = Fastify(), snap = mkdtempSync(join(tmpdir(), "twins-snap-")), prov = mkdtempSync(join(tmpdir(), "twins-prov-")), NOW = new Date();
+/** The route's clock. A real clock except where a test freezes it: ages are rounded to the second, so two reads ~0.2 s apart can straddle a rounding edge (27 Nov 2026: reproduced, 0 s -> 1 s). */
+let clock: () => Date = () => new Date();
 const SECRET = "KITE-SECRET-VALUE-0123456789";
 const env = { TWINS_KITE_API_KEY: "KITEKEY0123456789", TWINS_KITE_API_SECRET: SECRET };
 const tokenFor = async (id: string): Promise<string> => { const t = newSessionToken(); await store.createSession({ userId: id as never, tokenHash: hashSessionToken(t), createdAt: new Date(), expiresAt: new Date(Date.now() + 3600_000) }); return t; };
@@ -34,7 +36,7 @@ beforeAll(async () => {
   await o.query("begin"); await o.query("select set_config('twins.privilege_door', 'open', true)");
   await o.query("insert into users (id, email, password_hash, role, is_active) values ($1, $2, 'x', 'ADMIN', true), ($3, $4, 'x', 'TRADER', true)", [a, `${a}@example.invalid`, t, `${t}@example.invalid`]); await o.query("commit");
   writeFileSync(join(snap, "last-price.json"), lastPrice("DEMO-SYNTHETIC-FIXTURE"));
-  registerAuthRoutes(app, { auth }); registerProviderStatusRoutes(app, { auth, status: () => buildProviderStatus({ env, snapshotDir: snap, providersDir: prov, now: () => new Date() }) }); await app.ready();
+  registerAuthRoutes(app, { auth }); registerProviderStatusRoutes(app, { auth, status: () => buildProviderStatus({ env, snapshotDir: snap, providersDir: prov, now: () => clock() }) }); await app.ready();
   [admin, trader] = [await tokenFor(a), await tokenFor(t)];
 });
 afterAll(async () => { await app.close(); await closeClients(); });
@@ -107,7 +109,11 @@ describe("Stage 10.1: runtime status, latest quote with both timestamps, field a
     writeFileSync(f, "{corrupt"); expect((await kite(d.snap, d.prov)).runtime).toBeNull();
   });
   it("tenant isolation: the status carries no user identifier, and two reads give identical bodies apart from the timestamp", async () => {
-    const a = (await get("/data-providers", admin)).json(), b = (await get("/data-providers", admin)).json(); delete a.generatedAt; delete b.generatedAt; expect(JSON.stringify(a)).toBe(JSON.stringify(b));
+    // the same state read twice at the SAME instant must give the same body: the clock is frozen so that only per-request data could differ (the property under test), never a rounded age
+    const at = new Date(); clock = () => at;
+    try {
+      const a = (await get("/data-providers", admin)).json(), b = (await get("/data-providers", admin)).json(); delete a.generatedAt; delete b.generatedAt; expect(JSON.stringify(a)).toBe(JSON.stringify(b));
+    } finally { clock = () => new Date(); }
   });
 });
 

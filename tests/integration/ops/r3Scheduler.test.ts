@@ -104,6 +104,14 @@ describe("R3 operational alert evaluator on real PostgreSQL (system role)", () =
   const ghost = `r3ghost${sfx}`;
   const alert = async () => (await o.query("select id, state, severity, occurrences, delivery_state, delivery_attempts, delivered_at is not null delivered, db_role from ops_alerts where rule_id = 'ops.component.heartbeat_missing' and subject = $1", [ghost])).rows[0];
 
+  it("D-1/D-4: a dead instance that a later start replaced raises no alert; the component is judged by its running instance", async () => {
+    const comp = `r3repl${sfx}`;
+    await o.query("insert into ops_process_heartbeats (component, instance_id, db_role, pid, version, started_at, last_beat_at, beats, state, details) values ($1, $2, $3, 17480, null, now() - interval '5 days', now() - interval '4 days', 10, 'RUNNING', '{\"intervalMs\":15000}'::jsonb)", [comp, `${comp}-dead`, SYS]);
+    await upsertHeartbeat(h.db, { component: comp, instanceId: `${comp}-live`, pid: 2, version: null, startedAt: new Date(), state: "RUNNING", details: { intervalMs: 15000 } });
+    await run(null, [comp]);
+    const open = (await o.query("select count(*)::int n from ops_alerts where rule_id = 'ops.component.heartbeat_missing' and subject = $1 and state = 'OPEN'", [comp])).rows[0].n;
+    expect(open).toBe(0);
+  });
   it("a missing heartbeat raises ONE alert; a failed delivery is recorded FAILED (never 'sent'), retried later; DELIVERED only on the sender's confirmation; audited", async () => {
     await run(sender(false), [ghost]);
     let a = await alert(); expect(a).toMatchObject({ state: "OPEN", severity: "CRITICAL", occurrences: 1, delivery_state: "FAILED", delivery_attempts: 1, delivered: false, db_role: SYS });

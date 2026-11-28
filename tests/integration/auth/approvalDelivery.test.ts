@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Fastify, { type FastifyInstance } from "fastify";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { migrateWithRetry } from "../../../packages/database/src/migrateRetry";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AuthService, hashPassword, sqlAuditSink, sqlAuthStore } from "../../../packages/auth/src/index";
@@ -84,7 +84,7 @@ beforeAll(async () => {
   root = new pg.Client({ connectionString: base.toString() }); await root.connect();
   await root.query(`create database ${DBNAME}`);
   for (const r of [AUTH, APP]) await root.query(`do $$ begin if not exists (select 1 from pg_roles where rolname = '${r}') then create role ${r} login password '${PW_ROLE}'; end if; end $$`);
-  const mig = new pg.Pool({ connectionString: urlFor(DBNAME), max: 1 }); await migrate(drizzle(mig), { migrationsFolder: "packages/database/drizzle" }); await mig.end();
+  const mig = new pg.Pool({ connectionString: urlFor(DBNAME), max: 1 }); await migrateWithRetry(drizzle(mig), { migrationsFolder: "packages/database/drizzle" }); await mig.end();
   owner = new pg.Client({ connectionString: urlFor(DBNAME) }); await owner.connect();
   await owner.query(readFileSync("infrastructure/staging/app-role.sql", "utf8").replaceAll(':"app_role"', `"${APP}"`).replaceAll(":'app_role'", `'${APP}'`));
   await owner.query(readFileSync("infrastructure/staging/auth-role.sql", "utf8").replaceAll(':"auth_role"', `"${AUTH}"`).replaceAll(":'auth_role'", `'${AUTH}'`));

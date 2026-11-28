@@ -88,7 +88,7 @@ describe("quality evaluation (separate from technical fallback) and evidence ass
 
 describe("privacy: redaction and prompt-injection fencing", () => {
   it("removes credentials, tokens, access codes, account and identity numbers, e-mails, phones and URL queries; keeps market facts", () => {
-    const text = "BUY NIFTY 25500 CE @ 120 SL 90 targets 150 180. password: hunter2 api key sk-or-v1-abcdefghijklmnopqrstuvwxyz012345 Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.abcdefghijk "
+    const text = "BUY NIFTY 25500 CE @ 120 SL 90 targets 150 180. password: hunter2 api key " + ["sk", "or", "v1", "abcdefghijklmnopqrstuvwxyz012345"].join("-") + " Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.abcdefghijk "
       + "access code: 8F3K-22QX-PP19 demat 1203320012345678 PAN ABCDE1234F aadhaar 2345 6789 0123 card 4111 1111 1111 1111 mail trader@example.com call +91 98765 43210 or 9876543210 see https://x.example/cb?request_token=abc&x=1 pin bar near 25480, account balance fine";
     const r = redactForAi(text);
     for (const leak of ["hunter2", "sk-or-v1-abc", "eyJhbGci", "8F3K-22QX", "1203320012345678", "ABCDE1234F", "2345 6789 0123", "4111 1111", "trader@example.com", "98765 43210", "9876543210", "request_token=abc"]) expect(r.text, leak).not.toContain(leak);

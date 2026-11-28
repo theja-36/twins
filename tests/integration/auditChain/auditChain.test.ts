@@ -16,7 +16,7 @@ import { answer, config as agentConfig, fakeAgent } from "../../support/fakeAgen
 import { makeRecords, tempDir, writeJsonl } from "../../support/historicalFixtures";
 import { addEventWindow, createPendingRiskDecisionForSignal, evaluateCircuitBreakers, recordLossEvent, recordRiskApproval } from "../../../packages/risk/src/index";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { migrateWithRetry } from "../../../packages/database/src/migrateRetry";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CHAIN_SPECS, checkRuntimeRolePrivileges, computeEventHash, enforceRuntimeRoleSeparation, GENESIS_HASH, verifyAuditChains, verifyAuditChainsWithPool, verifyChain, type Queryable } from "../../../packages/audit-chain/src/index";
@@ -213,7 +213,7 @@ beforeAll(async () => {
   }
   const migrationPool = new pg.Pool({ connectionString: scratchUrl, max: 1 });
   try {
-    await migrate(drizzle(migrationPool), { migrationsFolder: "packages/database/drizzle" });
+    await migrateWithRetry(drizzle(migrationPool), { migrationsFolder: "packages/database/drizzle" });
   } finally {
     await migrationPool.end();
   }
