@@ -69,7 +69,7 @@ ALTER TABLE public.trader_auto_execution_rules ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 ALTER TABLE public.trader_auto_execution_rules FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
-CREATE POLICY trader_auto_execution_rules_owner_only ON public.trader_auto_execution_rules USING (user_id = nullif(current_setting('twins.user_id', true), '')::uuid) WITH CHECK (user_id = nullif(current_setting('twins.user_id', true), '')::uuid);
+CREATE POLICY trader_auto_execution_rules_owner_only ON public.trader_auto_execution_rules USING (user_id = (SELECT public.twins_bound_user_id())) WITH CHECK (user_id = (SELECT public.twins_bound_user_id()));
 --> statement-breakpoint
 CREATE FUNCTION public.twins_auto_execution_next_version() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
