@@ -29,3 +29,4 @@ export * from "./inboxStore";
 export * from "./reassignStore";
 export * from "./reviewStore";
 export * from "./optionSnapshotStore";
+export * from "./captureCoverageStore";

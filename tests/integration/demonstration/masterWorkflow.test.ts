@@ -181,13 +181,13 @@ describe("chain A: a Telegram signal, from the message to the learning cycle", (
   });
 
   it("9. the position is managed on the premium: the first target takes a partial exit, then the tightened stop closes the rest", async () => {
-    premium.current = 151; await monitorPositions(execDeps());
+    premium.current = 151; await monitorPositions(execDeps(), { users: [A["userId"] as string] }); // scoped to this trader: never another test's leftover position
     let pos = (await getPositionForDecision(db, A["userId"] as string, A["decisionId"] as string))!;
     expect(pos.status).toBe("OPEN"); expect(Number(pos.quantity)).toBeLessThan(Number(A["quantity"])); expect(Number(pos.quantity)).toBeGreaterThan(0);
-    premium.current = 152; await monitorPositions(execDeps());
+    premium.current = 152; await monitorPositions(execDeps(), { users: [A["userId"] as string] });
     pos = (await getPositionForDecision(db, A["userId"] as string, A["decisionId"] as string))!;
     expect(Number(pos.stopLoss)).toBeGreaterThan(90); // the stop only ever moves toward safety
-    premium.current = Number(pos.stopLoss) - 1; await monitorPositions(execDeps());
+    premium.current = Number(pos.stopLoss) - 1; await monitorPositions(execDeps(), { users: [A["userId"] as string] });
     pos = (await getPositionForDecision(db, A["userId"] as string, A["decisionId"] as string))!;
     expect(pos.status).toBe("CLOSED"); expect(Number(pos.quantity)).toBe(0);
     const exits = await q("select exit_reason, status from paper_orders where decision_id = $1 and purpose = 'EXIT' order by created_at", [A["decisionId"]]);
@@ -305,8 +305,8 @@ describe("chain B: an independent opportunity, found without any Telegram input"
     premium.current = 121; const r = await requestPaperExecution(execDeps(), { userId, decisionId: d.id, mode: "PAPER", idempotencyKey: `exec-${d.id}` });
     expect(r.status).toBe("FILLED"); const entry = await one("select price from paper_fills f join paper_orders o on o.id = f.order_id where o.decision_id = $1 and o.purpose = 'ENTRY'", [d.id]); expect(Number(entry["price"])).toBeLessThan(200);
     // exits on the premium: first target, tightened stop, close
-    premium.current = 151; await monitorPositions(execDeps()); premium.current = 152; await monitorPositions(execDeps());
-    let pos = (await getPositionForDecision(db, userId, d.id))!; premium.current = Number(pos.stopLoss) - 1; await monitorPositions(execDeps());
+    premium.current = 151; await monitorPositions(execDeps(), { users: [userId] }); premium.current = 152; await monitorPositions(execDeps(), { users: [userId] });
+    let pos = (await getPositionForDecision(db, userId, d.id))!; premium.current = Number(pos.stopLoss) - 1; await monitorPositions(execDeps(), { users: [userId] });
     pos = (await getPositionForDecision(db, userId, d.id))!; expect(pos.status).toBe("CLOSED");
     // outcome and learning: attributed to the chosen contract's candidate, INDEPENDENT, no channel
     const config = { ...DEFAULT_OUTCOME_LEARNING, enabled: true }, cycle = await runLearningCycle({ db, config, only: [userId] });

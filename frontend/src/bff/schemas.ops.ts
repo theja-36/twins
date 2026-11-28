@@ -108,10 +108,23 @@ export const OpsCanaryRelay = z.object({
   /** XC-06 (step 20): the newest run against its stated latency budget; null for a result written before step 20 */
   latency: z.object({ version: txt(40), totalMs: int.nonnegative(), totalBudgetMs: int.positive(), withinBudget: z.boolean(), overBudget: z.array(z.object({ stage: txt(40), ms: int.nonnegative(), budgetMs: int.positive() })).max(20) }).nullable().optional(),
 });
+/** TG-14 / TG-15 (Phase 9 step 22): Telegram capture coverage, delay and message-sequence gaps per channel, from the stored rows only. */
+const CaptureMethodE = z.enum(["api_live", "api_history", "bot_webhook"]);
+const CaptureChannel = z.object({
+  sourceId: id.nullable(), channel: txt(140), policyVersion: txt(40), window: z.object({ from: ts, to: ts }),
+  state: z.enum(["OK", "GAPS", "DELAYED", "GAPS_AND_DELAYED", "NOTHING_STORED", "NOT_CHECKABLE"]),
+  spans: z.array(z.object({ method: CaptureMethodE, messages: int.nonnegative(), firstAt: ts.nullable(), lastAt: ts.nullable(), lowestId: int.nullable(), highestId: int.nullable(), firstSeenEdited: int.nonnegative(), blindSpots: z.array(txt(160)).max(6) })).max(3),
+  sequence: z.object({ stored: int.nonnegative(), lowestId: int.nullable(), highestId: int.nullable(), missing: int.nonnegative(), deletedObserved: int.nonnegative(), unexplained: int.nonnegative(), gapCount: int.nonnegative(), alertGaps: int.nonnegative(),
+    gaps: z.array(z.object({ afterId: int, beforeId: int, missing: int.positive(), deletedObserved: int.nonnegative(), unexplained: int.nonnegative(), afterAt: ts, beforeAt: ts })).max(20) }),
+  delay: z.object({ measured: int.nonnegative(), p50Seconds: n.nullable(), p95Seconds: n.nullable(), maxSeconds: n.nullable(), overBudget: int.nonnegative(), clockAhead: int.nonnegative(), queueP95Seconds: n.nullable(), budgetSeconds: int.positive(),
+    worst: z.array(z.object({ id: int, at: ts, delaySeconds: n })).max(5) }),
+  truncated: z.boolean(), notes: z.array(txt(300)).max(6),
+});
+export const OpsCaptureRelay = z.object({ asOf: ts, policyVersion: txt(40), window: z.object({ from: ts, to: ts, days: int.positive() }), policy: z.object({ delayBudgetSeconds: int.positive(), gapAlertMinIds: int.positive() }), channels: z.array(CaptureChannel).max(50), note: txt(300) });
 export const OPS_RELAY_SCHEMAS = {
   "admin.operations.overview": OpsOverviewRelay, "admin.operations.api": OpsApiRelay, "admin.operations.database": OpsDatabaseRelay, "admin.operations.redis": OpsRedisRelay, "admin.operations.workers": OpsWorkersRelay,
   "admin.operations.scheduler": OpsSchedulerRelay, "admin.operations.providers": OpsProvidersRelay, "admin.operations.budgets": OpsBudgetsRelay, "admin.operations.reservations": OpsReservationsRelay,
-  "admin.operations.reconciliations": OpsReconciliationsRelay, "admin.operations.alerts": OpsAlertsRelay, "admin.operations.backups": OpsBackupsRelay, "admin.operations.audit": OpsAuditRelay, "admin.operations.canary": OpsCanaryRelay,
+  "admin.operations.reconciliations": OpsReconciliationsRelay, "admin.operations.alerts": OpsAlertsRelay, "admin.operations.backups": OpsBackupsRelay, "admin.operations.audit": OpsAuditRelay, "admin.operations.canary": OpsCanaryRelay, "admin.operations.capture": OpsCaptureRelay,
 } as const;
 
 /** The one write: the evidenced reconciliation. Strict body (unknown keys refused); the database door re-checks every rule. */

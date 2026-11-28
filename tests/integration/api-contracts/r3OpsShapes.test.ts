@@ -63,6 +63,14 @@ beforeAll(async () => {
   const run = await claimScheduleSlot(sysDb.db, { scheduleId: `r3c_sched_${sfx}`, slot, instanceId: `s-${sfx}`, catchUp: false }); if (run) await finishScheduleRun(sysDb.db, run, { outcome: "RAN", durationMs: 40, errorCode: null });
   await recordMissedSlots(sysDb.db, `r3c_sched_${sfx}`, [new Date(slot.getTime() - 60_000)], `s-${sfx}`, "NOT_RUN");
   await raiseAlert(sysDb.db, { ruleId: "ops.schedule.missed", subject: `contract-${sfx}`, severity: "WARNING", summary: "Schedule r3c contract missed a slot.", details: { count: 1 }, cooldownMs: 60_000, deliveryWanted: true, senderConfigured: false });
+  // Phase 9 step 22 (TG-14/TG-15): one channel's live capture with a run of 25 ids not stored and one message accepted 15 minutes late (synthetic rows)
+  const capSrc = randomUUID(); captured["captureSource"] = capSrc;
+  await o.query("insert into telegram_sources (id, channel_identifier, chat_id) values ($1, $2, $3)", [capSrc, `tg_chat_r3c_${sfx}`, `-100${String(Date.now()).slice(-10)}${Math.floor(Math.random() * 90 + 10)}`]);
+  for (const [k, ext] of [...Array.from({ length: 6 }, (_, i) => 7000 + i), 7031, 7032].entries()) {
+    const ts = new Date(Date.now() - (60 - k * 4) * 60_000), lag = ext === 7032 ? 900_000 : 1_000, seen = new Date(ts.getTime() + lag);
+    await o.query("insert into telegram_messages (id, telegram_source_id, external_message_id, message_timestamp, received_at, raw_text, origin_message_id, raw_payload, capture_method, observed_at) values ($1, $2, $3, $4, $5, 'FIXTURE message', $3, '{}'::jsonb, 'api_live', $6)",
+      [randomUUID(), capSrc, String(ext), ts, new Date(seen.getTime() + 300), seen]);
+  }
   app = await buildApp({ apiKey: `k-${randomBytes(16).toString("hex")}`, telegramWebhookSecret: "itest-webhook-secret-0123456789", intakeOutbox: memoryOutbox(), telegramQueue: { add: async () => ({ id: "x" }) } as never, db: appDb.db, authDb: authDb.db, platformDb: platDb.db, rateLimiter: allow, logger: false });
   const login = await app.inject({ method: "POST", url: "/auth/login", headers: { "content-type": "application/json" }, payload: JSON.stringify({ email: `adm-${sfx}@r3c.example`, password: PW }) }); adminToken = login.json().token;
   const rec = await app.inject({ method: "POST", url: "/admin/operations/reservations/reconcile", headers: { authorization: `Bearer ${adminToken}`, "content-type": "application/json" }, payload: JSON.stringify({ kind: "NEWS", runId: nr, decision: "ESCALATE", evidenceKind: "NONE", evidenceRef: "none", reason: "waiting for the provider's usage export", idempotencyKey: `c-${sfx}`, confirm: "RECONCILE" }) });
@@ -94,5 +102,7 @@ describe("R3 Operations Centre: the REAL API output passes the BFF's strict rela
     expect(c).toMatchObject({ state: "FAILED", opsState: "FAILED", failure: { stage: "paper_execution" } }); expect(c.stages).toHaveLength(13); expect(c.history).toHaveLength(1);
     expect((captured["admin.operations.overview"] as { tiles: { canary: { state: string } } }).tiles.canary.state).toBe("FAILED");
     expect((captured["admin.operations.alerts"] as { alerts: Array<{ deliveryState: string }> }).alerts.some((a) => a.deliveryState === "NOT_CONFIGURED")).toBe(true);
+    const cap = (captured["admin.operations.capture"] as { channels: Array<{ sourceId: string | null; state: string; sequence: { unexplained: number; alertGaps: number }; delay: { overBudget: number } }> }).channels.find((c) => c.sourceId === captured["captureSource"]);
+    expect(cap).toMatchObject({ state: "GAPS_AND_DELAYED", sequence: { unexplained: 25, alertGaps: 1 }, delay: { overBudget: 1 } }); // step 22: the seeded channel, as the route reports it
   });
 });

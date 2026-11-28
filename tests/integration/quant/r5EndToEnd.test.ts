@@ -34,7 +34,7 @@ async function lose(p: Pipe): Promise<void> {
   px.current = { price: 100, asOf: NOW.toISOString() };
   await approveDecision(evalDeps(), { userId: p.userId, decisionId: p.decisionId, idempotencyKey: `approve-${p.decisionId.slice(0, 8)}` });
   await requestPaperExecution(execDeps(), { userId: p.userId, decisionId: p.decisionId, mode: "PAPER", idempotencyKey: `exec-${p.decisionId.slice(0, 8)}` });
-  px.current = { price: 97, asOf: NOW.toISOString() }; await monitorPositions(execDeps()); px.current = { price: 100, asOf: NOW.toISOString() };
+  px.current = { price: 97, asOf: NOW.toISOString() }; await monitorPositions(execDeps(), { users: [p.userId] }); px.current = { price: 100, asOf: NOW.toISOString() }; // scoped like the cycle above
 }
 function bars(days: number, seed: number): Array<{ t: string; o: string; h: string; l: string; c: string; v: string }> {
   const out = []; let p = 20000 + seed, k = 0;

@@ -7,8 +7,8 @@ import type { Redis } from "ioredis";
 import { PlatformError, toErrorBody } from "@twins/types";
 import type { AuthService } from "@twins/auth";
 import type { Db } from "@twins/database";
-import { aiBudgetUsage, aiPlatformBreakdown, budgetUncertainList, budgetUncertainSummary, firstSlots, integrationSummary, listAlerts, listHeartbeats, platformBudgetUsage, recentScheduleRuns, reconcileBudget, reconciliationLog, type HeartbeatRecord } from "@twins/database";
-import { heartbeatVerdict, loadExchangeCalendar, OPS_ALERT_RULES, queueVerdict, replacedInstances, scheduleStatus, worstState, type HeartbeatRow, type OpsState, type PublishedSchedule, type QueueProgress } from "@twins/shared";
+import { aiBudgetUsage, aiPlatformBreakdown, budgetUncertainList, budgetUncertainSummary, firstSlots, integrationSummary, listAlerts, listHeartbeats, platformBudgetUsage, recentScheduleRuns, reconcileBudget, reconciliationLog, captureCoverageRows, type HeartbeatRecord } from "@twins/database";
+import { CAPTURE_COVERAGE_VERSION, CAPTURE_POLICY, captureCoverage, heartbeatVerdict, loadExchangeCalendar, OPS_ALERT_RULES, queueVerdict, replacedInstances, scheduleStatus, worstState, type HeartbeatRow, type OpsState, type PublishedSchedule, type QueueProgress } from "@twins/shared";
 import { requireAdmin, requireSession } from "./authApi.js";
 import { apiMetrics } from "./opsMetrics.js";
 import { OBSERVED_QUEUES } from "./adminObservability.js";
@@ -187,6 +187,15 @@ export async function canaryView(statusDir: string | undefined, now: number): Pr
   };
 }
 
+/** TG-14 / TG-15 (Phase 9 step 22): Telegram capture coverage, capture delay and message-sequence gaps over the last 7 days, from the stored rows only. */
+export const CAPTURE_REPORT_DAYS = 7;
+export async function captureView(db: Db, now: Date): Promise<Record<string, unknown>> {
+  const from = new Date(now.getTime() - CAPTURE_REPORT_DAYS * 86_400_000);
+  const channels = (await captureCoverageRows(db, { from, to: now, perSourceLimit: 20_000, maxSources: 50 })).map((r) => captureCoverage(r));
+  return { policyVersion: CAPTURE_COVERAGE_VERSION, window: { from: from.toISOString(), to: now.toISOString(), days: CAPTURE_REPORT_DAYS }, policy: { delayBudgetSeconds: CAPTURE_POLICY.delayBudgetSeconds, gapAlertMinIds: CAPTURE_POLICY.gapAlertMinIds }, channels,
+    note: "From the stored messages only. An id that is not stored is shown as not stored, never as no message. The warnings cover the last 24 hours once the scheduler runs." };
+}
+
 // ---------------------------------------------------------------- routes
 const RECONCILE_FIELDS = ["kind", "runId", "decision", "amountUsd", "evidenceKind", "evidenceRef", "reason", "idempotencyKey", "confirm"] as const;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -219,6 +228,7 @@ export function registerOpsRoutes(app: FastifyInstance, d: OpsDeps): void {
   get("/admin/operations/alerts", async (req) => { const q = req.query as { state?: string }; const state = q.state === "OPEN" || q.state === "RESOLVED" ? q.state : undefined; return { alerts: await listAlerts(d.db, state ? { state, limit: 200 } : { limit: 200 }), rules: OPS_ALERT_RULES }; });
   get("/admin/operations/backups", async () => backupsView(d.statusDir, nowD().getTime()));
   get("/admin/operations/canary", async () => canaryView(d.statusDir, nowD().getTime()));
+  get("/admin/operations/capture", async () => captureView(d.db, nowD()));
   get("/admin/operations/audit", async () => ({ events: rowsOf(await d.db.execute(sql`select id, created_at, event_type, entity_type, entity_id, actor_type, actor_id, metadata from audit_events where event_type like 'ops.alert.%' or event_type = 'budget.reconciliation_requested' order by created_at desc limit 200`)).map((r) => ({
     id: r["id"], at: new Date(r["created_at"] as string).toISOString(), eventType: r["event_type"], entityType: r["entity_type"], entityId: r["entity_id"], actorType: r["actor_type"], actorId: r["actor_id"], metadata: r["metadata"] })) }));
   get("/admin/operations/overview", async () => {

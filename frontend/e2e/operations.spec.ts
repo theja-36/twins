@@ -40,6 +40,9 @@ test.describe("Operations Centre: sections and states", () => {
     }
     await page.getByRole("tab", { name: "Redis", exact: true }).click(); await expect(page.getByText("Not configured").first()).toBeVisible(); // the captured API ran without its own Redis: said plainly
     await page.getByRole("tab", { name: "Recovery & reconciliation" }).click(); await expect(page.getByText("VERIFIED OFFHOST")).toBeVisible();
+    await page.getByRole("tab", { name: "Providers", exact: true }).click(); // step 22 (TG-14/TG-15): the capture coverage frame, from the captured real output
+    await expect(page.getByRole("table", { name: "Channels" })).toBeVisible(); await expect(page.getByTestId("capture-state")).toHaveText("Ids not stored; captured late");
+    await expect(page.getByRole("table", { name: /Runs of message ids not stored/ }).getByText("7005 and 7031")).toBeVisible();
   });
   test("keyboard: the tablist moves with the arrow keys and keeps one tab stop", async ({ page }) => {
     await signIn(page, ADMIN); await page.goto("/admin/operations");
@@ -83,10 +86,10 @@ test.describe("Operations Centre: reconciliation", () => {
 for (const width of WIDTHS) for (const theme of ["light", "dark"] as const) {
   test.describe(`Operations Centre at ${width}px ${theme}`, () => {
     test.use({ viewport: { width, height: width < 500 ? 844 : 900 }, reducedMotion: "reduce" }); // reduced motion: axe measures settled colours, not a mid-animation fade
-    test("no horizontal page scroll and no accessibility violations (overview, workers, reservations, the reconcile dialog)", async ({ page }) => {
+    test("no horizontal page scroll and no accessibility violations (overview, workers, providers, reservations, the reconcile dialog)", async ({ page }) => {
       await setTheme(page, theme); await signIn(page, ADMIN); await page.goto("/admin/operations"); await page.waitForLoadState("networkidle");
       await expect(page.locator(".ops-tile").first()).toBeVisible();
-      for (const step of ["overview", "Queues & workers", "Uncertain reservations", "dialog"] as const) {
+      for (const step of ["overview", "Queues & workers", "Providers", "Uncertain reservations", "dialog"] as const) { // Providers: step 22's wide capture tables at every width
         if (step === "dialog") { await page.getByRole("button", { name: "Reconcile…" }).first().click(); await expect(page.getByRole("dialog")).toBeVisible(); }
         else if (step !== "overview") { await page.getByRole("tab", { name: step }).click(); await page.waitForLoadState("networkidle"); }
         if (step === "Queues & workers") { const fold = page.getByTestId("ops-previous-instances"); await fold.locator("summary").click(); await expect(fold.getByText("Stopped cleanly")).toBeVisible(); } // D-1: the open fold is checked too

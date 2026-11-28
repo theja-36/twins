@@ -161,7 +161,7 @@ describe("paper execution and trade management", () => {
     const open = (await getPositionForDecision(db, p.userId, p.decisionId))!; const entry = Number(open.avgEntryPrice), stop = Number(open.stopLoss);
     expect(stop).toBe(98); expect(entry).toBeCloseTo(100.05, 4);
     // the next observation is already 8 points below the stop (an overnight gap): no price between 100 and 90 was ever seen
-    price = { price: 90, asOf: NOW.toISOString() }; await monitorPositions(execDeps());
+    price = { price: 90, asOf: NOW.toISOString() }; await monitorPositions(execDeps(), { users: [p.userId] }); // scoped: never another test's leftover position
     const cur = (await getPositionForDecision(db, p.userId, p.decisionId))!;
     expect(cur).toMatchObject({ status: "CLOSED", exitReason: "STOP_HIT" }); expect(Number(cur.quantity)).toBe(0);
     const exit = (await listPaperOrders(db, p.userId, { decisionId: p.decisionId, limit: 20 })).find((o) => o.purpose === "EXIT")!;
@@ -197,19 +197,19 @@ describe("paper execution and trade management", () => {
 
     // 1st target: half is exited, the position stays open
     price = { price: 104.2, asOf: NOW.toISOString() };
-    const m1 = await monitorPositions(execDeps()); expect(m1.exits).toBeGreaterThanOrEqual(1);
+    const m1 = await monitorPositions(execDeps(), { users: [p.userId] }); expect(m1.exits).toBeGreaterThanOrEqual(1); // this trader's exit, not another test's
     let cur = (await getPositionForDecision(db, p.userId, p.decisionId))!;
     expect(cur.status).toBe("OPEN"); expect(Number(cur.quantity)).toBeLessThan(qty); expect(Number(cur.quantity)).toBeGreaterThan(0); expect(Number(cur.realizedPnl)).toBeGreaterThan(0);
     // the same observation again does not exit twice
-    const before = Number(cur.quantity); await monitorPositions(execDeps());
+    const before = Number(cur.quantity); await monitorPositions(execDeps(), { users: [p.userId] });
     expect(Number((await getPositionForDecision(db, p.userId, p.decisionId))!.quantity)).toBeLessThanOrEqual(before);
     // price holds: the stop is tightened to breakeven (validated), never loosened
-    price = { price: 105, asOf: NOW.toISOString() }; await monitorPositions(execDeps());
+    price = { price: 105, asOf: NOW.toISOString() }; await monitorPositions(execDeps(), { users: [p.userId] });
     cur = (await getPositionForDecision(db, p.userId, p.decisionId))!; expect(Number(cur.stopLoss)).toBeGreaterThanOrEqual(Number(cur.avgEntryPrice) - 1e-6);
     const raw = await owner();
     await expect(raw.query("update paper_positions set stop_loss = 90 where id = $1", [cur.id])).rejects.toThrow(/can only be tightened/);
     // the price falls through the (breakeven) stop: the rest exits, the position closes, the outcome is recorded as PAPER
-    price = { price: 99, asOf: NOW.toISOString() }; await monitorPositions(execDeps());
+    price = { price: 99, asOf: NOW.toISOString() }; await monitorPositions(execDeps(), { users: [p.userId] });
     cur = (await getPositionForDecision(db, p.userId, p.decisionId))!;
     expect((await paperPortfolioProvider(db).portfolioFor({ userId: p.userId, accountId: p.accountId, now: NOW }))!.openPositions).toEqual([]);
     expect(cur).toMatchObject({ status: "CLOSED" }); expect(Number(cur.quantity)).toBe(0); expect(cur.exitReason).toBe("STOP_HIT");
@@ -249,7 +249,7 @@ describe("paper execution and trade management", () => {
     await requestPaperExecution(execDeps(), { userId: p.userId, decisionId: p.decisionId, mode: "PAPER", idempotencyKey: "exec-key-00001" });
     const alerts: string[] = [];
     for (const px of [null, { price: 100, asOf: new Date(NOW.getTime() - 3_600_000).toISOString() }]) {
-      price = px; const r = await monitorPositions({ ...execDeps(), alert: (a) => alerts.push(a.kind) });
+      price = px; const r = await monitorPositions({ ...execDeps(), alert: (a) => alerts.push(a.kind) }, { users: [p.userId] });
       expect(r.unmonitored).toBeGreaterThanOrEqual(1);
     }
     const pos = (await getPositionForDecision(db, p.userId, p.decisionId))!;

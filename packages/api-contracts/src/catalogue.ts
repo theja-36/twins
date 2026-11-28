@@ -161,6 +161,8 @@ export const ADMIN_ROUTES: readonly RouteEntry[] = [
   r({ id: "admin.operations.backups", method: "GET", path: "/admin/operations/backups", scope: "ADMIN_ROLE", permission: null, query: none, response: "OpsBackupsResponse" }),
   // Phase 8 step 11 (GR-11): the end-to-end canary's last result (a synthetic run on an isolated database), read from the status directory
   r({ id: "admin.operations.canary", method: "GET", path: "/admin/operations/canary", scope: "ADMIN_ROLE", permission: null, query: none, response: "OpsCanaryResponse" }),
+  // Phase 9 step 22 (TG-14, TG-15): Telegram capture coverage, delay and message-sequence gaps (7 days, the stored rows only)
+  r({ id: "admin.operations.capture", method: "GET", path: "/admin/operations/capture", scope: "ADMIN_ROLE", permission: null, query: none, response: "OpsCaptureResponse" }),
   r({ id: "admin.operations.audit", method: "GET", path: "/admin/operations/audit", scope: "ADMIN_ROLE", permission: null, query: none, response: "OpsAuditResponse" }),
   r({ id: "admin.operations.reconcile", method: "POST", path: "/admin/operations/reservations/reconcile", scope: "ADMIN_ROLE", permission: null, query: none, body: { required: ["kind", "runId", "decision", "evidenceKind", "evidenceRef", "reason", "idempotencyKey", "confirm"], optional: ["amountUsd"] }, response: "OpsReconcileResponse" }),
 ];

@@ -4,8 +4,8 @@ import { sql } from "drizzle-orm";
 import type { Redis } from "ioredis";
 import { Queue } from "bullmq";
 import type { Db } from "@twins/database";
-import { alertsAwaitingDelivery, budgetUncertainSummary, listHeartbeats, markAlertDelivery, raiseAlert, recentScheduleRuns, resolveAlertsExcept, firstSlots } from "@twins/database";
-import { assessFreshness, evaluateOpsAlerts, FEED_FILE_KINDS, heartbeatVerdict, queueVerdict, RULE, scheduleStatus, type CanaryFacts, type ExchangeCalendar, type FeedFacts, type HeartbeatRow, type PublishedSchedule, type QueueProgress, type OpsAlertCandidate } from "@twins/shared";
+import { alertsAwaitingDelivery, budgetUncertainSummary, captureCoverageRows, listHeartbeats, markAlertDelivery, raiseAlert, recentScheduleRuns, resolveAlertsExcept, firstSlots } from "@twins/database";
+import { assessFreshness, captureCoverage, captureFactsOf, evaluateOpsAlerts, FEED_FILE_KINDS, heartbeatVerdict, queueVerdict, RULE, scheduleStatus, type CanaryFacts, type ExchangeCalendar, type FeedFacts, type HeartbeatRow, type PublishedSchedule, type QueueProgress, type OpsAlertCandidate } from "@twins/shared";
 import { buildAlert, type AlertContext, type AlertSender } from "@twins/alerting";
 
 /**
@@ -97,7 +97,10 @@ export async function evaluateOpsAlertsOnce(d: OpsAlertDeps): Promise<OpsAlertRe
   const budgets = await budgetUncertainSummary(d.db).catch(() => { unavailable.push("budget_summary"); return null; });
   const backup = await readBackup(d.statusDir);
   const canary = await readCanary(d.statusDir), feeds = await readFeeds(d.feedDir, now, d.calendar);
-  const candidates: OpsAlertCandidate[] = evaluateOpsAlerts({ now: now.getTime(), components, queues, schedules, budgets, backup, redisOk: d.redis ? redisOk : true, canary, feeds });
+  // Step 22 (TG-14): capture gaps and delay over the last 24 h, from the stored rows; unreadable = an unavailable input (nothing resolves on it)
+  const capture = await captureCoverageRows(d.db, { from: new Date(now.getTime() - 24 * 3600_000), to: now, perSourceLimit: 20_000, maxSources: 200 })
+    .then((rows) => rows.map((r) => captureFactsOf(captureCoverage(r)))).catch(() => { unavailable.push("capture_coverage"); return undefined; });
+  const candidates: OpsAlertCandidate[] = evaluateOpsAlerts({ now: now.getTime(), components, queues, schedules, budgets, backup, redisOk: d.redis ? redisOk : true, canary, feeds, ...(capture ? { capture } : {}) });
   const r: OpsAlertReport = { candidates: candidates.length, opened: 0, touched: 0, resolved: 0, delivered: 0, deliveryFailed: 0, notConfigured: 0, inputsUnavailable: unavailable };
 
   for (const c of candidates) {

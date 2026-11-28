@@ -104,6 +104,23 @@ describe("Operations Centre: states", () => {
       expect(document.querySelector("section[aria-labelledby='ops-canary'] [data-ops-state]")?.getAttribute("data-ops-state")).toBe(ops); // the frame's own health badge
     }
   });
+  it("step 22 (TG-14/TG-15): Telegram capture shows the run of ids not stored, the late message and each method's blind spots; nothing stored is never shown as healthy", async () => {
+    serve(); mount(); tab("Providers");
+    const frame = (await screen.findByText("Telegram capture coverage")).closest("section")!;
+    expect((await within(frame).findByTestId("capture-state")).textContent).toBe("Ids not stored; captured late");
+    expect(frame.querySelector("[data-ops-state]")?.getAttribute("data-ops-state")).toBe("DEGRADED");
+    const runs = within(frame).getByRole("table", { name: /Runs of message ids not stored/ }); expect(within(runs).getByText("7005 and 7031")).toBeTruthy(); expect(within(runs).getByText("25")).toBeTruthy(); // the captured real run: 7006..7030
+    const ch = within(frame).getByRole("table", { name: "Channels" }); expect(within(ch).getByText(/1\.0 s \/ 15\.0 min \/ 15\.0 min over 8 live message\(s\)/)).toBeTruthy();
+    expect(within(frame).getByRole("table", { name: /What each capture method holds, and cannot see/ }).textContent).toMatch(/only while the capture client is connected/);
+    expect(within(frame).getByTestId("capture-policy").textContent).toMatch(/20 or more message ids in a row that are not stored.*more than 300 s after its own time/);
+    expect(within(frame).getByTestId("capture-notes").textContent).toMatch(/messages without text and service messages are not stored/);
+    const real = F.real["capture"] as { channels: Array<Record<string, unknown>> }, c0 = real.channels[0]!;
+    cleanup(); serve({ capture: { ...real, channels: [{ ...c0, sourceId: null, state: "NOTHING_STORED", spans: [], sequence: { stored: 0, lowestId: null, highestId: null, missing: 0, deletedObserved: 0, unexplained: 0, gapCount: 0, alertGaps: 0, gaps: [] }, delay: { ...(c0["delay"] as object), measured: 0, p50Seconds: null, p95Seconds: null, maxSeconds: null, overBudget: 0, queueP95Seconds: null, worst: [] }, notes: ["This ACTIVE channel has never had a message stored. That is not evidence that it posted nothing: capture may not have reached it."] }] } }); mount(); tab("Providers");
+    const f2 = (await screen.findByText("Telegram capture coverage")).closest("section")!;
+    expect((await within(f2).findByTestId("capture-state")).textContent).toBe("Nothing stored"); expect(f2.querySelector("[data-ops-state]")?.getAttribute("data-ops-state")).toBe("UNKNOWN"); // silence is never "healthy"
+    expect(within(f2).getByText(/not evidence that it posted nothing/)).toBeTruthy(); expect(within(f2).queryByRole("table", { name: /Runs of message ids/ })).toBeNull();
+    cleanup(); serve({ capture: { ...real, channels: [] } }); mount(); tab("Providers"); expect(await screen.findByText(/No channel has a message stored in the window and no channel is ACTIVE/)).toBeTruthy();
+  });
   it("GR-11: the overview has a canary tile with the canary's state", async () => {
     serve(); mount();
     const tile = await screen.findByRole("button", { name: /End-to-end canary/ });

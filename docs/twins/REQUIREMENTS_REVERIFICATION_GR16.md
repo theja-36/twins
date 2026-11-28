@@ -3,8 +3,8 @@
 **What this is.** `REQUIREMENTS_TRACEABILITY.md` holds the detailed requirement IDs with statuses from 24–31 October 2026: 130 at the time, 149 today (later stages added rows, and SZ-14 is used twice). This pass re-checks every one against the code as it stands, and names its evidence.
 
 **Evidence base:**
-- the repository at the chain tip (`.claude/worktrees/p5-step21`: Phase 5 plus steps 6–21, uncommitted), not the running :3180, which serves the Phase 4 build at f3e3b69;
-- every cited file, and every cited phrase inside it, was checked to exist by the generator of this page (`250` citations, 0 missing);
+- the repository at the chain tip (`.claude/worktrees/p5-step22`: Phase 5 plus steps 6–22, uncommitted), not the running :3180, which serves the Phase 4 build at f3e3b69;
+- every cited file, and every cited phrase inside it, was checked to exist by the generator of this page (`255` citations, 0 missing);
 - a status of VERIFIED means the behaviour exists in code and an automated test asserts it. Most tests run on real PostgreSQL. They use synthetic fixtures, not real market data.
 
 **Statuses:**
@@ -18,8 +18,8 @@
 
 | Status | October 2026 | 27 November 2026 |
 |---|---|---|
-| VERIFIED | 10 | 109 |
-| PARTIAL | 66 | 32 |
+| VERIFIED | 10 | 111 |
+| PARTIAL | 66 | 30 |
 | MISSING | 69 | 1 |
 | BLOCKED | 1 | 6 |
 | SUPERSEDED | 0 | 1 |
@@ -52,8 +52,8 @@
 | TG-12 | Durable intake: raw event and outbox row persisted in one transaction before acknowledging acceptance; every non-done state has a defined recovery; duplicate re… | PARTIAL | **VERIFIED** | `packages/ingestion/src/intakeOutbox.ts`<br>`tests/integration/outbox/durableIntake.test.ts` | Exactly once, with crash recovery (was PARTIAL in October) |
 | TG-11 | Message content treated as untrusted data, never instructions | VERIFIED | **VERIFIED** | `packages/agents/src/sanitize.ts` | — |
 | TG-13 | Source time, observed time and ingestion time recorded separately | VERIFIED | **VERIFIED** | `packages/database/src/schema/telegram.ts` | — |
-| TG-14 | Delay and capture-gap detection | MISSING | **PARTIAL** | `packages/shared/src/ops/alertRules.ts`<br>`tests/integration/ops/r3Scheduler.test.ts`<br>`tests/integration/ops/canaryFeedAlerts.test.ts` | A dead capture process and stale feeds raise alerts (they fire only once the scheduler runs, A-4); a per-channel message-sequence gap detector is not built |
-| TG-15 | Historical coverage and its limitations recorded per source and range; unobserved deleted content never claimed as recovered | PARTIAL | **PARTIAL** | `packages/historical/src/archiveProfile.ts` | Coverage is profiled for imported archives; live per-source coverage reporting is partial |
+| TG-14 | Delay and capture-gap detection | MISSING | **VERIFIED** | `packages/shared/src/ops/captureCoverage.ts`<br>`packages/shared/src/ops/alertRules.ts`<br>`tests/unit/ops/captureCoverage.test.ts`<br>`tests/integration/ops/captureCoverage.test.ts`<br>`docs/twins/PHASE9_STEP22_CAPTURE_COVERAGE.md` | Step 22: per-channel message-sequence gaps and live capture delay from the stored rows; injected gap and delay fixtures raise a gap record and the ops.capture.gap / ops.capture.delayed warnings (real PostgreSQL, the scheduler's system role). Nothing stored is NOTHING_STORED, never 'no messages'. The warnings fire only once the scheduler runs (A-4) |
+| TG-15 | Historical coverage and its limitations recorded per source and range; unobserved deleted content never claimed as recovered | PARTIAL | **VERIFIED** | `packages/historical/src/archiveProfile.ts`<br>`packages/shared/src/ops/captureCoverage.ts`<br>`packages/database/src/stores/captureCoverageStore.ts`<br>`frontend/src/components/ops/OperationsCentreScreen.tsx` | Imported archives are profiled; step 22 adds a live report per channel and capture method: the stored range (time and ids), what each method cannot see, deletions only as observed, and silence shown as silence |
 
 ## Claim classification
 

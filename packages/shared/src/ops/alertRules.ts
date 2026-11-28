@@ -2,6 +2,7 @@ import type { Verdict } from "./health";
 import type { ScheduleStatus } from "./schedules";
 import type { FreshnessState } from "./freshness";
 import { LATENCY_BUDGET_VERSION } from "./latencyBudget";
+import { CAPTURE_COVERAGE_VERSION, CAPTURE_POLICY, type CaptureFacts } from "./captureCoverage";
 
 /**
  * R3: the operational alert rules. Pure: facts in, candidate alerts out; the scheduler's evaluator (services/scheduler/src/opsAlerts.ts) owns deduplication, cooldown, resolution, delivery and audit.
@@ -28,6 +29,9 @@ export const OPS_ALERT_RULES: readonly OpsAlertRule[] = [
   { id: "ops.canary.slow", severity: "WARNING", trigger: "the end-to-end canary's newest run PASSED but a stage, or the whole run, took longer than its stated budget (canary-latency-v1, XC-06)", threshold: "any stage over its budget", cooldownMs: 24 * 60 * MIN, resolution: "the next run is within its budget", external: true },
   { id: "ops.canary.stale", severity: "WARNING", trigger: "the end-to-end canary ran before but has no result for more than 26 h, or its result cannot be read", threshold: "> 26 h since the newest result", cooldownMs: 24 * 60 * MIN, resolution: "a new result", external: true },
   { id: "ops.data.feed_stale", severity: "WARNING", trigger: "a market-data feed file is not FRESH by its freshness rule (freshness-policy-v1: in session by age, out of session by the last close)", threshold: "the rule for its kind, e.g. 15-minute bars 30 min in session", cooldownMs: 60 * MIN, resolution: "the feed is fresh again", external: true },
+  // Phase 9 step 22 (TG-14): Telegram capture gaps and delay, from the stored rows of the last 24 h (telegram-capture-coverage-v1). A channel with nothing stored raises nothing here: a dead capture client is its own heartbeat alert.
+  { id: "ops.capture.gap", severity: "WARNING", trigger: "a run of a channel's message ids, between two stored messages of the last 24 h, that TWINS does not hold and no observed deletion explains", threshold: `${CAPTURE_POLICY.gapAlertMinIds} or more such ids in one run`, cooldownMs: 6 * 60 * MIN, resolution: "no such run in the last 24 h (a bounded history import of the range, with the owner's yes, can fill it)", external: true },
+  { id: "ops.capture.delayed", severity: "WARNING", trigger: "a live channel message was accepted by TWINS more than the delay budget after its own time, in the last 24 h", threshold: `more than ${CAPTURE_POLICY.delayBudgetSeconds} s`, cooldownMs: 6 * 60 * MIN, resolution: "no such message in the last 24 h", external: true },
 ];
 export const RULE = Object.fromEntries(OPS_ALERT_RULES.map((r) => [r.id, r])) as Record<string, OpsAlertRule>;
 
@@ -49,6 +53,8 @@ export interface OpsAlertInputs {
   /** Absent (an older caller): no canary or feed rule is evaluated. */
   canary?: CanaryFacts;
   feeds?: FeedFacts[];
+  /** Step 22: one entry per channel with stored messages in the last 24 h. Absent: no capture rule is evaluated. */
+  capture?: CaptureFacts[];
 }
 
 const c = (ruleId: string, subject: string, summary: string, details: OpsAlertCandidate["details"] = {}, severity?: OpsSeverity): OpsAlertCandidate => ({ ruleId, subject: subject.replace(/[^A-Za-z0-9_.:/-]/g, "_").slice(0, 120) || "platform", severity: severity ?? RULE[ruleId]!.severity, summary, details });
@@ -88,6 +94,11 @@ export function evaluateOpsAlerts(i: OpsAlertInputs): OpsAlertCandidate[] {
     if (f.state === "FRESH") continue;
     out.push(c("ops.data.feed_stale", f.file, f.state === "STALE" ? `The ${f.kind} feed is stale by its freshness rule.` : `The ${f.kind} feed's freshness cannot be established (${f.state.toLowerCase()}).`,
       { state: f.state, kind: f.kind, ageSeconds: f.ageSeconds ?? -1, thresholdSeconds: f.thresholdSeconds, session: f.session }));
+  }
+  for (const f of i.capture ?? []) {
+    if (f.sourceId === null) continue; // nothing stored: no sequence to judge (a dead capture client is the heartbeat rule)
+    if (f.alertGaps > 0) out.push(c("ops.capture.gap", `capture:${f.sourceId}`, `Telegram capture: ${f.alertGaps} run(s) of message ids are not stored and no observed deletion explains them (${CAPTURE_COVERAGE_VERSION}).`, { channel: f.channel.slice(0, 60), runs: f.alertGaps, largestRun: f.largestUnexplained }));
+    if (f.overBudget > 0) out.push(c("ops.capture.delayed", `capture:${f.sourceId}`, `Telegram capture: ${f.overBudget} live message(s) were accepted more than ${CAPTURE_POLICY.delayBudgetSeconds} s after their own time (${CAPTURE_COVERAGE_VERSION}).`, { channel: f.channel.slice(0, 60), messages: f.overBudget, worstSeconds: f.worstDelaySeconds ?? -1 }));
   }
   return out;
 }

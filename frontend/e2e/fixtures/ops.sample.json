@@ -1,5 +1,5 @@
 {
- "_note": "R3 Operations Centre fixtures. 'real' = the REAL API output (buildApp, real roles, real sessions, synthetic data) captured by tests/integration/api-contracts/r3OpsShapes.test.ts with R3_CAPTURE and parsed by the strict relay schemas; arrays trimmed. 'variants' = TEST-ONLY edits of that output for states the capture did not contain (healthy, failed, no scheduler heartbeat, empty worklist, degraded worker).",
+ "_note": "R3 Operations Centre fixtures. 'real' = the REAL API output (buildApp, real roles, real sessions, synthetic data) captured by tests/integration/api-contracts/r3OpsShapes.test.ts with R3_CAPTURE and parsed by the strict relay schemas; arrays trimmed. 'variants' = TEST-ONLY edits of that output for states the capture did not contain (healthy, failed, no scheduler heartbeat, empty worklist, degraded worker). 'real.capture' (Phase 9 step 22) keeps only the contract test's own seeded channel.",
  "real": {
   "overview": {
    "asOf": "2026-11-15T00:46:45.440Z",
@@ -1476,6 +1476,91 @@
     }
    ],
    "note": "A synthetic run of the whole pipeline (scanner to a closed paper trade's outcome) on an ISOLATED database: no market, provider, broker or network. It proves the stages still connect; it says nothing about markets."
+  },
+  "capture": {
+   "asOf": "2026-11-27T22:43:44.473Z",
+   "policyVersion": "telegram-capture-coverage-v1",
+   "window": {
+    "from": "2026-11-20T22:43:44.460Z",
+    "to": "2026-11-27T22:43:44.460Z",
+    "days": 7
+   },
+   "policy": {
+    "delayBudgetSeconds": 300,
+    "gapAlertMinIds": 20
+   },
+   "channels": [
+    {
+     "sourceId": "eb2b1e10-3f25-4c1f-9efc-10be0be5c2fd",
+     "channel": "tg_chat_r3c_aa9f71",
+     "policyVersion": "telegram-capture-coverage-v1",
+     "window": {
+      "from": "2026-11-20T22:43:44.460Z",
+      "to": "2026-11-27T22:43:44.460Z"
+     },
+     "state": "GAPS_AND_DELAYED",
+     "spans": [
+      {
+       "method": "api_live",
+       "messages": 8,
+       "firstAt": "2026-11-27T21:43:43.298Z",
+       "lastAt": "2026-11-27T22:11:43.314Z",
+       "lowestId": 7000,
+       "highestId": 7032,
+       "firstSeenEdited": 0,
+       "blindSpots": [
+        "only while the capture client is connected",
+        "a deletion is seen only while connected",
+        "messages without text and service messages are not stored"
+       ]
+      }
+     ],
+     "sequence": {
+      "stored": 8,
+      "lowestId": 7000,
+      "highestId": 7032,
+      "missing": 25,
+      "deletedObserved": 0,
+      "unexplained": 25,
+      "gapCount": 1,
+      "alertGaps": 1,
+      "gaps": [
+       {
+        "afterId": 7005,
+        "beforeId": 7031,
+        "missing": 25,
+        "deletedObserved": 0,
+        "unexplained": 25,
+        "afterAt": "2026-11-27T22:03:43.311Z",
+        "beforeAt": "2026-11-27T22:07:43.313Z"
+       }
+      ]
+     },
+     "delay": {
+      "measured": 8,
+      "p50Seconds": 1,
+      "p95Seconds": 900,
+      "maxSeconds": 900,
+      "overBudget": 1,
+      "clockAhead": 0,
+      "queueP95Seconds": 0.3,
+      "budgetSeconds": 300,
+      "worst": [
+       {
+        "id": 7032,
+        "at": "2026-11-27T22:11:43.314Z",
+        "delaySeconds": 900
+       }
+      ]
+     },
+     "truncated": false,
+     "notes": [
+      "Ids before the first and after the last stored message of the window cannot be checked.",
+      "An id not stored is not a missed message by itself: messages without text and service messages are not stored. A run of 20 or more unexplained ids raises a warning."
+     ]
+    }
+   ],
+   "note": "From the stored messages only. An id that is not stored is shown as not stored, never as no message. The warnings cover the last 24 hours once the scheduler runs."
   }
  },
  "variants": {

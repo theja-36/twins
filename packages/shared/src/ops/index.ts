@@ -6,3 +6,4 @@ export * from "./schedules";
 export * from "./alertRules";
 export * from "./freshness";
 export * from "./latencyBudget";
+export * from "./captureCoverage";

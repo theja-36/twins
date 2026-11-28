@@ -8,8 +8,8 @@ import { DataTable } from "@/ui/table";
 import { DataRegion } from "@/ui/state";
 import { Dialog } from "@/ui/dialog";
 import { LoadedAt } from "@/components/desk/parts";
-import { OPS_SECTIONS, RECONCILE_REFUSAL, useOpsAlerts, useOpsApi, useOpsAudit, useOpsBackups, useOpsBudgets, useOpsCanary, useOpsDatabase, useOpsOverview, useOpsProviders, useOpsReconciliations, useOpsRedis, useOpsReservations, useOpsScheduler, useOpsWorkers, useReconcile, type OpsSection } from "@/api/opsHooks";
-import type { OpsScheduler, OpsState, UncertainItemT } from "@/api/opsTypes";
+import { OPS_SECTIONS, RECONCILE_REFUSAL, useOpsAlerts, useOpsApi, useOpsAudit, useOpsBackups, useOpsBudgets, useOpsCanary, useOpsCapture, useOpsDatabase, useOpsOverview, useOpsProviders, useOpsReconciliations, useOpsRedis, useOpsReservations, useOpsScheduler, useOpsWorkers, useReconcile, type OpsSection } from "@/api/opsHooks";
+import type { CaptureChannelT, OpsScheduler, OpsState, UncertainItemT } from "@/api/opsTypes";
 import { Explain } from "@/ui/primitives";
 
 /**
@@ -29,7 +29,7 @@ const mib = (b: number | null | undefined): string | null => (b === null || b ==
 type Q = { isLoading: boolean; error: unknown; data?: unknown; dataUpdatedAt: number; refetch: () => unknown };
 const regionState = (q: Q, empty = false) => deriveState({ loading: q.isLoading, error: q.error, hasData: !!q.data, empty, privateRoute: false });
 /** Phase 4: each frame is a numbered reference section; the number is the frame's place in the Operations Centre, so [05] always means queues and workers. */
-const FRAME_N: Record<string, [number, string]> = { "ops-overview": [1, "gauge"], "ops-api": [2, "server"], "ops-db": [3, "source"], "ops-redis": [4, "layers"], "ops-workers": [5, "queue"], "ops-history": [6, "history"], "ops-scheduler": [7, "clock"], "ops-providers": [8, "plug"], "ops-budgets": [9, "coins"], "ops-reservations": [10, "hourglass"], "ops-alerts": [11, "alert"], "ops-backups": [12, "shield"], "ops-ledger": [13, "doc"], "ops-audit": [14, "audit"], "ops-canary": [15, "pulse"] };
+const FRAME_N: Record<string, [number, string]> = { "ops-overview": [1, "gauge"], "ops-api": [2, "server"], "ops-db": [3, "source"], "ops-redis": [4, "layers"], "ops-workers": [5, "queue"], "ops-history": [6, "history"], "ops-scheduler": [7, "clock"], "ops-providers": [8, "plug"], "ops-budgets": [9, "coins"], "ops-reservations": [10, "hourglass"], "ops-alerts": [11, "alert"], "ops-backups": [12, "shield"], "ops-ledger": [13, "doc"], "ops-audit": [14, "audit"], "ops-canary": [15, "pulse"], "ops-capture": [16, "send"] };
 function Frame({ id, title, q, what, children, empty, emptyHint, health }: { id: string; title: string; q: Q; what: string; children: ReactNode; empty?: boolean; emptyHint?: string; health?: string }) {
   return (
     <RSection n={FRAME_N[id]?.[0] ?? 1} icon={FRAME_N[id]?.[1] ?? "server"} id={id} title={title} className="page-block" aside={<span className="cluster g10">{health && <OpsStateBadge state={health} />}<LoadedAt updatedAt={q.dataUpdatedAt} /><Button onClick={() => void q.refetch()}>Refresh</Button></span>}>
@@ -180,7 +180,7 @@ function SchedulerSection({ history }: { history?: boolean }) {
 
 function ProvidersSection() {
   const q = useOpsProviders(), d = q.data, rows = d?.integrations.data ?? [];
-  return (
+  return (<>
     <Frame id="ops-providers" title="Providers" q={q} what="provider integration status" empty={!!d && rows.length === 0 && d.providerOutcomes.timeouts.length === 0} emptyHint="No integration has been configured and no provider failure was recorded this month.">
       {d && <>
         {d.integrations.state === "UNAVAILABLE" && <Banner tone="warn" label="UNAVAILABLE">The integration summary could not be read.</Banner>}
@@ -194,6 +194,47 @@ function ProvidersSection() {
         ]} />
         <p className="small muted">{d.note}</p>
       </>}
+    </Frame>
+    <CaptureFrame />
+  </>);
+}
+
+const CAPTURE_TEXT: Record<string, string> = { OK: "No warning", GAPS: "Ids not stored", DELAYED: "Captured late", GAPS_AND_DELAYED: "Ids not stored; captured late", NOTHING_STORED: "Nothing stored", NOT_CHECKABLE: "Not checked (Bot API only)" };
+const CAPTURE_TONE: Record<string, string> = { OK: "b-ok", GAPS: "b-warn", DELAYED: "b-warn", GAPS_AND_DELAYED: "b-warn", NOTHING_STORED: "b-na", NOT_CHECKABLE: "b-na" };
+const METHOD_TEXT: Record<string, string> = { api_live: "live capture", api_history: "history import", bot_webhook: "Bot API" };
+const secsText = (v: number | null): string => (v === null ? "—" : v < 120 ? `${v.toFixed(1)} s` : `${(v / 60).toFixed(1)} min`); // display formatting only
+const idRange = (lo: number | null, hi: number | null): string => (lo === null || hi === null ? "—" : lo === hi ? `${lo}` : `${lo}–${hi}`);
+/** TG-14 / TG-15 (Phase 9 step 22): Telegram capture coverage, capture delay and message-sequence gaps, from the stored rows only. */
+function CaptureFrame() {
+  const q = useOpsCapture(), d = q.data, ch = d?.channels ?? [];
+  const health = !d ? undefined : ch.some((c) => c.state === "GAPS" || c.state === "DELAYED" || c.state === "GAPS_AND_DELAYED") ? "DEGRADED" : ch.length > 0 && ch.every((c) => c.state === "OK") ? "HEALTHY" : "UNKNOWN";
+  const gaps = ch.flatMap((c) => c.sequence.gaps.map((g) => ({ ...g, channel: c.channel, key: `${c.sourceId ?? c.channel}-${g.afterId}` }))).sort((a, b) => b.unexplained - a.unexplained).slice(0, 20);
+  const spans = ch.flatMap((c) => c.spans.map((s) => ({ ...s, channel: c.channel, key: `${c.sourceId ?? c.channel}-${s.method}` })));
+  const notes = ch.flatMap((c) => c.notes.map((n) => ({ channel: c.channel, n })));
+  return (
+    <Frame id="ops-capture" title="Telegram capture coverage" q={q} what="the capture coverage report" health={health} empty={!!d && ch.length === 0} emptyHint="No channel has a message stored in the window and no channel is ACTIVE in the registry.">
+      {d && ch.length > 0 && <>
+        <p className="small" data-testid="capture-policy">Over the last {d.window.days} days ({d.policyVersion}). A warning is raised for {d.policy.gapAlertMinIds} or more message ids in a row that are not stored and that no observed deletion explains, or for a live message accepted more than {d.policy.delayBudgetSeconds} s after its own time.</p>
+        <DataTable wide caption="Channels" rowKey={(c: CaptureChannelT) => c.sourceId ?? c.channel} rows={ch} columns={[
+          { key: "c", header: "Channel", wrap: true, render: (c) => <><b>{c.channel}</b><div><span className={`badge ${CAPTURE_TONE[c.state] ?? "b-neutral"}`} data-testid="capture-state">{CAPTURE_TEXT[c.state] ?? c.state}</span></div></> },
+          { key: "s", header: "Stored", align: "right", render: (c) => <span className="num">{c.sequence.stored}<div className="xs muted">ids {idRange(c.sequence.lowestId, c.sequence.highestId)}</div></span> },
+          { key: "m", header: "Ids not stored", align: "right", render: (c) => <span className="num">{c.sequence.unexplained}<div className="xs muted">{c.sequence.deletedObserved} more seen deleted</div></span> },
+          { key: "d", header: "Capture delay (median / 95% / most)", hideOnMobile: true, render: (c) => (c.delay.measured === 0 ? <span className="muted">not measured</span> : <span className="xs">{secsText(c.delay.p50Seconds)} / {secsText(c.delay.p95Seconds)} / {secsText(c.delay.maxSeconds)} over {c.delay.measured} live message(s)</span>) },
+          { key: "l", header: "Late", align: "right", render: (c) => <span className="num">{c.delay.overBudget}</span> },
+        ]} />
+        {gaps.length > 0 && <DataTable wide caption="Runs of message ids not stored (largest first)" rowKey={(g) => g.key} rows={gaps} columns={[
+          { key: "c", header: "Channel", render: (g) => <b>{g.channel}</b> }, { key: "r", header: "Between ids", render: (g) => <span className="num">{g.afterId} and {g.beforeId}</span> },
+          { key: "u", header: "Not stored", align: "right", render: (g) => <span className="num">{g.unexplained}</span> }, { key: "x", header: "Seen deleted", align: "right", hideOnMobile: true, render: (g) => <span className="num">{g.deletedObserved}</span> },
+          { key: "w", header: "Between", hideOnMobile: true, render: (g) => <span className="xs">{formatIst(g.afterAt)} and {formatIst(g.beforeAt)}</span> },
+        ]} />}
+        {spans.length > 0 && <DataTable wide caption="What each capture method holds, and cannot see" rowKey={(s) => s.key} rows={spans} columns={[
+          { key: "c", header: "Channel", render: (s) => <b>{s.channel}</b> }, { key: "m", header: "Method", render: (s) => METHOD_TEXT[s.method] ?? s.method },
+          { key: "n", header: "Messages", align: "right", render: (s) => <span className="num">{s.messages}</span> }, { key: "r", header: "Range", hideOnMobile: true, render: (s) => <span className="xs">{s.firstAt ? formatIst(s.firstAt) : "—"} to {s.lastAt ? formatIst(s.lastAt) : "—"}{s.firstSeenEdited > 0 ? ` · ${s.firstSeenEdited} first seen edited` : ""}</span> },
+          { key: "b", header: "Cannot see", wrap: true, render: (s) => <span className="xs">{s.blindSpots.join("; ")}</span> },
+        ]} />}
+        {notes.length > 0 && <ul className="xs muted" data-testid="capture-notes">{notes.map((x) => <li key={`${x.channel}-${x.n}`}><b>{x.channel}:</b> {x.n}</li>)}</ul>}
+      </>}
+      {d && <p className="small muted">{d.note}</p>}
     </Frame>
   );
 }
