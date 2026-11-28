@@ -2,6 +2,9 @@
 
 This is the one consolidated report the owner asked for on 28 November 2026 ("run the complete Phase 5–9 regression and produce one consolidated delivery report"). It replaces the earlier version of this file.
 
+> **Superseded for the current status (28 November 2026, after steps 37–41):** see `PRODUCT_STATUS_REPORT_2026-11-28.md`. It covers EX-12, the management policy, the TWINS_PLAN, the uncommitted-funds fix and the feed-outage proof. GR-16 now stands at VERIFIED 125, PARTIAL 15, BLOCKED 8, MISSING 0, SUPERSEDED 1. This report stays the record of steps 1–36 and their deploy.
+
+
 | | |
 |---|---|
 | Living tracker | `PHASE5_9_EXECUTION_TRACKER.md` |

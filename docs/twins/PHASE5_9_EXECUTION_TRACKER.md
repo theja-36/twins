@@ -9,21 +9,21 @@ The durable tracker the owner's "Complete Phase 5–9 execution mandate" (27 Nov
 | Gaps | `REQUIREMENTS_GAP_REGISTER.md` |
 | The consolidated report | `PHASE5_9_DELIVERY_REPORT.md` |
 
-**Last updated:** 28 November 2026, 10:20 UTC.
+**Last updated:** 28 November 2026, 13:55 UTC.
 
 ## 0. Where things stand
 
 | | |
 |---|---|
-| **Current task** | Done: steps 29–36, the complete Phase 5–9 regression on `91ad95f` (`s10/reg36`), and the consolidated report. The TG-10 pilot is prepared and waits for the deploy. |
-| **Exact next action** | <ul><li>Wait for your decisions (report §5): EX-12, RA-07 data, the deploy (then the TG-10 pilot can be labelled), the OFF-by-default cycles, A-4, and the confirmations.</li><li>Internal work still open: PL-02, which needs your rule.</li></ul> |
+| **Current task** | Done: steps 37–41 (the owner's 28 Nov request to complete the partials and build EX-12): the emergency-position policy (EX-12, 0098), the management policy with checkpoint reviews and the adaptive comparison (EX-06, RE-06, OL-06, 0099), the TWINS_PLAN (PL-02), the uncommitted-funds fix (SZ-02) and the feed-outage proof (MD-06); the full regression on `1be7d05` and `ba87404` (`s10/reg41`, `s10/reg41b`); the status report `PRODUCT_STATUS_REPORT_2026-11-28.md`. |
+| **Exact next action** | <ul><li>Your decisions (status report §4): label the TG-10 pilot; the emergency-position and management policy contents (optional: none means no emergency action and the fixed rules); the deploy of steps 37–41 (0098, 0099; 98 → 100 migrations).</li><li>Sources and accounts: O5 (Kite), D18, O3, O4, O6; the SZ-01 tier rule; A-4.</li><li>No internal work is left that can be done without one of these (status report §3).</li></ul> |
 | **Live system** | **DEPLOYED 28 Nov 10:40 UTC** (owner's "Yes, deploy"): `c847ee8` on `:3180`, 98 of 98 migrations, verify-db 59/59; the services run from the pinned `~/.twins-local/backend`. The scheduler, snapshots, follow-ups and counterfactuals stay OFF. Nothing pushed or merged. Record: `DEPLOY_P5_P9_2026-11-28.md`. |
-| **Code** | **Committed locally:** 36 commits `f3e3b69..` the documentation commit, one branch per step (§4). Nothing pushed or merged. |
+| **Code** | **Committed locally:** steps 1–36 as before, plus steps 37–41 on `feat/p5-step37-emergency-policy` (`c3e620e..` the documentation commit). Nothing pushed or merged. `:3180` does NOT have steps 37–41. |
 | **Safety** | <ul><li>Paper only. Live trading disabled. Kite read-only.</li><li>No provider call, paid Actor, crawl or ledger export.</li><li>Option snapshots, Telegram follow-ups and counterfactuals are OFF by default. EX-12 is not built.</li></ul> |
 
 ## 1. Phase by phase
 
-The legacy-ID counts are at step 36: VERIFIED 118, PARTIAL 21, BLOCKED 8, MISSING 1 (EX-12), SUPERSEDED 1.
+The legacy-ID counts are at step 41: VERIFIED 125, PARTIAL 15, BLOCKED 8, MISSING 0, SUPERSEDED 1 (step 36: 118 / 21 / 8 / 1 / 1).
 
 | Phase | Delivered (repository; evidence in §0r) | Still open: internal | Still open: owner or external |
 |---|---|---|---|
@@ -42,6 +42,7 @@ The legacy-ID counts are at step 36: VERIFIED 118, PARTIAL 21, BLOCKED 8, MISSIN
 | Steps 29–34, targeted | type-check 0, lint 0 errors and the secret scan before every commit | 5 572 → 5 593 as each step was added | per step: see the report §3 | 860 → 869 | per step: 32 / 9 / 25 specs |
 | Steps 1–34 (`reg34`, `132ecfd`) | type-check 0; lint 0 errors (1 943 warnings); secret scan 3 193 files clean; 0 manifests | **5 593 / 5 593** | **2 020 passed, 0 failed**, 57 skipped; crash 21/21 | **869 / 869**; build OK | **1 277 / 1 277, 0 flaky** (37.6 min) |
 | **Final, steps 1–36 (`reg36`, `91ad95f`)** | type-check 0; lint 0 errors (1 944 warnings); secret scan 3 200 files clean; 0 manifests | **5 597 / 5 597** | **2 024 passed, 0 failed**, 57 skipped; crash 21/21 | **873 / 873**; build OK | **1 277 / 1 277, 0 flaky** (36.8 min) |
+| **Final, steps 1–41 (`reg41`/`reg41b`, `1be7d05` + `ba87404`)** | type-check 0; lint 0 errors (1 955 warnings); secret scan 3 238 files clean | 5 625 / 5 625 | 2 039 passed, 0 failed, 57 skipped (the first run found 1, a contract key; fixed in `ba87404`); crash 21/21 | 881/881 | 1 281 / 1 281 |
 
 ## 3. Blockers and external dependencies (nothing invented in their place)
 
@@ -80,3 +81,5 @@ The legacy-ID counts are at step 36: VERIFIED 118, PARTIAL 21, BLOCKED 8, MISSIN
 | `3d925f4`, `132ecfd`, `9e2cf66`, `e0868dd` | `feat/p5-step33-follow-up-links` | 33, 34, the first report, the pilot decision |
 | `17dc4eb` | `feat/p5-step35-pilot-prep` | 35 |
 | `91ad95f`, this commit | `feat/p5-step36-invalidation` | 36, and this documentation |
+
+| `c3e620e`, `4f2dee7`, `dca69e6`, `ac14348`, `1be7d05`, `ba87404`, this commit | `feat/p5-step37-emergency-policy` | 37–41 (EX-12; EX-06, RE-06, OL-06; PL-02; SZ-02; MD-06), and this documentation |

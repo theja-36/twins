@@ -239,19 +239,26 @@ Fields per Part 8 §5. "Internal" means code work that is safe without outside h
 - ~~TG-14~~ and ~~TG-15~~: closed by step 22 (per-channel sequence gaps, live capture delay and a coverage report per capture method, with two WARNING rules).
 - ~~CL-01~~: closed by step 27 (telegram-message-type-v1; a diagonal confusion table on labelled fixtures; uncertain is UNCLASSIFIED, never NEW_SIGNAL).
 - ~~CS-03~~: closed by step 34 (every position carries its holding deadline from its own rules; it agrees with the monitor).
-- MD-03: an instrument-master update feed.
-- ~~SV-07~~: closed by step 23 (source plan against TWINS's fixed management on identical cases). OL-06 stays PARTIAL: the adaptive policy (EX-06) is not built.
+- ~~SV-07~~: closed by step 23 (source plan against TWINS's fixed management on identical cases). ~~OL-06~~: closed by step 38 (the adaptive policy is the third side, on the same cases; null with no approved policy).
 - ~~OL-02~~: closed by step 28 (counterfactual-plan-v1, recorded only in the owner-scoped counterfactual_reviews; the actual figures are proven unchanged); step 30 adds the trader's What if screen (HYPOTHETICAL route, relay and screen; isolation proven).
 - ~~OL-07~~: closed by step 29 (each exit order records the level it was meant for, 0095; netR = planR + entryR + exitR − costsR exactly, hand-calculated and on the real pipeline).
-- PL-02: a separate TWINS plan for channel signals.
-- EX-06 and RE-06: step 36 watches each open position's recorded invalidation level (one alert, never an exit). Adaptive management (a continuation review and stop adjustment after T1) is an owner policy.
+- ~~PL-02~~: closed by step 39 (twins-plan-v1 on every case: the source plan copied and never changed, typed levels, lot-feasible partial exits, continuation, fallback, absent fields listed).
+- ~~EX-06~~ and ~~RE-06~~: closed by step 38 (management-policy-v1, 0099: a position bound to the owner's policy at execution; a stored continuation review at each checkpoint; only the permitted action). The policy's CONTENT is the owner's (D-011): none is approved on :3180.
+- ~~SZ-02~~: closed by step 40 (a real defect: funds already held by open positions were available again; sizing now uses the uncommitted funds; a short equity is cash-secured; a sold derivative stays refused).
+- ~~MD-06~~: closed by step 41 (a feed outage and its reconnect through the paper path: nothing acts on stale data).
 - RA-07: step 31 built event scenarios measured from history; **BLOCKED — OWNER DATA REQUIRED** (a twins-economic-calendar-v1 history and a daily NSE:NIFTY platform dataset; the live system has neither).
-- TG-10: step 32 built the human-labelled accuracy workflow. The sample was DECIDED on 28 Nov: a pilot of every stored message (97), seed `tg10-pilot-20261128`. The labeller and taxonomy were DECIDED on 28 Nov (the owner labels all 97; a second administrator labels the first 50; seven types plus UNSURE; preliminary), and the pilot was PREPARED in step 35. **BLOCKED** only on the deploy of 0090–0097; then the labelling.
+- TG-10: step 32 built the human-labelled accuracy workflow. The sample was DECIDED on 28 Nov: a pilot of every stored message (97), seed `tg10-pilot-20261128`. The labeller and taxonomy were DECIDED on 28 Nov (the owner labels all 97; a second administrator labels the first 50; seven types plus UNSURE; preliminary), and the pilot was PREPARED in step 35. **DEPLOYED** to :3180 on 28 Nov (10:40 UTC, 0096 live). **BLOCKED** only on the labelling itself: the owner labels all 97, a second administrator the first 50.
 - ~~PB-01~~: closed by step 36 (probability-event-v1 on every decision; the probability is not estimated until outcomes are calibrated, RE-05).
 - ~~XC-06~~: closed by step 20 (stated per-stage budgets on every canary run).
 
 **Owner, or outside the repository:**
-- EX-12: an emergency open-position policy (**owner policy decision** before any build).
+- ~~EX-12~~: built in step 37 (emergency-position-policy-v1, 0098; with no policy an emergency changes nothing). The policy's CONTENT is the owner's (D-021): none is approved on :3180.
+- SZ-01: validated quality tiers that change the budget: the owner's tier rule (which evidence makes a tier, and its multiplier).
+- MD-03 (O5/O6): an automatic instrument-master feed. MD-05: a licensed expired-options source.
+- TG-02 (D-038): a deeper history backfill (depth and rate). TG-05: deletions made while disconnected (a Telegram platform limit).
+- CL-03 and MA-01: model-assisted extraction and components (the owner's AI routes).
+- RE-05 and SZ-14: calibration on real paper outcomes (time, once the system runs on real data).
+- XC-08: a hosted CI run (needs a push).
 - XC-07: terms and regulatory review.
 - XC-09: an independent security review.
 - EV-03, RA-01, RA-03, RE-02, RE-12, RE-13: D18 sources.
