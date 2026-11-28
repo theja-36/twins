@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { BotCallError, createTraderBotApi } from "../../../apps/api/src/traderBot";
 
-const TOKEN = "123456789:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+const TOKEN = "123456789:AAFakeTokenForTestsOnly_abcdefghijklmnopqrstu"; // the allow-listed synthetic token (scripts/ci/secret-scan.mjs)
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 describe("the trader bot's Bot API client", () => {
   it("refuses a token of the wrong shape before any call", () => { expect(() => createTraderBotApi({ token: "not-a-token" })).toThrow(/unexpected shape/); });
