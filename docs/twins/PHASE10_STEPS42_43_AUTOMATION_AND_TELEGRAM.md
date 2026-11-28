@@ -106,8 +106,17 @@ The fixes:
 | **The "telegram signals" connection that kept asking for verification** | It is the older message-intake bot type, which can receive only through a public HTTPS webhook, so it could never be verified here. | Its Hub card now says it is **not needed** (the capture client already reads the channels) and points to the signals bot. The owner may disconnect it. |
 | **Trader, Telegram signals** | "Not available yet." | Says who must act (the administrator, in the Hub), that automatic paper trading works anyway, and that WhatsApp needs a Meta Business account and a public web address. |
 | **Apify** | A search box with no guidance. | "Which actor should I choose?" **None is needed for trading.** For news only: Apify's own Website Content Crawler (`apify/website-content-crawler`) on approved news pages, with a small budget. A button searches for it; nothing runs or is approved. |
-| **Squeezed text** | Five layouts assumed a wide window: <ul><li>"How a trade moves": fixed 6 columns;</li><li>checklists: a 24 px icon column even when there is no icon;</li><li>key-value lists: wrapper elements broke the grid;</li><li>"Account facts": 260 px reserved inside a 340 px side panel;</li><li>a two-column fact block.</li></ul> | Each lays out by the width it actually has. An automatic scan of all 49 screens (15 trader, 34 administrator) at 1000, 1100, 1280, 1440 and 1920 px went from 18 squeezed places to **0 on trader screens** and 3 readable wrap cases on administrator screens: a date on Message labels, a long list on Research, an engine line on Quant. |
+| **Squeezed text** | Five layouts assumed a wide window: <ul><li>"How a trade moves": fixed 6 columns;</li><li>checklists: a 24 px icon column even when there is no icon;</li><li>key-value lists: wrapper elements broke the grid;</li><li>"Account facts": 260 px reserved inside a 340 px side panel;</li><li>a two-column fact block.</li></ul> | Each lays out by the width it actually has. An automatic scan of all 49 screens (15 trader, 34 administrator) flagged 18 squeezed page-and-width cases at 1100, 1280 and 1440 px before the fix. After it, on the final build at 1000, 1100, 1280, 1440 and 1920 px: **0 on trader screens**, and on administrator screens only 3 places that wrap but stay readable (a date on Message labels, a long list on Research, an engine line on Quant). |
 | **"How a trade moves", Approval** | "Only a human approves; nothing proceeds on its own." | "A person approves: by a click, or by their own automatic rule (paper only). Nothing proceeds without one." |
+
+**A defect found by the full regression and fixed before commit (step 44):** the supervisor's check left a database error unhandled. In the running API an unhandled rejection is fatal, so a short database outage could have stopped the API. Every failure is now caught and logged by class, and the bot that is running keeps running. This is proved in `traderBotHub.test.ts`.
+
+**Regression for step 44 (head `b4f2011`, then that fix):**
+- root unit 5 633 / 5 633, with no unhandled error after the fix;
+- integration on a fresh database (103 migrations): 2 055 passed, 0 failed, 57 skipped;
+- crash recovery 21 / 21;
+- frontend unit 896 / 896;
+- browser suite **1 284 / 1 284** (full run).
 
 ## 7. Tests (synthetic data; no message left this machine)
 

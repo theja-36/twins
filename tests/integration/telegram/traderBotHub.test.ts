@@ -57,6 +57,15 @@ describe("the trader bot from the hub (0102)", () => {
     await sup.stop();
   }, 60_000);
 
+  it("an unreachable database never escapes as an unhandled rejection: the check reports an error, logs it by class, and keeps what runs", async () => {
+    const events: string[] = [], seen: unknown[] = [], onRej = (e: unknown) => seen.push(e); process.on("unhandledRejection", onRej);
+    const sup = superviseTraderBot({ db: db as never, ops: { redeemLink: async () => ({ ok: false, refusal: "NOT_FOUND", notificationId: null }), execute: async () => ({ status: "REFUSED" }) }, everyMs: 3_600_000,
+      source: async () => { throw new Error("connect ECONNREFUSED"); }, openToken: async () => "x", log: (e) => events.push(e) });
+    await expect.poll(() => events.includes("trader_bot.check_failed")).toBe(true); // the supervisor's own first check, at start
+    expect(await sup.check()).toBe("error"); await new Promise((r) => setTimeout(r, 50));
+    expect(events.filter((e) => e === "trader_bot.check_failed")).toHaveLength(2); expect(seen).toEqual([]);
+    process.off("unhandledRejection", onRej); await sup.stop();
+  });
   it("the connect guard: only the platform owner, and one connection", async () => {
     const ownerId = await mkUser("ADMIN", true), plainAdmin = await mkUser("ADMIN");
     expect(await traderBotConnectGuard(db as never, plainAdmin, "telegram-signals", null)).toBe("telegram_signals_platform_owner_only");

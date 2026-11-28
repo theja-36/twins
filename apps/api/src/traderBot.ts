@@ -243,7 +243,9 @@ export function superviseTraderBot(d: SuperviseDeps): { check(): Promise<string>
   async function check(): Promise<string> {
     if (busy || stopped) return "busy"; busy = true;
     try {
-      const src = await d.source(), key = src ? `${src.instanceId}:${src.version}` : "";
+      let src: Awaited<ReturnType<SuperviseDeps["source"]>>;
+      try { src = await d.source(); } catch (e) { log("trader_bot.check_failed", { error: e instanceof Error ? e.name : "error" }); return "error"; } // the database is unreachable: keep what runs, try again at the next check (never an unhandled rejection)
+      const key = src ? `${src.instanceId}:${src.version}` : "";
       if (running && running.key === key) return "unchanged";
       if (!src) { if (running) { await halt(); log("trader_bot.stopped", { reason: "no_enabled_connection" }); } else setTraderBotStatus({ enabled: false, username: null }); return "off"; }
       await halt();
@@ -254,8 +256,9 @@ export function superviseTraderBot(d: SuperviseDeps): { check(): Promise<string>
       } catch (e) { setTraderBotStatus({ enabled: false, username: null }); log("trader_bot.not_started", { instanceId: src.instanceId, reason: e instanceof BotCallError ? `telegram ${e.method} ${e.code}` : "token_unreadable" }); return "failed"; }
     } finally { busy = false; }
   }
-  const timer = setInterval(() => { void check(); }, d.everyMs ?? 30_000); timer.unref?.();
-  void check();
+  const safe = (): void => { check().catch((e: unknown) => log("trader_bot.check_failed", { error: e instanceof Error ? e.name : "error" })); };
+  const timer = setInterval(safe, d.everyMs ?? 30_000); timer.unref?.();
+  safe();
   return { check, stop: async () => { stopped = true; clearInterval(timer); await halt(); } };
 }
 
