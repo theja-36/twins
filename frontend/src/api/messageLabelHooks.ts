@@ -10,7 +10,8 @@ import type { ApiError } from "@/state/dataState";
 import type { CreateSampleResultT, CreateSampleT, LabelEvaluationT, LabelNextT, MessageLabelsT, RecordLabelResultT, RecordLabelT } from "./messageLabelTypes";
 
 export const useMessageLabels = () => useQuery({ queryKey: ["labels", "list"], queryFn: () => getSessionRoute<MessageLabelsT>("/admin/message-labels"), ...CONTROL_QUERY });
-export const useLabelNext = (sampleId: string | null) => useQuery({ queryKey: ["labels", "next", sampleId], queryFn: () => getSessionRoute<LabelNextT>(`/admin/message-labels/samples/${sampleId}/next`), enabled: !!sampleId, ...CONTROL_QUERY });
+/** step 35: `agreementOnly` reads only the sample's agreement set (the second labeller's share). */
+export const useLabelNext = (sampleId: string | null, agreementOnly = false) => useQuery({ queryKey: ["labels", "next", sampleId, agreementOnly ? "agreement" : "all"], queryFn: () => getSessionRoute<LabelNextT>(`/admin/message-labels/samples/${sampleId}/next${agreementOnly ? "?set=agreement" : ""}`), enabled: !!sampleId, ...CONTROL_QUERY });
 export const useLabelEvaluation = (sampleId: string | null, on: boolean) => useQuery({ queryKey: ["labels", "evaluation", sampleId], queryFn: () => getSessionRoute<LabelEvaluationT>(`/admin/message-labels/samples/${sampleId}/evaluation`), enabled: !!sampleId && on, ...CONTROL_QUERY });
 export const useCreateSample = () => {
   const qc = useQueryClient();

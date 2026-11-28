@@ -54,7 +54,7 @@ describe("TG-10: the human-labelled accuracy check", () => {
     const sample = await ids(s1.id);
     // BLIND: what the labeller sees
     const n1 = (await call("GET", `/admin/message-labels/samples/${s1.id}/next`, ta)).json();
-    expect(Object.keys(n1.next).sort()).toEqual(["at", "channel", "isEdit", "isReply", "messageId", "position", "text"]); expect(JSON.stringify(n1.next)).not.toMatch(/predicted|"type"|UNCLASSIFIED|NEW_SIGNAL|COMMENTARY|REVISION|CANCEL"/); expect(Object.keys(n1).sort()).toEqual(["labels", "next", "sample"]); // the message carries no rule result; the label choices are the same for every message
+    expect(Object.keys(n1.next).sort()).toEqual(["at", "channel", "inAgreementSet", "isEdit", "isReply", "messageId", "position", "text"]); expect(JSON.stringify(n1.next)).not.toMatch(/predicted|"type"|UNCLASSIFIED|NEW_SIGNAL|COMMENTARY|REVISION|CANCEL"/); expect(Object.keys(n1).sort()).toEqual(["labels", "next", "sample"]); // the message carries no rule result; the label choices are the same for every message
     expect(n1.next.messageId).toBe(sample[0]); expect(n1.labels).toEqual(["NEW_SIGNAL", "REVISION", "CANCEL", "EXIT_UPDATE", "TARGET_UPDATE", "PERFORMANCE_CLAIM", "COMMENTARY", "UNSURE"]);
     // labeller A: the true kind of every message, except the first commentary, which A calls NEW_SIGNAL
     let wrong = "";
@@ -83,6 +83,37 @@ describe("TG-10: the human-labelled accuracy check", () => {
     // append-only
     await expect(c.query("update telegram_message_labels set label = 'CANCEL' where sample_id = $1", [s1.id])).rejects.toThrow(); await expect(c.query("delete from telegram_label_samples where id = $1", [s1.id])).rejects.toThrow();
     expect((await call("GET", `/admin/message-labels/samples/${randomUUID()}/next`, ta)).statusCode).toBe(404);
+  }, 120_000);
+  it("step 35, the TG-10 pilot: pinned to the messages stored by a time, refused unless exactly the expected count, marked PILOT (never evidence), with an agreement set for a second labeller", async () => {
+    const T = new Date(Date.UTC(3000 + Math.floor(Math.random() * 900), 5, 1 + Math.floor(Math.random() * 27), 6)), PIN = new Date(T.getTime() - 3 * 3_600_000); // its own window; the pin 3 h before "now"
+    const app3 = Fastify(); registerAuthRoutes(app3, { auth }); registerMessageLabelRoutes(app3, { auth, db, now: () => T });
+    const go = (method: "GET" | "POST", url: string, token: string, payload?: unknown) => app3.inject({ method, url, headers: { authorization: `Bearer ${token}` }, ...(payload !== undefined ? { payload: payload as object } : {}) });
+    const c = await owner(), src = randomUUID(); await c.query("insert into telegram_sources (id, channel_identifier, chat_id) values ($1, $2, $3)", [src, `tg_s35_${src.slice(0, 8)}`, `-100${String(Date.now()).slice(-10)}5`]);
+    const put = async (ext: string, minBeforePin: number, receivedAfterPin = false) => { const ts = new Date(PIN.getTime() - minBeforePin * 60_000), rec = receivedAfterPin ? new Date(PIN.getTime() + 60_000) : ts;
+      await c.query("insert into telegram_messages (id, telegram_source_id, external_message_id, message_timestamp, received_at, raw_text, origin_message_id, raw_payload, capture_method, observed_at) values ($1, $2, $3, $4, $5, $6, $3, $7, 'api_live', $5)", [randomUUID(), src, ext, ts, rec, `FIXTURE pilot view ${ext}`, JSON.stringify({ source: "fixture", message: {} })]); };
+    for (let i = 0; i < 12; i++) await put(String(500 + i), 10 + i); // stored before the pin
+    await put("600", 5, true); // sent before the pin, but stored after it: not in the pinned pilot
+    await c.query("insert into telegram_messages (id, telegram_source_id, external_message_id, message_timestamp, received_at, raw_text, origin_message_id, raw_payload, capture_method, observed_at) values ($1, $2, '601', $3, $3, 'FIXTURE after the pin', '601', '{}', 'api_live', $3)", [randomUUID(), src, new Date(PIN.getTime() + 30 * 60_000)]); // after the pin
+    const a = await makeAdmin(), b = await makeAdmin(), ta = await sessionFor(a), tb = await sessionFor(b), pilot = { size: 12, seed: "tg10-pilot-t35", days: 30, kind: "PILOT", asOf: PIN.toISOString(), expect: 12, agreementSet: 5 };
+    const wrong = await go("POST", "/admin/message-labels/samples", ta, { ...pilot, expect: 13 }); expect(wrong.statusCode).toBe(409); expect(wrong.json()).toMatchObject({ error: "CONFLICT", reasons: ["population_changed", "expected: 13", "found: 12"] }); // nothing drawn
+    for (const bad of [{ ...pilot, kind: "FINAL" }, { ...pilot, asOf: new Date(T.getTime() + 60_000).toISOString() }, { ...pilot, asOf: "yesterday" }, { ...pilot, agreementSet: 13 }]) expect((await go("POST", "/admin/message-labels/samples", ta, bad)).statusCode, JSON.stringify(bad)).toBe(422);
+    const r = await go("POST", "/admin/message-labels/samples", ta, pilot); expect(r.statusCode, r.body).toBe(201);
+    const s = r.json().sample; expect(s).toMatchObject({ kind: "PILOT", asOf: PIN.toISOString(), windowTo: PIN.toISOString(), expected: 12, agreementSet: 5, size: 12, population: 12 }); // the late-stored and the later messages are left out
+    const second = (await go("POST", "/admin/message-labels/samples", ta, pilot)).json().sample, ids = async (id: string) => (await c.query("select message_ids::text[] as m from telegram_label_samples where id = $1", [id])).rows[0].m as string[];
+    expect(await ids(second.id)).toEqual(await ids(s.id)); // drawn again later, the pinned pilot is the same messages in the same order
+    // the second labeller labels only the agreement set (the first 5)
+    const seen: number[] = [];
+    for (;;) { const n = (await go("GET", `/admin/message-labels/samples/${s.id}/next?set=agreement`, tb)).json(); if (!n.next) break; expect(n.next.inAgreementSet).toBe(true); seen.push(n.next.position); expect((await go("POST", `/admin/message-labels/samples/${s.id}/labels`, tb, { messageId: n.next.messageId, label: "COMMENTARY" })).statusCode).toBe(201); }
+    expect(seen).toEqual([1, 2, 3, 4, 5]);
+    expect((await go("GET", `/admin/message-labels/samples/${s.id}/next`, tb)).json().next).toMatchObject({ position: 6, inAgreementSet: false }); // the full sample goes on past it
+    expect((await go("GET", `/admin/message-labels/samples/${s.id}/next?set=all`, tb)).statusCode).toBe(422);
+    // the primary labels all twelve
+    for (;;) { const n = (await go("GET", `/admin/message-labels/samples/${s.id}/next`, ta)).json().next; if (!n) break; await go("POST", `/admin/message-labels/samples/${s.id}/labels`, ta, { messageId: n.messageId, label: "COMMENTARY" }); }
+    const ev = (await go("GET", `/admin/message-labels/samples/${s.id}/evaluation`, ta)).json();
+    expect(ev.sample).toMatchObject({ kind: "PILOT", agreementSet: 5 }); expect(ev.evaluation).toMatchObject({ preliminary: true, enoughToRead: false, labelled: 12, agreement: { correct: 12, n: 12 }, interLabeller: { labellers: 2, both: 5, agreed: 5 } }); // never read as evidence
+    if (process.env["R5_CAPTURE"] === "1") { const list = (await go("GET", "/admin/message-labels", tb)).json();
+      writeFileSync("frontend/e2e/fixtures/messageLabels.pilot.sample.json", JSON.stringify({ _note: "Captured from the REAL routes by tests/integration/telegram/messageLabels.test.ts (R5_CAPTURE=1): a PILOT sample (step 35) of SYNTHETIC messages, pinned, with an agreement set of 5. TEST data only.",
+        created: r.json(), list: { ...list, samples: list.samples.filter((x: { id: string }) => x.id === s.id) }, evaluation: ev }, null, 1)); }
   }, 120_000);
   it("an empty window cannot be sampled: 409, and nothing is stored", async () => {
     const EMPTY = new Date(Date.UTC(2900 + Math.floor(Math.random() * 99), 0, 15, 6)), app2 = Fastify(); registerAuthRoutes(app2, { auth }); registerMessageLabelRoutes(app2, { auth, db, now: () => EMPTY }); // 2900-2998: no test writes messages there

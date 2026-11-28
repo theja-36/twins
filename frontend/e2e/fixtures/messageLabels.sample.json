@@ -2,12 +2,12 @@
  "_note": "Captured from the REAL routes /admin/message-labels* by tests/integration/telegram/messageLabels.test.ts (R5_CAPTURE=1). SYNTHETIC messages (FIXTURE text) and two test administrators.",
  "created": {
   "sample": {
-   "id": "f21553d8-7cec-4a6a-ae11-60da36822d03",
+   "id": "d4c07ee9-7755-4655-85cc-7eb24a74515e",
    "version": "label-sample-v1",
-   "createdBy": "01d53034-767b-4d37-a7b4-dd135d4e52ff",
+   "createdBy": "ea29c3e2-01e8-4d8c-9c36-74574310ab53",
    "seed": "t32",
-   "windowFrom": "2033-05-11T06:00:00.000Z",
-   "windowTo": "2033-05-12T06:00:00.000Z",
+   "windowFrom": "2208-09-22T06:00:00.000Z",
+   "windowTo": "2208-09-23T06:00:00.000Z",
    "requested": 10,
    "size": 10,
    "strata": {
@@ -24,7 +24,11 @@
      "population": 12
     }
    },
-   "createdAt": "2026-11-28T07:35:17.373Z",
+   "createdAt": "2026-11-28T09:04:45.034Z",
+   "kind": "EVALUATION",
+   "asOf": null,
+   "expected": null,
+   "agreementSet": 0,
    "population": 20,
    "populationCapped": false
   }
@@ -45,12 +49,12 @@
   "minLabelled": 100,
   "samples": [
    {
-    "id": "f21553d8-7cec-4a6a-ae11-60da36822d03",
+    "id": "d4c07ee9-7755-4655-85cc-7eb24a74515e",
     "version": "label-sample-v1",
-    "createdBy": "01d53034-767b-4d37-a7b4-dd135d4e52ff",
+    "createdBy": "ea29c3e2-01e8-4d8c-9c36-74574310ab53",
     "seed": "t32",
-    "windowFrom": "2033-05-11T06:00:00.000Z",
-    "windowTo": "2033-05-12T06:00:00.000Z",
+    "windowFrom": "2208-09-22T06:00:00.000Z",
+    "windowTo": "2208-09-23T06:00:00.000Z",
     "requested": 10,
     "size": 10,
     "strata": {
@@ -67,7 +71,11 @@
       "population": 12
      }
     },
-    "createdAt": "2026-11-28T07:35:17.373Z",
+    "createdAt": "2026-11-28T09:04:45.034Z",
+    "kind": "EVALUATION",
+    "asOf": null,
+    "expected": null,
+    "agreementSet": 0,
     "labelledByMe": 2,
     "labellers": 2,
     "labels": 12
@@ -81,9 +89,11 @@
  },
  "next": {
   "sample": {
-   "id": "f21553d8-7cec-4a6a-ae11-60da36822d03",
+   "id": "d4c07ee9-7755-4655-85cc-7eb24a74515e",
    "size": 10,
-   "labelledByMe": 0
+   "labelledByMe": 0,
+   "kind": "EVALUATION",
+   "agreementSet": 0
   },
   "labels": [
    "NEW_SIGNAL",
@@ -96,20 +106,23 @@
    "UNSURE"
   ],
   "next": {
-   "messageId": "2d449a3d-ecbe-4769-89b0-9da940fc379c",
+   "messageId": "c9fc26f7-4b98-4374-8082-294e883036c2",
    "position": 1,
-   "text": "FIXTURE market view 6: nothing to do today",
-   "channel": "tg_s32_776ae06e",
-   "at": "2033-05-12T05:44:00.000Z",
+   "text": "FIXTURE market view 4: nothing to do today",
+   "channel": "tg_s32_e5c96996",
+   "at": "2208-09-23T05:46:00.000Z",
    "isEdit": false,
-   "isReply": false
+   "isReply": false,
+   "inAgreementSet": false
   }
  },
  "nextB": {
   "sample": {
-   "id": "f21553d8-7cec-4a6a-ae11-60da36822d03",
+   "id": "d4c07ee9-7755-4655-85cc-7eb24a74515e",
    "size": 10,
-   "labelledByMe": 2
+   "labelledByMe": 2,
+   "kind": "EVALUATION",
+   "agreementSet": 0
   },
   "labels": [
    "NEW_SIGNAL",
@@ -122,22 +135,23 @@
    "UNSURE"
   ],
   "next": {
-   "messageId": "6b3152c1-940d-415c-b8b3-65b4e3d0acbe",
+   "messageId": "3c313d35-a373-47b2-a636-55102e356818",
    "position": 3,
-   "text": "FIXTURE cancel call 2, do not take it",
-   "channel": "tg_s32_776ae06e",
-   "at": "2033-05-12T05:28:00.000Z",
-   "isEdit": false,
-   "isReply": true
+   "text": "FIXTURE market view 0 (edited)",
+   "channel": "tg_s32_e5c96996",
+   "at": "2208-09-23T05:20:00.000Z",
+   "isEdit": true,
+   "isReply": false,
+   "inAgreementSet": false
   }
  },
  "evaluation": {
   "sample": {
-   "id": "f21553d8-7cec-4a6a-ae11-60da36822d03",
+   "id": "d4c07ee9-7755-4655-85cc-7eb24a74515e",
    "seed": "t32",
    "size": 10,
-   "windowFrom": "2033-05-11T06:00:00.000Z",
-   "windowTo": "2033-05-12T06:00:00.000Z",
+   "windowFrom": "2208-09-22T06:00:00.000Z",
+   "windowTo": "2208-09-23T06:00:00.000Z",
    "strata": {
     "CANCEL": {
      "drawn": 2,
@@ -152,7 +166,10 @@
      "population": 12
     }
    },
-   "createdAt": "2026-11-28T07:35:17.373Z"
+   "createdAt": "2026-11-28T09:04:45.034Z",
+   "kind": "EVALUATION",
+   "asOf": null,
+   "agreementSet": 0
   },
   "rulesVersion": "telegram-message-type-v1",
   "version": "label-evaluation-v1",
@@ -165,6 +182,7 @@
    "disagreed": 1,
    "enoughToRead": false,
    "minLabelled": 100,
+   "preliminary": false,
    "agreement": {
     "correct": 9,
     "n": 9,

@@ -8,6 +8,8 @@ test.describe("Message labels (TG-10)", () => {
   test("an administrator labels the next message blind, then reads the evaluation", async ({ page }) => {
     await signIn(page, ADMIN); await page.goto("/admin/message-labels");
     await expect(page.getByRole("heading", { name: "Message labels", level: 1 })).toBeVisible();
+    await expect(page.getByTestId("labels-pilot")).toContainText("PILOT · PRELIMINARY"); await expect(page.getByTestId("labels-pilot")).toContainText("exactly 97, or nothing is drawn"); // step 35: the owner's TG-10 pilot
+    await expect(page.getByRole("button", { name: "Prepare the TG-10 pilot" })).toBeVisible();
     const t = page.getByRole("table", { name: "Label samples" }); await expect(t).toBeVisible();
     await t.getByRole("button", { name: /^Label sample / }).click();
     const panel = page.getByTestId("labels-next"); await expect(panel.getByTestId("labels-text")).toContainText("FIXTURE");

@@ -58,5 +58,8 @@ describe("label-evaluation-v1: the rules against a person", () => {
     expect(evaluateLabels([{ messageId: "m", predicted: "NEW_SIGNAL", labels: [] }], 1)).toMatchObject({ labelled: 0, referenced: 0, agreement: { rate: null, ci95: null }, enoughToRead: false });
     const hundred: LabelledItem[] = Array.from({ length: 100 }, (_, i) => ({ messageId: `h${i}`, predicted: "NEW_SIGNAL", labels: [{ labeller: "A", label: i < 90 ? "NEW_SIGNAL" : "COMMENTARY" }] }));
     expect(evaluateLabels(hundred, 100)).toMatchObject({ referenced: 100, enoughToRead: true, agreement: { correct: 90, rate: 0.9 } });
+    // step 35: a PILOT is never read as evidence, whatever its size; the figures themselves are unchanged
+    expect(evaluateLabels(hundred, 100, 100, { preliminary: true })).toMatchObject({ referenced: 100, enoughToRead: false, preliminary: true, agreement: { correct: 90, rate: 0.9 } });
+    expect(evaluateLabels(hundred, 100).preliminary).toBe(false);
   });
 });

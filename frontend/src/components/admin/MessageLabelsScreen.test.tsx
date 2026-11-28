@@ -10,23 +10,25 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CreateSampleBody, CreateSampleRelay, LabelEvaluationRelay, LabelNextRelay, MessageLabelsRelay, RecordLabelBody, RecordLabelRelay } from "@/bff/schemas.messageLabels";
 import { MessageLabelsScreen } from "./MessageLabelsScreen";
+import { TG10_PILOT } from "@/api/messageLabelTypes";
 
 vi.mock("next/link", () => ({ default: ({ href, children, ...p }: { href: string; children: React.ReactNode }) => <a href={href} {...p}>{children}</a> }));
 const S = JSON.parse(readFileSync(join(process.cwd(), "e2e/fixtures/messageLabels.sample.json"), "utf8")) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const SID = S["list"].samples[0].id as string;
-function serve(o: { next?: unknown; createStatus?: number } = {}) {
+const P = JSON.parse(readFileSync(join(process.cwd(), "e2e/fixtures/messageLabels.pilot.sample.json"), "utf8")) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+function serve(o: { next?: unknown; createStatus?: number; list?: unknown; evaluation?: unknown; createError?: unknown } = {}) {
   const posts: Array<{ url: string; body: unknown }> = [], gets: string[] = [];
   vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
     const u = new URL(input, "http://x"), p = u.pathname.replace("/api/session", ""), json = (s: number, b: unknown) => new Response(JSON.stringify(b), { status: s, headers: { "content-type": "application/json" } });
     if (init?.method === "POST") {
       const body = JSON.parse(String(init.body)); posts.push({ url: p, body });
-      if (p === "/admin/message-labels/samples") { CreateSampleBody.parse(body); return o.createStatus === 409 ? json(409, { error: "CONFLICT", message: "no stored message with text in that window", reasons: ["no_messages"] }) : json(201, CreateSampleRelay.parse(S["created"])); }
+      if (p === "/admin/message-labels/samples") { CreateSampleBody.parse(body); return o.createStatus === 409 ? json(409, o.createError ?? { error: "CONFLICT", message: "no stored message with text in that window", reasons: ["no_messages"] }) : json(201, CreateSampleRelay.parse(S["created"])); }
       RecordLabelBody.parse(body); return json(201, RecordLabelRelay.parse({ status: "RECORDED", sampleId: SID, messageId: body.messageId }));
     }
-    gets.push(p);
-    if (p === "/admin/message-labels") return json(200, MessageLabelsRelay.parse(S["list"]));
+    gets.push(p + u.search);
+    if (p === "/admin/message-labels") return json(200, MessageLabelsRelay.parse(o.list ?? S["list"]));
     if (p.endsWith("/next")) return json(200, LabelNextRelay.parse(o.next ?? S["nextB"]));
-    if (p.endsWith("/evaluation")) return json(200, LabelEvaluationRelay.parse(S["evaluation"]));
+    if (p.endsWith("/evaluation")) return json(200, LabelEvaluationRelay.parse(o.evaluation ?? S["evaluation"]));
     return json(404, { error: "NOT_FOUND", message: "x" });
   }));
   return { posts, gets };
@@ -65,5 +67,32 @@ describe("Message labels (TG-10)", () => {
   it("every message labelled: the panel says so", async () => {
     serve({ next: { ...S["next"], next: null } }); mount(); const t = await screen.findByRole("table", { name: "Label samples" });
     fireEvent.click(within(t).getByRole("button", { name: `Label sample ${S["list"].samples[0].seed}` })); expect((await screen.findByTestId("labels-done")).textContent).toMatch(/every message of this sample/);
+  });
+});
+
+describe("the TG-10 pilot (step 35)", () => {
+  const pilotList = P["list"], pilotSample = pilotList.samples[0];
+  it("Prepare the TG-10 pilot posts exactly the owner's pilot: all messages stored by the pin, PILOT, expect the count, agreement set 50", async () => {
+    const { posts } = serve(); mount(); await screen.findByRole("table", { name: "Label samples" });
+    expect(screen.getByTestId("labels-pilot").textContent).toMatch(/exactly 97, or nothing is drawn/);
+    fireEvent.click(screen.getByRole("button", { name: "Prepare the TG-10 pilot" })); await vi.waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0]).toEqual({ url: "/admin/message-labels/samples", body: { size: 97, seed: "tg10-pilot-20261128", days: 30, kind: "PILOT", asOf: "2026-11-28T08:54:00.000Z", expect: 97, agreementSet: 50 } });
+    expect(TG10_PILOT.expect).toBe(97);
+  });
+  it("a changed window refuses the draw and says so; once drawn, the pilot is not offered again (test-only variant: the captured pilot with the owner's seed)", async () => {
+    serve({ createStatus: 409, createError: { error: "CONFLICT", message: "the window does not hold exactly the expected messages: nothing was drawn", reasons: ["population_changed", "expected: 97", "found: 96"] } }); mount(); await screen.findByRole("table", { name: "Label samples" });
+    fireEvent.click(screen.getByRole("button", { name: "Prepare the TG-10 pilot" })); expect((await screen.findByTestId("labels-draw-error")).textContent).toBe("Not drawn: the window no longer holds exactly the pilot's messages (expected: 97, found: 96).");
+    cleanup(); vi.unstubAllGlobals(); serve({ list: { ...pilotList, samples: [{ ...pilotSample, seed: TG10_PILOT.seed }] } }); mount();
+    expect((await screen.findByTestId("labels-pilot-drawn")).textContent).toMatch(/The pilot is drawn/); expect(screen.queryByRole("button", { name: "Prepare the TG-10 pilot" })).toBeNull();
+    expect(screen.getByTestId("labels-pilot-badge").textContent).toBe("PILOT · PRELIMINARY");
+  });
+  it("the second labeller reads only the agreement set; the evaluation is marked preliminary and never offered as evidence", async () => {
+    const { gets } = serve({ list: pilotList, evaluation: P["evaluation"], next: { sample: { id: pilotSample.id, size: 12, labelledByMe: 5, kind: "PILOT", agreementSet: 5 }, labels: S["nextB"].labels, next: null } }); mount();
+    const t = await screen.findByRole("table", { name: "Label samples" });
+    fireEvent.click(within(t).getByRole("button", { name: `Label the agreement set of sample ${pilotSample.seed}` }));
+    expect((await screen.findByTestId("labels-done")).textContent).toBe("You have labelled every message of the agreement set (the first 5).");
+    expect(gets).toContain(`/admin/message-labels/samples/${pilotSample.id}/next?set=agreement`);
+    fireEvent.click(within(t).getByRole("button", { name: `Evaluate sample ${pilotSample.seed}` }));
+    expect((await screen.findByTestId("labels-preliminary")).textContent).toMatch(/never read as accuracy evidence/); expect(screen.queryByTestId("labels-sample-note")).toBeNull();
   });
 });

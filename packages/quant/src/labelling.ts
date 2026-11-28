@@ -12,7 +12,8 @@
  *   typed accuracy    the same, over the messages the rules DID type (not UNCLASSIFIED), with the abstention rate (the share the rules sent to a person) beside it.
  *   per type          support (the person's count), precision and recall of the rules for that type.
  *   inter-labeller    raw agreement and Cohen's kappa of the first two labellers on the messages both labelled (UNSURE included as a label).
- *   Every proportion carries its Wilson 95% interval. Nothing is read as evidence below `minLabelled` referenced messages.
+ *   Every proportion carries its Wilson 95% interval. Nothing is read as evidence below `minLabelled` referenced messages, and a PILOT (step 35) is never read as evidence,
+ *   whatever its size: `preliminary` is true and `enoughToRead` false.
  */
 import { createHash } from "node:crypto";
 import { wilson95 } from "./metrics";
@@ -45,7 +46,7 @@ export function drawLabelSample(messages: ReadonlyArray<{ id: string; predicted:
 
 export interface LabelledItem { messageId: string; predicted: MessageType; labels: ReadonlyArray<{ labeller: string; label: Label }> }
 export interface LabelEvaluation {
-  version: typeof LABEL_EVALUATION_VERSION; sampleSize: number; labelled: number; referenced: number; unsure: number; disagreed: number; enoughToRead: boolean; minLabelled: number;
+  version: typeof LABEL_EVALUATION_VERSION; sampleSize: number; labelled: number; referenced: number; unsure: number; disagreed: number; enoughToRead: boolean; minLabelled: number; /** step 35: a pilot's figures are never accuracy evidence */ preliminary: boolean;
   agreement: { correct: number; n: number; rate: number | null; ci95: [number, number] | null };
   typedAccuracy: { correct: number; n: number; rate: number | null; ci95: [number, number] | null };
   abstention: { unclassified: number; n: number; rate: number | null; ci95: [number, number] | null };
@@ -55,7 +56,7 @@ export interface LabelEvaluation {
 }
 const rate = (k: number, n: number) => ({ correct: k, n, rate: n ? (f6(k / n) as number) : null, ci95: wilson95(k, n) });
 
-export function evaluateLabels(items: readonly LabelledItem[], sampleSize: number, minLabelled: number = LABEL_POLICY.minLabelled): LabelEvaluation {
+export function evaluateLabels(items: readonly LabelledItem[], sampleSize: number, minLabelled: number = LABEL_POLICY.minLabelled, o: { preliminary?: boolean } = {}): LabelEvaluation {
   const confusion: Record<string, Record<string, number>> = Object.fromEntries(HUMAN_TYPES.map((h) => [h, Object.fromEntries(MESSAGE_TYPES.map((r) => [r, 0]))])); // rows: the person; columns: the rules
   let labelled = 0, unsure = 0, disagreed = 0, correct = 0, n = 0, typedCorrect = 0, typedN = 0, unclassified = 0;
   const support = new Map<string, number>(), predicted = new Map<string, number>(), tp = new Map<string, number>();
@@ -83,7 +84,7 @@ export function evaluateLabels(items: readonly LabelledItem[], sampleSize: numbe
     let pe = 0; for (const [k, v] of ma) pe += (v / pairs.length) * ((mb.get(k) ?? 0) / pairs.length);
     kappa = pe < 1 ? (f6((po - pe) / (1 - pe)) as number) : null; // all labels identical and one class only: kappa is undefined
   }
-  return { version: LABEL_EVALUATION_VERSION, sampleSize, labelled, referenced: n, unsure, disagreed, enoughToRead: n >= minLabelled, minLabelled,
+  return { version: LABEL_EVALUATION_VERSION, sampleSize, labelled, referenced: n, unsure, disagreed, enoughToRead: o.preliminary !== true && n >= minLabelled, minLabelled, preliminary: o.preliminary === true,
     agreement: rate(correct, n), typedAccuracy: rate(typedCorrect, typedN), abstention: { unclassified, n, rate: n ? (f6(unclassified / n) as number) : null, ci95: wilson95(unclassified, n) },
     perType, confusion, interLabeller: { labellers: order2.length, both: pairs.length, agreed: pairs.filter(([x, y]) => x === y).length, rawAgreement: raw, kappa } };
 }

@@ -9,19 +9,21 @@ const txt = (n = 400) => z.string().max(n), id = z.string().regex(/^[0-9a-f]{8}-
 const RULE_TYPES = ["NEW_SIGNAL", "REVISION", "CANCEL", "EXIT_UPDATE", "TARGET_UPDATE", "PERFORMANCE_CLAIM", "COMMENTARY", "UNCLASSIFIED"] as const;
 export const HUMAN_LABELS = ["NEW_SIGNAL", "REVISION", "CANCEL", "EXIT_UPDATE", "TARGET_UPDATE", "PERFORMANCE_CLAIM", "COMMENTARY", "UNSURE"] as const;
 const Strata = z.partialRecord(z.enum(RULE_TYPES), z.object({ population: int, drawn: int }));
-const Sample = z.object({ id, version: z.literal("label-sample-v1"), seed: txt(40), windowFrom: ts, windowTo: ts, requested: int, size: int, strata: Strata, createdAt: ts, labelledByMe: int.optional(), labellers: int.optional(), labels: int.optional() });
+const Kind = z.enum(["PILOT", "EVALUATION"]); // step 35: a PILOT is preliminary, never accuracy evidence
+const Sample = z.object({ id, version: z.literal("label-sample-v1"), seed: txt(40), windowFrom: ts, windowTo: ts, requested: int, size: int, strata: Strata, createdAt: ts, kind: Kind, asOf: ts.nullable(), expected: int.nullable(), agreementSet: int, labelledByMe: int.optional(), labellers: int.optional(), labels: int.optional() });
 export const MessageLabelsRelay = z.object({ version: z.literal("label-sample-v1"), rulesVersion: txt(60), labels: z.array(z.enum(HUMAN_LABELS)).max(10), minLabelled: int, samples: z.array(Sample).max(20), notes: z.array(txt(400)).max(10) });
-export const LabelNextRelay = z.object({ sample: z.object({ id, size: int, labelledByMe: int }), labels: z.array(z.enum(HUMAN_LABELS)).max(10),
-  next: z.object({ messageId: id, position: int, text: txt(2000), channel: txt(200).nullable(), at: ts, isEdit: z.boolean(), isReply: z.boolean() }).nullable() });
+export const LabelNextRelay = z.object({ sample: z.object({ id, size: int, labelledByMe: int, kind: Kind, agreementSet: int }), labels: z.array(z.enum(HUMAN_LABELS)).max(10),
+  next: z.object({ messageId: id, position: int, text: txt(2000), channel: txt(200).nullable(), at: ts, isEdit: z.boolean(), isReply: z.boolean(), inAgreementSet: z.boolean() }).nullable() });
 const Rate = z.object({ correct: int, n: int, rate: num.nullable(), ci95: z.tuple([num, num]).nullable() });
 export const LabelEvaluationRelay = z.object({
-  sample: z.object({ id, seed: txt(40), size: int, windowFrom: ts, windowTo: ts, strata: Strata, createdAt: ts }), rulesVersion: txt(60), version: z.literal("label-evaluation-v1"),
-  evaluation: z.object({ version: z.literal("label-evaluation-v1"), sampleSize: int, labelled: int, referenced: int, unsure: int, disagreed: int, enoughToRead: z.boolean(), minLabelled: int, agreement: Rate, typedAccuracy: Rate,
+  sample: z.object({ id, seed: txt(40), size: int, windowFrom: ts, windowTo: ts, strata: Strata, createdAt: ts, kind: Kind, asOf: ts.nullable(), agreementSet: int }), rulesVersion: txt(60), version: z.literal("label-evaluation-v1"),
+  evaluation: z.object({ version: z.literal("label-evaluation-v1"), sampleSize: int, labelled: int, referenced: int, unsure: int, disagreed: int, enoughToRead: z.boolean(), minLabelled: int, preliminary: z.boolean(), agreement: Rate, typedAccuracy: Rate,
     abstention: z.object({ unclassified: int, n: int, rate: num.nullable(), ci95: z.tuple([num, num]).nullable() }),
     perType: z.array(z.object({ type: z.enum(RULE_TYPES), support: int, predicted: int, truePositives: int, precision: num.nullable(), recall: num.nullable() })).max(10),
     confusion: z.record(z.string().max(40), z.record(z.string().max(40), int)), interLabeller: z.object({ labellers: int, both: int, agreed: int, rawAgreement: num.nullable(), kappa: num.nullable() }) }),
 });
-export const CreateSampleBody = z.strictObject({ size: z.number().int().min(10).max(2000), seed: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/), days: z.number().int().min(1).max(90) });
+export const CreateSampleBody = z.strictObject({ size: z.number().int().min(10).max(2000), seed: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/), days: z.number().int().min(1).max(90),
+  /** step 35, the TG-10 pilot */ kind: Kind.optional(), asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?Z$/).optional(), expect: z.number().int().min(1).max(2000).optional(), agreementSet: z.number().int().min(0).max(2000).optional() });
 export const CreateSampleRelay = z.object({ sample: Sample.extend({ population: int, populationCapped: z.boolean() }) });
 export const RecordLabelBody = z.strictObject({ messageId: id, label: z.enum(HUMAN_LABELS), note: z.string().max(300).optional() });
 export const RecordLabelRelay = z.object({ status: z.enum(["RECORDED", "DUPLICATE"]), sampleId: id, messageId: id });
