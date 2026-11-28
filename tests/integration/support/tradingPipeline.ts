@@ -55,7 +55,7 @@ export async function newUser(): Promise<{ userId: string; accountId: string }> 
   return { userId, accountId };
 }
 /** `o.strategyGate` (R5): run the decision cycle with the strategy-validation gate, as the worker does. Absent: the cycle is ungated, exactly as before. */
-export async function pipeline(user?: { userId: string; accountId: string }, o: { strategyGate?: NonNullable<Parameters<typeof runDecisionCycle>[0]["strategyGate"]> } = {}): Promise<Pipe> {
+export async function pipeline(user?: { userId: string; accountId: string }, o: { strategyGate?: NonNullable<Parameters<typeof runDecisionCycle>[0]["strategyGate"]>; /** step 36: override fields of the synthetic candidate (e.g. its invalidation level) */ draft?: Partial<CandidateInsert> } = {}): Promise<Pipe> {
   const a = await ownerShared(), { userId, accountId } = user ?? (await newUser()), u = sym();
   if (!user) {
     await a.query("insert into user_execution_permissions (user_id, account_id, mode, enabled, changed_by) values ($1, $2, 'PAPER', true, 'test')", [userId, accountId]);
@@ -64,7 +64,7 @@ export async function pipeline(user?: { userId: string; accountId: string }, o: 
   }
   instruments.push({ ...SPEC, underlying: u });
   const scan = (await beginScan(db, { scanKind: "TEST", slotKey: randomUUID(), parameters: {}, detectorVersion: "t", dataSource: "LIVE", now: NOW, leaseMs: 60_000 })).scanId;
-  const candId = (await insertScanCandidates(db, scan, [draft(u)])).created[0] as string;
+  const candId = (await insertScanCandidates(db, scan, [draft(u, o.draft ?? {})])).created[0] as string;
   const q = createCandidateQueue(db, { underlyings: [u] }); await q.claimNext(new Date(), []); await q.complete(candId);
   await storeResearchPackage(db, { candidateId: candId, agentResults: fixtureResearchPackage(candId), assessment: "RESEARCH_SUPPORTIVE", haltReason: null });
   await evaluateCandidateForAccount(evalDeps(), { userId, accountId, candidate: (await getCandidate(db, candId))! });

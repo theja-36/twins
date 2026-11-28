@@ -3,8 +3,8 @@
 **What this is.** `REQUIREMENTS_TRACEABILITY.md` holds the detailed requirement IDs with statuses from 24–31 October 2026: 130 at the time, 149 today (later stages added rows, and SZ-14 is used twice). This pass re-checks every one against the code as it stands, and names its evidence.
 
 **Evidence base:**
-- the repository at the chain tip (`.claude/worktrees/p5-step33`: Phase 5 plus steps 6–34, uncommitted), not the running :3180, which serves the Phase 4 build at f3e3b69;
-- every cited file, and every cited phrase inside it, was checked to exist by the generator of this page (`288` citations, 0 missing);
+- the repository at the chain tip (`.claude/worktrees/p5-step36`: Phase 5 plus steps 6–36, uncommitted), not the running :3180, which serves the Phase 4 build at f3e3b69;
+- every cited file, and every cited phrase inside it, was checked to exist by the generator of this page (`296` citations, 0 missing);
 - a status of VERIFIED means the behaviour exists in code and an automated test asserts it. Most tests run on real PostgreSQL. They use synthetic fixtures, not real market data.
 
 **Statuses:**
@@ -18,8 +18,8 @@
 
 | Status | October 2026 | 27 November 2026 |
 |---|---|---|
-| VERIFIED | 10 | 117 |
-| PARTIAL | 66 | 22 |
+| VERIFIED | 10 | 118 |
+| PARTIAL | 66 | 21 |
 | MISSING | 69 | 1 |
 | BLOCKED | 1 | 8 |
 | SUPERSEDED | 0 | 1 |
@@ -131,7 +131,7 @@
 
 | ID | Requirement | October | Now | Evidence | Gap or note |
 |---|---|---|---|---|---|
-| PB-01 | Probability event is precisely defined: event, deadline and policy | MISSING | **PARTIAL** | `packages/confidence/src/calibration.ts` | Confidence is calibrated against recorded outcomes, but no decision states a probability of a precisely defined event; probabilities are not shown |
+| PB-01 | Probability event is precisely defined: event, deadline and policy | MISSING | **VERIFIED** | `packages/decision/src/probabilityEvent.ts`<br>`apps/api/src/userApi.ts`<br>`tests/unit/decision/probabilityEvent.test.ts`<br>`tests/integration/auth/probabilityEvent.test.ts`<br>`frontend/src/components/decisions/DecisionDetail.tsx`<br>`docs/twins/PHASE9_STEP36_INVALIDATION_AND_PROBABILITY_EVENT.md` | Step 36: every decision defines its probability event precisely (probability-event-v1: the first target before the stop, after a fill inside the entry window, by the holding deadline of the position, resolved by first touch on completed bars with a both-levels bar counted as the stop), shown on the decision page. The probability itself is NOT estimated (no calibrated outcomes yet: RE-05), and the relay refuses any probability value |
 | PB-02 | Research score kept separate from probability | PARTIAL | **VERIFIED** | `packages/confidence/src/score.ts` | — |
 | PB-03 | Insufficient support routes the case to RESEARCH_ONLY: record only - no order, approval card or automatic trade simulation - until a separately authorized evalu… | MISSING | **VERIFIED** | `packages/decision/src/engine.ts`<br>`tests/integration/quant/r5EndToEnd.test.ts` | Was MISSING |
 
@@ -228,7 +228,7 @@
 | EX-03 | Protection covers the ACTUAL filled quantity; protective order state is verified; rejection/uncertainty handled by approved policy; failure escalation | MISSING | **VERIFIED** | `tests/integration/trading/stage07Concurrency.test.ts` | Was MISSING; paper protection follows the FILLED quantity (a live broker's protective-order state is not applicable while live is disabled) |
 | EX-04 | Protection-order limitations and unsupported order types documented | UNVERIFIED | **VERIFIED** | `packages/quant/src/run.ts`<br>`docs/twins/PHASE5_STEP6_PAPER_REALISM.md` | Was UNVERIFIED |
 | EX-05 | Reconciliation after crashes, disconnects, restarts | MISSING | **VERIFIED** | `tests/integration/runtime/executionCrashRecovery.test.ts`<br>`tests/integration/runtime/outcomeCrashRecovery.test.ts` | Was MISSING (the crash suites are opt-in: TWINS_CRASH_TEST=1) |
-| EX-06 | Adaptive management inside the approved management policy only: continuous thesis/invalidation monitoring; T1 -> fresh continuation review -> permitted stop adj… | MISSING | **PARTIAL** | `packages/execution/src/position.ts` | Rule-based management (partial booking, a stop that only tightens) within the approved rules; continuous thesis and invalidation monitoring is not built |
+| EX-06 | Adaptive management inside the approved management policy only: continuous thesis/invalidation monitoring; T1 -> fresh continuation review -> permitted stop adj… | MISSING | **PARTIAL** | `packages/execution/src/position.ts`<br>`packages/execution/src/monitor.ts`<br>`tests/integration/trading/invalidation.test.ts`<br>`docs/twins/PHASE9_STEP36_INVALIDATION_AND_PROBABILITY_EVENT.md` | Rule-based management (partial booking, a stop that only tightens) within the approved rules; step 36 watches each open position's recorded thesis invalidation level on every tick and raises ONE alert on a breach (never an exit; options and exiting ticks not checked). Still missing: the T1 -> fresh continuation review -> permitted stop adjustment (adaptive management is the owner's policy) |
 | EX-07 | Exit fills, remaining position and open orders are verified; costs and realized P&L are reconciled | MISSING | **VERIFIED** | `tests/integration/trading/stage07.test.ts` | Was MISSING |
 | EX-08 | Safe new-entry pause and emergency controls are distinct: stop new orders / cancel pending / maintain protection / flatten; pausing new entries never removes ex… | PARTIAL | **VERIFIED** | `tests/integration/runtimeState/systemControls.test.ts` | Was PARTIAL; kill switch, trading and intake controls are distinct |
 | EX-09 | Execution acts only within the approved mandate. First mandate type: one resolved contract, fixed approved quantity, entry trigger/range, management-policy vers… | MISSING | **VERIFIED** | `packages/execution/src/execute.ts` | Was MISSING |

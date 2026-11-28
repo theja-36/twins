@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyEntryFill, DEFAULT_RULES_BASE, evaluatePosition, exitPnl, freshPrice, holdingDeadline, loadExecutionConfig, priceProviderFrom, priceQueryFor, unrealizedPnl, type PositionRules, type PositionView } from "../../../packages/execution/src/index";
+import { applyEntryFill, DEFAULT_RULES_BASE, evaluatePosition, exitPnl, freshPrice, holdingDeadline, invalidationBreach, loadExecutionConfig, priceProviderFrom, priceQueryFor, unrealizedPnl, type PositionRules, type PositionView } from "../../../packages/execution/src/index";
 import { dec, str } from "../../../packages/planning/src/index";
 
 const NOW = new Date("2031-01-06T05:00:00Z"); // 10:30 IST
@@ -157,5 +157,17 @@ describe("CS-03 (step 34): each position's holding deadline, from the rules the 
     const r = rules({ sessionCloseExitMinutes: 915, maxHoldMinutes: null }), d = holdingDeadline(at, r)!;
     expect(act(pos(), 101, r, new Date(Date.parse(d.at) - 60_000)).some((a) => a.kind === "EXIT" && a.reason === "TIME_EXIT")).toBe(false);
     expect(act(pos(), 101, r, new Date(d.at))[0]).toMatchObject({ kind: "EXIT", reason: "TIME_EXIT" });
+  });
+});
+
+describe("EX-06 (step 36): the thesis invalidation level", () => {
+  const below = { price: 99, breachWhen: "BELOW", condition: "the breakout fails back under 99" }, above = { price: 202, breachWhen: "ABOVE", condition: null };
+  it("breached at or beyond the level, by the stop's own comparison", () => {
+    expect(invalidationBreach(below, dec(98.9))).toEqual({ price: 99, breachWhen: "BELOW", condition: "the breakout fails back under 99" });
+    expect(invalidationBreach(below, dec(99))).not.toBeNull(); expect(invalidationBreach(below, dec(99.1))).toBeNull(); // at the level counts, as for a stop; above it does not
+    expect(invalidationBreach(above, dec(202))).toMatchObject({ price: 202, breachWhen: "ABOVE" }); expect(invalidationBreach(above, dec(201.9))).toBeNull();
+  });
+  it("never a guess: a missing or malformed level is not a level", () => {
+    for (const bad of [null, undefined, "99", { price: "99", breachWhen: "BELOW" }, { price: -1, breachWhen: "BELOW" }, { price: 0, breachWhen: "ABOVE" }, { price: 99, breachWhen: "UNDER" }, { breachWhen: "BELOW" }]) expect(invalidationBreach(bad, dec(50)), JSON.stringify(bad)).toBeNull();
   });
 });

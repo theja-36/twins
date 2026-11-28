@@ -66,7 +66,7 @@ describe("research package: real orchestrator output through the real route", ()
 describe("decision record: real engine output through the real route", () => {
   it("decision view, explanation (including reasons and provenance), size, events and approval", async () => {
     const p = await pipeline(), token = await tokenFor(p.userId); await researchOf(p);
-    const r = await get(`/decisions/${p.decisionId}`, token); expect(r.status).toBe(200); exactKeys(r.body, ["decision", "events", "approval", "watching"], [], "detail");
+    const r = await get(`/decisions/${p.decisionId}`, token); expect(r.status).toBe(200); exactKeys(r.body, ["decision", "events", "approval", "watching", "probabilityEvent"], [], "detail"); expect(r.body["probabilityEvent"]).toMatchObject({ version: "probability-event-v1", probability: null }); // PB-01 (step 36): a definition, never a probability
     const d = r.body["decision"] as Record<string, unknown>; exactKeys(d, C.DECISION_VIEW_KEYS, [], "decision");
     expect(typeof d["outcome"]).toBe("string"); expect(typeof d["workflowState"]).toBe("string"); expect(C.DECISION_STATES).toContain(d["workflowState"]);
     const ex = d["explanation"] as Record<string, unknown>; exactKeys(ex, C.DECISION_EXPLANATION_KEYS, [], "explanation");

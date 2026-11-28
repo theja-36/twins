@@ -1,7 +1,7 @@
-import { advanceOrderStatus, addMonitoringEvent, addPositionEvent, createPaperOrder, fillTotalsForDecision, listDecisionsNeedingPositionSync, getCandidate, getDecision, getExecutionRequest, eachPaperOrder, eachPaperPosition, getPaperOrder, getPaperPosition, getPositionForDecision, listActiveAccounts, listPaperOrders, moveStopLoss, type PaperPositionRow } from "@twins/database";
+import { hasMonitoringNote, advanceOrderStatus, addMonitoringEvent, addPositionEvent, createPaperOrder, fillTotalsForDecision, listDecisionsNeedingPositionSync, getCandidate, getDecision, getExecutionRequest, eachPaperOrder, eachPaperPosition, getPaperOrder, getPaperPosition, getPositionForDecision, listActiveAccounts, listPaperOrders, moveStopLoss, type PaperPositionRow } from "@twins/database";
 import { dec, div, str, ZERO, type FeeSchedule } from "@twins/planning";
 import { fillOrder, healEntryFill, injectedTime, syncPosition, type AlertEvent, type ExecutionDeps } from "./execute";
-import { evaluatePosition, unrealizedPnl, type PositionAction, type PositionRules } from "./position";
+import { evaluatePosition, invalidationBreach, unrealizedPnl, type PositionAction, type PositionRules } from "./position";
 import { freshPrice, priceQueryFor } from "./prices";
 
 /**
@@ -9,7 +9,9 @@ import { freshPrice, priceQueryFor } from "./prices";
  * as monitoring UNAVAILABLE, never as a successful check. Exits are never blocked by the kill switch or by an expired / invalidated decision (reducing risk is always allowed); only new entries are. A stop can only tighten, each move
  * is validated by the mandatory stop-loss rule against the current price, and the database refuses a looser one. Everything is paper: results are tagged PAPER everywhere and never mixed with real broker results.
  */
-export interface MonitorReport { positions: number; monitored: number; unmonitored: number; exits: number; stopMoves: number; breaches: number; alerts: number; reconciled: number; mismatches: number; closed: number }
+/** EX-06 (step 36): the monitoring note and alert kind of a breached thesis invalidation level. */
+export const THESIS_INVALIDATED = "THESIS_INVALIDATED";
+export interface MonitorReport { positions: number; monitored: number; unmonitored: number; exits: number; stopMoves: number; breaches: number; alerts: number; reconciled: number; mismatches: number; closed: number; /** EX-06 (step 36): positions whose thesis invalidation level was breached this run (alerted once each) */ invalidations: number }
 const rulesOf = (p: PaperPositionRow): PositionRules & { plannedMaxLoss?: string | null } => p.rules as unknown as PositionRules & { plannedMaxLoss?: string | null };
 const MON_KIND: Record<string, string> = { STOP_HIT: "STOP_HIT", TARGET_HIT: "TARGET_HIT", TIME_EXIT: "TIME_EXIT", EXPIRY_EXIT: "EXPIRY_EXIT" };
 
@@ -19,7 +21,7 @@ const MON_KIND: Record<string, string> = { STOP_HIT: "STOP_HIT", TARGET_HIT: "TA
  * (Monitoring every user in ONE pass is the Phase 8 scaling item; this changes nothing for production.)
  */
 export async function monitorPositions(d: ExecutionDeps, scope?: { users?: readonly string[] }): Promise<MonitorReport> {
-  const db = d.eval.db, t = (d.eval.now ?? (() => new Date()))(), r: MonitorReport = { positions: 0, monitored: 0, unmonitored: 0, exits: 0, stopMoves: 0, breaches: 0, alerts: 0, reconciled: 0, mismatches: 0, closed: 0 };
+  const db = d.eval.db, t = (d.eval.now ?? (() => new Date()))(), r: MonitorReport = { positions: 0, monitored: 0, unmonitored: 0, exits: 0, stopMoves: 0, breaches: 0, alerts: 0, reconciled: 0, mismatches: 0, closed: 0, invalidations: 0 };
   const alert = (a: AlertEvent): void => { r.alerts++; d.alert?.(a); };
   const all = [...new Set((await listActiveAccounts(db)).map((a) => a.userId))], only = scope?.users;
   const users = only ? all.filter((u) => only.includes(u)) : all;
@@ -39,6 +41,17 @@ export async function monitorPositions(d: ExecutionDeps, scope?: { users?: reado
         r.monitored++;
         const price = dec(px.price);
         const actions: PositionAction[] = evaluatePosition({ side: pos.side, quantity: dec(pos.quantity), initialQuantity: dec(pos.initialQuantity), avgEntry: dec(pos.avgEntryPrice), initialStop: dec(pos.initialStop), stop: dec(pos.stopLoss), targets: pos.targets.map((x) => dec(x)), openedAt: pos.openedAt, plannedMaxLoss: rules.plannedMaxLoss ? dec(rules.plannedMaxLoss) : null }, price, t, rules);
+        // EX-06 (Phase 9 step 36): the thesis INVALIDATION level the candidate recorded, watched on every monitored tick. A breach is an ALERT, recorded once per position; it never exits
+        // (the stop exits, and adaptive management is the owner's policy). Not checked: an option position (its price is the premium; the level is on the underlying), or a tick that exits anyway.
+        if (rules.instrumentKind !== "option" && !actions.some((a) => a.kind === "EXIT")) {
+          const dec0 = await getDecision(db, userId, pos.decisionId), cand = dec0 ? await getCandidate(db, dec0.candidateId) : null, hit = cand ? invalidationBreach(cand.invalidation, price) : null;
+          if (hit && !(await hasMonitoringNote(db, userId, pos.decisionId, "ALERT", THESIS_INVALIDATED))) {
+            const detail = `${pos.instrument}: price ${px.price} is ${hit.breachWhen === "BELOW" ? "at or below" : "at or above"} the invalidation level ${hit.price}${hit.condition ? ` (${hit.condition})` : ""}; the stop ${pos.stopLoss} still applies, and nothing was closed`;
+            await addMonitoringEvent(db, userId, { accountId: pos.accountId, decisionId: pos.decisionId, kind: "ALERT", payload: { note: THESIS_INVALIDATED, invalidation: hit, price: px.price, stop: pos.stopLoss } });
+            alert({ kind: THESIS_INVALIDATED, severity: "WARNING", userId, accountId: pos.accountId, positionId: pos.id, decisionId: pos.decisionId, dedupeKey: `thesis-invalidated:${pos.id}`, detail: detail.slice(0, 300) });
+            r.invalidations++;
+          }
+        }
         for (const a of actions) {
           if (a.kind === "RISK_BREACH") { r.breaches++; await addPositionEvent(db, userId, pos.id, "RISK_BREACH", { detail: a.detail, price: px.price }); await addMonitoringEvent(db, userId, { accountId: pos.accountId, decisionId: pos.decisionId, kind: "RISK_BREACH", payload: { detail: a.detail } }); alert({ kind: "RISK_BREACH", severity: "CRITICAL", userId, accountId: pos.accountId, positionId: pos.id, decisionId: pos.decisionId, dedupeKey: `risk-breach:${pos.id}:${Math.floor(t.getTime() / 600_000)}`, detail: a.detail }); }
           else if (a.kind === "STOP_MOVE_REFUSED") { await addMonitoringEvent(db, userId, { accountId: pos.accountId, decisionId: pos.decisionId, kind: "ALERT", payload: { note: "stop move refused by the mandatory stop-loss rule", proposed: str(a.proposed, 4), reason: a.reason } }); }

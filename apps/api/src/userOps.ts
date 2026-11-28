@@ -1,7 +1,7 @@
 import {
   getCandidate, getExecutionRequest, getAccountPortfolioFacts, getApproval, getResearchPackageById, isDecisionWatched, recordDecisionWatch, getAlertReadMarker, recordAlertReadMarker, getDecision, getEffectiveCapitalProfile, getEffectiveRiskPolicy, openPaperAccount, recordOwnCapitalProfile, recordOwnRiskPolicy, latestAttributions, listActiveControls, listCapitalProfileVersions, listDecisionEvents, listDecisions, pageDecisions, pagePaperOrders, pagePaperPositions, listInsights, listPaperFills, listPaperOrders, listPaperPositions, listUserAccounts, listPositionEvents,
   type Db, type KeysetCursor, type Page, getOwnTraderPolicy, listCounterfactuals, platformDailyBars, type PlatformDailyBars } from "@twins/database";
-import { ApprovalError, approveDecision, cancelDecision, comparablePatterns, rejectDecision, type ComparablePatterns } from "@twins/decision";
+import { ApprovalError, approveDecision, cancelDecision, comparablePatterns, probabilityEventOf, rejectDecision, type ComparablePatterns, type ProbabilityEvent } from "@twins/decision";
 import { fileEconomicCalendar, fileLastPriceProvider, fileOptionsQuoteProvider, reloadingLastPriceProvider, reloadingOptionsQuoteProvider } from "@twins/agents";
 import type { EventRecord } from "@twins/planning";
 import { priceLabelForSource } from "./providerRegistry.js";
@@ -41,6 +41,8 @@ export interface UserOps extends InboxOps {
   cancelEntryOrder(userId: string, o: { orderId: string; reason: string }): Promise<ManualResult<CancelResult>>;
   /** What an execution request would do, for display only: the authoritative checks run in `execute`. */
   executionPreview(userId: string, decisionId: string): Promise<ExecutionPreview | null>;
+  /** PB-01 (step 36): the precise event any probability about this decision would be about (probability-event-v1); not estimated, never used to decide. null when not found. */
+  probabilityEvent(userId: string, decisionId: string): Promise<ProbabilityEvent | null>;
   watch(userId: string, o: { decisionId: string; action: "WATCH" | "UNWATCH"; idempotencyKey: string; reason: string | null }): Promise<{ status: "RECORDED" | "DUPLICATE" | "NOT_FOUND"; watching: boolean }>;
   watched(userId: string, decisionId: string): Promise<boolean>;
   /** WS-5: the user's own "alerts read up to" marker. Moving it never touches a decision, an order or an alert source. */
@@ -119,6 +121,11 @@ export function buildUserOps(db: Db, env: NodeJS.ProcessEnv = process.env, clock
     reject: (u, o) => rejectDecision(evalDeps, { userId: u, ...o }),
     cancel: (u, o) => cancelDecision(evalDeps, { userId: u, decisionId: o.decisionId, reason: o.reason, actor: "user" }),
     execute: (u, o) => requestPaperExecution({ eval: evalDeps, prices, config: execConfig }, { userId: u, decisionId: o.decisionId, mode: "PAPER", idempotencyKey: o.idempotencyKey, ...(o.limitPrice ? { limitPrice: o.limitPrice } : {}) }),
+    probabilityEvent: async (u, id) => {
+      const d = await getDecision(db, u, id); if (!d) return null;
+      const c = await getCandidate(db, d.candidateId); if (!c) return null;
+      return probabilityEventOf({ validFrom: d.validFrom, validUntil: d.validUntil, underlying: c.underlying, exchange: c.exchange, side: c.side, stopLoss: c.stopLoss, targets: c.targets, strike: c.strike, optionType: c.optionType });
+    },
     executionPreview: async (u, id) => {
       const d = await getDecision(db, u, id); if (!d) return null;
       const c = await getCandidate(db, d.candidateId); if (!c) return null;

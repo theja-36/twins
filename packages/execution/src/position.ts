@@ -53,6 +53,16 @@ const ist = (d: Date): { minutes: number; date: string } => { const t = new Date
  *   EXPIRY         the expiry day at expiryExitMinutes (IST), for a derivative
  * null when none of the three applies (a position the rules let run). It decides nothing: the monitor's own checks are unchanged.
  */
+/**
+ * EX-06 (Phase 9 step 36): the candidate's recorded INVALIDATION level (`{ price, breachWhen: "BELOW" | "ABOVE" }`) against the price the monitor reads. It is breached when the price is at or
+ * beyond the level, by the same comparison the stop uses. null when the record is not a usable level (missing, malformed or not a positive price): never a guess.
+ */
+export function invalidationBreach(inv: unknown, price: Dec): { price: number; breachWhen: "BELOW" | "ABOVE"; condition: string | null } | null {
+  const o = inv as { price?: unknown; breachWhen?: unknown; condition?: unknown } | null;
+  if (!o || typeof o !== "object" || typeof o.price !== "number" || !Number.isFinite(o.price) || !(o.price > 0) || (o.breachWhen !== "BELOW" && o.breachWhen !== "ABOVE")) return null;
+  const level = dec(String(o.price)), hit = o.breachWhen === "BELOW" ? price <= level : price >= level;
+  return hit ? { price: o.price, breachWhen: o.breachWhen, condition: typeof o.condition === "string" ? o.condition.slice(0, 200) : null } : null;
+}
 export type HoldingDeadlineReason = "SESSION_CLOSE" | "MAX_HOLD" | "EXPIRY";
 export function holdingDeadline(openedAt: Date, r: { sessionCloseExitMinutes?: number | null; maxHoldMinutes?: number | null; expiry?: string | null; expiryExitMinutes?: number | null }): { at: string; reason: HoldingDeadlineReason } | null {
   if (!Number.isFinite(openedAt.getTime())) return null;

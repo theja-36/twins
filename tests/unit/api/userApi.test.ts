@@ -47,6 +47,7 @@ function fakeOps(calls: string[] = []) {
     async outcomes(u) { calls.push(`outcomes:${u}`); return []; },
     async insights() { return []; },
     async counterfactuals() { return []; },
+    async probabilityEvent() { return null; },
     async eventHistory() { return { calendar: { missing: "NO_EVENT_CALENDAR" }, prices: null }; },
   };
   return { ops, decisions, accounts, approvals, staleUsers };

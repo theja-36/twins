@@ -5,3 +5,4 @@ export * from "./cycle";
 export * from "./comparables";
 export * from "./notify";
 export * from "./dispatch";
+export * from "./probabilityEvent";

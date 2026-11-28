@@ -103,7 +103,7 @@ function TradeHero({ d }: { d: Decision }) {
   );
 }
 
-function Body({ d, ev, approval, updatedAt }: { d: Decision; ev: DecisionDetailT["events"]; approval: DecisionDetailT["approval"]; updatedAt: number }) {
+function Body({ d, ev, approval, pe, updatedAt }: { d: Decision; ev: DecisionDetailT["events"]; approval: DecisionDetailT["approval"]; pe: NonNullable<DecisionDetailT["probabilityEvent"]> | null; updatedAt: number }) {
   const x = d.explanation, p = x.provenance, s = d.stopLossValidation, z = d.permittedSize;
   const rail = (
     <>
@@ -112,6 +112,11 @@ function Body({ d, ev, approval, updatedAt }: { d: Decision; ev: DecisionDetailT
       <Section id="sl-h" title="Stop-loss validation">
         {s ? <dl className="kv-compact"><dt>Result</dt><dd>{label(s.result)}</dd><dt>Reason code</dt><dd>{s.reasonCode ? <code>{s.reasonCode}</code> : <span className="muted">none</span>}</dd><dt>Detail</dt><dd>{s.detail ?? <span className="muted">none</span>}</dd><dt>Rule version</dt><dd>{s.ruleVersion}</dd></dl> : <p className="small muted m-0">No stop-loss validation is recorded.</p>}
       </Section>
+      {pe && <Section id="pe-h" title="What a probability here would mean">
+        <div data-testid="probability-event"><p className="small m-0 mb-2">{pe.statement}</p>
+          <dl className="kv-compact"><dt>Resolved by</dt><dd className="xs">{pe.resolution}</dd><dt>Probability</dt><dd data-testid="probability-value">not estimated. {pe.probabilityReason}</dd></dl>
+          <Explain>This defines the one event any probability about this decision would be about ({pe.version}). It is not a probability, and nothing on this page uses it to qualify, size or approve.</Explain></div>
+      </Section>}
       <Section id="ps-h" title="Permitted size (as recorded)">
         {z ? <><dl className="kv-compact"><dt>Lots</dt><dd className="num">{formatQty(z.lots)}</dd><dt>Quantity</dt><dd className="num">{formatQty(z.quantity)}</dd><dt>Maximum loss at stop</dt><dd className="num">{formatMoney(z.maxLossAtStop)}</dd><dt>Risk per lot</dt><dd className="num">{formatMoney(z.riskPerLot)}</dd><dt>Gross exposure</dt><dd className="num">{formatMoney(z.grossExposure)}</dd><dt>Size multiplier</dt><dd className="num">{formatDecimal(z.sizeMultiplier)}</dd><dt>Binding constraint</dt><dd>{label(z.binding)}</dd></dl>
           <Explain>This screen calculates and changes no size: the size and the loss at the stop were calculated by the server from your capital, your risk policy and the instrument's charges. Approving re-checks them.</Explain></> : <p className="small muted m-0">No permitted size is recorded: this decision cannot be traded.</p>}
@@ -191,7 +196,7 @@ export function DecisionDetail({ id }: { id: string }) {
       <div className="grid">
         {notFound && <p className="muted" role="status">This decision does not exist, or it is not yours.</p>}
         <DataRegion state={st} what="the decision" deniedNote="This decision is not available to you." onRetry={() => void q.refetch()}>
-          {d && q.data ? <Body d={d} ev={q.data.events} approval={q.data.approval} updatedAt={q.dataUpdatedAt} /> : null}
+          {d && q.data ? <Body d={d} ev={q.data.events} approval={q.data.approval} pe={q.data.probabilityEvent ?? null} updatedAt={q.dataUpdatedAt} /> : null}
         </DataRegion>
       </div>
     </>

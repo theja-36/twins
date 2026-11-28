@@ -233,6 +233,10 @@ export async function listPositionEvents(db: Pick<Db, "transaction">, userId: st
 export async function addMonitoringEvent(db: Pick<Db, "transaction">, userId: string, e: { accountId: string; decisionId: string | null; kind: string; payload: unknown }): Promise<void> {
   await withUser(db, userId, async (tx) => { await x(tx).execute(sql`insert into trade_monitoring_events (id, user_id, account_id, decision_id, mode, kind, payload) values (gen_random_uuid(), ${userId}::uuid, ${e.accountId}::uuid, ${e.decisionId}::uuid, 'PAPER', ${e.kind}, ${JSON.stringify(e.payload)}::jsonb)`); });
 }
+/** EX-06 (Phase 9 step 36): whether this decision already has a monitoring event of `kind` whose payload `note` is `note` (so an alert is recorded once). */
+export async function hasMonitoringNote(db: Pick<Db, "transaction">, userId: string, decisionId: string, kind: string, note: string): Promise<boolean> {
+  return withUser(db, userId, async (tx) => ((await x(tx).execute(sql`select 1 from trade_monitoring_events where user_id = ${userId}::uuid and decision_id = ${decisionId}::uuid and kind = ${kind} and payload ->> 'note' = ${note} limit 1`)).rows.length > 0));
+}
 export interface PaperOutcomeInput { accountId: string; decisionId: string; positionId: string; instrument: string; side: "BUY" | "SELL"; quantity: string; entryPrice: string; exitPrice: string; pnl: string; rMultiple: string | null; exitReason: string; openedAt: Date; closedAt: Date }
 /** The ONE statement that writes a paper trade outcome. `trade_outcomes_paper_position_unique` makes a position's outcome exactly-once whoever writes it and however they race: the loser inserts nothing. Returns whether THIS call wrote it. */
 async function insertOutcome(tx: unknown, userId: string, o: PaperOutcomeInput): Promise<boolean> {

@@ -24,6 +24,9 @@ export const DecisionDetailRelay = z.object({
   decision: DecisionFull,
   events: z.array(z.object({ fromState: txt(40).nullable(), toState: txt(40), actor: txt(80), reason: txt(400).nullable(), at: ts })).max(200),
   approval: z.object({ action: txt(40), at: ts }).nullable(), watching: z.boolean(),
+  /** PB-01 (Phase 9 step 36): the precise event a probability would be about; `probability` is always null (not estimated). Absent from a service before step 36. */
+  probabilityEvent: z.object({ version: z.literal("probability-event-v1"), event: z.literal("FIRST_TARGET_BEFORE_STOP"), measurable: z.boolean(), notMeasurableReason: z.enum(["NO_STOP", "NO_TARGET"]).nullable(), instrument: txt(120), priceBasis: z.enum(["UNDERLYING", "OPTION_PREMIUM"]),
+    side: z.enum(["BUY", "SELL"]), stop: z.number().finite().nullable(), firstTarget: z.number().finite().nullable(), window: z.object({ from: ts, until: ts }), deadline: txt(300), resolution: txt(300), statement: txt(600), probability: z.null(), probabilityReason: txt(300) }).nullable().optional(),
 });
 export const ComparablesRelay = z.object({ decisionId: id, comparables: Comparables });
 export const ExecutionPreviewRelay = z.object({ decisionId: id, mode: z.literal("PAPER"), simulated: z.literal(true), approved: z.boolean(), invalidated: z.boolean(), expired: z.boolean(), executionEnabled: z.boolean(), instrument: txt(120), exchange: txt(20), side: z.enum(["BUY", "SELL"]), quantity: txt(40).nullable(), lots: z.number().int().nullable(), orderType: z.literal("MARKET"), maxLossAtStop: txt(40).nullable(), slippageBps: z.number(), maxPriceAgeSeconds: z.number(), fillFraction: z.number(), priceSource: z.object({ name: txt(80), dataSource: z.enum(["FIXTURE", "LIVE", "HISTORICAL"]) }).nullable(), requestState: txt(40).nullable() });

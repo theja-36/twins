@@ -107,6 +107,17 @@ describe("Decision Detail", () => {
   });
 });
 
+describe("Decision Detail: the probability event (PB-01, step 36)", () => {
+  const pe = { version: "probability-event-v1", event: "FIRST_TARGET_BEFORE_STOP", measurable: true, notMeasurableReason: null, instrument: "NSE:NIFTY", priceBasis: "UNDERLYING", side: "BUY", stop: 98, firstTarget: 104, window: { from: T, until: T }, deadline: "the holding deadline of the position it opens", resolution: "First touch on completed bars; a bar that touches both the stop and the target counts as the stop.", statement: "Buy NSE:NIFTY: after a fill between 2031-01-06 10:20 IST and 2031-01-06 13:30 IST, the price reaches the first target 104 before the stop 98.", probability: null, probabilityReason: "Not estimated: no recorded outcome of this event has been calibrated yet." };
+  it("states the event and says the probability is not estimated; an older service without it shows nothing", async () => {
+    serve({ detail: { decision: dec(500), events: [], approval: null, watching: false, probabilityEvent: pe } }); wrap(<DecisionDetail id={ID(500)} />);
+    const box = await screen.findByTestId("probability-event"); expect(box.textContent).toContain(pe.statement); expect(box.textContent).toMatch(/counts as the stop/);
+    expect(screen.getByTestId("probability-value").textContent).toBe("not estimated. Not estimated: no recorded outcome of this event has been calibrated yet.");
+    expect(() => RELAY_RESPONSE_SCHEMAS["decisions.get"]!.parse({ decision: dec(500), events: [], approval: null, watching: false, probabilityEvent: { ...pe, probability: 0.6 } })).toThrow(); // a probability can never reach the browser here
+    cleanup(); serve({ detail: { decision: dec(500), events: [], approval: null, watching: false } }); wrap(<DecisionDetail id={ID(500)} />); await screen.findByTestId("paper-note"); expect(screen.queryByTestId("probability-event")).toBeNull(); // the page has rendered: no section
+  });
+});
+
 describe("Decision Detail: linked paper orders and positions", () => {
   it("nothing is requested until asked; then orders and positions both come from the API's decision filter", async () => {
     const { urls } = serve(); wrap(<DecisionDetail id={ID(500)} />); await screen.findByText("Why this outcome"); expect(urls.some((u) => u.includes("/execution/"))).toBe(false);

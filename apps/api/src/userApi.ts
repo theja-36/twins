@@ -192,7 +192,7 @@ export function registerUserRoutes(app: FastifyInstance, deps: { auth: AuthServi
     query(req, []); const id = uuid(req.params.id, "id"), d = await ops.getDecision(u, id);
     if (!d) throw new PlatformError("NOT_FOUND", "not found");
     const approval = await ops.approvalOf(u, id);
-    return { decision: decisionView(d), events: (await ops.decisionEvents(u, id)).map((e) => ({ ...e, at: e.at.toISOString() })), approval: approval ? { action: approval.action, at: approval.createdAt.toISOString() } : null, watching: await ops.watched(u, id) };
+    return { decision: decisionView(d), events: (await ops.decisionEvents(u, id)).map((e) => ({ ...e, at: e.at.toISOString() })), approval: approval ? { action: approval.action, at: approval.createdAt.toISOString() } : null, watching: await ops.watched(u, id), probabilityEvent: await ops.probabilityEvent(u, id) }; // PB-01 (step 36): a definition, never a probability
   });
   get("/approvals", "decisions:read", async (u, req) => {
     query(req, []); const t = now().getTime(), pendingAll = await ops.listDecisions(u, { states: ["PENDING"], limit: 100 });

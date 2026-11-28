@@ -67,7 +67,7 @@ export function fakeOps(userIdOf: () => string[], b: Behaviour = {}): UserOps {
       const n = b.records ?? 1;
       return { report: { generatedAt: NOW.toISOString(), modes: { PAPER: { overview: { x: 1 }, validatedOnly: {}, fixtureOnly: {}, strategy: { byConfidenceBand: [], bySignalPattern: { status: "NOT_AVAILABLE" } }, telegram: {}, independent: {}, agents: {}, decisionQuality: {} } }, drift: {}, dataQuality: { partial: b.partial ?? 0, records: n }, calibration: {} } as never, snapshot: snapshot(b.stale === true) as never };
     },
-    async outcomes() { return []; }, async insights() { return []; }, async counterfactuals() { return []; }, async eventHistory() { return { calendar: { missing: "NO_EVENT_CALENDAR" }, prices: null }; },
+    async outcomes() { return []; }, async insights() { return []; }, async counterfactuals() { return []; }, async probabilityEvent() { return null; }, async eventHistory() { return { calendar: { missing: "NO_EVENT_CALENDAR" }, prices: null }; },
   };
   return ops as unknown as UserOps;
 }
