@@ -88,3 +88,9 @@ export async function recordTelegramMessage(db: Pick<Db, "transaction">, userId:
     return r.length === 1 ? "CREATED" : "DUPLICATE";
   });
 }
+
+/** Step 44 (0102): the hub connection that runs the trader bot (the platform owner's enabled, authenticated telegram-signals connection), or null. Identifiers only. */
+export async function traderBotSource(db: Pick<Db, "execute">): Promise<{ instanceId: string; userId: string; version: number } | null> {
+  const r = rowsOf(await db.execute(sql`select r_instance, r_user, r_version from twins_trader_bot_source()`))[0];
+  return r && r["r_version"] !== null ? { instanceId: r["r_instance"] as string, userId: r["r_user"] as string, version: Number(r["r_version"]) } : null;
+}

@@ -1,6 +1,6 @@
 /**
- * Phase 10 step 43 (migration 0101): the platform's TRADER TELEGRAM BOT. It runs inside the API (the only process holding the secrets) and only when the owner switched it on (launcher
- * `trader-bot on`; TWINS_TRADER_BOT_ENABLED=true with the token from the Keychain). It polls Telegram (getUpdates): no public webhook is needed.
+ * Phase 10 step 43 (migration 0101): the platform's TRADER TELEGRAM BOT. It runs inside the API (the only process holding the vault keys) and only while the platform owner's "Telegram signals bot"
+ * hub connection is enabled (step 44, migration 0102; superviseTraderBot below). It polls Telegram (getUpdates): no public webhook is needed.
  *
  * LINKING. A trader asks for a one-time code in their signed-in session (Capital & Risk) and sends it to the bot from a PRIVATE chat (`/start TW-XXXXXXXX`, or the code alone). The definer door
  * binds that chat AND that Telegram user to the trader. A code is valid 10 minutes, once. After 5 wrong codes a chat is ignored for an hour.
@@ -14,10 +14,11 @@
  *
  * The token is part of every Bot API URL, so no URL, request or response body is ever logged or put into an error: errors carry the method and a numeric code only. Messages are plain text.
  */
-import { activeTelegramLinks, addApprovalLink, getConfidenceAssessment, listInbox, listPaperPositions, recordInboxDelivery, recordTelegramMessage, redeemTelegramLinkCode, revokeTelegramLink, telegramLinkForChat, telegramMessageKeys, type Db, type InboxItem } from "@twins/database";
+import { activeTelegramLinks, addApprovalLink, listIntegrationInstances, getConfidenceAssessment, listInbox, listPaperPositions, recordInboxDelivery, recordTelegramMessage, redeemTelegramLinkCode, revokeTelegramLink, telegramLinkForChat, telegramMessageKeys, type Db, type InboxItem } from "@twins/database";
 import { CONFIDENCE_MODEL_VERSION } from "@twins/confidence";
 import { issueLinkToken } from "@twins/decision";
 import { readBoundedText } from "@twins/shared";
+import { sql } from "drizzle-orm";
 import { ACTION_APPROVE, ACTION_REJECT } from "@twins/types";
 import type { InboxActResult } from "./inboxOps.js";
 
@@ -39,6 +40,8 @@ export interface BotUpdate {
 /** What the bot needs from Telegram (a port, so the tests drive it with a fake). */
 export interface TraderBotApi {
   getMe(): Promise<{ id: number; username: string | null }>;
+  /** step 44: the hub test checks that no webhook blocks polling (a webhook bot cannot be polled) */
+  getWebhookInfo(): Promise<{ url: string }>;
   getUpdates(offset: number, timeoutSeconds: number): Promise<BotUpdate[]>;
   sendMessage(chatId: number, text: string, buttons?: InlineButton[]): Promise<number>;
   editMessageText(chatId: number, messageId: number, text: string): Promise<void>;
@@ -48,7 +51,7 @@ export interface TraderBotApi {
 export function createTraderBotApi(o: { token: string; fetch?: typeof fetch }): TraderBotApi {
   if (!TOKEN.test(o.token)) throw new Error("the trader bot token has an unexpected shape");
   const doFetch = o.fetch ?? fetch;
-  async function call<T>(method: "getMe" | "getUpdates" | "sendMessage" | "editMessageText" | "answerCallbackQuery", params: Record<string, unknown>, timeoutMs: number): Promise<T> {
+  async function call<T>(method: "getMe" | "getWebhookInfo" | "getUpdates" | "sendMessage" | "editMessageText" | "answerCallbackQuery", params: Record<string, unknown>, timeoutMs: number): Promise<T> {
     let res: Response;
     try { res = await doFetch(`${HOST}/bot${o.token}/${method}`, { method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(params), redirect: "error", signal: AbortSignal.timeout(timeoutMs) }); }
     catch { throw new BotCallError(method, 0); } // network, timeout or refused redirect: no cause kept (it could carry the URL)
@@ -61,6 +64,7 @@ export function createTraderBotApi(o: { token: string; fetch?: typeof fetch }): 
   const markup = (buttons?: InlineButton[]) => (buttons && buttons.length > 0 ? { reply_markup: { inline_keyboard: [buttons] } } : {});
   return {
     getMe: async () => { const r = await call<{ id?: unknown; is_bot?: unknown; username?: unknown }>("getMe", {}, 15_000); if (typeof r?.id !== "number" || r.is_bot !== true) throw new BotCallError("getMe", 0); return { id: r.id, username: typeof r.username === "string" && /^[A-Za-z0-9_]{1,64}$/.test(r.username) ? r.username : null }; },
+    getWebhookInfo: async () => { const r = await call<{ url?: unknown }>("getWebhookInfo", {}, 15_000); if (typeof r?.url !== "string") throw new BotCallError("getWebhookInfo", 0); return { url: r.url }; },
     getUpdates: async (offset, timeoutSeconds) => { const r = await call<unknown>("getUpdates", { offset, timeout: timeoutSeconds, allowed_updates: ["message", "callback_query"] }, (timeoutSeconds + 15) * 1000); return Array.isArray(r) ? (r as BotUpdate[]) : []; },
     sendMessage: async (chatId, text, buttons) => { const r = await call<{ message_id?: unknown }>("sendMessage", { chat_id: chatId, text, disable_web_page_preview: true, ...markup(buttons) }, 15_000); if (typeof r?.message_id !== "number") throw new BotCallError("sendMessage", 0); return r.message_id; },
     editMessageText: async (chatId, messageId, text) => { await call("editMessageText", { chat_id: chatId, message_id: messageId, text, disable_web_page_preview: true }, 15_000); },
@@ -210,6 +214,7 @@ export function startTraderBot(d: TraderBotDeps & { pollSeconds?: number; delive
   const loop = (async () => {
     log("trader_bot.started", { version: TRADER_BOT_VERSION });
     while (!stopping) {
+      await new Promise<void>((res) => setImmediate(res)); // always yield to timers and I/O, even if a poll answers at once
       try {
         const p = await bot.pollOnce(d.pollSeconds ?? 20);
         if (p.updates > 0) log("trader_bot.poll", { ...p });
@@ -218,4 +223,48 @@ export function startTraderBot(d: TraderBotDeps & { pollSeconds?: number; delive
     }
   })();
   return { stop: async () => { stopping = true; await Promise.race([loop, pause(25_000)]); } };
+}
+
+/**
+ * Step 44 (0102): the SUPERVISOR. Every 30 s it asks the database which hub connection runs the bot (twins_trader_bot_source: the platform owner's enabled, authenticated telegram-signals
+ * connection), opens its sealed token in the owner's own bound transaction exactly as every hub credential is opened, and starts, swaps or stops the bot to match. With no such connection the bot is
+ * off and the trader screens say so. A failure (an unreadable token, Telegram refusing it) leaves the bot off and is retried at the next check; the token is never logged.
+ */
+export interface SuperviseDeps extends Omit<TraderBotDeps, "api"> {
+  source(): Promise<{ instanceId: string; userId: string; version: number } | null>;
+  openToken(src: { instanceId: string; userId: string; version: number }): Promise<string>;
+  makeApi?: (token: string) => TraderBotApi;
+  everyMs?: number; pollSeconds?: number;
+}
+export function superviseTraderBot(d: SuperviseDeps): { check(): Promise<string>; stop(): Promise<void> } {
+  const log = d.log ?? (() => undefined), make = d.makeApi ?? ((token: string) => createTraderBotApi({ token }));
+  let running: { key: string; bot: { stop(): Promise<void> } } | null = null, stopped = false, busy = false;
+  const halt = async () => { if (running) { await running.bot.stop(); running = null; } setTraderBotStatus({ enabled: false, username: null }); };
+  async function check(): Promise<string> {
+    if (busy || stopped) return "busy"; busy = true;
+    try {
+      const src = await d.source(), key = src ? `${src.instanceId}:${src.version}` : "";
+      if (running && running.key === key) return "unchanged";
+      if (!src) { if (running) { await halt(); log("trader_bot.stopped", { reason: "no_enabled_connection" }); } else setTraderBotStatus({ enabled: false, username: null }); return "off"; }
+      await halt();
+      try {
+        const api = make(await d.openToken(src)), me = await api.getMe();
+        const bot = startTraderBot({ ...d, api });
+        running = { key, bot }; setTraderBotStatus({ enabled: true, username: me.username }); log("trader_bot.connected", { instanceId: src.instanceId, version: src.version }); return "started";
+      } catch (e) { setTraderBotStatus({ enabled: false, username: null }); log("trader_bot.not_started", { instanceId: src.instanceId, reason: e instanceof BotCallError ? `telegram ${e.method} ${e.code}` : "token_unreadable" }); return "failed"; }
+    } finally { busy = false; }
+  }
+  const timer = setInterval(() => { void check(); }, d.everyMs ?? 30_000); timer.unref?.();
+  void check();
+  return { check, stop: async () => { stopped = true; clearInterval(timer); await halt(); } };
+}
+
+/** Step 44: only the platform owner connects the Telegram signals bot, and one connection serves every trader (a second, not disconnected, is refused). null = allowed; other providers pass. */
+export async function traderBotConnectGuard(db: Db, userId: string, providerId: string, instanceId: string | null): Promise<string | null> {
+  if (providerId !== "telegram-signals") return null;
+  const r = (await db.execute(sql`select public.twins_is_super_admin(${userId}::uuid) as s`)) as unknown as { rows?: Array<Record<string, unknown>> } | Array<Record<string, unknown>>;
+  const owner = (Array.isArray(r) ? r : (r.rows ?? []))[0]?.["s"] === true;
+  if (!owner) return "telegram_signals_platform_owner_only";
+  const others = (await listIntegrationInstances(db, userId)).filter((i) => i.providerId === "telegram-signals" && i.disconnectedAt === null && i.id !== instanceId);
+  return others.length > 0 ? "telegram_signals_single_connection" : null;
 }

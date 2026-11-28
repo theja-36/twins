@@ -11,11 +11,12 @@ const MOCK = { id: "mock-test", name: "Test provider (simulated)", version: "1",
 const KITE = { ...MOCK, id: "kite-market-data", name: "Zerodha Kite Connect", category: "MARKET_DATA", classification: "LICENSED_SERVICE", hubSupport: "STATUS_ONLY", authMethod: "DEPLOYMENT", testOnly: false, docUrl: "https://kite.trade/docs/connect/v3/", fields: [], externalSteps: ["Set TWINS_KITE_API_KEY in the host environment file.", "Complete the daily Kite login."], licensingNote: "Requires a paid plan." };
 const inst = (o: Record<string, unknown> = {}) => ({ id: ID, providerId: "mock-test", providerName: "Test provider (simulated)", name: "My test", scope: "USER", hubSupport: "FULL", testOnly: true, config: { label: "x" }, dimensions: { config: "CONFIGURED", auth: "NONE", connectivity: "UNKNOWN", ingestion: "NONE", quality: "UNKNOWN", admin: "DISABLED" }, summary: "CONFIGURED", provenance: "UNAVAILABLE", disconnected: false, credential: { state: "NONE", activeVersion: null, versions: 0 }, lastTest: { at: null, ok: null, errorCode: null }, createdAt: T, updatedAt: T, ...o });
 interface Post { url: string; body: Record<string, unknown> }
-function serve(o: { store?: boolean; instances?: unknown[] | (() => unknown[]); post?: (url: string, body: Record<string, unknown>) => { status: number; json: unknown } } = {}) {
+const TGS = { ...MOCK, id: "telegram-signals", name: "Telegram signals bot (to traders)", category: "NOTIFICATIONS", classification: "OFFICIAL_API", testOnly: false, docUrl: "https://core.telegram.org/bots/api", summary: "Sends each linked trader their signals." };
+function serve(o: { signalsBot?: boolean; store?: boolean; instances?: unknown[] | (() => unknown[]); post?: (url: string, body: Record<string, unknown>) => { status: number; json: unknown } } = {}) {
   const posts: Post[] = [];
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: { method?: string; body?: string } = {}) => {
     if (init.method === "POST") { const body = JSON.parse(init.body ?? "{}") as Record<string, unknown>; posts.push({ url, body }); const r = o.post ? o.post(url, body) : { status: 200, json: { instance: inst() } }; return new Response(JSON.stringify(r.json), { status: r.status }); }
-    if (url.endsWith("/integrations/catalogue")) return new Response(JSON.stringify({ manifests: [MOCK, KITE], secretStore: { configured: o.store ?? true }, grantsApproval: false }), { status: 200 });
+    if (url.endsWith("/integrations/catalogue")) return new Response(JSON.stringify({ manifests: [MOCK, KITE, ...(o.signalsBot ? [TGS] : [])], secretStore: { configured: o.store ?? true }, grantsApproval: false }), { status: 200 });
     if (url.endsWith("/integrations/instances")) return new Response(JSON.stringify({ instances: typeof o.instances === "function" ? o.instances() : (o.instances ?? []) }), { status: 200 });
     if (url.includes("/history")) return new Response(JSON.stringify({ events: [{ at: T, kind: "CREATED", dimension: "CONFIG", from: null, to: "CONFIGURED", detail: {}, actor: "user:abcd1234" }], tests: [], credentials: [] }), { status: 200 });
     return new Response("{}", { status: 404 });
@@ -74,6 +75,10 @@ describe("navigation: two primary views, everything else under Advanced", () => 
     fireEvent.click(within(tools).getByRole("button", { name: /Integration Expert/ })); expect(window.location.hash).toBe("#expert"); expect(await screen.findByRole("heading", { name: "Instant diagnosis" })).toBeTruthy(); expect(screen.getByRole("tab", { name: "Advanced" }).getAttribute("aria-selected")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: "Back to Advanced" })); expect(screen.getByTestId("advanced-tools")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Integrations" })); expect(window.location.hash).toBe(""); expect(await screen.findByTestId("integration-marketplace")).toBeTruthy();
+  });
+  it("28 Nov (step 44): the Telegram signals bot is the platform owner's: an administrator sees its card under Notifications, a trader never does", async () => {
+    serve({ signalsBot: true }); const a = wrap("ADMIN"); expect((await screen.findByTestId("integration-marketplace")).textContent).toContain("Telegram signals bot (to traders)"); a.unmount();
+    serve({ signalsBot: true }); wrap("TRADER"); expect((await screen.findByTestId("integration-marketplace")).textContent).not.toContain("Telegram signals bot");
   });
   it("26 Nov: a TRADER's hub offers only their own tools: no administrator tool, and an old #link to one requests nothing", async () => {
     serve(); wrap("TRADER"); await screen.findByTestId("integration-marketplace"); fireEvent.click(screen.getByRole("tab", { name: "Advanced" }));

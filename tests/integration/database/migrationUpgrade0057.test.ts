@@ -36,7 +36,7 @@ describe("upgrade 0056 -> 0057 with legacy data (real migrator, scratch database
   it("the pre-0057 history matches the repository byte-for-byte (0052 and 0054 were restored, not edited in place)", async () => {
     const r = await recorded(), want = loadExpectedMigrations(DRIZZLE);
     expect(r).toHaveLength(57); expect(describeMigrationMismatch(want.slice(0, 57), r)).toBeNull();
-    expect(describeMigrationMismatch(want, r)).toMatch(/behind: 57 of 102 migrations applied; missing 0057_integration_doors_and_runner_leases/);
+    expect(describeMigrationMismatch(want, r)).toMatch(/behind: 57 of 103 migrations applied; missing 0057_integration_doors_and_runner_leases/);
     const old = (await c.query("select relname, relrowsecurity, relforcerowsecurity from pg_class where relname in ('news_budget_reservations', 'telegram_connections') order by 1")).rows;
     expect(old).toEqual([{ relname: "news_budget_reservations", relrowsecurity: false, relforcerowsecurity: false }, { relname: "telegram_connections", relrowsecurity: true, relforcerowsecurity: false }]); // the state 0057 corrects
   });

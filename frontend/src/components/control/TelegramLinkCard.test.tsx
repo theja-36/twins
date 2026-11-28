@@ -27,7 +27,7 @@ describe("the trader's Telegram link", () => {
   });
   it("bot off: says the signals stay in the app, and offers no code", async () => {
     serve(F["botOff"]); wrap(<TelegramLinkCard />);
-    expect((await screen.findByTestId("tg-link")).textContent).toMatch(/Not available yet/); expect(screen.getByText(/not switched on yet/)).toBeTruthy(); expect(screen.queryByRole("button")).toBeNull();
+    expect((await screen.findByTestId("tg-link")).textContent).toMatch(/Not available yet/); expect(screen.getByText(/has not connected the platform.s Telegram signals bot/)).toBeTruthy(); expect(screen.getByTestId("tg-whatsapp").textContent).toMatch(/WhatsApp is not available/); expect(screen.queryByRole("button")).toBeNull();
   });
   it("not linked: one click asks for a code with an empty body and shows the code, the bot link and the warning", async () => {
     const sent = serve(F["notLinked"], { "/telegram-link/code": { status: 200, body: F["code"] } }); wrap(<TelegramLinkCard />);

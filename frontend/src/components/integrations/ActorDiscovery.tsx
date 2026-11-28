@@ -59,6 +59,11 @@ export function ActorDiscovery({ connectionId, onUse }: { connectionId: string; 
   return (
     <div className="grid" data-testid="actor-discovery">
       <h3 className="small">Discover actors</h3>
+      <div className="grid small" data-testid="actor-advice" role="note">
+        <p className="m-0"><b>Which actor should I choose?</b> <b>None is needed for trading.</b> Signals, research, sizing and paper trading work without Apify, and every actor run is billed by Apify.</p>
+        <p className="m-0">Use Apify only to collect news pages TWINS cannot read otherwise. Then choose Apify&rsquo;s own <b>Website Content Crawler</b> (<code>apify/website-content-crawler</code>), point it only at the news pages you have approved, and keep the monthly budget small (for example 5 USD). Avoid actors that log in to a site or scrape a site whose terms forbid it.</p>
+        <div><Button type="button" onClick={() => { setText("website content crawler"); setOpen(null); setQ("website content crawler"); }}>Find Website Content Crawler</Button></div>
+      </div>
       <p className="xs muted">Searches the Apify Store with this connection&rsquo;s token. Nothing runs and nothing is approved here: choosing an Actor only fills in the approval request below. Prices are Apify&rsquo;s own figures; the site notes are TWINS&rsquo;s permission register.</p>
       <form className="cluster" role="search" onSubmit={(e) => { e.preventDefault(); if (valid) { setOpen(null); setQ(text.trim()); } }}>
         <Field id="ad-q" label="Search the Apify Store" value={text} maxLength={100} hint="Letters, digits and spaces. For example: NSE announcements" error={text && !valid ? "Use 2 to 100 letters, digits, spaces or . , : - _" : null} onChange={(e) => setText(e.target.value)} />

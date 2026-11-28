@@ -13,7 +13,7 @@ const STAGES: ReadonlyArray<{ name: string; href: string; text: string; count?: 
   { name: "Validation", href: "/research", text: "Challenger findings and contradictions are surfaced, not hidden." },
   { name: "Risk & sizing", href: "/capital-risk", text: "Your capital and limits decide whether, and how much." },
   { name: "Decision", href: "/decisions", text: "A reasoned recommendation with its evidence and expiry." },
-  { name: "Approval", href: "/approvals", text: "Only a human approves; nothing proceeds on its own.", count: "approvals" },
+  { name: "Approval", href: "/approvals", text: "A person approves: by a click, or by their own automatic rule (paper only). Nothing proceeds without one.", count: "approvals" },
   { name: "Paper trading", href: "/paper", text: "Simulated orders and fills. No broker is connected.", count: "positions" },
   { name: "Portfolio", href: "/portfolio", text: "Positions, exposure and realised result per account." },
   { name: "Outcomes", href: "/performance", text: "Closed trades become recorded, reproducible outcomes." },

@@ -24,6 +24,17 @@ const wrap = (node: React.ReactNode) => render(<QueryClientProvider client={new 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("Actor discovery panel", () => {
+  it("says plainly that no actor is needed for trading, names the recommended one, and its button only SEARCHES for it (GET; nothing runs or is approved)", async () => {
+    const seen = serve(), onUse = vi.fn();
+    wrap(<ActorDiscovery connectionId={CID} onUse={onUse} />);
+    const advice = screen.getByTestId("actor-advice");
+    expect(advice.textContent).toMatch(/None is needed for trading/); expect(advice.textContent).toContain("apify/website-content-crawler");
+    expect(seen).toEqual([]); // nothing until asked
+    fireEvent.click(within(advice).getByRole("button", { name: "Find Website Content Crawler" }));
+    await screen.findByRole("table", { name: "Actors found" });
+    expect(seen).toEqual([{ url: `/api/session/news/connections/${CID}/actor-store?q=website%20content%20crawler`, method: "GET" }]);
+    expect(onUse).not.toHaveBeenCalled();
+  });
   it("searches only when asked (GET); shows publisher, use, Apify's price, the site register and the verdict; nothing to run or approve", async () => {
     const seen = serve(), onUse = vi.fn();
     wrap(<ActorDiscovery connectionId={CID} onUse={onUse} />);

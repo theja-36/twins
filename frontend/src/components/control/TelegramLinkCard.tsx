@@ -41,7 +41,8 @@ export function TelegramLinkCard() {
     <div className="stack g14" data-testid="tg-link">
       <KV2 label="Telegram signals" cols={1} items={[["Status", <b key="s">{state(d)}</b>], ...(d.link ? [["Since", formatIst(d.link.linkedAt)] as [string, string]] : []), ["Mode", <span key="m" className="badge b-neutral">PAPER</span>]]} />
       <ul className="plain small m-0">{d.notes.map((n) => <li key={n}>{n}</li>)}</ul>
-      {!d.bot.enabled ? <Note tone="neutral">The platform&rsquo;s Telegram bot is not switched on yet, so your signals stay in the app (Inbox). Your administrator switches it on.</Note>
+      <p className="xs muted m-0" data-testid="tg-whatsapp">WhatsApp is not available: it needs a Meta (WhatsApp Business) account and a public web address for this server, which this installation does not have.</p>
+      {!d.bot.enabled ? <Note tone="neutral">Not available yet: your administrator has not connected the platform&rsquo;s Telegram signals bot (Integration Hub, Notifications). Until then your signals stay in the app, and automatic paper trading still works.</Note>
         : d.link ? <div><Button onClick={() => unlink.mutate()} disabled={unlink.isPending}>Unlink Telegram</Button></div>
         : <CodeStep d={d} />}
       {unlink.data && <p className="small m-0" role="status" data-testid="tg-unlinked">{unlink.data.unlinked ? "Unlinked. Nothing more is sent to that chat." : "There was no link to remove."}</p>}
@@ -58,7 +59,7 @@ export function TelegramLinkSummary() {
   return (
     <div data-testid="tg-summary">
       <KV2 label="Telegram signals" cols={1} items={[["Status", state(q.data)]]} />
-      <Note tone={q.data.link ? "ok" : "neutral"}>{q.data.link ? "Your signals and paper results also arrive in Telegram." : q.data.bot.enabled ? "Link your Telegram to approve or reject signals from your phone." : "Your signals arrive in the app."} <Link href="/capital-risk#cr-t">Change it on Capital &amp; Risk</Link>.</Note>
+      <Note tone={q.data.link ? "ok" : "neutral"}>{q.data.link ? "Your signals and paper results also arrive in Telegram." : q.data.bot.enabled ? "Link your Telegram to approve or reject signals from your phone." : "Your administrator has not connected the Telegram signals bot yet; your signals arrive in the app."} <Link href="/capital-risk#cr-t">Change it on Capital &amp; Risk</Link>.</Note>
     </div>
   );
 }

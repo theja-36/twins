@@ -70,7 +70,8 @@ import { installGracefulShutdown } from "./shutdown.js";
 import { auditTrail, dataSources, queueHealth } from "./adminObservability.js";
 import { registerUserRoutes } from "./userApi.js";
 import { buildUserOps } from "./userOps.js";
-import { BotCallError, createTraderBotApi, setTraderBotStatus, startTraderBot } from "./traderBot.js";
+import { superviseTraderBot, traderBotConnectGuard } from "./traderBot.js";
+import { createTelegramSignalsAdapter } from "./integrations/adapters/telegramSignals.js";
 import { buildTelegramIntelOps, marketFeedGate, registerTelegramIntelRoutes } from "./telegramIntelApi.js";
 import { registerHistoryIntelRoutes } from "./intelligenceApi.js";
 import { buildOpportunityOps, registerOpportunityRoutes } from "./opportunityApi.js";
@@ -82,7 +83,7 @@ import { loadAdminApprovalMode } from "@twins/planning";
 import { loadOpportunityConfig } from "@twins/opportunity";
 import { reloadingOhlcProvider } from "@twins/agents";
 import { refuseUnlessSafe } from "@twins/risk";
-import { ACTIVE_CANDIDATE_STATES, auditRefusedAdminIdea, insertAdminIdea, listCandidates, optionIvHistory, optionSnapshotBefore, optionSnapshotCoverage } from "@twins/database";
+import { ACTIVE_CANDIDATE_STATES, auditRefusedAdminIdea, getActiveIntegrationEnvelope, insertAdminIdea, listCandidates, optionIvHistory, optionSnapshotBefore, optionSnapshotCoverage, traderBotSource } from "@twins/database";
 import { registerTraderRoutes } from "./traderApi.js";
 import { buildTraderOps } from "./traderOps.js";
 import { loadMailTransport } from "./mail/transport.js";
@@ -115,7 +116,7 @@ import { buildProviderStatus, registerProviderStatusRoutes } from "./providerSta
 import { registerIntegrationRoutes } from "./integrationsApi.js";
 import { buildCatalogue } from "./integrations/catalogue.js";
 import { createCallbackReceiver, loadCallbackConfig } from "./integrations/callbackReceiver.js";
-import { EnvelopeCipher, loadKeyRing } from "./integrations/secretCipher.js";
+import { EnvelopeCipher, loadKeyRing, secretAad } from "./integrations/secretCipher.js";
 import { IntegrationService } from "./integrations/service.js";
 import { registerPaperRoutes } from "./paperApi.js";
 import { quantApiFromDb, registerQuantRoutes } from "./quantApi.js";
@@ -481,17 +482,6 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
   registerTraderRoutes(app, { auth: authService, ops: buildTraderOps(db, mailer) }); // D27/D28: an administrator manages traders and distribution; a trader reads their own signals and policy; D34/D35 invitations
   const userOps = buildUserOps(db);
   registerUserRoutes(app, { auth: authService, ops: userOps }); // session-protected, owner-scoped decisions / approvals / capital / risk / paper / analytics
-  // Phase 10 step 43 (0101): the trader Telegram bot, OFF unless the owner switched it on (launcher `trader-bot on`: TWINS_TRADER_BOT_ENABLED=true and the token from the Keychain). It polls Telegram;
-  // a button press goes through the same inbox redemption and approval service as the app, then the same paper execution request. The token is never logged.
-  if (process.env["TWINS_TRADER_BOT_ENABLED"] === "true") {
-    const token = process.env["TWINS_TRADER_BOT_TOKEN"] ?? "";
-    try {
-      const api = createTraderBotApi({ token }), me = await api.getMe();
-      setTraderBotStatus({ enabled: true, username: me.username });
-      const bot = startTraderBot({ db: db as never, api, ops: { redeemLink: (u, o) => userOps.redeemLink(u, o), execute: (u, o) => userOps.execute(u, o) }, log: (event, fields) => app.log.info({ event, ...fields }) });
-      app.addHook("onClose", async () => { await bot.stop(); });
-    } catch (e) { setTraderBotStatus({ enabled: false, username: null }); app.log.warn({ event: "trader_bot.not_started", reason: e instanceof BotCallError ? `telegram ${e.method} ${e.code}` : "bad_token" }); }
-  }
   const intelOps = buildTelegramIntelOps(db);
   registerHistoryIntelRoutes(app, { auth: authService, ops: intelOps }); // Stage 03: archive similarity and score tables (read-only, session-protected)
   // Market feed scope (owner decision D3): unset = unscoped, as before; a user id = market-derived reads for that user only. A malformed value stops the API at start-up.
@@ -534,7 +524,7 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
   registerPaperRoutes(app, { db: platformDb, authorized: checkBearerToken }); // paper trading: bearer-protected, READ-ONLY (simulation; no order route exists)
   { // D49: OpenRouter is the ONLY AI gateway (direct OpenAI / Anthropic adapters retired). D50: TWINS owns the AI budget; no provider-side key limit is requested.
     // Stage 10.1: the Integration Control Plane (session-protected, owner-scoped, write-only credentials). Without a key ring (TWINS_SECRET_KEYS / TWINS_SECRET_ACTIVE_KEY) credentials cannot be stored: the API still starts and says so.
-    const catalogue = buildCatalogue(process.env, [createKiteAdapter(), createDhanAdapter(), createApifyAdapter(), createNewsFeedAdapter(), createTelegramAdapter(), createFredAdapter(), createAiAdapter("openrouter"), createUpstoxAdapter(), createWhatsAppAdapter(), createWebCrawlerAdapter()]), cipher = new EnvelopeCipher(loadKeyRing(process.env));
+    const catalogue = buildCatalogue(process.env, [createKiteAdapter(), createDhanAdapter(), createApifyAdapter(), createNewsFeedAdapter(), createTelegramAdapter(), createFredAdapter(), createAiAdapter("openrouter"), createUpstoxAdapter(), createWhatsAppAdapter(), createWebCrawlerAdapter(), createTelegramSignalsAdapter()]), cipher = new EnvelopeCipher(loadKeyRing(process.env));
     const newsService = new NewsSourceService({ db: db as never, cipher, webRulesApproved: async (u, id) => (await usableRuleVersion(db as never, u, id)) !== null }); // 0080: approved AND written for the website the connection points at now
     // The provider callback receiver (local installations): the ONE address a broker sign-in returns to. A malformed setting stops start-up; a port that cannot be bound does not (sign-in is then refused, with the reason, until it can).
     const callbackConfig = loadCallbackConfig(process.env);
@@ -544,7 +534,15 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
     const aiService = new AiService({ db: db as never, cipher });
     // Phase 2.1 (0081): a website is never contacted by a connection test before its terms are eligible (./web/fetchEligibility.ts)
     const webTestGuard = createWebTestGuard(db);
-    const integrations = new IntegrationService({ db, catalogue, cipher, enableGuard: newsService.enableGuard, afterConfigure: newsService.afterConfigure, testGuard: webTestGuard, connectGuard: (u, m, id) => aiService.gateway.connectGuard(u, m, id), ...(callbackReceiver && callbackConfig ? { loginCallback: { url: callbackConfig.url, ready: () => callbackReceiver.ready() } } : {}) });
+    const integrations = new IntegrationService({ db, catalogue, cipher, enableGuard: newsService.enableGuard, afterConfigure: newsService.afterConfigure, testGuard: webTestGuard, connectGuard: async (u, m, id) => (await aiService.gateway.connectGuard(u, m, id)) ?? (await traderBotConnectGuard(db, u, m.id, id)), ...(callbackReceiver && callbackConfig ? { loginCallback: { url: callbackConfig.url, ready: () => callbackReceiver.ready() } } : {}) });
+    // Phase 10 step 44 (0102): the trader Telegram bot runs while the platform owner's "Telegram signals bot" hub connection is enabled; its token is opened here like every hub credential.
+    // A button press goes through the same inbox redemption and approval service as the app, then the same paper execution request. The token is never logged.
+    if (process.env["TWINS_TRADER_BOT"] !== "off") {
+      const bot = superviseTraderBot({ db: db as never, ops: { redeemLink: (u, o) => userOps.redeemLink(u, o), execute: (u, o) => userOps.execute(u, o) }, log: (event, fields) => app.log.info({ event, ...fields }),
+        source: () => traderBotSource(db as never),
+        openToken: async (src) => { const env = await getActiveIntegrationEnvelope(db as never, src.userId, src.instanceId); if (!env || env.version !== src.version) throw new Error("token_unreadable"); return String(cipher.open(env.envelope, secretAad({ userId: src.userId, instanceId: src.instanceId, version: env.version, providerId: "telegram-signals" }))["bot_token"] ?? ""); } });
+      app.addHook("onClose", async () => { await bot.stop(); });
+    }
     registerIntegrationRoutes(app, { auth: authService, catalogue, cipher, service: integrations, ownerFeed: { scope: marketFeed, dir: process.env["TWINS_OWNER_FEED_DIR"] || null } });
     registerNewsSourceRoutes(app, { auth: authService, service: newsService, integrations });
     // Web Intelligence (Crawlee, 20 Nov 2026): rules, previews, versions, crawl jobs (queued for the worker), holds and monitoring. Administrators only. The queue is optional: without Redis the job rows are durable and the worker's loop queues them.

@@ -91,6 +91,24 @@ The decision page shows "Permitted size": lots, quantity and maximum loss at the
 
 **WhatsApp stays blocked.** It needs a Meta Business account and a public HTTPS webhook, which this machine does not have.
 
+## 6a. Step 44 (28 November, after the owner's screenshots): the bot is connected in the Integration Hub; broken layouts fixed
+
+The owner found three problems:
+- text squeezed to one letter or one word per line on several screens;
+- "verification" that never finished when connecting Telegram in admin;
+- no guidance on which Apify actor to choose.
+
+The fixes:
+
+| What | Before | Now |
+|---|---|---|
+| **Telegram signals bot** | The token was set from the terminal (`trader-bot setup` / `on`), and the trader's screen said only "Not available yet". | <ul><li>**Integration Hub → Notifications → "Telegram signals bot (to traders)"**: paste the @BotFather token, test, turn on. The API starts the bot within 30 seconds and stops it when the connection is turned off; a rotated token restarts it.</li><li>Only the platform owner can connect it, and one connection serves every trader. A trader never sees this card.</li><li>The connection test asks Telegram who the bot is and whether a webhook blocks polling. It shows **Verified** when both answer, because no public web address is needed.</li><li>Migration **0102** adds one identifier-only lookup door. The terminal commands were removed.</li></ul> |
+| **The "telegram signals" connection that kept asking for verification** | It is the older message-intake bot type, which can receive only through a public HTTPS webhook, so it could never be verified here. | Its Hub card now says it is **not needed** (the capture client already reads the channels) and points to the signals bot. The owner may disconnect it. |
+| **Trader, Telegram signals** | "Not available yet." | Says who must act (the administrator, in the Hub), that automatic paper trading works anyway, and that WhatsApp needs a Meta Business account and a public web address. |
+| **Apify** | A search box with no guidance. | "Which actor should I choose?" **None is needed for trading.** For news only: Apify's own Website Content Crawler (`apify/website-content-crawler`) on approved news pages, with a small budget. A button searches for it; nothing runs or is approved. |
+| **Squeezed text** | Five layouts assumed a wide window: <ul><li>"How a trade moves": fixed 6 columns;</li><li>checklists: a 24 px icon column even when there is no icon;</li><li>key-value lists: wrapper elements broke the grid;</li><li>"Account facts": 260 px reserved inside a 340 px side panel;</li><li>a two-column fact block.</li></ul> | Each lays out by the width it actually has. An automatic scan of all 49 screens (15 trader, 34 administrator) at 1000, 1100, 1280, 1440 and 1920 px went from 18 squeezed places to **0 on trader screens** and 3 readable wrap cases on administrator screens: a date on Message labels, a long list on Research, an engine line on Quant. |
+| **"How a trade moves", Approval** | "Only a human approves; nothing proceeds on its own." | "A person approves: by a click, or by their own automatic rule (paper only). Nothing proceeds without one." |
+
 ## 7. Tests (synthetic data; no message left this machine)
 
 | Suite | Result |

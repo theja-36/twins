@@ -67,10 +67,12 @@ const viewOf = (hash: string): ViewId => (hash === "#activity" ? "activity" : ha
 const tabOf = (v: ViewId): (typeof PRIMARY)[number]["id"] => (v === "integrations" || v === "activity" ? v : "advanced");
 
 /** Integration Hub: provider cards, the connection wizard, connection activity, and the advanced tools one level down. */
+const OWNER_ONLY_PROVIDERS: ReadonlySet<string> = new Set(["telegram-signals"]);
 export function IntegrationHubScreen({ role }: { role?: HubRole } = {}) {
   const cat = useIntegrationCatalogue(), ins = useIntegrationInstances(), cb = useLoginCallback();
   const [view, setView] = useState<ViewId>("integrations"), [open, setOpen] = useState<{ providerId: string; instanceId: string | null } | null>(null), [info, setInfo] = useState<IntegrationManifestT | null>(null), [briefFor, setBriefFor] = useState("");
-  const manifests = cat.data?.manifests ?? [], instances = ins.data?.instances ?? [], ev = useHubEvidence(instances), secretStore = cat.data?.secretStore.configured ?? false;
+  // step 44: the Telegram signals bot is the platform owner's; a trader never sees it (their own chat is linked from Capital & Risk)
+  const manifests = (cat.data?.manifests ?? []).filter((x) => role !== "TRADER" || !OWNER_ONLY_PROVIDERS.has(x.id)), instances = ins.data?.instances ?? [], ev = useHubEvidence(instances), secretStore = cat.data?.secretStore.configured ?? false;
   useEffect(() => { const read = () => setView(viewOf(window.location.hash)); read(); window.addEventListener("hashchange", read); return () => window.removeEventListener("hashchange", read); }, []);
   const go = (v: ViewId) => { setView(v); window.history.replaceState(null, "", v === "integrations" ? window.location.pathname : `#${v}`); };
   // a provider sign-in that has just returned names its connection: open it

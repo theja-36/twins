@@ -343,3 +343,16 @@ table.covmatrix td.num{font-variant-numeric:tabular-nums}
 @media (min-width:1101px) and (max-width:1439px){.top{gap:10px}.top .jump{width:clamp(160px,24vw,340px);min-width:0}.top .themetog{flex:none}}
 /* selecting a tab changes its fill and its text together, at once: a fading text colour over an instantly changed fill was unreadable for ~150 ms (down to 1.07:1); only the hover border animates */
 .rtab,.rhub-tabs button,.rops-tabs .ops-tab,.hub-tabs button{transition:border-color var(--d1) var(--ease)}
+/* 28 Nov 2026 (owner's screenshots): text broke into one letter or one word per line in narrow panels. Each of these layouts assumed the WINDOW was wide; they now lay out by the width they
+   actually have, so the same card stacks inside a 340 px side panel and spreads out on a wide page. Found on Home (How a trade moves), Portfolio (Account facts), What-if, the emergency and
+   management policies, Research and Quant by an automatic scan of every screen at 1100, 1280 and 1440 px. */
+.flow{grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr))}
+.flow li,.flow li:nth-child(6n),.flow li:nth-last-child(-n+6){border:0;box-shadow:1px 0 0 var(--line),0 1px 0 var(--line)}
+.checklist li{display:block}
+.checklist li:has(>.ck){display:grid;grid-template-columns:24px minmax(0,1fr)}
+.kv>div:not([class]){display:contents}
+.kv2.c2{grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+.kv2.c3{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+.pf-split{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.wrail{container-type:inline-size}
+@container (max-width:440px){.kv.stack{grid-template-columns:minmax(0,1fr)}.kv.stack dt{border-bottom:0;padding-bottom:0}.kv.stack dd{text-align:left;padding-top:2px;overflow-wrap:break-word}}
