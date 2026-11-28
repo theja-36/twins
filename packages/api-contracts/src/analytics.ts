@@ -17,7 +17,7 @@ export type AnalyticsResponse<T = unknown> = AnalyticsEnvelope<T> & { snapshot: 
 
 /** One row of GET /analytics/outcomes (userApi.ts mapping of `AttributionRow`). */
 export interface OutcomeRowView {
-  id: string; paperPositionId: string; decisionId: string; version: number; finality: "PARTIAL" | "FINAL"; mode: "PAPER" | "LIVE"; dataSource: "FIXTURE" | "LIVE" | "HISTORICAL"; candidateSource: "TELEGRAM" | "INDEPENDENT";
+  id: string; paperPositionId: string; decisionId: string; version: number; finality: "PARTIAL" | "FINAL"; mode: "PAPER" | "LIVE"; dataSource: "FIXTURE" | "LIVE" | "HISTORICAL"; candidateSource: "TELEGRAM" | "INDEPENDENT" | "ADMIN_IDEA";
   setup: string | null; instrument: string; side: "BUY" | "SELL"; grossPnl: string | null; costs: string | null; netPnl: string | null; rMultiple: string | null; holdingSeconds: number | null; exitReason: string | null;
   closedAt: string | null; dataQuality: unknown; missing: unknown; correctionReason: string | null;
 }

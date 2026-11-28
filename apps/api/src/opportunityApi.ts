@@ -13,7 +13,7 @@ import { iso, marketFeedGate, offsetOf, sharedGet } from "./telegramIntelApi.js"
  * no size, and nothing here can create, change, research, approve or execute anything. Missing values are null (never defaulted); the evidence is the parsed evidence the scan recorded, never message text.
  */
 const STATES = ["NEW", "IN_RESEARCH", "READY_FOR_DECISION", "EXPIRED", "WITHDRAWN", "INVALIDATED", "SUPERSEDED"];
-const SOURCES = ["TELEGRAM", "INDEPENDENT"] as const;
+const SOURCES = ["TELEGRAM", "INDEPENDENT", "ADMIN_IDEA"] as const;
 export interface OpportunityOps {
   candidates(o: { states?: readonly string[]; source?: (typeof SOURCES)[number]; limit: number; offset: number }): Promise<StoredCandidate[]>;
   candidate(id: string): Promise<StoredCandidate | null>;

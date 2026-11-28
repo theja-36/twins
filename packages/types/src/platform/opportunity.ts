@@ -4,7 +4,7 @@ import type { CandidateId, CorrelationId } from "./ids";
  * One contract for every trade candidate, from either pipeline (spec Part 2: the pipelines are independent and converge into the common research engine).
  * `source` records where it came from; nothing downstream may behave differently except to explain provenance.
  */
-export const OPPORTUNITY_SOURCES = ["TELEGRAM", "INDEPENDENT"] as const;
+export const OPPORTUNITY_SOURCES = ["TELEGRAM", "INDEPENDENT", "ADMIN_IDEA"] as const;
 export type OpportunitySource = (typeof OPPORTUNITY_SOURCES)[number];
 export const CANDIDATE_STATES = ["NEW", "IN_RESEARCH", "READY_FOR_DECISION", "EXPIRED", "WITHDRAWN"] as const;
 export type CandidateState = (typeof CANDIDATE_STATES)[number];

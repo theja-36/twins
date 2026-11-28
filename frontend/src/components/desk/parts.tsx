@@ -10,10 +10,10 @@ import { formatDecimal, formatIst } from "@/lib/format";
 import { ProvenanceBadge } from "@/ui/badges";
 import { SectionPanel } from "@/ui/primitives";
 
-export const SOURCE_LABEL: Record<string, string> = { TELEGRAM: "Telegram-originated", INDEPENDENT: "Independently discovered" };
-/** The two origins are distinguished by TEXT and by shape (outlined vs filled), never by colour alone. */
+export const SOURCE_LABEL: Record<string, string> = { TELEGRAM: "Telegram-originated", INDEPENDENT: "Independently discovered", ADMIN_IDEA: "Administrator's idea" };
+/** The three origins (Phase 7 step 9) are distinguished by TEXT, never by colour alone. */
 export function SourceBadge({ source }: { source: string }) {
-  return <span className={`badge ${source === "TELEGRAM" ? "b-ord" : "b-dec"}`} title={source === "TELEGRAM" ? "Parsed from a Telegram channel message" : "Found by the independent opportunity engine"}>{SOURCE_LABEL[source] ?? `UNKNOWN (${source})`}</span>;
+  return <span className={`badge ${source === "TELEGRAM" ? "b-ord" : source === "ADMIN_IDEA" ? "b-pos" : "b-dec"}`} title={source === "TELEGRAM" ? "Parsed from a Telegram channel message" : source === "ADMIN_IDEA" ? "An administrator's own idea, put through the same rules and research" : "Found by the independent opportunity engine"}>{SOURCE_LABEL[source] ?? `UNKNOWN (${source})`}</span>;
 }
 export const label = (v: string): string => v.replaceAll("_", " ");
 /** A candidate's LIFECYCLE state (a different domain from decision states, so a neutral badge). */

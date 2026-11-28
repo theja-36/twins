@@ -199,9 +199,11 @@ export const opportunityCandidates = pgTable("opportunity_candidates", {
   onePerClaim: uniqueIndex("opportunity_candidates_claim_unique").on(t.claimId),
   stateIdx: index("opportunity_candidates_state_idx").on(t.state, t.expiresAt),
   sourceIdx: index("opportunity_candidates_source_idx").on(t.source, t.createdAt),
-  sourceCheck: check("opportunity_candidates_source_check", oneOf(t.source, ["TELEGRAM", "INDEPENDENT"])),
+  sourceCheck: check("opportunity_candidates_source_check", oneOf(t.source, ["TELEGRAM", "INDEPENDENT", "ADMIN_IDEA"])),
   stateCheck: check("opportunity_candidates_state_check", oneOf(t.state, CANDIDATE_STATE_VALUES)),
-  originCheck: check("opportunity_candidates_origin_check", sql`(${t.source} = 'TELEGRAM' and ${t.claimId} is not null and ${t.scanId} is null) or (${t.source} = 'INDEPENDENT' and ${t.scanId} is not null and ${t.claimId} is null)`),
+  originCheck: check("opportunity_candidates_origin_check", sql`(${t.source} = 'TELEGRAM' and ${t.claimId} is not null and ${t.scanId} is null) or (${t.source} = 'INDEPENDENT' and ${t.scanId} is not null and ${t.claimId} is null) or (${t.source} = 'ADMIN_IDEA' and ${t.claimId} is null and ${t.scanId} is null)`),
+  /** 0090 (GR-04): an administrator's idea states its thesis, stop-loss and invalidation, names its author, has an identity, and is never "at market". */
+  adminIdeaCheck: check("opportunity_candidates_admin_idea_check", sql`${t.source} <> 'ADMIN_IDEA' or (jsonb_typeof(${t.provenance}) = 'object' and ${t.provenance} ? 'authorUserId' and jsonb_typeof(${t.provenance} -> 'authorUserId') = 'string' and ${t.thesis} is not null and char_length(${t.thesis}) between 20 and 1000 and ${t.stopLoss} is not null and ${t.invalidation} is not null and ${t.dedupeKey} is not null and ${t.entryKind} <> 'market')`),
   sideCheck: check("opportunity_candidates_side_check", oneOf(t.side, ["BUY", "SELL"])),
   optionCheck: check("opportunity_candidates_option_check", sql`${t.optionType} is null or ${t.optionType} in ('CE', 'PE')`),
   entryCheck: check("opportunity_candidates_entry_check", oneOf(t.entryKind, ["above", "below", "at", "range", "market"])),

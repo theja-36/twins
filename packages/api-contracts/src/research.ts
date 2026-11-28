@@ -26,7 +26,7 @@ export const RESEARCH_PACKAGE_BODY_KEYS = ["packageVersion", "candidateId", "can
 /** Present only on some packages: `asOf` is absent on packages stored before it existed (such a package has NO known as-of); `optionsRisk` only for an option candidate. */
 export const RESEARCH_PACKAGE_BODY_OPTIONAL_KEYS = ["asOf", "optionsRisk"] as const;
 export interface ResearchPackageBody {
-  packageVersion: string; candidateId: Uuid; candidateSource: "TELEGRAM" | "INDEPENDENT"; dataSource: string; asOf?: IsoTimestamp; version: number; assessment: string; halt: boolean; haltReason: string | null;
+  packageVersion: string; candidateId: Uuid; candidateSource: "TELEGRAM" | "INDEPENDENT" | "ADMIN_IDEA"; dataSource: string; asOf?: IsoTimestamp; version: number; assessment: string; halt: boolean; haltReason: string | null;
   /** The research synthesis score as given (a number or null). Not a probability. */
   score: number | null; synthesisAlgorithmVersion: string; reports: AgentReportView[]; contradictions: ContradictionView[]; roleCoverage: RoleCoverageView;
   optionsRisk?: unknown; agentVersions: Record<string, string>; evidenceIndex: string[]; missingRequired: string[]; grantsApproval: false; synthesisInputSha256: string; packageSha256: string;

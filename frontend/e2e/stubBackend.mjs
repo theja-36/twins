@@ -298,6 +298,7 @@ const pbDetail = (id) => { const n = Number(id.slice(-12)) - 700; const pb = PBS
   return { playbook: pb, versions, drift: n === 0 ? [{ version: 1, kind: "WIN_RATE", metric: "winRate", baseline: 0.6, observed: 0.41, detectedAt: T0 }] : [], note: "Read-only. A version's content never changes; only its state moves, by the owner, with an out-of-sample evaluation of at least 30 resolved cases and no drift." }; };
 const s094Seen = new Set(), decOverrides = new Map(), approvalLog = new Map(), approvalCalls = [], execRequests = new Map(), execCalls = [];
 const sessions = new Map(); const failures = new Map(); const log = []; const alertMarkers = new Map();
+const ideaCands = new Map(); // Phase 7 step 9: administrators' ideas created in this stub process (kept out of the shared candidate list)
 const scanMinutes = new Set(); // "scan now": the UTC minutes already requested
 const send = (res, status, body) => { res.writeHead(status, { "content-type": "application/json" }); res.end(status === 204 ? undefined : JSON.stringify(body)); };
 const err = (res, status, error, message) => send(res, status, { error, message, reasons: [] });
@@ -1544,6 +1545,25 @@ http.createServer((req, res) => {
     // D33 (as the server): shared intelligence lists are the administrator's; a trader may read only one candidate's detail or research (the server also requires that it was distributed to them)
     if (user && user.role !== "ADMIN" && req.method === "GET" && (/^\/(intelligence|opportunities|research)\//.test(url.pathname) || url.pathname === "/data-providers")
       && !/^\/opportunities\/candidates\/[0-9a-f-]{36}$|^\/research\/candidates\/[0-9a-f-]{36}\/package$|^\/research\/packages\/[0-9a-f-]{36}$/.test(url.pathname)) return err(res, 404, "NOT_FOUND", "not found");
+    // Phase 7 step 9 (GR-04): an administrator's own idea. Mirrored: ADMIN only (403 otherwise), unknown fields refused, the protective-stop, profit-side-target and minimum reward:risk (1.5, worst entry) rules with the
+    // server's codes, and a NEW candidate of origin ADMIN_IDEA. NOT mirrored: the structure screen and the safety state (the stub has no feed and no runtime state): both are proven in tests/integration/opportunity/adminIdea.test.ts.
+    // The created idea is kept apart from the shared candidate list so parallel tests never see it; its detail is served.
+    if (url.pathname === "/admin/opportunities/ideas" && req.method === "POST") {
+      if (!user || user.role !== "ADMIN") return err(res, 403, "FORBIDDEN", "not permitted");
+      let b = null; try { b = raw ? JSON.parse(raw) : {}; } catch { b = null; }
+      const OK = ["underlying", "exchange", "side", "entryKind", "entryLow", "entryHigh", "stopLoss", "targets", "invalidationPrice", "invalidationCondition", "thesis", "timeframe", "ttlMinutes", "family"];
+      if (!b || typeof b !== "object" || Array.isArray(b) || Object.keys(b).some((k) => !OK.includes(k))) return send(res, 422, { error: "VALIDATION", message: "unknown field", reasons: [] });
+      const long = b.side === "BUY", worst = long ? b.entryHigh : b.entryLow, t = Array.isArray(b.targets) ? b.targets : [], why = [];
+      if (long ? !(b.stopLoss < b.entryLow) : !(b.stopLoss > b.entryHigh)) why.push("stopLoss:NOT_PROTECTIVE");
+      if (!t.every((x) => (long ? x > b.entryHigh : x < b.entryLow))) why.push("targets:NOT_ON_PROFIT_SIDE");
+      const ref = t[1] ?? t[0], rr = Math.abs(worst - b.stopLoss) > 0 ? (long ? ref - worst : worst - ref) / Math.abs(worst - b.stopLoss) : 0;
+      if (!(rr >= 1.5 - 1e-9)) why.push("rewardRisk:BELOW_1.5");
+      if (why.length) return send(res, 422, { error: "VALIDATION", message: "the idea was refused by the same rules as any candidate", reasons: why });
+      const id = `00000000-0000-4000-9000-${String(ideaCands.size + 1).padStart(12, "0")}`, at = new Date().toISOString();
+      ideaCands.set(id, { id, source: "ADMIN_IDEA", state: "NEW", stateReason: "ADMIN_IDEA_SUBMITTED", supersededBy: null, underlying: String(b.underlying).toUpperCase(), exchange: b.exchange ?? "NSE", setup: "OTHER", side: b.side, entryKind: b.entryKind, entryLow: b.entryLow, entryHigh: b.entryHigh,
+        stopLoss: b.stopLoss, targets: t, strike: null, optionType: null, expiry: null, rankScore: null, dataSource: "FIXTURE", createdAt: at, expiresAt: new Date(Date.now() + b.ttlMinutes * 60_000).toISOString(), lastValidatedAt: null, researchAttempts: 0 });
+      return send(res, 200, { state: "CREATED", candidateId: id, origin: "ADMIN_IDEA", validationStatus: "UNVERIFIED", missingInformation: ["structureCheck", "multiTimeframe", "correlation"], structureChecked: false, structureReason: "no market feed is configured", note: "A NEW candidate of origin Admin idea. It is revalidated, researched and risk-checked like any other, and nothing is approved or ordered." });
+    }
     if (url.pathname === "/opportunities/candidates") {
       const src = url.searchParams.get("source"), st = url.searchParams.get("state"), lim = Number(url.searchParams.get("limit") ?? 50), off = Number(url.searchParams.get("offset") ?? 0);
       const rows = CANDS.filter((c) => (!src || c.source === src) && (!st || c.state === st)).slice(off, off + lim);
@@ -1552,6 +1572,9 @@ http.createServer((req, res) => {
     const cm = /^\/opportunities\/candidates\/([0-9a-f-]{36})$/.exec(url.pathname);
     if (cm) {
       if (cm[1] === UID(98)) return err(res, 500, "INTERNAL", "internal error");
+      const idea = ideaCands.get(cm[1]);
+      if (idea) return send(res, 200, { candidate: idea, lifecycle: [{ from: null, to: "NEW", reason: "ADMIN_IDEA_SUBMITTED", at: idea.createdAt }], research: { status: "NOT_STARTED", packageId: null, packageVersion: null, assessment: null },
+        evidence: [{ kind: "admin_idea", policy: "admin-idea-v1", origin: "ADMIN_IDEA", ranked: false }, { kind: "evidence_balance", version: "evidence-balance-v1", supporting: [], contradicting: [], neutral: [], missing: ["STRUCTURE_UNCHECKED: no market feed is configured", "REWARD_RISK_SCREEN_OFF"], counts: { supporting: 0, contradicting: 0, neutral: 0, missing: 2 }, note: "Evidence sorted, not weighed: this is not a verdict." }] });
       const c = CANDS.find((x) => x.id === cm[1]); if (!c) return err(res, 404, "NOT_FOUND", "not found");
       return send(res, 200, { candidate: c, lifecycle: [{ from: null, to: "NEW", reason: null, at: T0 }], evidence: EVIDENCE, research: { status: "READY", packageId: UID(9), packageVersion: 1, assessment: "RESEARCH_CAUTION" } });
     }

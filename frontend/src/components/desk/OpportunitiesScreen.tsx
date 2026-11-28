@@ -11,6 +11,7 @@ import { Banner, Button, PageHead } from "@/ui/primitives";
 import { DataRegion } from "@/ui/state";
 import { DataTable } from "@/ui/table";
 import { ScanNowPanel } from "./ScanNowPanel";
+import { AdminIdeaForm } from "./AdminIdeaForm";
 import { CandidateLink, CandidateStateBadge, DataSourceBadge, LoadedAt, Section, SOURCE_LABEL, SourceBadge, entryText, label, num, targetsText } from "./parts";
 import { Explain } from "@/ui/primitives";
 
@@ -34,6 +35,7 @@ export function OpportunitiesScreen() {
       <div className="grid">
         {lastScan && lastScan.dataSource === "FIXTURE" && <Banner label="FIXTURE">The latest scan ran on synthetic fixture data, not a market. Candidates from it are not live opportunities.</Banner>}
         {scans.data && <details className="more" data-testid="scanner-fold"><summary>Scanner: run a scan, and why instruments were passed over</summary><ScanNowPanel lastScan={lastScan} /></details>}
+        {scans.data && <details className="more" data-testid="idea-fold"><summary>Submit an idea of your own</summary><AdminIdeaForm /></details>}
         <MetricStrip label="Candidates on this page" items={[
           { label: "On this page", value: q.data ? <span className="num">{all.length}</span> : <span className="muted">—</span>, sub: `page ${page}` },
           { label: "Ready for decision", value: q.data ? <span className="num">{all.filter((c) => c.state === "READY_FOR_DECISION").length}</span> : <span className="muted">—</span> },
@@ -44,7 +46,7 @@ export function OpportunitiesScreen() {
         <Section id="cand-h" title="Candidates" aside={<LoadedAt updatedAt={q.dataUpdatedAt} />}>
           <div className="fbar mb-3.5">
           <div className="seg" role="group" aria-label="Quick views">
-            {([["All", null, null], ["Ready for a decision", null, "READY_FOR_DECISION"], ["In research", null, "IN_RESEARCH"], [SOURCE_LABEL["TELEGRAM"] ?? "Telegram", "TELEGRAM", null], [SOURCE_LABEL["INDEPENDENT"] ?? "Independent", "INDEPENDENT", null]] as const).map(([t, src, st]) => {
+            {([["All", null, null], ["Ready for a decision", null, "READY_FOR_DECISION"], ["In research", null, "IN_RESEARCH"], [SOURCE_LABEL["TELEGRAM"] ?? "Telegram", "TELEGRAM", null], [SOURCE_LABEL["INDEPENDENT"] ?? "Independent", "INDEPENDENT", null], [SOURCE_LABEL["ADMIN_IDEA"] ?? "Administrator's idea", "ADMIN_IDEA", null]] as const).map(([t, src, st]) => {
               const on = (src ?? null) === (source ?? null) && (st ?? null) === (state ?? null);
               return <Button key={t} aria-pressed={on} onClick={() => { const n = new URLSearchParams(); if (src) n.set("source", src); if (st) n.set("state", st); const q2 = n.toString(); router.replace(q2 ? `${path}?${q2}` : path); }}>{t}</Button>;
             })}

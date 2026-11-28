@@ -1050,6 +1050,11 @@ export const opportunityWorker =
           const report = await runOpportunityCycle(job.data.slotKey, {
             db: workerDb.db, config: opportunityConfig, ohlc: opportunityProviders?.ohlcProvider ?? null, lastPrice: opportunityProviders?.lastPriceProvider ?? null, regime: null,
             registry: agentRegistryFor(workerDb.db), agentConfig: agentRunConfig, log: (event, fields) => defaultWorkerLogger.info(event, fields),
+            // V-1: levels on the tick of the SAME instrument terms the risk engine sizes with (cash terms of the underlying; the feed owner's session reads them when a feed owner is set)
+            ...(specProvider ? { tickSize: async (underlying: string, exchange: string) => {
+              const spec = await specProvider.instrument({ exchange, underlying, instrumentType: "equity", at: new Date(), ...(marketFeedScope.mode === "OWNER_ONLY" ? { userId: marketFeedScope.ownerUserId } : {}) });
+              const t = spec ? Number(spec.tickSize) : NaN; return Number.isFinite(t) && t > 0 ? t : null;
+            } } : {}),
           });
           if (evaluationConfig.enabled) {
             // the portfolio is the PAPER portfolio (open paper positions and today's paper result); quotes, strategy performance and the live regime have no source yet (G-16, G-23): they are null, so their inputs are reported missing / restricted, never assumed

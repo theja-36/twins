@@ -11,7 +11,7 @@ export const AgentReport = z.object({
   confidence: z.number().nullable(), evidenceRefs: z.array(txt(200)).max(200), riskFlags: z.array(txt(120)).max(100), reasoningSummary: txt(600), inputSnapshotRef: txt(80), errorCode: txt(80).nullable(),
 });
 export const ResearchPackageBody = z.object({
-  packageVersion: txt(40), candidateId: id, candidateSource: z.enum(["TELEGRAM", "INDEPENDENT"]), dataSource: txt(20), asOf: ts.optional(), version: z.number(), assessment: txt(60), halt: z.boolean(), haltReason: txt(120).nullable(), score: z.number().nullable(),
+  packageVersion: txt(40), candidateId: id, candidateSource: z.enum(["TELEGRAM", "INDEPENDENT", "ADMIN_IDEA"]), dataSource: txt(20), asOf: ts.optional(), version: z.number(), assessment: txt(60), halt: z.boolean(), haltReason: txt(120).nullable(), score: z.number().nullable(),
   synthesisAlgorithmVersion: txt(80), reports: z.array(AgentReport).max(50), contradictions: z.array(z.object({ supportive: z.array(txt(80)).max(50), opposing: z.array(txt(80)).max(50), opposingVerdict: z.enum(["ADVERSE", "BLOCKING"]) })).max(10),
   roleCoverage: z.object({ coveredRoles: z.array(txt(60)).max(30), missingRoles: z.array(txt(60)).max(30), unmappedAgents: z.array(txt(80)).max(30) }), optionsRisk: z.unknown().optional(),
   agentVersions: z.record(z.string(), txt(40)), evidenceIndex: z.array(txt(200)).max(500), missingRequired: z.array(txt(80)).max(50), grantsApproval: z.literal(false), synthesisInputSha256: hash, packageSha256: hash,

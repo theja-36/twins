@@ -20,6 +20,8 @@ export interface SetupSignal {
 export interface SetupPolicy { minBars: number; atrWindow: number; stopAtrMultiple: number; minStopPct: number; targetsR: [number, number, number]; fastMa: number; slowMa: number; rsiPeriod: number; swingK: number; swingLookback: number; reversalAtrReach: number; patternMinBodyAtr: number; patternWickRatio: number }
 export const DEFAULT_SETUP_POLICY: SetupPolicy = { minBars: 60, atrWindow: 14, stopAtrMultiple: 1.5, minStopPct: 0.3, targetsR: [1, 2, 3], fastMa: 20, slowMa: 50, rsiPeriod: 14, swingK: 2, swingLookback: 12, reversalAtrReach: 1, patternMinBodyAtr: 0.3, patternWickRatio: 0.6 };
 const r2 = (x: number): number => Math.round(x * 100) / 100;
+/** V-2 interim: the R ladder for a configured first target (1 gives the original [1, 2, 3]; 1.5 gives [1.5, 2, 3]). */
+export const targetLadder = (firstR: number): [number, number, number] => [firstR, Math.max(2, firstR + 0.5), Math.max(3, firstR + 1.5)];
 const sma = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length;
 
 export function atrOf(bars: readonly Candle[], window: number): number | null {

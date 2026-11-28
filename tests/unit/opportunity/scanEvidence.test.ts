@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { OhlcSeries } from "@twins/agents";
-import { buildUniverse, detectSetups, evaluateSetupRules, runOpportunityScan, seriesSha256, type SetupClass } from "../../../packages/opportunity/src/index";
+import { buildUniverse, detectSetups, evaluateSetupRules, runOpportunityScan, seriesSha256, type SetupClass, DEFAULT_SETUP_POLICY, targetLadder, ensureFirstTargetR } from "../../../packages/opportunity/src/index";
 import { NOW, LAST_BAR, breakoutUp, cfg, flat, provider, series } from "./fixtures";
 
 /**
@@ -55,7 +55,8 @@ describe("what a scan records about each instrument", () => {
     const out = await scan({ AAA: breakoutUp("AAA") }, { minRewardRisk: 9 }); // an unreachable minimum, so the (valid) setup is screened out
     const k = out.skipped.find((x) => x.reason === "REWARD_RISK_BELOW_MIN")!;
     expect(k.detail).toMatch(/^BREAKOUT_LONG:(BARRIER_TOO_CLOSE|TARGET_REWARD_RISK_TOO_LOW):/);
-    const sig = detectSetups(breakoutUp("AAA"), "AAA").find((x) => x.setup === "BREAKOUT_LONG")!;
+    // the scan's own policy: the configured target ladder (V-2 interim) and, with no tick known, the first target kept at its minimum on the detectors' 0.01 rounding
+    const raw = detectSetups(breakoutUp("AAA"), "AAA", { ...DEFAULT_SETUP_POLICY, targetsR: targetLadder(cfg().firstTargetR) }).find((x) => x.setup === "BREAKOUT_LONG")!, sig = ensureFirstTargetR(raw, cfg().firstTargetR, 0.01);
     expect(k.evidence?.setup).toEqual({ setup: "BREAKOUT_LONG", side: "BUY", entry: sig.entry, stop: sig.stop, targets: sig.targets, riskPerUnit: sig.riskPerUnit, reasons: sig.reasons, signalBarAt: sig.signalBarAt, volumeConfirmed: sig.volumeConfirmed });
     expect(k.evidence?.rewardRisk).toMatchObject({ passed: false, minRewardRisk: 9, riskPerUnit: sig.riskPerUnit }); expect(k.evidence?.rank).toMatchObject({ minimum: 40 }); expect(k.evidence?.rank?.factors.length).toBeGreaterThan(0);
     expect(k.evidence?.series?.seriesSha256).toBe(seriesSha256(breakoutUp("AAA")));

@@ -114,7 +114,7 @@ export function opportunityGate(db: Db, config: GateConfig = DEFAULT_GATE_CONFIG
   return async (userId, candidate) => {
     const family = familyOfCandidate(candidate.source, candidate.source === "INDEPENDENT" ? await getCandidateEvidence(db, candidate.id) : null);
     const e = evaluateEligibility({ source: candidate.source, family, strategies: family ? await quantStrategyFacts(db, userId, family) : [], now: now(), config });
-    const link = await recordQuantOpportunityLink(db, userId, { candidateId: candidate.id, family: family ?? (candidate.source === "INDEPENDENT" ? "UNKNOWN_SETUP" : "CHANNEL_SIGNAL"), mode: config.mode, status: e.status, strategyId: e.strategyId, strategyVersionId: e.status === "NO_STRATEGY" ? null : e.strategyVersionId, validationReportId: e.validationReportId,
+    const link = await recordQuantOpportunityLink(db, userId, { candidateId: candidate.id, family: family ?? (candidate.source === "INDEPENDENT" ? "UNKNOWN_SETUP" : candidate.source === "ADMIN_IDEA" ? "ADMIN_IDEA" : "CHANNEL_SIGNAL"), mode: config.mode, status: e.status, strategyId: e.strategyId, strategyVersionId: e.status === "NO_STRATEGY" ? null : e.strategyVersionId, validationReportId: e.validationReportId,
       detail: { detail: e.detail.slice(0, 300), policyVersion: e.policyVersion, strategyVersion: e.strategyVersion, maxValidationAgeDays: config.maxValidationAgeDays, considered: e.considered.slice(0, 5) } });
     return { mode: config.mode as "ENFORCE" | "ANNOTATE", status: e.status, family: e.family, strategyId: e.strategyId, strategyVersionId: e.strategyVersionId, strategyVersion: e.strategyVersion, validationReportId: e.validationReportId, policyVersion: e.policyVersion, linkId: link.id, detail: e.detail };
   };

@@ -77,7 +77,7 @@ export const outcomeAttributions = pgTable("outcome_attributions", {
   finalityCheck: check("outcome_attributions_finality_check", oneOf(t.finality, OUTCOME_FINALITY)),
   modeCheck: check("outcome_attributions_mode_check", oneOf(t.mode, ["PAPER", "LIVE"])),
   sourceCheck: check("outcome_attributions_data_source_check", oneOf(t.dataSource, ["FIXTURE", "LIVE", "HISTORICAL"])),
-  candSourceCheck: check("outcome_attributions_candidate_source_check", oneOf(t.candidateSource, ["TELEGRAM", "INDEPENDENT"])),
+  candSourceCheck: check("outcome_attributions_candidate_source_check", oneOf(t.candidateSource, ["TELEGRAM", "INDEPENDENT", "ADMIN_IDEA"])),
   versionCheck: check("outcome_attributions_version_check", sql`${t.version} >= 1 and ((${t.version} = 1 and ${t.supersedesId} is null and ${t.correctionReason} is null) or (${t.version} > 1 and ${t.supersedesId} is not null and length(${t.correctionReason}) >= 10))`),
   /** FINAL means closed and fully recorded; PARTIAL never carries a final result. */
   finalCheck: check("outcome_attributions_final_check", sql`(${t.finality} = 'FINAL' and ${t.outcomeId} is not null and ${t.exitPrice} is not null and ${t.netPnl} is not null and ${t.grossPnl} is not null and ${t.closedAt} is not null and ${t.holdingSeconds} is not null and ${t.exitReason} is not null and ${t.closedAt} >= ${t.openedAt}) or (${t.finality} = 'PARTIAL' and ${t.outcomeId} is null and ${t.closedAt} is null)`),

@@ -19,7 +19,7 @@ export const DistributionView = z.object({ id, candidateId: id, userId: id, outc
 export const AdminDistributionsRelay = z.object({ distributions: z.array(DistributionView).max(200) });
 export const OwnTraderPolicyRelay = z.object({ policy: TraderPolicyView.nullable() });
 const num = z.number().finite();
-export const TraderSignalView = z.object({ candidateId: id, distributedAt: ts, source: z.enum(["TELEGRAM", "INDEPENDENT"]), underlying: z.string().max(30), exchange: z.string().max(10), side: z.enum(["BUY", "SELL"]), setup: z.string().max(60).nullable(),
+export const TraderSignalView = z.object({ candidateId: id, distributedAt: ts, source: z.enum(["TELEGRAM", "INDEPENDENT", "ADMIN_IDEA"]), underlying: z.string().max(30), exchange: z.string().max(10), side: z.enum(["BUY", "SELL"]), setup: z.string().max(60).nullable(),
   strike: num.nullable(), optionType: z.enum(["CE", "PE"]).nullable(), expiry: z.string().max(10).nullable(), entryLow: num.nullable(), entryHigh: num.nullable(), stopLoss: num.nullable(), targets: z.array(num).max(10), state: z.string().max(40), expiresAt: ts,
   dataSource: z.enum(["LIVE", "DELAYED", "FIXTURE", "UNAVAILABLE"]), decision: z.object({ id, workflowState: z.string().max(40), outcome: z.string().max(40), validUntil: ts }).nullable() });
 export const TraderSignalsRelay = z.object({ signals: z.array(TraderSignalView).max(200), note: z.string().max(300) });

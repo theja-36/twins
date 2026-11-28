@@ -98,8 +98,8 @@ export function MarketScreen() {
           <OptionsAnalyticsPanel />
           <RSection n={4} icon="target" id="ev-h" title="Candidates found" className="page-block" aside={<LoadedAt updatedAt={cands.dataUpdatedAt} />}>
             <DataRegion state={cState} what="candidates" emptyHint="No candidates yet." onRetry={() => void cands.refetch()}>
-              <SplitBar label="Candidates by origin" parts={[{ name: SOURCE_LABEL["TELEGRAM"] ?? "Telegram", count: by("TELEGRAM"), tone: "a" }, { name: SOURCE_LABEL["INDEPENDENT"] ?? "Independent", count: by("INDEPENDENT"), tone: "b" }]} />
-              <KV2 label="Candidates by origin" cols={1} items={[[SOURCE_LABEL["TELEGRAM"] ?? "Telegram", String(by("TELEGRAM"))], [SOURCE_LABEL["INDEPENDENT"] ?? "Independent", String(by("INDEPENDENT"))]]} />
+              <SplitBar label="Candidates by origin" parts={[{ name: SOURCE_LABEL["TELEGRAM"] ?? "Telegram", count: by("TELEGRAM"), tone: "a" }, { name: SOURCE_LABEL["INDEPENDENT"] ?? "Independent", count: by("INDEPENDENT"), tone: "b" }, { name: SOURCE_LABEL["ADMIN_IDEA"] ?? "Administrator's idea", count: by("ADMIN_IDEA"), tone: "c" }]} />
+              <KV2 label="Candidates by origin" cols={1} items={[[SOURCE_LABEL["TELEGRAM"] ?? "Telegram", String(by("TELEGRAM"))], [SOURCE_LABEL["INDEPENDENT"] ?? "Independent", String(by("INDEPENDENT"))], [SOURCE_LABEL["ADMIN_IDEA"] ?? "Administrator's idea", String(by("ADMIN_IDEA"))]]} />
               <p className="small muted m-0">Counts are of the {list.length} most recent candidates loaded, not an all-time total. <Link href="/opportunities">Browse the opportunities</Link> to see each one with its evidence.</p>
             </DataRegion>
           </RSection>

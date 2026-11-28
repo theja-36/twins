@@ -34,7 +34,7 @@ export interface PortfolioState { openPositions: readonly OpenPosition[]; realiz
 export interface RegimeLike { underlying: string; regime: string; volatilityRegime: string; eventRisk: string; riskOff: boolean; dataSource: string; asOf: string | null; version?: string; freshness: { stale: boolean } }
 /** A control currently in force (derived from the append-only control events). */
 export interface ActiveControl { scope: "USER" | "MARKET" | "SOURCE" | "STRATEGY"; scopeKey: string | null; kind: string; reason: string; setAt: string; expiresAt: string | null; id?: string }
-export interface RiskCandidate { id: string; source: "TELEGRAM" | "INDEPENDENT"; underlying: string; exchange: string; side: "BUY" | "SELL"; instrumentType: "equity" | "future" | "option"; entry: string | number | null; stop: string | number | null | undefined; stopBasis: string | null; targets: ReadonlyArray<string | number>; expiry: string | null; setup: string | null }
+export interface RiskCandidate { id: string; source: "TELEGRAM" | "INDEPENDENT" | "ADMIN_IDEA"; underlying: string; exchange: string; side: "BUY" | "SELL"; instrumentType: "equity" | "future" | "option"; entry: string | number | null; stop: string | number | null | undefined; stopBasis: string | null; targets: ReadonlyArray<string | number>; expiry: string | null; setup: string | null }
 export interface RiskContext {
   now: Date; userId: string; limits: RiskPolicyLimits; extras: RiskExtras; capital: { total: string; available: string };
   candidate: RiskCandidate; spec: InstrumentSpec | null; fees: FeeSchedule | null; portfolio: PortfolioState | null; regime: RegimeLike | null; liquidityQuoteAvailable: boolean;

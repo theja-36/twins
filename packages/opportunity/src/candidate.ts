@@ -16,15 +16,17 @@ export interface DraftProvenance { /** the series the scan read for this instrum
 export function dedupeKeyOf(underlying: string, s: SetupSignal): string {
   return createHash("sha256").update(["opportunity", SETUP_DETECTOR_VERSION, underlying, s.setup, s.side, String(s.timeframeSeconds), s.signalBarAt].join("|")).digest("hex");
 }
-export function toCandidateDraft(o: { underlying: string; exchange: string; signal: SetupSignal; rank: RankDetail; dataSource: OpportunityDataSource; now: Date; ttlMinutes: number; correlationId: string; provenance: DraftProvenance; screen?: RewardRiskScreen }): CandidateDraft {
+/** `targets` (Phase 7 step 9) replaces the setup's targets with the JUSTIFIED ones (see justifyLevels); `extraEvidence` is appended after the reward:risk screen (family, multi-timeframe, levels). */
+export function toCandidateDraft(o: { underlying: string; exchange: string; signal: SetupSignal; rank: RankDetail; dataSource: OpportunityDataSource; now: Date; ttlMinutes: number; correlationId: string; provenance: DraftProvenance; screen?: RewardRiskScreen; targets?: readonly number[]; extraEvidence?: readonly unknown[] }): CandidateDraft {
   const s = o.signal;
   return {
     dedupeKey: dedupeKeyOf(o.underlying, s), underlying: o.underlying, exchange: o.exchange, side: s.side, setup: COARSE_SETUP[s.setup], entryKind: "at", entryLow: s.entry, entryHigh: s.entry,
-    stopLoss: s.stop, targets: s.targets, invalidation: s.invalidation, rankScore: o.rank.score, dataSource: o.dataSource, correlationId: o.correlationId, createdAt: o.now, expiresAt: new Date(o.now.getTime() + o.ttlMinutes * 60_000),
+    stopLoss: s.stop, targets: o.targets ? [...o.targets] : s.targets, invalidation: s.invalidation, rankScore: o.rank.score, dataSource: o.dataSource, correlationId: o.correlationId, createdAt: o.now, expiresAt: new Date(o.now.getTime() + o.ttlMinutes * 60_000),
     evidence: [
       { kind: "setup", setupClass: s.setup, detector: SETUP_DETECTOR_VERSION, timeframeSeconds: s.timeframeSeconds, signalBarAt: s.signalBarAt, reasons: s.reasons, volumeConfirmed: s.volumeConfirmed, riskPerUnit: s.riskPerUnit },
       { kind: "rank", ...o.rank },
       ...(o.screen ? [{ kind: "reward_risk_screen", ...o.screen }] : []),
+      ...(o.extraEvidence ?? []),
       // a stop derived from price structure is a PROPOSAL: it has not been through stop-loss validation (Stage 07 must validate it before any qualification)
       { kind: "stop_loss", basis: "price", derivedFrom: "setup_structure", validated: false, note: "proposed by the setup rules; independent validation is required before qualification" },
       { kind: "provenance", provider: o.provenance.providerName, providerAsOf: o.provenance.providerAsOf, dataSource: o.dataSource, scanSlot: o.provenance.scanSlot, regimeRef: o.provenance.regimeRef, ...(o.provenance.series ? { series: { intervalSeconds: o.provenance.series.intervalSeconds, bars: o.provenance.series.bars, firstBarAt: o.provenance.series.firstBarAt, lastBarAt: o.provenance.series.lastBarAt, lastClose: o.provenance.series.lastClose, seriesSha256: o.provenance.series.seriesSha256 } } : {}), ...(o.provenance.engineVersion ? { engineVersion: o.provenance.engineVersion } : {}), ...(o.provenance.configSha256 ? { configSha256: o.provenance.configSha256 } : {}), ...(o.provenance.calendar ? { calendar: o.provenance.calendar } : {}), calibrated: false, confidence: null },

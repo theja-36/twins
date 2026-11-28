@@ -159,7 +159,7 @@ describe("scan", () => {
   it("applies the minimum rank and the per-scan cap, and records what it dropped", async () => {
     const high = await scan({ config: cfg({ minRankScore: 100 }) });
     expect(high.drafts).toEqual([]); expect(high.skipped.some((s) => s.reason === "BELOW_MIN_RANK")).toBe(true);
-    const two = await runOpportunityScan({ universe: universe("AAA", "BBB", "CCC"), ohlc: provider({ AAA: breakoutUp("AAA"), BBB: breakoutUp("BBB"), CCC: breakoutUp("CCC") }), regime: null, config: cfg({ maxCandidatesPerScan: 2 }), now: NOW, slotKey: "s" });
+    const two = await runOpportunityScan({ universe: universe("AAA", "BBB", "CCC"), ohlc: provider({ AAA: breakoutUp("AAA"), BBB: breakoutUp("BBB"), CCC: breakoutUp("CCC") }), regime: null, config: cfg({ maxCandidatesPerScan: 2, correlationThreshold: 0 }), now: NOW, slotKey: "s" }); // three IDENTICAL series: the correlation hold (GR-03, its own tests) is off so the cap is tested alone
     expect(two.drafts).toHaveLength(2);
     expect(two.skipped.filter((s) => s.reason === "OVER_SCAN_CAP").length).toBeGreaterThan(0);
   });

@@ -15,6 +15,8 @@ import { SETUP_DETECTOR_VERSION } from "./setups";
 export interface CycleDeps {
   db: Db; config: OpportunityConfig; ohlc: OhlcProvider | null; lastPrice: LastPriceProvider | null; regime: RegimeProvider | null; /** Optional calendar source for the scan gate (none is wired in production yet: the gate then reports CALENDAR_UNAVAILABLE). */ calendar?: ScanCalendar | null; registry: AgentRegistry; agentConfig: AgentEngineConfig;
   /** Limits revalidation and research to these instruments (isolation for tests and staged roll-outs); production leaves it unset. */
+  /** V-1: the instrument's tick from the instrument terms (the worker passes its spec provider's answer); absent = unknown, recorded as missing evidence. */
+  tickSize?: (underlying: string, exchange: string) => Promise<number | null>;
   scope?: { underlyings: readonly string[] };
   now?: () => Date; isEligible?: (underlying: string) => boolean | Promise<boolean>; research?: OrchestrationDeps; refuse?: (operation: string) => Promise<void>; log?: (event: string, fields: Record<string, unknown>) => void;
 }
@@ -36,7 +38,10 @@ export async function runOpportunityCycle(slotKey: string, d: CycleDeps): Promis
   const begin = await beginScan(d.db, { scanKind: SCAN_KIND, slotKey, parameters: { universe: c.universe, exchange: c.exchange, confluence: c.confluenceTimeframesSeconds, minRank: c.minRankScore, minRewardRisk: c.minRewardRisk, configSha256: opportunityConfigSha256(c), engine: SCAN_ENGINE_VERSION }, detectorVersion: SETUP_DETECTOR_VERSION, dataSource: c.dataSource, now, leaseMs: c.researchLeaseMinutes * 60_000 });
   if (begin.state === "STARTED" || begin.state === "RESTARTED") {
     const universe = await buildUniverse(c, d.isEligible);
-    const out = await runOpportunityScan({ universe, ohlc: d.ohlc, regime: d.regime, calendar: d.calendar ?? null, config: c, now, slotKey });
+    // GR-03: the active underlying-level candidates (the scanner's and administrators' ideas; a channel claim names an option, so it is not compared) that a new proposal on a correlated instrument must not double
+    const active = (await listCandidates(d.db, { states: ACTIVE_CANDIDATE_STATES, limit: 200, ...(d.scope ? { scope: d.scope } : {}) }))
+      .filter((x) => x.optionType === null && (x.source === "INDEPENDENT" || x.source === "ADMIN_IDEA")).map((x) => ({ candidateId: x.id, underlying: x.underlying, side: x.side, rankScore: x.rankScore, source: x.source }));
+    const out = await runOpportunityScan({ ...(d.tickSize ? { tickSize: d.tickSize } : {}), active, universe, ohlc: d.ohlc, regime: d.regime, calendar: d.calendar ?? null, config: c, now, slotKey });
     try {
       if (out.status === "FAILED") {
         await failScan(d.db, begin.scanId, { errorKind: out.errorKind ?? "UNKNOWN", universeSize: out.universeSize, skipped: out.skipped, now });

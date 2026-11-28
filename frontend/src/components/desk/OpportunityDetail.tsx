@@ -13,6 +13,7 @@ import { DataRegion, PlannedPanel } from "@/ui/state";
 import { DataTable } from "@/ui/table";
 import { CandidateStateBadge, DataSourceBadge, EvidenceList, LoadedAt, SourceBadge, entryText, instrumentLabel, kindOf, label, num, targetsText } from "./parts";
 import { Explain } from "@/ui/primitives";
+import { EvidenceBalancePanel } from "./EvidenceBalancePanel";
 
 const LIQUIDITY = /liquid|chain|option|open_interest|spread|volume/i;
 
@@ -49,6 +50,7 @@ function Body({ d, role, updatedAt }: { d: NonNullable<ReturnType<typeof useCand
           figures={<Figures label="The plan at a glance" items={[{ label: "Setup", value: <span className="small">{c.setup ? label(c.setup) : "not provided"}</span>, tone: "muted" }, { label: "Rank (backend)", value: <span className="num">{num(c.rankScore)}</span> }, { label: "Found", value: <span className="small">{formatIst(c.createdAt)}</span>, tone: "muted" }, { label: "Expires", value: <span className="small">{formatIst(c.expiresAt)}</span>, tone: "muted" }]} />}
           actions={<div className="ractrow"><Link className="btn rinfo" href={`/research/${c.id}`}>Research workspace</Link>{role === "TRADER" ? <Link className="btn primary" href="/approvals">Approval Center</Link> : null}</div>} />
         <RSection n={6} icon="doc" title="Recorded evidence" id="ev-h" className="page-block" aside={<span className="xs muted">as recorded by the scan, not interpreted</span>}>
+          <EvidenceBalancePanel items={d.evidence} />
           {other.length ? <EvidenceList items={other} /> : <PlannedPanel title="Recorded evidence" kind="UNAVAILABLE">No evidence was recorded on this candidate.</PlannedPanel>}
         </RSection>
         <RSection n={7} icon="candles" title="Options and liquidity evidence" id="liq-h" className="page-block">
@@ -82,8 +84,8 @@ function Body({ d, role, updatedAt }: { d: NonNullable<ReturnType<typeof useCand
             <Note tone="info"><Link href={`/research/${c.id}`}>Open the research workspace</Link> for the agent reports, contradictions, missing evidence and provenance. Research is evidence and never an approval.</Note>
           </RSection>
           <RSection n={4} icon="link" title="Source provenance" id="prov-h" as="h3">
-            <KV2 label="Source provenance" cols={1} items={[["Origin", <SourceBadge key="o" source={c.source} />], ["Scan data", <DataSourceBadge key="d" dataSource={c.dataSource} />], [c.source === "TELEGRAM" ? "Telegram channel" : "Detector run", "not provided by this view"]]} />
-            <p className="small muted m-0">{c.source === "TELEGRAM" ? "Parsed from a channel claim. Channel reliability is NOT AVAILABLE: it needs resolved real outcomes." : "Found by the independent opportunity engine; no channel is involved."}</p>
+            <KV2 label="Source provenance" cols={1} items={[["Origin", <SourceBadge key="o" source={c.source} />], ["Scan data", <DataSourceBadge key="d" dataSource={c.dataSource} />], [c.source === "TELEGRAM" ? "Telegram channel" : c.source === "ADMIN_IDEA" ? "Author" : "Detector run", "not provided by this view"]]} />
+            <p className="small muted m-0">{c.source === "TELEGRAM" ? "Parsed from a channel claim. Channel reliability is NOT AVAILABLE: it needs resolved real outcomes." : c.source === "ADMIN_IDEA" ? "An administrator's own idea. It passed the same level rules as a scanner candidate and is researched and risk-checked the same way; it is not ranked." : "Found by the independent opportunity engine; no channel is involved."}</p>
           </RSection>
           <RSection n={5} icon="trend" title="Market context" id="ctx-h" as="h3">
             <p className="small muted m-0" data-testid="regime-pointer">{role === "TRADER"

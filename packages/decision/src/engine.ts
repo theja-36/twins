@@ -14,7 +14,7 @@ export const DECISION_ENGINE_VERSION = "decision-engine-v1";
 export interface DecisionPolicy { minConfidenceScore: number; minEvidenceCompleteness: number; decisionTtlMinutes: number; acceptableResearch: readonly string[] }
 export const DEFAULT_DECISION_POLICY: DecisionPolicy = { minConfidenceScore: 50, minEvidenceCompleteness: 0.6, decisionTtlMinutes: 15, acceptableResearch: ["RESEARCH_SUPPORTIVE", "RESEARCH_NEUTRAL"] };
 export interface DecisionCandidate {
-  id: string; source: "TELEGRAM" | "INDEPENDENT"; state: string; underlying: string; exchange: string; strike: number | null; optionType: "CE" | "PE" | null; expiry: string | null; side: "BUY" | "SELL";
+  id: string; source: "TELEGRAM" | "INDEPENDENT" | "ADMIN_IDEA"; state: string; underlying: string; exchange: string; strike: number | null; optionType: "CE" | "PE" | null; expiry: string | null; side: "BUY" | "SELL";
   entryLow: number | null; entryHigh: number | null; stopLoss: number | null; targets: readonly number[]; dataSource: "FIXTURE" | "LIVE" | "HISTORICAL"; expiresAt: Date; setup: string | null;
 }
 export interface ConfidenceRef { id: string; score: number; calibrationStatus: string; completeness: number | null; missing: readonly string[]; caps: readonly string[] }

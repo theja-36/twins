@@ -60,6 +60,40 @@ export async function insertScanCandidates(db: Pick<Db, "transaction">, scanId: 
 }
 
 /**
+ * Phase 7 step 9 (GR-04, migration 0090): an administrator's idea becomes a NEW candidate of origin ADMIN_IDEA (neither a claim nor a scan). The rules were checked by the caller (`evaluateAdminIdea`); the
+ * database checks the origin again (0090) and the lifecycle (0036) and thesis (0042) guards apply as to any candidate. ONE transaction: the candidate and its audit row, or neither. The same idea from the same
+ * author on the same day (its dedupe key) is a DUPLICATE: nothing is written and the existing candidate is named.
+ */
+export interface AdminIdeaInsert {
+  dedupeKey: string; underlying: string; exchange: string; side: "BUY" | "SELL"; entryKind: "at" | "above" | "below" | "range"; entryLow: number; entryHigh: number; stopLoss: number; targets: readonly number[];
+  invalidation: unknown; setup: string; thesis: string; timeframe: string; evidence: readonly unknown[]; missingInformation: readonly string[]; provenance: { authorUserId: string } & Record<string, unknown>;
+  validationStatus: "UNVERIFIED" | "PARTIALLY_VERIFIED"; dataSource: "FIXTURE" | "LIVE" | "HISTORICAL"; correlationId: string; createdAt: Date; expiresAt: Date;
+}
+export async function insertAdminIdea(db: Pick<Db, "transaction">, d: AdminIdeaInsert): Promise<{ status: "CREATED" | "DUPLICATE"; candidateId: string }> {
+  return db.transaction(async (tx) => {
+    const x = tx as unknown as Pick<Db, "execute">;
+    const [row] = await tx.insert(opportunityCandidates).values({
+      source: "ADMIN_IDEA", underlying: d.underlying, exchange: d.exchange, side: d.side, entryKind: d.entryKind, entryLow: String(d.entryLow), entryHigh: String(d.entryHigh), stopLoss: String(d.stopLoss), targets: [...d.targets],
+      setup: d.setup, evidence: [...d.evidence], dataSource: d.dataSource, correlationId: d.correlationId, createdAt: d.createdAt, expiresAt: d.expiresAt, dedupeKey: d.dedupeKey, invalidation: d.invalidation,
+      thesis: d.thesis, timeframe: d.timeframe, missingInformation: [...d.missingInformation], provenance: d.provenance, validationStatus: d.validationStatus, stateReason: "ADMIN_IDEA_SUBMITTED",
+    }).onConflictDoNothing({ target: opportunityCandidates.dedupeKey }).returning({ id: opportunityCandidates.id });
+    if (!row) {
+      const ex = await x.execute(sql`select id from opportunity_candidates where dedupe_key = ${d.dedupeKey}`);
+      return { status: "DUPLICATE", candidateId: String((ex.rows[0] as { id: unknown }).id) };
+    }
+    await x.execute(sql`insert into audit_events (id, event_type, entity_type, entity_id, actor_type, actor_id, metadata) values (gen_random_uuid(), 'candidate.admin_idea_submitted', 'opportunity_candidate', ${row.id}::uuid, 'user', ${d.provenance.authorUserId},
+      ${JSON.stringify({ origin: "ADMIN_IDEA", underlying: d.underlying, exchange: d.exchange, side: d.side, entryKind: d.entryKind, entryLow: d.entryLow, entryHigh: d.entryHigh, stopLoss: d.stopLoss, targets: d.targets, validationStatus: d.validationStatus })}::jsonb)`);
+    return { status: "CREATED", candidateId: row.id };
+  });
+}
+/** A refused idea is not a candidate, but the attempt is on the audit trail with the rule codes it broke (codes only, never the thesis text). */
+export async function auditRefusedAdminIdea(db: Pick<Db, "execute">, o: { authorUserId: string; underlying: string | null; side: string | null; problems: readonly string[] }): Promise<void> {
+  const codes = o.problems.filter((p) => /^[A-Za-z0-9_.:-]{1,80}$/.test(p)).slice(0, 20);
+  await db.execute(sql`insert into audit_events (id, event_type, entity_type, actor_type, actor_id, metadata) values (gen_random_uuid(), 'candidate.admin_idea_refused', 'opportunity_candidate', 'user', ${o.authorUserId},
+    ${JSON.stringify({ origin: "ADMIN_IDEA", underlying: o.underlying && /^[A-Z0-9&_-]{1,20}$/.test(o.underlying) ? o.underlying : null, side: o.side === "BUY" || o.side === "SELL" ? o.side : null, problems: codes })}::jsonb)`);
+}
+
+/**
  * D22: the person's chosen contract becomes a NEW scanner candidate (same scan, underlying, exchange, setup, side BUY, data source and expiry time as its parent), naming the contract and
  * carrying the person's own premium levels. The parent, which named only the index, is SUPERSEDED by it. Both changes and the audit row are written in ONE transaction; the parent is
  * re-read under a row lock, so two choices made at the same moment cannot both win. The rules (which contract, which levels) are checked by the caller BEFORE this (`checkContractChoice`).
@@ -91,7 +125,7 @@ export async function insertChosenContractCandidate(db: Pick<Db, "transaction">,
 }
 
 export interface StoredCandidate {
-  id: string; source: "TELEGRAM" | "INDEPENDENT"; state: string; underlying: string; exchange: string; strike: number | null; optionType: "CE" | "PE" | null; expiry: string | null; side: "BUY" | "SELL";
+  id: string; source: "TELEGRAM" | "INDEPENDENT" | "ADMIN_IDEA"; state: string; underlying: string; exchange: string; strike: number | null; optionType: "CE" | "PE" | null; expiry: string | null; side: "BUY" | "SELL";
   entryKind: "above" | "below" | "at" | "range" | "market"; entryLow: number | null; entryHigh: number | null; stopLoss: number | null; targets: number[]; dataSource: "FIXTURE" | "LIVE" | "HISTORICAL";
   createdAt: Date; expiresAt: Date; attempts: number; invalidation: unknown; lastValidatedAt: Date | null; rankScore: number | null; setup: string | null; stateReason: string | null; supersededBy: string | null;
 }
@@ -116,7 +150,7 @@ export async function getCandidate(db: Pick<Db, "execute">, id: string): Promise
 /** `underlyings` optionally scopes the listing / queue to those instruments (used to run one universe in isolation). */
 export interface CandidateScope { underlyings?: readonly string[] }
 const scopeSql = (scope?: CandidateScope) => { const l = scope?.underlyings ? scope.underlyings.join(",") : null; return sql`(${l}::text is null or underlying = any(string_to_array(${l}::text, ',')))`; };
-export async function listCandidates(db: Pick<Db, "execute">, o: { states?: readonly string[]; source?: "TELEGRAM" | "INDEPENDENT"; limit: number; offset?: number; scope?: CandidateScope }): Promise<StoredCandidate[]> {
+export async function listCandidates(db: Pick<Db, "execute">, o: { states?: readonly string[]; source?: "TELEGRAM" | "INDEPENDENT" | "ADMIN_IDEA"; limit: number; offset?: number; scope?: CandidateScope }): Promise<StoredCandidate[]> {
   const st = o.states?.length ? sql`and state in (${sql.join(o.states.map((s) => sql`${s}`), sql`, `)})` : sql``;
   const src = o.source ? sql`and source = ${o.source}` : sql``;
   const r = await db.execute(sql`select ${COLS} from opportunity_candidates where ${scopeSql(o.scope)} ${st} ${src} order by created_at desc, id limit ${Math.min(Math.max(o.limit, 1), 200)} offset ${Math.min(Math.max(o.offset ?? 0, 0), 100_000)}`);

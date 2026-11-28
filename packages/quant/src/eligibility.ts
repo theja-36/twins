@@ -40,7 +40,7 @@ export function familyOfCandidate(source: string, evidence: unknown): string | n
 }
 export function evaluateEligibility(i: { source: string; family: string | null; strategies: readonly StrategyFact[]; now: Date; config: GateConfig }): Eligibility {
   const none = { strategyId: null, strategyVersionId: null, strategyVersion: null, validationReportId: null, policyVersion: null };
-  if (i.source !== "INDEPENDENT") return { status: "NOT_APPLICABLE", family: null, ...none, detail: "a channel signal is not produced by a strategy of the opportunity engine", considered: [] };
+  if (i.source !== "INDEPENDENT") return { status: "NOT_APPLICABLE", family: null, ...none, detail: i.source === "ADMIN_IDEA" ? "an administrator's idea is not produced by a strategy of the opportunity engine" : "a channel signal is not produced by a strategy of the opportunity engine", considered: [] };
   if (!i.family) return { status: "NO_STRATEGY", family: null, ...none, detail: "the candidate does not record which setup rule produced it", considered: [] };
   const mine = i.strategies.filter((s) => s.family === i.family), age = (s: StrategyFact): number | null => (s.pass ? Math.floor((i.now.getTime() - Date.parse(s.pass.createdAt)) / 86_400_000) : null);
   const considered = mine.map((s) => ({ strategy: s.strategyName, state: s.state, version: s.version, latestVerdict: s.latestVerdict, pass: !!s.pass, ageDays: age(s) }));

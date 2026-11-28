@@ -6,7 +6,7 @@
  */
 import type { IsoTimestamp, Uuid } from "./wire";
 
-export const CANDIDATE_SOURCES = ["TELEGRAM", "INDEPENDENT"] as const;
+export const CANDIDATE_SOURCES = ["TELEGRAM", "INDEPENDENT", "ADMIN_IDEA"] as const;
 export type CandidateSource = (typeof CANDIDATE_SOURCES)[number];
 export const CANDIDATE_LIFECYCLE_STATES = ["NEW", "IN_RESEARCH", "READY_FOR_DECISION", "EXPIRED", "WITHDRAWN", "INVALIDATED", "SUPERSEDED"] as const;
 export type CandidateLifecycleState = (typeof CANDIDATE_LIFECYCLE_STATES)[number];

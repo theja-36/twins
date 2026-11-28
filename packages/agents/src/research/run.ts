@@ -20,9 +20,10 @@ export type CandidateResearchResult =
  * list that was actually applied. A Telegram-originated candidate, and every stored risk decision of a Telegram signal, keep the configured list unchanged.
  * It is also WAIVED as a dependency (`waivedAgents`): the Independent Challenger, which otherwise waits for every peer, no longer skips because an agent the owner decided is not required for
  * this candidate did not complete (found 19 November 2026: without this a scanner candidate's challenger could never run, whatever data was connected).
+ * Phase 7 step 9: an administrator's idea (`ADMIN_IDEA`) has no parsed message either, so the same rule applies to it; every OTHER agent and gate is unchanged for it.
  */
 export function requiredAgentsFor(candidate: Pick<ResearchCandidate, "source">, config: AgentEngineConfig): AgentEngineConfig {
-  return candidate.source === "INDEPENDENT" && config.requiredAgents.includes(SIGNAL_INTEGRITY_AGENT_ID) ? { ...config, requiredAgents: config.requiredAgents.filter((id) => id !== SIGNAL_INTEGRITY_AGENT_ID), waivedAgents: [...new Set([...(config.waivedAgents ?? []), SIGNAL_INTEGRITY_AGENT_ID])] } : config;
+  return candidate.source !== "TELEGRAM" && config.requiredAgents.includes(SIGNAL_INTEGRITY_AGENT_ID) ? { ...config, requiredAgents: config.requiredAgents.filter((id) => id !== SIGNAL_INTEGRITY_AGENT_ID), waivedAgents: [...new Set([...(config.waivedAgents ?? []), SIGNAL_INTEGRITY_AGENT_ID])] } : config;
 }
 /**
  * Researches ONE candidate from EITHER pipeline with the common research infrastructure: candidate -> agent inputs -> specialist agents -> synthesis -> research package -> saved.

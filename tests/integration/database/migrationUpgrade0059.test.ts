@@ -51,7 +51,7 @@ describe("upgrade 0058 -> 0059 (real migrator, scratch databases)", () => {
   it("1. legacy rows survive byte-for-byte; both indexes are valid and serve their reads in index order; the runtime role's privileges are unchanged", async () => {
     const s = await at0058(), c = s.c, want = loadExpectedMigrations(DRIZZLE);
     expect(describeMigrationMismatch(want.slice(0, 59), await recorded(c))).toBeNull();
-    expect(describeMigrationMismatch(want, await recorded(c))).toMatch(/behind: 59 of 90 migrations applied; missing 0059_tenant_scaling_indexes/);
+    expect(describeMigrationMismatch(want, await recorded(c))).toMatch(/behind: 59 of 91 migrations applied; missing 0059_tenant_scaling_indexes/);
     const users = [randomUUID(), randomUUID()];
     await c.query("begin"); await c.query("set local session_replication_role = replica");
     for (const u of users) {

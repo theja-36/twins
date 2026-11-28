@@ -51,7 +51,7 @@ const AnyJsonObject = z.record(z.string(), z.unknown());
 //    desk reads, by wireShapes.test.ts); each schema here declares ONLY what a screen displays, so every other field is stripped before it reaches the browser. ──
 const ts = z.string().max(40), id = z.string().max(64), short = z.string().max(200), nullShort = short.nullable();
 export const CandidateView = z.object({
-  id, source: z.enum(["TELEGRAM", "INDEPENDENT"]), state: z.string().max(40), stateReason: nullShort, supersededBy: id.nullable(), underlying: short, exchange: z.string().max(20), setup: nullShort, side: z.enum(["BUY", "SELL"]), entryKind: z.string().max(20),
+  id, source: z.enum(["TELEGRAM", "INDEPENDENT", "ADMIN_IDEA"]), state: z.string().max(40), stateReason: nullShort, supersededBy: id.nullable(), underlying: short, exchange: z.string().max(20), setup: nullShort, side: z.enum(["BUY", "SELL"]), entryKind: z.string().max(20),
   entryLow: z.number().nullable(), entryHigh: z.number().nullable(), stopLoss: z.number().nullable(), targets: z.array(z.number()).max(10), strike: z.number().nullable(), optionType: z.enum(["CE", "PE"]).nullable(), expiry: z.string().max(10).nullable(),
   rankScore: z.number().nullable(), dataSource: z.string().max(20), createdAt: ts, expiresAt: ts, lastValidatedAt: ts.nullable(), researchAttempts: z.number(),
 });

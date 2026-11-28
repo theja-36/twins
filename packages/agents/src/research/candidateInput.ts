@@ -8,7 +8,7 @@ import type { SignalContext } from "../record";
  * `opportunity_candidates`) and are researched by the SAME agents, synthesis and package builder. Neither pipeline reads the other. The shape carries parsed fields only: never message text.
  */
 export interface ResearchCandidate {
-  id: string; source: "TELEGRAM" | "INDEPENDENT"; underlying: string; exchange: string;
+  id: string; source: "TELEGRAM" | "INDEPENDENT" | "ADMIN_IDEA"; underlying: string; exchange: string;
   strike: number | null; optionType: "CE" | "PE" | null; expiry: string | null; side: "BUY" | "SELL";
   entryKind: "above" | "below" | "at" | "range" | "market"; entryLow: number | null; entryHigh: number | null;
   stopLoss: number | null; targets: readonly number[]; dataSource: "FIXTURE" | "LIVE" | "HISTORICAL";

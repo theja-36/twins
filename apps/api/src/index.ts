@@ -75,6 +75,11 @@ import { registerHistoryIntelRoutes } from "./intelligenceApi.js";
 import { buildOpportunityOps, registerOpportunityRoutes } from "./opportunityApi.js";
 import { bullScanQueue, registerScanNowRoutes } from "./scanNowApi.js";
 import { readQuotedOptions, registerContractChoiceRoutes } from "./contractChoiceApi.js";
+import { registerAdminIdeaRoutes } from "./adminIdeaApi.js";
+import { loadOpportunityConfig } from "@twins/opportunity";
+import { reloadingOhlcProvider } from "@twins/agents";
+import { refuseUnlessSafe } from "@twins/risk";
+import { ACTIVE_CANDIDATE_STATES, auditRefusedAdminIdea, insertAdminIdea, listCandidates } from "@twins/database";
 import { registerTraderRoutes } from "./traderApi.js";
 import { buildTraderOps } from "./traderOps.js";
 import { loadMailTransport } from "./mail/transport.js";
@@ -479,6 +484,14 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
   // D22: the feed owner chooses a quoted option contract for a scanner candidate on an index; it becomes a new candidate (researched, decided and approved like any other)
   registerContractChoiceRoutes(app, { auth: authService, marketFeed, quoted: () => readQuotedOptions(process.env["TWINS_OWNER_FEED_DIR"] || null),
     store: { getCandidate: async (id) => { const c = await getCandidate(db, id); return c ? { id: c.id, source: c.source, state: c.state, underlying: c.underlying, exchange: c.exchange, side: c.side, strike: c.strike, optionType: c.optionType, expiresAt: c.expiresAt } : null; }, choose: (o) => insertChosenContractCandidate(db, o) } });
+  // Phase 7 step 9 (GR-04): an administrator's own idea, the third candidate origin. Same level rules and structure screen as a scanner candidate, then the same lifecycle, research and risk preflight.
+  // Reads only the local feed file named by TWINS_AGENT_OHLC_PROVIDER (no provider call); the safety state is checked first.
+  { const spec = /^(?:file|reload):(.+)$/.exec(process.env["TWINS_AGENT_OHLC_PROVIDER"] ?? "");
+    registerAdminIdeaRoutes(app, { auth: authService, marketFeed, config: loadOpportunityConfig(process.env), ohlc: spec ? reloadingOhlcProvider(spec[1]!) : null, refuse: refuseUnlessSafe,
+      store: {
+        activePeers: async () => (await listCandidates(db, { states: ACTIVE_CANDIDATE_STATES, limit: 200 })).filter((c) => c.optionType === null && (c.source === "INDEPENDENT" || c.source === "ADMIN_IDEA")).map((c) => ({ candidateId: c.id, underlying: c.underlying, side: c.side, rankScore: c.rankScore, source: c.source })),
+        insert: (d) => insertAdminIdea(db, d), refused: (o) => auditRefusedAdminIdea(db, o),
+      } }); }
   // Stage 05: session-protected, read-only opportunity candidates (both sources), lifecycle, evidence and scans (shared data)
   registerResearchRoutes(app, { auth: authService, ops: buildResearchOps(db), marketFeed, traderMay }); // Stage 04: session-protected, read-only research packages and the agent registry (shared data)
   registerTelegramIntelRoutes(app, { auth: authService, ops: intelOps }); // Stage 03: session-protected, read-only Telegram intelligence (shared data, no raw text)

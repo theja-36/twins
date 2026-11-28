@@ -9,11 +9,11 @@ import { registerResearchRoutes, type ResearchOps } from "../../../apps/api/src/
 import { registerTelegramIntelRoutes, type TelegramIntelOps } from "../../../apps/api/src/telegramIntelApi";
 
 const PW = "correct horse battery staple", ID = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`, T = new Date("2031-01-06T04:30:00Z");
-const cand = (n: number, source: "TELEGRAM" | "INDEPENDENT") => ({
+const cand = (n: number, source: "TELEGRAM" | "INDEPENDENT" | "ADMIN_IDEA") => ({
   id: ID(n), source, state: "READY_FOR_DECISION", stateReason: null, supersededBy: null, underlying: "AAA", exchange: "NSE", strike: null, optionType: null, expiry: null, side: "BUY", entryKind: "above", entryLow: 100, entryHigh: 101.5, stopLoss: 95, targets: [110, 120],
   dataSource: "FIXTURE", createdAt: T, expiresAt: new Date(T.getTime() + 3_600_000), attempts: 1, invalidation: null, lastValidatedAt: null, rankScore: 7.5, setup: "BREAKOUT_LONG",
 });
-const list = [cand(1, "INDEPENDENT"), cand(2, "TELEGRAM")];
+const list = [cand(1, "INDEPENDENT"), cand(2, "TELEGRAM"), cand(3, "ADMIN_IDEA")]; // the three origins (Phase 7 step 9)
 const oppOps: OpportunityOps = {
   async candidates() { return list as never; }, async candidate(id) { return (list.find((c) => c.id === id) ?? null) as never; },
   async events() { return [{ fromState: null, toState: "NEW", reason: null, occurredAt: T }]; }, async evidence() { return [{ kind: "setup", setupClass: "BREAKOUT_LONG" }]; },
