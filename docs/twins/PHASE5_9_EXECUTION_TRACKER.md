@@ -17,7 +17,7 @@ The durable tracker the owner's "Complete Phase 5–9 execution mandate" (27 Nov
 |---|---|
 | **Current task** | Done: steps 29–36, the complete Phase 5–9 regression on `91ad95f` (`s10/reg36`), and the consolidated report. The TG-10 pilot is prepared and waits for the deploy. |
 | **Exact next action** | <ul><li>Wait for your decisions (report §5): EX-12, RA-07 data, the deploy (then the TG-10 pilot can be labelled), the OFF-by-default cycles, A-4, and the confirmations.</li><li>Internal work still open: PL-02, which needs your rule.</li></ul> |
-| **Live system** | `http://localhost:3180` is the Phase 4 build on the 90-migration database, **unchanged**: no deploy, migration, scheduler, snapshot, follow-up or counterfactual cycle, push or merge. |
+| **Live system** | **DEPLOYED 28 Nov 10:40 UTC** (owner's "Yes, deploy"): `c847ee8` on `:3180`, 98 of 98 migrations, verify-db 59/59; the services run from the pinned `~/.twins-local/backend`. The scheduler, snapshots, follow-ups and counterfactuals stay OFF. Nothing pushed or merged. Record: `DEPLOY_P5_P9_2026-11-28.md`. |
 | **Code** | **Committed locally:** 36 commits `f3e3b69..` the documentation commit, one branch per step (§4). Nothing pushed or merged. |
 | **Safety** | <ul><li>Paper only. Live trading disabled. Kite read-only.</li><li>No provider call, paid Actor, crawl or ledger export.</li><li>Option snapshots, Telegram follow-ups and counterfactuals are OFF by default. EX-12 is not built.</li></ul> |
 

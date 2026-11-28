@@ -10,8 +10,8 @@ This is the one consolidated report the owner asked for on 28 November 2026 ("ru
 | One document per step | `PHASE9_STEP*.md` |
 
 **State:**
-- **Committed locally, nothing pushed, merged or deployed.** The chain is 36 commits from `f3e3b69` to the documentation commit (§11).
-- The live Phase 4 system at `http://localhost:3180` and its 90-migration database are **unchanged**.
+- **DEPLOYED to `:3180` on 28 Nov 2026 at 10:40 UTC** at your "Yes, deploy": commit `c847ee8`, migrations 0090–0097, 98 of 98 live, verify-db 59/59. The record is `DEPLOY_P5_P9_2026-11-28.md`.
+- Committed locally (37 commits with the deploy record); nothing pushed or merged.
 - The scheduler, option snapshots, Telegram follow-ups and counterfactuals are OFF. Live trading is disabled. Kite is read-only.
 
 **Not claimed:**
@@ -222,11 +222,9 @@ cd /Users/sara/twins/.claude/worktrees/p5-step36/frontend && PORT=3190 HOSTNAME=
 
 36 commits in all. Each step has its own branch (the tracker §4). The tip branch is `feat/p5-step36-invalidation`. Every commit message ends with the attribution line.
 
-## 12. TG-10 labelling: ready for use after the separately approved deployment
+## 12. TG-10 labelling: READY FOR USE on `:3180` (deployed 28 Nov, 10:40 UTC)
 
-**Ready:** `17dc4eb` (step 35), proved on real PostgreSQL, in the screen tests and in the browser.
-
-**It becomes usable on `:3180` only after you approve the deploy of 0090–0097** (§10). Nothing has been deployed or applied.
+**Ready:** `17dc4eb` (step 35), proved on real PostgreSQL, in the screen tests and in the browser. **Deployed** with 0090–0097 (`DEPLOY_P5_P9_2026-11-28.md`). The pinned window still holds exactly 97 messages.
 
 | What | How |
 |---|---|
