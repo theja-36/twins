@@ -169,6 +169,9 @@ export const ADMIN_ROUTES: readonly RouteEntry[] = [
   r({ id: "admin.messageLabels.next", method: "GET", path: "/admin/message-labels/samples/:id/next", scope: "ADMIN_ROLE", permission: null, query: q([], ["set"]), response: "MessageLabelNextResponse" }),
   r({ id: "admin.messageLabels.label", method: "POST", path: "/admin/message-labels/samples/:id/labels", scope: "ADMIN_ROLE", permission: null, query: none, body: { required: ["messageId", "label"], optional: ["note"] }, response: "MessageLabelRecordedResponse" }),
   r({ id: "admin.messageLabels.evaluation", method: "GET", path: "/admin/message-labels/samples/:id/evaluation", scope: "ADMIN_ROLE", permission: null, query: none, response: "MessageLabelEvaluationResponse" }),
+  // Phase 9 step 37 (EX-12): the owner's emergency-position policy (what happens to open paper positions in an emergency; none = no action, D-035)
+  r({ id: "admin.emergencyPolicy.get", method: "GET", path: "/admin/emergency-policy", scope: "ADMIN_ROLE", permission: null, query: none, response: "EmergencyPolicyResponse" }),
+  r({ id: "admin.emergencyPolicy.approve", method: "POST", path: "/admin/emergency-policy", scope: "ADMIN_ROLE", permission: null, query: none, body: { required: ["actions", "note", "expectedVersion"], optional: [] }, response: "EmergencyPolicyApprovedResponse" }),
   r({ id: "admin.operations.audit", method: "GET", path: "/admin/operations/audit", scope: "ADMIN_ROLE", permission: null, query: none, response: "OpsAuditResponse" }),
   r({ id: "admin.operations.reconcile", method: "POST", path: "/admin/operations/reservations/reconcile", scope: "ADMIN_ROLE", permission: null, query: none, body: { required: ["kind", "runId", "decision", "evidenceKind", "evidenceRef", "reason", "idempotencyKey", "confirm"], optional: ["amountUsd"] }, response: "OpsReconcileResponse" }),
 ];

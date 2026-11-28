@@ -34,6 +34,7 @@ import { ADMIN_RELAY_SCHEMAS } from "./schemas.admin";
 import { OPS_RELAY_SCHEMAS } from "./schemas.ops";
 import { COUNTERFACTUAL_RELAY_SCHEMAS } from "./schemas.counterfactuals";
 import { MESSAGE_LABEL_RELAY_SCHEMAS } from "./schemas.messageLabels";
+import { EMERGENCY_POLICY_RELAY_SCHEMAS } from "./schemas.emergencyPolicy";
 
 export const LoginBody = z.strictObject({ email: z.string().min(3).max(254), password: z.string().min(1).max(1024) });
 export type LoginBody = z.infer<typeof LoginBody>;
@@ -86,6 +87,7 @@ export const RELAY_RESPONSE_SCHEMAS: Readonly<Record<string, z.ZodType | undefin
   ...TELEGRAM_RELAY_SCHEMAS,
   ...COUNTERFACTUAL_RELAY_SCHEMAS,
   ...MESSAGE_LABEL_RELAY_SCHEMAS,
+  ...EMERGENCY_POLICY_RELAY_SCHEMAS, // Phase 9 step 37 (EX-12)
 };
 export const relaySchemaFor = (routeId: string): z.ZodType => RELAY_RESPONSE_SCHEMAS[routeId] ?? AnyJsonObject;
 export const hasVerifiedSchema = (routeId: string): boolean => RELAY_RESPONSE_SCHEMAS[routeId] !== undefined;

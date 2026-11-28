@@ -1,8 +1,10 @@
-import { hasMonitoringNote, advanceOrderStatus, addMonitoringEvent, addPositionEvent, createPaperOrder, fillTotalsForDecision, listDecisionsNeedingPositionSync, getCandidate, getDecision, getExecutionRequest, eachPaperOrder, eachPaperPosition, getPaperOrder, getPaperPosition, getPositionForDecision, listActiveAccounts, listPaperOrders, moveStopLoss, type PaperPositionRow } from "@twins/database";
-import { dec, div, str, ZERO, type FeeSchedule } from "@twins/planning";
+import { hasMonitoringNote, latestEmergencyPolicy, listActiveControls, advanceOrderStatus, addMonitoringEvent, addPositionEvent, createPaperOrder, fillTotalsForDecision, listDecisionsNeedingPositionSync, getCandidate, getDecision, getExecutionRequest, eachPaperOrder, eachPaperPosition, getPaperOrder, getPaperPosition, getPositionForDecision, listActiveAccounts, listPaperOrders, moveStopLoss, type PaperPositionRow } from "@twins/database";
+import { dec, div, str, ZERO, type Dec, type FeeSchedule } from "@twins/planning";
 import { fillOrder, healEntryFill, injectedTime, syncPosition, type AlertEvent, type ExecutionDeps } from "./execute";
 import { evaluatePosition, invalidationBreach, unrealizedPnl, type PositionAction, type PositionRules } from "./position";
 import { freshPrice, priceQueryFor } from "./prices";
+import { currentRuntimeState } from "@twins/runtime-state";
+import { EMERGENCY_ACTION_NOTE, EMERGENCY_EXIT, EMERGENCY_POLICY_MISSING, emergencyDirective, emergencyStepFor, type ActiveEmergency, type EmergencyDirective, type EmergencyPolicy } from "./emergency";
 
 /**
  * Trade management and monitoring (Module 14). For each open paper position: observe a FRESH price through the explicit provider, ask the pure rules what is required, and act. A missing or stale price is recorded and escalated
@@ -11,7 +13,7 @@ import { freshPrice, priceQueryFor } from "./prices";
  */
 /** EX-06 (step 36): the monitoring note and alert kind of a breached thesis invalidation level. */
 export const THESIS_INVALIDATED = "THESIS_INVALIDATED";
-export interface MonitorReport { positions: number; monitored: number; unmonitored: number; exits: number; stopMoves: number; breaches: number; alerts: number; reconciled: number; mismatches: number; closed: number; /** EX-06 (step 36): positions whose thesis invalidation level was breached this run (alerted once each) */ invalidations: number }
+export interface MonitorReport { positions: number; monitored: number; unmonitored: number; exits: number; stopMoves: number; breaches: number; alerts: number; reconciled: number; mismatches: number; closed: number; /** EX-06 (step 36): positions whose thesis invalidation level was breached this run (alerted once each) */ invalidations: number; /** EX-12 (step 37): positions an emergency policy acted on this run (closed, or stop to breakeven) */ emergencyActions: number; /** EX-12: positions in an emergency with NO policy configured (left as they were, alerted) */ emergencyPolicyMissing: number }
 const rulesOf = (p: PaperPositionRow): PositionRules & { plannedMaxLoss?: string | null } => p.rules as unknown as PositionRules & { plannedMaxLoss?: string | null };
 const MON_KIND: Record<string, string> = { STOP_HIT: "STOP_HIT", TARGET_HIT: "TARGET_HIT", TIME_EXIT: "TIME_EXIT", EXPIRY_EXIT: "EXPIRY_EXIT" };
 
@@ -21,11 +23,20 @@ const MON_KIND: Record<string, string> = { STOP_HIT: "STOP_HIT", TARGET_HIT: "TA
  * (Monitoring every user in ONE pass is the Phase 8 scaling item; this changes nothing for production.)
  */
 export async function monitorPositions(d: ExecutionDeps, scope?: { users?: readonly string[] }): Promise<MonitorReport> {
-  const db = d.eval.db, t = (d.eval.now ?? (() => new Date()))(), r: MonitorReport = { positions: 0, monitored: 0, unmonitored: 0, exits: 0, stopMoves: 0, breaches: 0, alerts: 0, reconciled: 0, mismatches: 0, closed: 0, invalidations: 0 };
+  const db = d.eval.db, t = (d.eval.now ?? (() => new Date()))(), r: MonitorReport = { positions: 0, monitored: 0, unmonitored: 0, exits: 0, stopMoves: 0, breaches: 0, alerts: 0, reconciled: 0, mismatches: 0, closed: 0, invalidations: 0, emergencyActions: 0, emergencyPolicyMissing: 0 };
   const alert = (a: AlertEvent): void => { r.alerts++; d.alert?.(a); };
   const all = [...new Set((await listActiveAccounts(db)).map((a) => a.userId))], only = scope?.users;
   const users = only ? all.filter((u) => only.includes(u)) : all;
+  // EX-12 (step 37): the emergency state, read ONCE per run: the platform kill switch (the same runtime safety state every entry check reads) and the owner's emergency-position policy (an unreadable read is null, and then nothing is done)
+  const ks = await currentRuntimeState().snapshot().then((x) => ({ active: x.killSwitchActive, version: x.versions.KILL_SWITCH_ACTIVE }), () => null), readPolicy = d.emergencyPolicy ?? (async (): Promise<EmergencyPolicy | null> => { const p = await latestEmergencyPolicy(db); return p && { version: p.version, actions: p.actions, approvedBy: p.approvedBy, approvedAt: p.approvedAt, note: p.note }; });
+  const policy: EmergencyPolicy | null | undefined = await readPolicy().then((p) => p, () => undefined);
   for (const userId of users) {
+    const halts = await listActiveControls(db, userId, t).then((c) => c, () => null);
+    const active: ActiveEmergency[] | null = ks === null || halts === null || policy === undefined ? null : [
+      ...(ks.active ? [{ mode: "KILL_SWITCH" as const, activation: `kill-switch-v${ks.version}` }] : []),
+      ...halts.filter((h) => h.scope === "USER" && h.userId === userId && (h.kind === "DAILY_LOSS_HALT" || h.kind === "DRAWDOWN_HALT")).map((h) => ({ mode: h.kind as "DAILY_LOSS_HALT" | "DRAWDOWN_HALT", activation: h.id })),
+    ];
+    const directive: EmergencyDirective = emergencyDirective(active, policy ?? null, ks === null ? "the kill switch could not be read" : halts === null ? "the trader's halts could not be read" : "the emergency-position policy could not be read");
     for await (const pos of eachPaperPosition(db, userId, { status: "OPEN" })) { // R2-D01: every OPEN position in bounded pages (was the oldest 200 only)
       r.positions++;
       try {
@@ -40,6 +51,7 @@ export async function monitorPositions(d: ExecutionDeps, scope?: { users?: reado
         }
         r.monitored++;
         const price = dec(px.price);
+        if (directive.status !== "NONE" && (await emergencyStep(d, r, alert, userId, pos, rules, directive, price, px.price, t)) === "HANDLED") continue;
         const actions: PositionAction[] = evaluatePosition({ side: pos.side, quantity: dec(pos.quantity), initialQuantity: dec(pos.initialQuantity), avgEntry: dec(pos.avgEntryPrice), initialStop: dec(pos.initialStop), stop: dec(pos.stopLoss), targets: pos.targets.map((x) => dec(x)), openedAt: pos.openedAt, plannedMaxLoss: rules.plannedMaxLoss ? dec(rules.plannedMaxLoss) : null }, price, t, rules);
         // EX-06 (Phase 9 step 36): the thesis INVALIDATION level the candidate recorded, watched on every monitored tick. A breach is an ALERT, recorded once per position; it never exits
         // (the stop exits, and adaptive management is the owner's policy). Not checked: an option position (its price is the premium; the level is on the underlying), or a tick that exits anyway.
@@ -57,21 +69,14 @@ export async function monitorPositions(d: ExecutionDeps, scope?: { users?: reado
           else if (a.kind === "STOP_MOVE_REFUSED") { await addMonitoringEvent(db, userId, { accountId: pos.accountId, decisionId: pos.decisionId, kind: "ALERT", payload: { note: "stop move refused by the mandatory stop-loss rule", proposed: str(a.proposed, 4), reason: a.reason } }); }
           else if (a.kind === "MOVE_STOP") { await moveStopLoss(db, userId, pos.id, str(a.stop, 8)); r.stopMoves++; await addPositionEvent(db, userId, pos.id, "STOP_MOVED", { from: pos.stopLoss, to: str(a.stop, 8), reason: a.reason, price: px.price }); await addMonitoringEvent(db, userId, { accountId: pos.accountId, decisionId: pos.decisionId, kind: a.reason === "TRAIL" ? "TRAIL_MOVED" : "STOP_MOVED", payload: { from: pos.stopLoss, to: str(a.stop, 8) } }); }
           else if (a.kind === "EXIT") {
-            const fees = rules.fees as FeeSchedule | null;
-            if (!fees) { alert({ kind: "EXIT_BLOCKED_NO_FEES", severity: "CRITICAL", userId, accountId: pos.accountId, positionId: pos.id, decisionId: pos.decisionId, dedupeKey: `exit-nofees:${pos.id}`, detail: "an exit is required but the position carries no fee schedule" }); continue; }
-            const rq = await getExecutionRequest(db, userId, pos.decisionId, "PAPER"); if (!rq) continue;
-            const key = `exit:${pos.id}:${a.reason}:${a.targetIndex ?? "all"}:${str(dec(pos.quantity), 8)}`; // the same remaining quantity and reason is the same order: a retry cannot double-exit
-            const { order } = await createPaperOrder(db, userId, { createdAt: injectedTime(d), accountId: pos.accountId, decisionId: pos.decisionId, executionRequestId: rq.id, positionId: pos.id, purpose: "EXIT", exitReason: a.reason, instrument: pos.instrument, exchange: pos.exchange, side: pos.side === "BUY" ? "SELL" : "BUY", orderType: "MARKET", quantity: str(a.quantity, 8), limitPrice: null, intendedPrice: str(a.level ?? price, 8), idempotencyKey: key }); // OL-07: what this exit was meant to achieve
-            if (order.status === "PROPOSED") await advanceOrderStatus(db, userId, order.id, "PROPOSED", "SUBMITTED", "exit submitted (simulated)");
-            if ((await getPaperOrder(db, userId, order.id))?.status === "SUBMITTED") await advanceOrderStatus(db, userId, order.id, "SUBMITTED", "ACCEPTED", "exit acknowledged (simulated)");
-            const dec1 = await getDecision(db, userId, pos.decisionId); if (!dec1) continue;
-            const res = await fillOrder(d, { userId, orderId: order.id, fees, lotSize: rules.lotSize, decision: dec1, rules });
+            const res = await exitPosition(d, alert, userId, pos, rules, { reason: a.reason, quantity: a.quantity, intendedPrice: a.level ?? price, targetIndex: a.targetIndex ?? null });
+            if (!res) continue;
             r.exits++;
             await addMonitoringEvent(db, userId, { accountId: pos.accountId, decisionId: pos.decisionId, kind: MON_KIND[a.reason] ?? "ALERT", payload: { reason: a.reason, detail: a.detail, quantity: str(a.quantity, 8), orderStatus: res.status } });
             if (a.reason === "TARGET_HIT") await addPositionEvent(db, userId, pos.id, "TARGET_HIT", { detail: a.detail });
             else await addPositionEvent(db, userId, pos.id, a.reason === "STOP_HIT" ? "STOP_HIT" : a.reason === "TIME_EXIT" ? "TIME_EXIT" : "EXPIRY_EXIT", { detail: a.detail, price: px.price });
             if (a.reason === "STOP_HIT") alert({ kind: "STOP_HIT", severity: "WARNING", userId, accountId: pos.accountId, positionId: pos.id, decisionId: pos.decisionId, dedupeKey: `stop-hit:${pos.id}`, detail: `${pos.instrument} paper position stopped out near ${px.price}` });
-            if (res.status === "FILLED") { const after = await syncPosition(d, { userId, decision: dec1, rules, filledOrderId: order.id }); if (after?.status === "CLOSED") r.closed++; }
+            if (res.closed) r.closed++;
           }
         }
         const rec = await reconcilePosition(d, userId, pos.id); if (rec) { r.reconciled++; if (!rec.ok) { r.mismatches++; alert({ kind: "RECONCILIATION_MISMATCH", severity: "CRITICAL", userId, accountId: pos.accountId, positionId: pos.id, decisionId: pos.decisionId, dedupeKey: `recon:${pos.id}:${Math.floor(t.getTime() / 600_000)}`, detail: rec.differences.join("; ") }); } }
@@ -79,6 +84,69 @@ export async function monitorPositions(d: ExecutionDeps, scope?: { users?: reado
     }
   }
   return r;
+}
+
+/**
+ * One paper EXIT order for a position, simulated: created idempotently (the same remaining quantity and reason is the same order, so a retry cannot double-exit), submitted, accepted and filled at the fresh price,
+ * then the position is re-derived from the fills. null when the exit cannot be made (no fee schedule: alerted; no execution request or decision).
+ */
+async function exitPosition(d: ExecutionDeps, alert: (a: AlertEvent) => void, userId: string, pos: PaperPositionRow, rules: PositionRules, o: { reason: string; quantity: Dec; intendedPrice: Dec; targetIndex: number | null }): Promise<{ status: string; closed: boolean } | null> {
+  const db = d.eval.db, fees = rules.fees as FeeSchedule | null;
+  if (!fees) { alert({ kind: "EXIT_BLOCKED_NO_FEES", severity: "CRITICAL", userId, accountId: pos.accountId, positionId: pos.id, decisionId: pos.decisionId, dedupeKey: `exit-nofees:${pos.id}`, detail: "an exit is required but the position carries no fee schedule" }); return null; }
+  const rq = await getExecutionRequest(db, userId, pos.decisionId, "PAPER"); if (!rq) return null;
+  const key = `exit:${pos.id}:${o.reason}:${o.targetIndex ?? "all"}:${str(dec(pos.quantity), 8)}`;
+  const { order } = await createPaperOrder(db, userId, { createdAt: injectedTime(d), accountId: pos.accountId, decisionId: pos.decisionId, executionRequestId: rq.id, positionId: pos.id, purpose: "EXIT", exitReason: o.reason, instrument: pos.instrument, exchange: pos.exchange, side: pos.side === "BUY" ? "SELL" : "BUY", orderType: "MARKET", quantity: str(o.quantity, 8), limitPrice: null, intendedPrice: str(o.intendedPrice, 8), idempotencyKey: key }); // OL-07: what this exit was meant to achieve
+  if (order.status === "PROPOSED") await advanceOrderStatus(db, userId, order.id, "PROPOSED", "SUBMITTED", "exit submitted (simulated)");
+  if ((await getPaperOrder(db, userId, order.id))?.status === "SUBMITTED") await advanceOrderStatus(db, userId, order.id, "SUBMITTED", "ACCEPTED", "exit acknowledged (simulated)");
+  const dec1 = await getDecision(db, userId, pos.decisionId); if (!dec1) return null;
+  const res = await fillOrder(d, { userId, orderId: order.id, fees, lotSize: rules.lotSize, decision: dec1, rules });
+  let closed = false;
+  if (res.status === "FILLED") { const after = await syncPosition(d, { userId, decision: dec1, rules, filledOrderId: order.id }); closed = after?.status === "CLOSED"; }
+  return { status: res.status, closed };
+}
+
+/**
+ * EX-12 (step 37): one OPEN position while an emergency mode is in force, at a fresh price. Returns HANDLED when the position must not also be evaluated by its normal rules on this tick (it was closed, or its stop
+ * just moved and the next tick evaluates the new stop); CONTINUE otherwise (its own stop, targets and time exits apply as always).
+ *   UNREADABLE      nothing is done; a WARNING alert (deduplicated per ten minutes); the normal rules still protect the position
+ *   POLICY_MISSING  nothing is changed (D-035: no invented emergency action); ONE monitoring note per position and activation, and a CRITICAL alert
+ *   ACT             the owner's configured action (emergencyStepFor): LEAVE_PROTECTION, TIGHTEN_TO_BREAKEVEN (a position in profit only, validated) or CLOSE_ALL (reason EMERGENCY_EXIT);
+ *                   the note records the mode, the activation, the action and the policy version: the open-position contract's reference to the policy (D-035)
+ */
+async function emergencyStep(d: ExecutionDeps, r: MonitorReport, alert: (a: AlertEvent) => void, userId: string, pos: PaperPositionRow, rules: PositionRules, e: EmergencyDirective, price: Dec, priceText: number, t: Date): Promise<"HANDLED" | "CONTINUE"> {
+  const db = d.eval.db, ids = { userId, accountId: pos.accountId, positionId: pos.id, decisionId: pos.decisionId };
+  if (e.status === "NONE") return "CONTINUE";
+  if (e.status === "UNREADABLE") { alert({ kind: "EMERGENCY_STATE_UNREADABLE", severity: "WARNING", ...ids, dedupeKey: `emergency-unreadable:${Math.floor(t.getTime() / 600_000)}`, detail: `${e.detail}: no emergency action was taken; the position's own stop ${pos.stopLoss} still applies` }); return "CONTINUE"; }
+  if (e.status === "POLICY_MISSING") {
+    r.emergencyPolicyMissing++;
+    for (const m of e.modes) {
+      if (await hasMonitoringNote(db, userId, pos.decisionId, "ALERT", EMERGENCY_POLICY_MISSING, m.activation)) continue;
+      const detail = `${m.mode} is in force and no emergency-position policy is configured: nothing was changed; the stop ${pos.stopLoss}, targets and time exits still apply`;
+      await addMonitoringEvent(db, userId, { accountId: pos.accountId, decisionId: pos.decisionId, kind: "ALERT", payload: { note: EMERGENCY_POLICY_MISSING, activation: m.activation, mode: m.mode, detail } });
+      alert({ kind: EMERGENCY_POLICY_MISSING, severity: "CRITICAL", ...ids, dedupeKey: `emergency-missing:${m.activation}:${pos.id}`, detail: `${pos.instrument}: ${detail}`.slice(0, 300) });
+    }
+    return "CONTINUE";
+  }
+  const step = emergencyStepFor(e.action, { side: pos.side, quantity: dec(pos.quantity), avgEntry: dec(pos.avgEntryPrice), stop: dec(pos.stopLoss) }, price, rules);
+  const note = async (extra: Record<string, unknown>): Promise<void> => {
+    if (await hasMonitoringNote(db, userId, pos.decisionId, "ALERT", EMERGENCY_ACTION_NOTE, e.activation)) return;
+    await addMonitoringEvent(db, userId, { accountId: pos.accountId, decisionId: pos.decisionId, kind: "ALERT", payload: { note: EMERGENCY_ACTION_NOTE, activation: e.activation, mode: e.mode, modes: e.modes.map((m) => m.mode), action: e.action, policyVersion: e.policyVersion, policy: "emergency-position-policy-v1", step: step.kind, price: priceText, ...extra } });
+    alert({ kind: "EMERGENCY_ACTION", severity: e.action === "CLOSE_ALL" ? "CRITICAL" : "WARNING", ...ids, dedupeKey: `emergency-action:${e.activation}:${pos.id}`, detail: `${pos.instrument}: ${e.mode} in force, policy v${e.policyVersion}: ${e.action}${"detail" in extra ? ` (${String(extra["detail"])})` : ""}`.slice(0, 300) });
+  };
+  if (step.kind === "LEAVE") { await note({ detail: step.detail }); return "CONTINUE"; }
+  if (step.kind === "STOP_MOVE_REFUSED") { await note({ detail: `breakeven refused by the mandatory stop-loss rule (${step.reason}); the stop ${pos.stopLoss} stays`, proposed: str(step.proposed, 4) }); return "CONTINUE"; }
+  if (step.kind === "MOVE_STOP") {
+    await moveStopLoss(db, userId, pos.id, str(step.stop, 8)); r.stopMoves++; r.emergencyActions++;
+    await addPositionEvent(db, userId, pos.id, "STOP_MOVED", { from: pos.stopLoss, to: str(step.stop, 8), reason: "EMERGENCY_BREAKEVEN", price: priceText, policyVersion: e.policyVersion, activation: e.activation });
+    await addMonitoringEvent(db, userId, { accountId: pos.accountId, decisionId: pos.decisionId, kind: "STOP_MOVED", payload: { from: pos.stopLoss, to: str(step.stop, 8), reason: "EMERGENCY_BREAKEVEN" } });
+    await note({ detail: step.detail, from: pos.stopLoss, to: str(step.stop, 8) });
+    return "HANDLED";
+  }
+  const res = await exitPosition(d, alert, userId, pos, rules, { reason: EMERGENCY_EXIT, quantity: step.quantity, intendedPrice: price, targetIndex: null });
+  if (!res) return "CONTINUE"; // no fee schedule (alerted) or no request: the position keeps its normal protection
+  r.exits++; r.emergencyActions++; if (res.closed) r.closed++;
+  await note({ detail: step.detail, quantity: str(step.quantity, 8), orderStatus: res.status });
+  return "HANDLED";
 }
 
 /** Compares the position with its fills and orders. A difference is recorded as RECONCILIATION_MISMATCH (and escalated by the caller); an agreement as RECONCILED. With `repair`, the position is re-derived from the fills. */

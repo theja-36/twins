@@ -1,4 +1,5 @@
 import { ACTION_APPROVE, checkExecutionGate, isQualifiedOutcome, type ExecutionMode } from "@twins/types";
+import type { EmergencyPolicy } from "./emergency";
 import { evaluateSafety } from "@twins/runtime-state";
 import { addMonitoringEvent, addPositionEvent, createExecutionRequest, createPaperOrder, applyPositionEntrySync, applyPositionExitSync, createPaperPositionOnce, fillTotalsForDecision, getApproval, getCandidate, getDecision, getExecutionRequest, getPaperOrder, getPositionForDecision, hasPaperPermission, insertPaperFill, invalidateDecision, listPaperOrders, recordPaperOutcome, advanceOrderStatus, updateExecutionRequest, type PaperOrderRow, type PaperOutcomeInput, type PaperPositionRow, type StoredDecision } from "@twins/database";
 import { revalidateDecision } from "@twins/decision";
@@ -14,7 +15,9 @@ import { DEFAULT_RULES_BASE, type PositionRules } from "./position";
  * No confidence score or LLM output appears on this path.
  */
 export interface AlertEvent { kind: string; severity: "INFO" | "WARNING" | "CRITICAL"; userId: string; accountId: string; positionId: string | null; decisionId: string | null; dedupeKey: string; detail: string }
-export interface ExecutionDeps { eval: EvaluationDeps; prices: PriceProvider | null; config: ExecutionConfig; alert?: (a: AlertEvent) => void; log?: (event: string, fields: Record<string, unknown>) => void }
+export interface ExecutionDeps { eval: EvaluationDeps; prices: PriceProvider | null; config: ExecutionConfig; alert?: (a: AlertEvent) => void; log?: (event: string, fields: Record<string, unknown>) => void;
+  /** EX-12 (step 37): where the monitor reads the owner's emergency-position policy. Absent (production): the newest approved version in the database (latestEmergencyPolicy). */
+  emergencyPolicy?: () => Promise<EmergencyPolicy | null> }
 export interface Check { name: string; ok: boolean; detail: string }
 export type ExecutionOutcome =
   | { status: "REFUSED"; reasons: string[]; checks: Check[] }
