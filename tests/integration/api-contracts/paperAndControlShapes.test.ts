@@ -51,7 +51,7 @@ const isIso = (v: unknown): boolean => typeof v === "string" && ISO.test(v);
 const rows = (b: Record<string, unknown>, k: string): Array<Record<string, unknown>> => b[k] as Array<Record<string, unknown>>;
 
 /** The REAL keys of each row, as observed. Declared here so a change in the backend output fails this test. */
-const ORDER_KEYS = ["id", "decisionId", "accountId", "positionId", "purpose", "exitReason", "instrument", "exchange", "side", "orderType", "quantity", "limitPrice", "filledQuantity", "avgFillPrice", "status", "stateReason", "createdAt"];
+const ORDER_KEYS = ["id", "decisionId", "accountId", "positionId", "purpose", "exitReason", "instrument", "exchange", "side", "orderType", "quantity", "limitPrice", "intendedPrice", "filledQuantity", "avgFillPrice", "status", "stateReason", "createdAt"]; // intendedPrice: Phase 9 step 29 (OL-07, 0095)
 const FILL_KEYS = ["id", "quantity", "price", "costs", "priceSource", "filledAt"];
 const POSITION_KEYS = ["id", "userId", "accountId", "decisionId", "instrument", "exchange", "side", "quantity", "initialQuantity", "avgEntryPrice", "initialStop", "stopLoss", "targets", "rules", "realizedPnl", "realizedCosts", "status", "exitReason", "openedAt", "closedAt", "mark", "unrealizedPnl"];
 const EVENT_KEYS = ["kind", "payload", "at"];
@@ -118,8 +118,8 @@ describe("A. orders (real entry, target exit and stop exit)", () => {
   it("the entry order has NO positionId (null) and no exit reason; exit orders carry the position id and a reason", async () => {
     await ready(); const pos = A.positions[0]!["id"];
     for (const o of A.orders) {
-      if (o["purpose"] === "ENTRY") { expect(o["positionId"]).toBeNull(); expect(o["exitReason"]).toBeNull(); }
-      else { expect(o["positionId"]).toBe(pos); expect(typeof o["exitReason"]).toBe("string"); }
+      if (o["purpose"] === "ENTRY") { expect(o["positionId"]).toBeNull(); expect(o["exitReason"]).toBeNull(); expect(o["intendedPrice"]).toBeNull(); }
+      else { expect(o["positionId"]).toBe(pos); expect(typeof o["exitReason"]).toBe("string"); expect(isDecimalString(o["intendedPrice"]), "an exit names the level it was meant for (0095)").toBe(true); }
     }
     expect(A.orders.filter((o) => o["purpose"] === "EXIT").map((o) => o["exitReason"]).sort()).toEqual(["STOP_HIT", "TARGET_HIT"]);
   });
