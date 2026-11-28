@@ -14,7 +14,8 @@ export interface SizingPolicy { riskPercent: string; maxRiskPerTrade: string | n
 export interface SizingInputV2 {
   side: "BUY" | "SELL"; entry: string | number; stop: string | number | null | undefined; stopBasis: string | null; targets: ReadonlyArray<string | number>;
   spec: InstrumentSpec | null; fees: FeeSchedule | null;
-  capital: { total: string; available: string };
+  /** SZ-02 (Phase 9 step 40): `unallocated` = the available capital less the entry notional of the account's OPEN paper positions (funds already committed); absent: the whole available capital (as before). */
+  capital: { total: string; available: string; unallocated?: string };
   policy: SizingPolicy;
   /** Remaining headroom from the daily-loss / portfolio / correlated-group budgets (null = not limited by that budget). */
   caps: { remainingDailyRisk: string | null; remainingPortfolioRisk: string | null; remainingGroupRisk: string | null };
@@ -80,8 +81,12 @@ function size(i: SizingInputV2): SizingResultV2 {
   const limits: string[] = [];
   const bound = (name: string, lots: bigint | null): bigint | null => { if (lots !== null) limits.push(`${name}=${lots}`); return lots; };
   const notionalPerLot = mul(entryFill, lot, "up");
-  const cash = buy; // a bought equity/option/future is paid for or margined; long cash instruments are limited by available capital
-  const capLots = cash ? wholeUnits(avail, notionalPerLot) : null;
+  // SZ-02 (step 40): funds. A bought equity / option / future, and a SHORT equity (cash-secured at its full notional: an upper bound of its margin), are limited by the UNCOMMITTED funds: the available
+  // capital less what the account's open paper positions already hold. A sold derivative is refused above (no margin model). A margin below the full notional is never assumed.
+  const cash = buy || spec.instrumentType === "equity";
+  const funds = i.capital.unallocated === undefined ? avail : (() => { const u = dec(i.capital.unallocated); return u < 0n ? 0n : u > avail ? avail : u; })();
+  if (i.capital.unallocated !== undefined) limits.push(`funds_uncommitted=${str(funds)}`);
+  const capLots = cash ? wholeUnits(funds, notionalPerLot) : null;
   const posCapLots = i.policy.maxPositionNotionalPct !== null ? wholeUnits(floorTo2(mul(avail, div(dec(i.policy.maxPositionNotionalPct), dec(100)))), notionalPerLot) : null;
   const freezeLots = spec.freezeQuantity !== null ? BigInt(Math.floor(spec.freezeQuantity / Number(unitsPerLot))) : null;
   const bounds: Array<[string, bigint | null]> = [["policy_max_lots", BigInt(i.policy.maxLots)], ["spec_max_lots", spec.maxLots === null ? null : BigInt(spec.maxLots)], ["capital", capLots], ["position_notional_pct", posCapLots], ["freeze_quantity", freezeLots]];
@@ -90,7 +95,7 @@ function size(i: SizingInputV2): SizingResultV2 {
   // risk: the largest whole number of lots whose stop-out loss INCLUDING costs fits the budget
   const perLot1 = lossFor(1n);
   if (perLot1 > effective) return notSized("ONE_LOT_EXCEEDS_RISK_BUDGET", `one lot loses ${str(perLot1)} at the stop (costs and slippage included), more than the ${str(effective)} budget`, i, { riskBudget, limitsApplied: limits });
-  if (capLots !== null && capLots < 1n) return notSized("ONE_LOT_EXCEEDS_CAPITAL", "one lot costs more than the available capital", i, { riskBudget, limitsApplied: limits });
+  if (capLots !== null && capLots < 1n) return notSized("ONE_LOT_EXCEEDS_CAPITAL", i.capital.unallocated === undefined ? "one lot costs more than the available capital" : "one lot costs more than the uncommitted funds (the available capital less the open positions' notional)", i, { riskBudget, limitsApplied: limits });
   if (freezeLots !== null && freezeLots < 1n) return notSized("ONE_LOT_EXCEEDS_FREEZE_LIMIT", "one lot exceeds the exchange freeze quantity", i, { riskBudget, limitsApplied: limits });
   if (lots < 1n) return notSized("INPUT_INVALID", "a lots limit is below one lot", i, { riskBudget, limitsApplied: limits });
   // the loss grows with the number of lots (fixed brokerage makes it non-linear), so find the LARGEST whole number of lots that fits by binary search
@@ -100,7 +105,7 @@ function size(i: SizingInputV2): SizingResultV2 {
   let lo = 1n; // one lot is known to fit (checked above)
   while (lo < hi) { const mid = (lo + hi + 1n) / 2n; if (lossFor(mid) <= effective) lo = mid; else hi = mid - 1n; }
   lots = lo;
-  if (capLots !== null && capLots < 1n) return notSized("ONE_LOT_EXCEEDS_CAPITAL", "one lot costs more than the available capital", i, { riskBudget, limitsApplied: limits });
+  if (capLots !== null && capLots < 1n) return notSized("ONE_LOT_EXCEEDS_CAPITAL", i.capital.unallocated === undefined ? "one lot costs more than the available capital" : "one lot costs more than the uncommitted funds (the available capital less the open positions' notional)", i, { riskBudget, limitsApplied: limits });
   if (freezeLots !== null && freezeLots < 1n) return notSized("ONE_LOT_EXCEEDS_FREEZE_LIMIT", "one lot exceeds the exchange freeze quantity", i, { riskBudget, limitsApplied: limits });
   if (lots < 1n) return notSized("ONE_LOT_EXCEEDS_RISK_BUDGET", "no whole lot fits the risk budget", i, { riskBudget, limitsApplied: limits });
 

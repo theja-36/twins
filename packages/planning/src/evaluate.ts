@@ -6,6 +6,7 @@ import { assessRisk, preflightRisk, DEFAULT_RISK_EXTRAS, type PortfolioState, ty
 import { sizePosition, type SizingResultV2 } from "./sizing";
 import { simulate, SIMULATOR_VERSION, type SimulationReport } from "./simulator";
 import { COST_MODEL_VERSION } from "./costs";
+import { dec, str } from "./decimal";
 import type { SpecProvider } from "./specs";
 
 /**
@@ -70,7 +71,9 @@ export async function computeEvaluation(d: EvaluationDeps, o: { userId: string; 
     candidate: { id: c.id, source: c.source, underlying: c.underlying, exchange: c.exchange, side: c.side, instrumentType, entry, stop: c.stopLoss, stopBasis, targets: c.targets, expiry: c.expiry, setup: c.setup } };
   const pre = preflightRisk(ctx);
   const slip = d.slippageBps ?? DEFAULT_SLIPPAGE_BPS;
-  const sizingInput = { side: c.side, entry: entry ?? 0, stop: c.stopLoss, stopBasis, targets: c.targets, spec, fees, capital: { total: cap.totalCapital, available: cap.availableCapital }, caps: pre.caps, sizeMultiplier: pre.sizeMultiplier, slippageBps: slip };
+  // SZ-02 (step 40): the funds the account's open paper positions already hold are not available again (their entry notional); unknown portfolio: the preflight has already blocked
+  const committed = portfolio ? portfolio.openPositions.reduce<bigint>((a, p) => a + dec(p.notional), 0n) : null, unallocated = committed === null ? undefined : str(dec(cap.availableCapital) - committed);
+  const sizingInput = { side: c.side, entry: entry ?? 0, stop: c.stopLoss, stopBasis, targets: c.targets, spec, fees, capital: { total: cap.totalCapital, available: cap.availableCapital, ...(unallocated !== undefined ? { unallocated } : {}) }, caps: pre.caps, sizeMultiplier: pre.sizeMultiplier, slippageBps: slip };
   const policy = { riskPercent: pol.riskPercent, maxRiskPerTrade: pol.maxRiskPerTrade, maxLots: pol.maxLots, maxPositionNotionalPct: cap.maxPositionNotionalPct };
   const sizing = sizePosition({ ...sizingInput, entry: entry === null ? "0" : entry, policy });
   const liq = sizing.status === "SIZED" && quote ? assessLiquidity(sizing.quantity, quote) : null;

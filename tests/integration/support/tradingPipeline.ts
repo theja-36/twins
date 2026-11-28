@@ -40,7 +40,7 @@ const regime = { name: "memory", regimeFor: async (u: string) => ({ underlying: 
 const quotes = { name: "memory", quoteFor: async () => ({ bid: 99.95, ask: 100.05, touchSize: 1_000_000, avgDailyVolume: 50_000_000 }) };
 /** DEMO ONLY: set `available = false` to evaluate with NO regime and NO quote provider, exactly as the API's approval wiring does, so a decision created that way is one the API's own fresh re-check reproduces. Tests leave it true. */
 export const marketData = { available: true };
-export const evalDeps = () => ({ db, specs, regime: marketData.available ? regime : null, portfolio, quotes: marketData.available ? quotes : null, strategy: null, now: () => NOW });
+export const evalDeps = (o: { portfolio?: PortfolioProvider } = {}) => ({ db, specs, regime: marketData.available ? regime : null, portfolio: o.portfolio ?? portfolio, quotes: marketData.available ? quotes : null, strategy: null, now: () => NOW });
 export const execDeps = (): ExecutionDeps => ({ eval: evalDeps(), prices, config: { ...DEFAULT_EXECUTION_CONFIG, enabled: true, managementEnabled: true } });
 const AGENTS = ["technical-structure-v1", "price-action-v1", "market-context-v1", "historical-pattern-v1", "news-sentiment-v1", "index-constituent-impact-v1", "market-calendar-v1", "macro-global-v1", "liquidity-v1", "options-risk-v1", "signal-integrity-v1", "instrument-verification-v1", "independent-challenger-v1"];
 /** `synthesisInputSha256` is a real 64-hex digest, as the orchestrator produces: the browser relay validates that field strictly. */
@@ -55,7 +55,7 @@ export async function newUser(): Promise<{ userId: string; accountId: string }> 
   return { userId, accountId };
 }
 /** `o.strategyGate` (R5): run the decision cycle with the strategy-validation gate, as the worker does. Absent: the cycle is ungated, exactly as before. */
-export async function pipeline(user?: { userId: string; accountId: string }, o: { strategyGate?: NonNullable<Parameters<typeof runDecisionCycle>[0]["strategyGate"]>; /** step 36: override fields of the synthetic candidate (e.g. its invalidation level) */ draft?: Partial<CandidateInsert> } = {}): Promise<Pipe> {
+export async function pipeline(user?: { userId: string; accountId: string }, o: { strategyGate?: NonNullable<Parameters<typeof runDecisionCycle>[0]["strategyGate"]>; /** step 36: override fields of the synthetic candidate (e.g. its invalidation level) */ draft?: Partial<CandidateInsert>; /** step 40: the portfolio the evaluation and the decision cycle read (default: the empty memory one) */ portfolio?: PortfolioProvider } = {}): Promise<Pipe> {
   const a = await ownerShared(), { userId, accountId } = user ?? (await newUser()), u = sym();
   if (!user) {
     await a.query("insert into user_execution_permissions (user_id, account_id, mode, enabled, changed_by) values ($1, $2, 'PAPER', true, 'test')", [userId, accountId]);
@@ -67,9 +67,9 @@ export async function pipeline(user?: { userId: string; accountId: string }, o: 
   const candId = (await insertScanCandidates(db, scan, [draft(u, o.draft ?? {})])).created[0] as string;
   const q = createCandidateQueue(db, { underlyings: [u] }); await q.claimNext(new Date(), []); await q.complete(candId);
   await storeResearchPackage(db, { candidateId: candId, agentResults: fixtureResearchPackage(candId), assessment: "RESEARCH_SUPPORTIVE", haltReason: null });
-  await evaluateCandidateForAccount(evalDeps(), { userId, accountId, candidate: (await getCandidate(db, candId))! });
+  await evaluateCandidateForAccount(evalDeps({ ...(o.portfolio ? { portfolio: o.portfolio } : {}) }), { userId, accountId, candidate: (await getCandidate(db, candId))! });
   // scoped to this pipeline's own user: unscoped, the cycle's housekeeping walks every active account in the shared test database (about 10 ms each, 27 Nov 2026), so every pipeline() call slowed as the suite went on
-  await runDecisionCycle({ ...evalDeps(), config: { ...DEFAULT_DECISION_CONFIG, enabled: true }, scope: { underlyings: [u], users: [userId] }, ...(o.strategyGate ? { strategyGate: o.strategyGate } : {}) });
+  await runDecisionCycle({ ...evalDeps({ ...(o.portfolio ? { portfolio: o.portfolio } : {}) }), config: { ...DEFAULT_DECISION_CONFIG, enabled: true }, scope: { underlyings: [u], users: [userId] }, ...(o.strategyGate ? { strategyGate: o.strategyGate } : {}) });
   const d = (await listDecisions(db, userId, { candidateId: candId, limit: 5 }))[0];
   return { u, userId, accountId, candId, decisionId: d?.id ?? "" };
 }
