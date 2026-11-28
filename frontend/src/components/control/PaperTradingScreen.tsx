@@ -60,6 +60,8 @@ function EventsPanel({ id, onClose }: { id: string; onClose: () => void }) {
 }
 
 /** Paper Trading (read-only, PAPER): the simulated positions and orders the platform holds, fills and events on request. No control here places, exits, moves or cancels anything. */
+/** CS-03 (Phase 9 step 34): why a position must be closed by its deadline (its own rules; the monitor closes it then). */
+const HOLD_REASON: Record<"SESSION_CLOSE" | "MAX_HOLD" | "EXPIRY", string> = { SESSION_CLOSE: "intraday square-off", MAX_HOLD: "maximum holding time", EXPIRY: "contract expiry" };
 export function PaperTradingScreen() {
   const sel = useSelectedAccount(), [posStatus, setPosStatus] = useState<"" | "OPEN" | "CLOSED">(""), [ordStatus, setOrdStatus] = useState(""), [open, setOpen] = useState<{ kind: "fills" | "events"; id: string } | null>(null), [manage, setManage] = useState<string | null>(null), [cancelFor, setCancelFor] = useState<PaperOrderT | null>(null), [cancelReason, setCancelReason] = useState(""), [cancelDone, setCancelDone] = useState<string | null>(null), cancel = useCancelOrder();
   const pq = usePaperPositionPages(posStatus ? { status: posStatus } : {}), oq = usePaperOrderPages(ordStatus ? { status: ordStatus } : {});
@@ -98,6 +100,7 @@ export function PaperTradingScreen() {
               { key: "e", header: "Avg entry", align: "right", render: (p) => <PriceValue value={p.avgEntryPrice} /> },
               { key: "sl", header: "Stop-loss", align: "right", render: (p) => <div className="cell-stack"><PriceValue value={p.stopLoss} />{p.initialStop !== p.stopLoss ? <span className="xs muted">from <PriceValue value={p.initialStop} /></span> : null}</div> },
               { key: "tg", header: "Targets", render: (p) => (p.targets.length ? <span className="num">{p.targets.map((t) => formatPrice(t)).join(" · ")}</span> : dash) },
+              { key: "hu", header: "Hold until", hideOnMobile: true, render: (p) => (p.holdUntil ? <div className="cell-stack" data-testid="pos-hold-until"><span className="xs">{formatIst(p.holdUntil.at)}</span><span className="xs muted">{HOLD_REASON[p.holdUntil.reason]}</span></div> : <span className="xs muted">no time limit in its rules</span>) }, // CS-03 (step 34)
               { key: "r", header: "Result", align: "right", sortValue: (p) => p.realizedPnl, render: (p) => <div className="cell-stack"><span>Realised <PnlValue value={p.realizedPnl} /></span>{p.unrealizedPnl !== null && p.mark ? <span className="xs">Unrealised <PnlValue value={p.unrealizedPnl} /> <span className="muted">({p.mark.source})</span></span> : p.status === "OPEN" ? <span className="xs muted">no fresh price: unrealised not shown</span> : null}</div> },
               { key: "ac", header: "Actions", render: (p) => <span className="cluster"><Button onClick={() => setManage(p.id)} aria-label={`Manage ${p.instrument} position`}>Manage</Button><Button onClick={() => setOpen({ kind: "events", id: p.id })} aria-label={`Show events for ${p.instrument}`}>Show events</Button></span> },
             ]} />

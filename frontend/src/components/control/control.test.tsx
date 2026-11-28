@@ -64,6 +64,13 @@ describe("Portfolio", () => {
 });
 
 describe("Paper Trading", () => {
+  it("CS-03 (step 34): each position shows the deadline its own rules set, and why; a position whose rules set none says so (test-only variants of the captured rows)", async () => {
+    const open = { ...clone(S["positionOpenVariant"]), holdUntil: { at: "2031-01-06T09:45:00.000Z", reason: "SESSION_CLOSE" } }, free = { ...clone(S["positionClosed"]), holdUntil: null };
+    serve({ positions: { positions: [open, free] } }); wrap(<PaperTradingScreen />);
+    const pt = await screen.findByRole("table", { name: "Positions" }), cells = within(pt).getAllByTestId("pos-hold-until");
+    expect(cells).toHaveLength(1); expect(cells[0]!.textContent).toMatch(/intraday square-off/); expect(cells[0]!.textContent).toMatch(/15:15/); // 09:45 UTC is 15:15 IST
+    expect(pt.textContent).toMatch(/no time limit in its rules/);
+  });
   it("lists positions and simulated orders: prices in two decimals and quantities without trailing zeros, the exact source string kept as each figure's title; asks only for the latest 200 and never an offset or an account parameter", async () => {
     const { urls } = serve(); wrap(<PaperTradingScreen />);
     const pt = await screen.findByRole("table", { name: "Positions" }), ot = await screen.findByRole("table", { name: "Simulated orders" });

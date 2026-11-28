@@ -3,8 +3,8 @@
 **What this is.** `REQUIREMENTS_TRACEABILITY.md` holds the detailed requirement IDs with statuses from 24–31 October 2026: 130 at the time, 149 today (later stages added rows, and SZ-14 is used twice). This pass re-checks every one against the code as it stands, and names its evidence.
 
 **Evidence base:**
-- the repository at the chain tip (`.claude/worktrees/p5-step33`: Phase 5 plus steps 6–33, uncommitted), not the running :3180, which serves the Phase 4 build at f3e3b69;
-- every cited file, and every cited phrase inside it, was checked to exist by the generator of this page (`283` citations, 0 missing);
+- the repository at the chain tip (`.claude/worktrees/p5-step33`: Phase 5 plus steps 6–34, uncommitted), not the running :3180, which serves the Phase 4 build at f3e3b69;
+- every cited file, and every cited phrase inside it, was checked to exist by the generator of this page (`288` citations, 0 missing);
 - a status of VERIFIED means the behaviour exists in code and an automated test asserts it. Most tests run on real PostgreSQL. They use synthetic fixtures, not real market data.
 
 **Statuses:**
@@ -18,8 +18,8 @@
 
 | Status | October 2026 | 27 November 2026 |
 |---|---|---|
-| VERIFIED | 10 | 116 |
-| PARTIAL | 66 | 23 |
+| VERIFIED | 10 | 117 |
+| PARTIAL | 66 | 22 |
 | MISSING | 69 | 1 |
 | BLOCKED | 1 | 8 |
 | SUPERSEDED | 0 | 1 |
@@ -69,7 +69,7 @@
 |---|---|---|---|---|---|
 | CS-01 | Unique case ID and claim version | MISSING | **VERIFIED** | `packages/opportunity/src/lifecycle.ts`<br>`packages/signals/src/telegramCandidate.ts` | The candidate is the case: a unique id, and a revision makes a new version that supersedes the old |
 | CS-02 | Origin (TELEGRAM or TWINS_GENERATED), provenance and parent-case links | MISSING | **VERIFIED** | `packages/database/drizzle/0090_admin_idea_origin.sql`<br>`packages/opportunity/src/lifecycle.ts` | Origins TELEGRAM, INDEPENDENT and ADMIN_IDEA, with provenance and the supersession link |
-| CS-03 | Research deadline, entry validity and holding deadline per case | MISSING | **PARTIAL** | `packages/decision/src/engine.ts`<br>`packages/execution/src/position.ts` | Each candidate expires and each decision has an entry-validity window; a holding deadline exists only as the intraday square-off and time exit, not as a per-case field |
+| CS-03 | Research deadline, entry validity and holding deadline per case | MISSING | **VERIFIED** | `packages/decision/src/engine.ts`<br>`packages/execution/src/position.ts`<br>`apps/api/src/userOps.ts`<br>`tests/unit/trading/position.test.ts`<br>`tests/integration/api-contracts/paperAndControlShapes.test.ts`<br>`frontend/src/components/control/PaperTradingScreen.tsx`<br>`docs/twins/PHASE9_STEP34_HOLDING_DEADLINE.md` | Each candidate expires (research deadline), each decision has an entry-validity window, and (step 34) every position carries its HOLDING deadline from its own recorded rules: the earliest of the intraday square-off, the maximum hold and the expiry exit, with the reason (null when its rules set none); it agrees with the monitor's own time exits and is shown on the Trading screen |
 | CS-04 | Orchestration: required inputs, dependencies and bounded budgets per case | MISSING | **VERIFIED** | `packages/agents/src/orchestrator.ts`<br>`tests/integration/agents/agentEngine.test.ts` | Required inputs, dependencies and bounded per-agent budgets in the orchestrator |
 
 ## Market data

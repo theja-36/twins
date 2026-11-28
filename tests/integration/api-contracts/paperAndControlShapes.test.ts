@@ -53,7 +53,7 @@ const rows = (b: Record<string, unknown>, k: string): Array<Record<string, unkno
 /** The REAL keys of each row, as observed. Declared here so a change in the backend output fails this test. */
 const ORDER_KEYS = ["id", "decisionId", "accountId", "positionId", "purpose", "exitReason", "instrument", "exchange", "side", "orderType", "quantity", "limitPrice", "intendedPrice", "filledQuantity", "avgFillPrice", "status", "stateReason", "createdAt"]; // intendedPrice: Phase 9 step 29 (OL-07, 0095)
 const FILL_KEYS = ["id", "quantity", "price", "costs", "priceSource", "filledAt"];
-const POSITION_KEYS = ["id", "userId", "accountId", "decisionId", "instrument", "exchange", "side", "quantity", "initialQuantity", "avgEntryPrice", "initialStop", "stopLoss", "targets", "rules", "realizedPnl", "realizedCosts", "status", "exitReason", "openedAt", "closedAt", "mark", "unrealizedPnl"];
+const POSITION_KEYS = ["id", "userId", "accountId", "decisionId", "instrument", "exchange", "side", "quantity", "initialQuantity", "avgEntryPrice", "initialStop", "stopLoss", "targets", "rules", "realizedPnl", "realizedCosts", "status", "exitReason", "openedAt", "closedAt", "mark", "unrealizedPnl", "holdUntil"]; // holdUntil: Phase 9 step 34 (CS-03)
 const EVENT_KEYS = ["kind", "payload", "at"];
 const PORTFOLIO_KEYS = ["accountId", "mode", "isolation", "facts", "open", "notes"];
 const FACTS_KEYS = ["accountId", "openPositions", "allocatedNotional", "realizedPnl", "totalCapital", "availableCapital", "unallocatedCapital", "capitalProfileVersion"];
@@ -163,6 +163,9 @@ describe("C. positions", () => {
   it("a CLOSED position: exact keys including the ones a browser must never receive; money, stops and targets are decimal STRINGS", async () => {
     await ready(); const r = await get("/execution/positions", A.token); expect(r.status).toBe(200); expect(keys(r.body)).toEqual(["nextCursor", "positions"]); expect(r.body["nextCursor"]).toBeNull(); expect(A.positions).toHaveLength(1); const p = A.positions[0]!;
     expect(keys(p)).toEqual(sorted(POSITION_KEYS));
+    // CS-03 (step 34): the default rules square off at 15:15 IST on the opening day, i.e. 09:45 UTC of the opening day's IST date (worked out by hand, not by the code under test)
+    const ist = new Date(Date.parse(p["openedAt"] as string) + 330 * 60_000).toISOString().slice(0, 10), sq = `${ist}T09:45:00.000Z`;
+    expect(p["holdUntil"]).toEqual({ at: Date.parse(p["openedAt"] as string) > Date.parse(sq) ? p["openedAt"] : sq, reason: "SESSION_CLOSE" });
     for (const k of ["quantity", "initialQuantity", "avgEntryPrice", "initialStop", "stopLoss", "realizedPnl", "realizedCosts"]) expect(isDecimalString(p[k]), `${k} ${String(p[k])}`).toBe(true);
     expect(Array.isArray(p["targets"])).toBe(true); for (const t of p["targets"] as unknown[]) expect(isDecimalString(t)).toBe(true);
     expect(C.POSITION_STATUSES).toContain(p["status"]); expect(p["status"]).toBe("CLOSED"); expect(p["quantity"]).toBe("0"); // a closed position's remaining quantity is the string "0", a real backend value

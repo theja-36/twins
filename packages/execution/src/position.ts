@@ -46,6 +46,24 @@ export type PositionAction =
   | { kind: "RISK_BREACH"; detail: string };
 export interface PositionView { side: "BUY" | "SELL"; quantity: Dec; initialQuantity: Dec; avgEntry: Dec; initialStop: Dec; stop: Dec; targets: Dec[]; openedAt: Date; plannedMaxLoss: Dec | null }
 const ist = (d: Date): { minutes: number; date: string } => { const t = new Date(d.getTime() + 330 * 60_000); return { minutes: t.getUTCHours() * 60 + t.getUTCMinutes(), date: t.toISOString().slice(0, 10) }; };
+/**
+ * CS-03 (Phase 9 step 34): the HOLDING DEADLINE of one position, from the rules the monitor enforces (`evaluatePosition`): the earliest of
+ *   SESSION_CLOSE  the intraday square-off on the day it opened (sessionCloseExitMinutes, IST; at once when it opened after that time)
+ *   MAX_HOLD       openedAt + maxHoldMinutes
+ *   EXPIRY         the expiry day at expiryExitMinutes (IST), for a derivative
+ * null when none of the three applies (a position the rules let run). It decides nothing: the monitor's own checks are unchanged.
+ */
+export type HoldingDeadlineReason = "SESSION_CLOSE" | "MAX_HOLD" | "EXPIRY";
+export function holdingDeadline(openedAt: Date, r: { sessionCloseExitMinutes?: number | null; maxHoldMinutes?: number | null; expiry?: string | null; expiryExitMinutes?: number | null }): { at: string; reason: HoldingDeadlineReason } | null {
+  if (!Number.isFinite(openedAt.getTime())) return null;
+  const local = (date: string, minutes: number): number => Date.parse(`${date}T00:00:00.000Z`) + minutes * 60_000 - 330 * 60_000, o = ist(openedAt), c: Array<{ t: number; reason: HoldingDeadlineReason }> = [];
+  if (typeof r.sessionCloseExitMinutes === "number") c.push({ t: Math.max(openedAt.getTime(), local(o.date, r.sessionCloseExitMinutes)), reason: "SESSION_CLOSE" });
+  if (typeof r.maxHoldMinutes === "number" && r.maxHoldMinutes > 0) c.push({ t: openedAt.getTime() + r.maxHoldMinutes * 60_000, reason: "MAX_HOLD" });
+  if (typeof r.expiry === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.expiry)) c.push({ t: Math.max(openedAt.getTime(), local(r.expiry, typeof r.expiryExitMinutes === "number" ? r.expiryExitMinutes : 15 * 60)), reason: "EXPIRY" });
+  if (!c.length) return null;
+  const first = c.sort((a, b) => a.t - b.t)[0] as { t: number; reason: HoldingDeadlineReason };
+  return { at: new Date(first.t).toISOString(), reason: first.reason };
+}
 const wholeLots = (q: Dec, lot: Dec): Dec => (lot <= ZERO ? q : (q / lot) * lot);
 
 /**

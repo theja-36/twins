@@ -7,7 +7,7 @@ import type { EventRecord } from "@twins/planning";
 import { priceLabelForSource } from "./providerRegistry.js";
 import { createInboxOps, type InboxOps } from "./inboxOps.js";
 import { readSource } from "./providerStatus.js";
-import { freshPrice, priceQueryFor, loadExecutionConfig, paperPortfolioProvider, unrealizedPnl as openPnl, priceProviderFrom, requestPaperExecution, requestPositionExit, requestStopMove, cancelOpenEntryOrder, type ExecutionOutcome, type ExitResult, type StopResult, type CancelResult, type ManualResult, type PriceProvider } from "@twins/execution";
+import { holdingDeadline, freshPrice, priceQueryFor, loadExecutionConfig, paperPortfolioProvider, unrealizedPnl as openPnl, priceProviderFrom, requestPaperExecution, requestPositionExit, requestStopMove, cancelOpenEntryOrder, type ExecutionOutcome, type ExitResult, type StopResult, type CancelResult, type ManualResult, type PriceProvider } from "@twins/execution";
 import { currentAnalytics, loadOutcomeLearningConfig, type AnalyticsView } from "@twins/outcomes";
 import { checkCapitalChange, checkPolicyChange, databaseSpecProvider, dec, fileSpecProvider, platformRiskCeilingsFromEnv, str, type CapitalChange, type PlatformRiskCeilings, type PolicyChange, type SettingProblem } from "@twins/planning";
 
@@ -157,7 +157,8 @@ export function buildUserOps(db: Db, env: NodeJS.ProcessEnv = process.env, clock
       const page = await pagePaperPositions(db, u, { ...o, newestFirst: true }), at = clock(), marks = new Map<string, ReturnType<typeof freshPrice>>();
       // an option position is marked on ITS contract's premium (never the underlying's price); a contract that is not fully on record has no mark
       const markOf = (p: { exchange: string; instrument: string; rules: unknown }) => { const q = priceQueryFor(p.exchange, p.instrument, p.rules as Parameters<typeof priceQueryFor>[2]), k = q === null ? "\u0000unknown" : `${q.exchange}\u0000${q.symbol}\u0000${q.contract ? `${q.contract.expiry}:${q.contract.strike}:${q.contract.optionType}` : ""}`; let m = marks.get(k); if (!m) { m = freshPrice(prices, q, at, execConfig.maxPriceAgeSeconds); marks.set(k, m); } return m; };
-      const rows = await Promise.all(page.rows.map(async (p) => {
+      const rows = await Promise.all(page.rows.map(async (p0) => {
+        const p = { ...p0, holdUntil: holdingDeadline(new Date(p0.openedAt), (p0.rules ?? {}) as Parameters<typeof holdingDeadline>[1]) }; // CS-03 (step 34): the deadline its own rules set
         if (p.status !== "OPEN") return { ...p, mark: null, unrealizedPnl: null };
         const f = await markOf(p);
         return f.ok ? { ...p, mark: { price: String(f.price), asOf: f.asOf.toISOString(), source: f.source }, unrealizedPnl: str(openPnl(p.side, dec(p.avgEntryPrice), dec(p.quantity), dec(f.price)), 2) } : { ...p, mark: null, unrealizedPnl: null };

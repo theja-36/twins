@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyEntryFill, DEFAULT_RULES_BASE, evaluatePosition, exitPnl, freshPrice, loadExecutionConfig, priceProviderFrom, priceQueryFor, unrealizedPnl, type PositionRules, type PositionView } from "../../../packages/execution/src/index";
+import { applyEntryFill, DEFAULT_RULES_BASE, evaluatePosition, exitPnl, freshPrice, holdingDeadline, loadExecutionConfig, priceProviderFrom, priceQueryFor, unrealizedPnl, type PositionRules, type PositionView } from "../../../packages/execution/src/index";
 import { dec, str } from "../../../packages/planning/src/index";
 
 const NOW = new Date("2031-01-06T05:00:00Z"); // 10:30 IST
@@ -129,5 +129,33 @@ describe("execution configuration", () => {
     expect(Object.keys(loadExecutionConfig({}))).not.toContain("live");
     expect(loadExecutionConfig({ TWINS_EXECUTION_ENABLED: "true", TWINS_PAPER_FILL_FRACTION: "0.5", TWINS_EXIT_LADDER: "0.3,0.3" })).toMatchObject({ enabled: true, fillFraction: 0.5, ladder: ["0.3", "0.3"] });
     for (const e of [{ TWINS_EXECUTION_ENABLED: "1" }, { TWINS_PAPER_FILL_FRACTION: "0" }, { TWINS_EXIT_LADDER: "0.6,0.6" }, { TWINS_EXIT_LADDER: "1" }, { TWINS_EXEC_MAX_PRICE_AGE_SECONDS: "0" }]) expect(() => loadExecutionConfig(e)).toThrow();
+  });
+});
+
+describe("CS-03 (step 34): each position's holding deadline, from the rules the monitor enforces", () => {
+  // every time below is worked out by hand: IST = UTC + 5:30
+  const at = new Date("2031-01-06T04:00:00.000Z"); // 09:30 IST
+  it("the intraday square-off of the opening day: 15:15 IST is 09:45 UTC", () => {
+    expect(holdingDeadline(at, { sessionCloseExitMinutes: 915, maxHoldMinutes: null, expiry: null, expiryExitMinutes: 900 })).toEqual({ at: "2031-01-06T09:45:00.000Z", reason: "SESSION_CLOSE" });
+  });
+  it("the earliest rule wins: a 30-minute maximum hold ends at 10:00 IST, before the square-off", () => {
+    expect(holdingDeadline(at, { sessionCloseExitMinutes: 915, maxHoldMinutes: 30, expiry: null })).toEqual({ at: "2031-01-06T04:30:00.000Z", reason: "MAX_HOLD" });
+  });
+  it("a derivative held overnight: the expiry day at 15:00 IST (09:30 UTC)", () => {
+    expect(holdingDeadline(at, { sessionCloseExitMinutes: null, maxHoldMinutes: null, expiry: "2031-01-08", expiryExitMinutes: 900 })).toEqual({ at: "2031-01-08T09:30:00.000Z", reason: "EXPIRY" });
+  });
+  it("opened after the square-off, or after its expiry: the deadline is the opening itself (the monitor exits at once)", () => {
+    const late = new Date("2031-01-06T10:00:00.000Z"); // 15:30 IST
+    expect(holdingDeadline(late, { sessionCloseExitMinutes: 915 })).toEqual({ at: late.toISOString(), reason: "SESSION_CLOSE" });
+    expect(holdingDeadline(at, { sessionCloseExitMinutes: null, expiry: "2031-01-03", expiryExitMinutes: 900 })).toEqual({ at: at.toISOString(), reason: "EXPIRY" });
+  });
+  it("no rule applies: no deadline (never a guess)", () => {
+    expect(holdingDeadline(at, { sessionCloseExitMinutes: null, maxHoldMinutes: null, expiry: null })).toBeNull(); expect(holdingDeadline(at, {})).toBeNull();
+    expect(holdingDeadline(new Date("bad"), { sessionCloseExitMinutes: 915 })).toBeNull(); expect(holdingDeadline(at, { expiry: "soon" })).toBeNull();
+  });
+  it("it agrees with the monitor: one minute before the deadline there is no time exit; at the deadline there is", () => {
+    const r = rules({ sessionCloseExitMinutes: 915, maxHoldMinutes: null }), d = holdingDeadline(at, r)!;
+    expect(act(pos(), 101, r, new Date(Date.parse(d.at) - 60_000)).some((a) => a.kind === "EXIT" && a.reason === "TIME_EXIT")).toBe(false);
+    expect(act(pos(), 101, r, new Date(d.at))[0]).toMatchObject({ kind: "EXIT", reason: "TIME_EXIT" });
   });
 });
