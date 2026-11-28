@@ -1,5 +1,6 @@
 import type { Verdict } from "./health";
 import type { ScheduleStatus } from "./schedules";
+import type { FreshnessState } from "./freshness";
 
 /**
  * R3: the operational alert rules. Pure: facts in, candidate alerts out; the scheduler's evaluator (services/scheduler/src/opsAlerts.ts) owns deduplication, cooldown, resolution, delivery and audit.
@@ -21,12 +22,20 @@ export const OPS_ALERT_RULES: readonly OpsAlertRule[] = [
   { id: "ops.backup.stale", severity: "CRITICAL", trigger: "the last successful backup is older than its window, or the last attempt failed", threshold: "> 26 h since the last successful backup, or ok=false", cooldownMs: 6 * 60 * MIN, resolution: "a successful backup", external: true },
   { id: "ops.backup.status_unavailable", severity: "WARNING", trigger: "the backup status is not exported to this host", threshold: "status file missing or unreadable", cooldownMs: 24 * 60 * MIN, resolution: "the status file appears", external: false },
   { id: "ops.redis.unreachable", severity: "CRITICAL", trigger: "the scheduler cannot ping Redis (queues cannot be fed)", threshold: "ping fails at evaluation", cooldownMs: 15 * MIN, resolution: "ping succeeds", external: true },
+  // Phase 9 step 13 (GR-11, GR-15): the end-to-end canary and the market-data feeds. Neither raises anything until it exists here: a canary never run (not yet scheduled) and a feed this host does not produce are silent
+  { id: "ops.canary.failed", severity: "CRITICAL", trigger: "the end-to-end canary's newest run FAILED, or was REFUSED (its database is not an isolated canary database)", threshold: "the newest result", cooldownMs: 6 * 60 * MIN, resolution: "a passing run", external: true },
+  { id: "ops.canary.stale", severity: "WARNING", trigger: "the end-to-end canary ran before but has no result for more than 26 h, or its result cannot be read", threshold: "> 26 h since the newest result", cooldownMs: 24 * 60 * MIN, resolution: "a new result", external: true },
+  { id: "ops.data.feed_stale", severity: "WARNING", trigger: "a market-data feed file is not FRESH by its freshness rule (freshness-policy-v1: in session by age, out of session by the last close)", threshold: "the rule for its kind, e.g. 15-minute bars 30 min in session", cooldownMs: 60 * MIN, resolution: "the feed is fresh again", external: true },
 ];
 export const RULE = Object.fromEntries(OPS_ALERT_RULES.map((r) => [r.id, r])) as Record<string, OpsAlertRule>;
 
 export interface OpsAlertCandidate { ruleId: string; subject: string; severity: OpsSeverity; summary: string; details: Record<string, string | number | boolean> }
 export interface BudgetSummaryRow { kind: string; category: string; n: number; totalUsd: number; oldestAt: string | null }
 export interface BackupFacts { exported: boolean; lastOkAt: string | null; lastAttemptOk: boolean | null }
+/** GR-11: the canary's status file (canary.json). `present: false`: the canary has never run on this host (not yet scheduled): no alert. */
+export interface CanaryFacts { present: boolean; readable: boolean; outcome: "PASSED" | "FAILED" | "REFUSED" | null; finishedAt: string | null; failedStage: string | null }
+/** GR-15: one feed file this host produces, judged by freshness-policy-v1. */
+export interface FeedFacts { file: string; kind: string; state: FreshnessState; ageSeconds: number | null; thresholdSeconds: number; session: "OPEN" | "CLOSED" }
 export interface OpsAlertInputs {
   now: number;
   components: Array<{ component: string; instanceId: string | null; verdict: Verdict }>;
@@ -35,6 +44,9 @@ export interface OpsAlertInputs {
   budgets: BudgetSummaryRow[] | null;
   backup: BackupFacts;
   redisOk: boolean;
+  /** Absent (an older caller): no canary or feed rule is evaluated. */
+  canary?: CanaryFacts;
+  feeds?: FeedFacts[];
 }
 
 const c = (ruleId: string, subject: string, summary: string, details: OpsAlertCandidate["details"] = {}, severity?: OpsSeverity): OpsAlertCandidate => ({ ruleId, subject: subject.replace(/[^A-Za-z0-9_.:/-]/g, "_").slice(0, 120) || "platform", severity: severity ?? RULE[ruleId]!.severity, summary, details });
@@ -63,5 +75,16 @@ export function evaluateOpsAlerts(i: OpsAlertInputs): OpsAlertCandidate[] {
   if (!i.backup.exported) out.push(c("ops.backup.status_unavailable", "backup", "The backup status is not exported to this host."));
   else if (i.backup.lastAttemptOk === false || !i.backup.lastOkAt || i.now - Date.parse(i.backup.lastOkAt) > 26 * 3600_000) out.push(c("ops.backup.stale", "backup", "No recent successful backup is recorded.", { ageSeconds: i.backup.lastOkAt ? Math.round((i.now - Date.parse(i.backup.lastOkAt)) / 1000) : -1, reason: i.backup.lastAttemptOk === false ? "last_attempt_failed" : "stale" }));
   if (!i.redisOk) out.push(c("ops.redis.unreachable", "redis", "Redis does not answer: queues cannot be fed or consumed."));
+  if (i.canary?.present) {
+    const k = i.canary, age = k.finishedAt ? Math.round((i.now - Date.parse(k.finishedAt)) / 1000) : null;
+    if (!k.readable || age === null) out.push(c("ops.canary.stale", "canary", "The end-to-end canary's result cannot be read.", { reason: "unreadable" }));
+    else if (k.outcome === "FAILED" || k.outcome === "REFUSED") out.push(c("ops.canary.failed", "canary", k.outcome === "REFUSED" ? "The end-to-end canary refused to run: its database is not an isolated canary database." : "The end-to-end canary failed: a pipeline stage is broken.", { outcome: k.outcome, stage: k.failedStage ?? "unknown", ageSeconds: age }));
+    else if (age > 26 * 3600) out.push(c("ops.canary.stale", "canary", "The end-to-end canary has not run for more than 26 hours.", { ageSeconds: age }));
+  }
+  for (const f of i.feeds ?? []) {
+    if (f.state === "FRESH") continue;
+    out.push(c("ops.data.feed_stale", f.file, f.state === "STALE" ? `The ${f.kind} feed is stale by its freshness rule.` : `The ${f.kind} feed's freshness cannot be established (${f.state.toLowerCase()}).`,
+      { state: f.state, kind: f.kind, ageSeconds: f.ageSeconds ?? -1, thresholdSeconds: f.thresholdSeconds, session: f.session }));
+  }
   return out;
 }

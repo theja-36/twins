@@ -3,7 +3,7 @@ import { lstatSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { checkMarketBarQuality } from "@twins/ingestion";
 import {
-  assessFreshness, chainLiquidity, classifyOiBuildup, historicalVolatility, ivRankPercentile, volatilityRatio, OPTIONS_ANALYTICS_VERSION, FRESHNESS_POLICY_VERSION,
+  assessFreshness, chainLiquidity, classifyOiBuildup, historicalVolatility, ivRankPercentile, volatilityRatio, OPTIONS_ANALYTICS_VERSION, FRESHNESS_POLICY_VERSION, FEED_FILE_KINDS,
   type Bar, type Derived, type ExchangeCalendar, type FreshnessVerdict, type SourceKind,
 } from "@twins/shared";
 
@@ -93,7 +93,7 @@ export interface FeedQualityView {
   version: "feed-quality-v1"; freshnessPolicy: typeof FRESHNESS_POLICY_VERSION; asOf: string; feedConfigured: boolean; files: FeedFileQuality[];
   reconciliation: { state: "SINGLE_SOURCE"; status: "BLOCKED_EXTERNAL_DEPENDENCY"; providers: string[]; reason: string };
 }
-const FEED_FILES: ReadonlyArray<[string, SourceKind]> = [["owner-feed.ohlc.json", "PRICE_BARS_15M"], ["owner-feed.last-price.json", "LAST_PRICE"], ["owner-feed.quotes.json", "LAST_PRICE"], ["owner-feed.option-quotes.json", "OPTION_QUOTES"], ["owner-feed.option-chain.json", "OPTION_CHAIN"], ["owner-feed.instrument-reference.json", "INSTRUMENT_REFERENCE"]];
+const FEED_FILES = FEED_FILE_KINDS; // one map, shared with the scheduler's feed alert (packages/shared/src/ops/freshness.ts)
 const check = (id: string, items: readonly unknown[], bad: (x: unknown) => boolean, detail: string): QualityCheck => ({ id, checked: items.length, failed: items.filter(bad).length, detail });
 function checksFor(name: string, doc: Doc): QualityCheck[] {
   const out: QualityCheck[] = [];

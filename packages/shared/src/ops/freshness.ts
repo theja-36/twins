@@ -23,6 +23,8 @@ export const DEFAULT_FRESHNESS_RULES: Readonly<Record<SourceKind, FreshnessRule>
   TELEGRAM_CAPTURE: { sessionAware: false, maxAgeSeconds: 300, label: "Telegram capture: last contact within 5 minutes" },
   NEWS_FEED: { sessionAware: false, maxAgeSeconds: 6 * 3600, label: "news feed: 6 hours" },
 };
+/** The owner feed's files and the freshness rule each is judged by (the API's data-quality view and the scheduler's feed alert use the same map). */
+export const FEED_FILE_KINDS: ReadonlyArray<readonly [string, SourceKind]> = [["owner-feed.ohlc.json", "PRICE_BARS_15M"], ["owner-feed.last-price.json", "LAST_PRICE"], ["owner-feed.quotes.json", "LAST_PRICE"], ["owner-feed.option-quotes.json", "OPTION_QUOTES"], ["owner-feed.option-chain.json", "OPTION_CHAIN"], ["owner-feed.instrument-reference.json", "INSTRUMENT_REFERENCE"]];
 const OPEN_MIN = 9 * 60 + 15, CLOSE_MIN = 15 * 60 + 30, IST_MS = 330 * 60_000;
 export type FreshnessState = "FRESH" | "STALE" | "UNKNOWN" | "INVALID";
 export interface FreshnessVerdict {

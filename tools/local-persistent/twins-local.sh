@@ -479,7 +479,8 @@ start_worker() {
 }
 start_scheduler() {
   rotate_log scheduler
-  ( clean_env; base_env; export DATABASE_URL REDIS_URL TWINS_SCHEDULER_PROVIDER_JOBS=off MARKET_WATCHLIST="" TWINS_OPPORTUNITY_ENABLED=false; DATABASE_URL="$(db_url system)"; REDIS_URL="$(redis_url)"
+  # GR-11/GR-15: the alert evaluator reads the canary's result and the owner feed files' own times (read only; nothing is fetched)
+  ( clean_env; base_env; export DATABASE_URL REDIS_URL TWINS_SCHEDULER_PROVIDER_JOBS=off MARKET_WATCHLIST="" TWINS_OPPORTUNITY_ENABLED=false TWINS_STATUS_DIR="$STATE/status" TWINS_OWNER_FEED_DIR="$FEED_DIR"; DATABASE_URL="$(db_url system)"; REDIS_URL="$(redis_url)"
     cd "$(be_root)"; exec nohup "$(be_root)/node_modules/.bin/tsx" services/scheduler/src/./index.ts "$MARK" >>"$LOGS/scheduler.log" 2>&1 ) &
   wait_for "the scheduler (provider-free)" grep -q "provider-free mode" "$LOGS/scheduler.log"
 }

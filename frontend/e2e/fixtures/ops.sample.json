@@ -1157,6 +1157,33 @@
      "cooldownMs": 900000,
      "resolution": "ping succeeds",
      "external": true
+    },
+    {
+     "id": "ops.canary.failed",
+     "severity": "CRITICAL",
+     "trigger": "the end-to-end canary's newest run FAILED, or was REFUSED (its database is not an isolated canary database)",
+     "threshold": "the newest result",
+     "cooldownMs": 21600000,
+     "resolution": "a passing run",
+     "external": true
+    },
+    {
+     "id": "ops.canary.stale",
+     "severity": "WARNING",
+     "trigger": "the end-to-end canary ran before but has no result for more than 26 h, or its result cannot be read",
+     "threshold": "> 26 h since the newest result",
+     "cooldownMs": 86400000,
+     "resolution": "a new result",
+     "external": true
+    },
+    {
+     "id": "ops.data.feed_stale",
+     "severity": "WARNING",
+     "trigger": "a market-data feed file is not FRESH by its freshness rule (freshness-policy-v1: in session by age, out of session by the last close)",
+     "threshold": "the rule for its kind, e.g. 15-minute bars 30 min in session",
+     "cooldownMs": 3600000,
+     "resolution": "the feed is fresh again",
+     "external": true
     }
    ]
   },

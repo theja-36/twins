@@ -236,7 +236,7 @@ if (opsDb) {
   try { sender = senderFromEnv(process.env); } catch (e) { console.error(`[scheduler] alert destination misconfigured: ${e instanceof Error ? e.name : "Error"}`); } // NOT_CONFIGURED is recorded, never "sent"
   const alertCtx = alertContextFromEnv(process.env, "scheduler");
   schedule("ops_alert_evaluation", { name: "ops_alert_evaluation", effect: "operations" }, async () => {
-    await evaluateOpsAlertsOnce({ db: opsDb.db, redis, sender, context: alertCtx, statusDir: process.env["TWINS_STATUS_DIR"] ?? null, calendar: loadExchangeCalendar(), schedules: () => durable.published(), schedulerStartedAt: durable.startedAt,
+    await evaluateOpsAlertsOnce({ db: opsDb.db, redis, sender, context: alertCtx, statusDir: process.env["TWINS_STATUS_DIR"] ?? null, feedDir: process.env["TWINS_OWNER_FEED_DIR"] ?? null, calendar: loadExchangeCalendar(), schedules: () => durable.published(), schedulerStartedAt: durable.startedAt,
       expectedComponents: expected, queues: ["signal_queue", "market_queue", "opportunity_queue"], log: schedLog });
   });
   schedule("ops_retention_prune", { name: "ops_retention_prune", effect: "operations" }, async () => { const r = await pruneOps(opsDb.db, retentionDays); schedLog("ops.retention.pruned", r); });

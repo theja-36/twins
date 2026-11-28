@@ -1,11 +1,11 @@
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { sql } from "drizzle-orm";
 import type { Redis } from "ioredis";
 import { Queue } from "bullmq";
 import type { Db } from "@twins/database";
 import { alertsAwaitingDelivery, budgetUncertainSummary, listHeartbeats, markAlertDelivery, raiseAlert, recentScheduleRuns, resolveAlertsExcept, firstSlots } from "@twins/database";
-import { evaluateOpsAlerts, heartbeatVerdict, queueVerdict, RULE, scheduleStatus, type ExchangeCalendar, type HeartbeatRow, type PublishedSchedule, type QueueProgress, type OpsAlertCandidate } from "@twins/shared";
+import { assessFreshness, evaluateOpsAlerts, FEED_FILE_KINDS, heartbeatVerdict, queueVerdict, RULE, scheduleStatus, type CanaryFacts, type ExchangeCalendar, type FeedFacts, type HeartbeatRow, type PublishedSchedule, type QueueProgress, type OpsAlertCandidate } from "@twins/shared";
 import { buildAlert, type AlertContext, type AlertSender } from "@twins/alerting";
 
 /**
@@ -18,7 +18,7 @@ import { buildAlert, type AlertContext, type AlertSender } from "@twins/alerting
  *  - AUDIT: every OPENED / REOPENED / ESCALATED / RESOLVED transition and every delivery outcome is an audit_events row (codes and ids only).
  */
 type X = Pick<Db, "execute" | "transaction">;
-export interface OpsAlertDeps { db: X; redis: Redis | null; sender: AlertSender | null; context: AlertContext; statusDir: string | null; calendar: ExchangeCalendar; schedules: () => PublishedSchedule[]; schedulerStartedAt: Date; expectedComponents: string[]; queues: readonly string[]; now?: () => Date; log: (event: string, fields: Record<string, unknown>) => void }
+export interface OpsAlertDeps { db: X; redis: Redis | null; sender: AlertSender | null; context: AlertContext; statusDir: string | null; /** GR-15: the owner feed directory (TWINS_OWNER_FEED_DIR), read only; null: no feed rule */ feedDir?: string | null; calendar: ExchangeCalendar; schedules: () => PublishedSchedule[]; schedulerStartedAt: Date; expectedComponents: string[]; queues: readonly string[]; now?: () => Date; log: (event: string, fields: Record<string, unknown>) => void }
 export interface OpsAlertReport { candidates: number; opened: number; touched: number; resolved: number; delivered: number; deliveryFailed: number; notConfigured: number; inputsUnavailable: string[] }
 
 const audit = (db: Pick<Db, "execute">, type: string, alertId: string, meta: Record<string, string | number | boolean | null>): Promise<unknown> =>
@@ -31,6 +31,39 @@ async function readBackup(statusDir: string | null): Promise<{ exported: boolean
     const okEpoch = typeof j.last_ok_epoch === "number" ? j.last_ok_epoch : j.ok === true && typeof j.epoch === "number" ? j.epoch : null;
     return { exported: true, lastOkAt: okEpoch ? new Date(okEpoch * 1000).toISOString() : null, lastAttemptOk: typeof j.ok === "boolean" ? j.ok : null };
   } catch { return { exported: false, lastOkAt: null, lastAttemptOk: null }; }
+}
+
+/** GR-11: the canary's status file. Absent: the canary has never run on this host (not yet scheduled), which raises nothing. */
+async function readCanary(statusDir: string | null): Promise<CanaryFacts> {
+  if (!statusDir) return { present: false, readable: false, outcome: null, finishedAt: null, failedStage: null };
+  let raw: string;
+  try { raw = await readFile(join(statusDir, "canary.json"), "utf8"); } catch { return { present: false, readable: false, outcome: null, finishedAt: null, failedStage: null }; }
+  try {
+    const j = JSON.parse(raw) as { format?: unknown; outcome?: unknown; finishedAt?: unknown; failure?: { stage?: unknown } | null };
+    const outcome = j.outcome === "PASSED" || j.outcome === "FAILED" || j.outcome === "REFUSED" ? j.outcome : null, finished = typeof j.finishedAt === "string" && Number.isFinite(Date.parse(j.finishedAt)) ? j.finishedAt : null;
+    if (j.format !== "twins-canary-v1" || !outcome || !finished) return { present: true, readable: false, outcome: null, finishedAt: null, failedStage: null };
+    return { present: true, readable: true, outcome, finishedAt: finished, failedStage: typeof j.failure?.stage === "string" ? j.failure.stage.slice(0, 40) : null };
+  } catch { return { present: true, readable: false, outcome: null, finishedAt: null, failedStage: null }; }
+}
+/** GR-15: each owner-feed file this host produces, judged by freshness-policy-v1 on the data's OWN time (as_of). A file is re-read only when its size or modification time changes. */
+const feedAsOf = new Map<string, { mtimeMs: number; size: number; asOf: string | null }>();
+async function readFeeds(feedDir: string | null | undefined, now: Date, calendar: ExchangeCalendar): Promise<FeedFacts[]> {
+  if (!feedDir) return [];
+  const out: FeedFacts[] = [];
+  for (const [file, kind] of FEED_FILE_KINDS) {
+    const p = join(feedDir, file);
+    let st; try { st = await stat(p); } catch { continue; } // not produced on this host: nothing to judge
+    if (!st.isFile() || st.size > 64 * 1024 * 1024) continue;
+    let c = feedAsOf.get(p);
+    if (!c || c.mtimeMs !== st.mtimeMs || c.size !== st.size) {
+      let asOf: string | null = null;
+      try { const j = JSON.parse(await readFile(p, "utf8")) as { as_of?: unknown }; asOf = typeof j.as_of === "string" && Number.isFinite(Date.parse(j.as_of)) ? new Date(Date.parse(j.as_of)).toISOString() : null; } catch { asOf = null; }
+      c = { mtimeMs: st.mtimeMs, size: st.size, asOf }; feedAsOf.set(p, c);
+    }
+    const v = assessFreshness({ kind, asOf: c.asOf, now, calendar });
+    out.push({ file, kind, state: v.state, ageSeconds: v.ageSeconds, thresholdSeconds: v.thresholdSeconds, session: v.session });
+  }
+  return out;
 }
 
 async function liveQueue(redis: Redis, name: string): Promise<{ name: string; available: boolean; waiting?: number; active?: number; workers?: number; oldestWaitingAt?: string | null }> {
@@ -61,7 +94,8 @@ export async function evaluateOpsAlertsOnce(d: OpsAlertDeps): Promise<OpsAlertRe
   const schedules = d.schedules().map((p) => scheduleStatus(p, history, now, d.calendar, first[p.id] ? new Date(first[p.id]!) : d.schedulerStartedAt));
   const budgets = await budgetUncertainSummary(d.db).catch(() => { unavailable.push("budget_summary"); return null; });
   const backup = await readBackup(d.statusDir);
-  const candidates: OpsAlertCandidate[] = evaluateOpsAlerts({ now: now.getTime(), components, queues, schedules, budgets, backup, redisOk: d.redis ? redisOk : true });
+  const canary = await readCanary(d.statusDir), feeds = await readFeeds(d.feedDir, now, d.calendar);
+  const candidates: OpsAlertCandidate[] = evaluateOpsAlerts({ now: now.getTime(), components, queues, schedules, budgets, backup, redisOk: d.redis ? redisOk : true, canary, feeds });
   const r: OpsAlertReport = { candidates: candidates.length, opened: 0, touched: 0, resolved: 0, delivered: 0, deliveryFailed: 0, notConfigured: 0, inputsUnavailable: unavailable };
 
   for (const c of candidates) {
