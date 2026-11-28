@@ -188,7 +188,7 @@ async function withRegimes(db: Tx, userId: string, rows: readonly QuantAttribute
     // below is the fallback for links recorded before regime readings existed (and for paper trades the dataset happens to cover); NOT_AVAILABLE otherwise, never guessed.
     let regime: string | null = recorded && r.decisionRegime && r.decisionRegime.regimeVersion === REGIME_VERSION && (!data?.intervalSeconds || r.decisionRegime.timeframeSeconds === data.intervalSeconds) ? r.decisionRegime.regime : null;
     if (regime === null && r.openedAt && r.underlying && r.exchange) { const s = await seriesOf(`${r.exchange}:${r.underlying}`), at = Date.parse(r.openedAt); if (s) { let lo = 0, hi = s.t.length; while (lo < hi) { const mid = (lo + hi) >> 1; if ((s.t[mid] as number) < at) lo = mid + 1; else hi = mid; } const i = lo - 1; if (i >= 0 && at - (s.t[i] as number) <= 5 * 86_400_000) regime = regimeAt(viewAt(s, i)).regime; } }
-    out.push({ id: r.id, closedAt: r.closedAt, openedAt: r.openedAt, instrument: r.instrument, side: r.side, pnl: r.pnl, rMultiple: r.rMultiple, exitReason: r.exitReason, entryPrice: r.entryPrice, exitPrice: r.exitPrice, plannedEntryLow: r.plannedEntryLow, plannedEntryHigh: r.plannedEntryHigh, plannedStop: r.plannedStop, regime });
+    out.push({ id: r.id, closedAt: r.closedAt, openedAt: r.openedAt, instrument: r.instrument, side: r.side, pnl: r.pnl, rMultiple: r.rMultiple, exitReason: r.exitReason, entryPrice: r.entryPrice, exitPrice: r.exitPrice, plannedEntryLow: r.plannedEntryLow, plannedEntryHigh: r.plannedEntryHigh, plannedStop: r.plannedStop, regime, quantity: r.quantity });
   }
   return out;
 }

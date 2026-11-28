@@ -8,23 +8,23 @@
   },
   "links": [
    {
-    "id": "1a11e81c-1960-41fd-ba32-2b9b9c33d654",
-    "candidateId": "62dfb6a0-cd4d-4e2e-9089-2f2cbbd2a906",
+    "id": "0c80f396-34d3-4067-b898-d2be33d81ed9",
+    "candidateId": "1996485a-7fee-408f-ab89-bb1b566998b9",
     "family": "SETUP_BREAKOUT_LONG",
     "mode": "ENFORCE",
     "status": "ELIGIBLE",
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
-    "strategyVersionId": "b9d05cfb-c5f4-4aea-96bf-bbb432c43f5c",
-    "validationReportId": "4307cb9c-0464-4740-be88-d9576fa76779",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
+    "strategyVersionId": "3473594e-d549-4ad5-8821-663c69ec0a59",
+    "validationReportId": "07154368-b05f-4df8-8d9d-352d55fd48a9",
     "detail": {
-     "detail": "Breakout 0f0796 v3 is VALIDATED with a PASS report 1511 day(s) old",
+     "detail": "Breakout 248756 v3 is VALIDATED with a PASS report 1500 day(s) old",
      "considered": [
       {
        "pass": true,
        "state": "VALIDATED",
-       "ageDays": 1511,
+       "ageDays": 1500,
        "version": 3,
-       "strategy": "Breakout 0f0796",
+       "strategy": "Breakout 248756",
        "latestVerdict": null
       }
      ],
@@ -32,35 +32,35 @@
      "strategyVersion": 3,
      "maxValidationAgeDays": 3650
     },
-    "createdAt": "2026-11-16T06:31:53.852Z",
+    "createdAt": "2026-11-27T22:24:44.738Z",
     "candidate": {
-     "underlying": "T1200E56E",
+     "underlying": "TAA63953E",
      "side": "BUY",
      "setup": "BREAKOUT",
      "state": "READY_FOR_DECISION",
      "source": "INDEPENDENT"
     },
-    "strategyName": "Breakout 0f0796",
+    "strategyName": "Breakout 248756",
     "strategyVersion": 3
    },
    {
-    "id": "cb0be48d-7ed7-4793-8a96-76a95e945f91",
-    "candidateId": "0ec655f3-b81b-4fb4-a549-5e4b74b5f310",
+    "id": "b3d3ff0d-7f31-4ea5-acff-4e18d64790e2",
+    "candidateId": "0dad86ba-9011-4899-a88a-0be39650b86d",
     "family": "SETUP_BREAKOUT_LONG",
     "mode": "ENFORCE",
     "status": "RESEARCH_ONLY",
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
-    "strategyVersionId": "9fb5987e-f56d-493a-b375-0ded63af9aa7",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
+    "strategyVersionId": "68ccb9f6-2aa0-4f99-9e20-9bb4cbd3bfb4",
     "validationReportId": null,
     "detail": {
-     "detail": "Breakout 0f0796 v2 is RESEARCH (never validated)",
+     "detail": "Breakout 248756 v2 is RESEARCH (never validated)",
      "considered": [
       {
        "pass": false,
        "state": "RESEARCH",
        "ageDays": null,
        "version": 2,
-       "strategy": "Breakout 0f0796",
+       "strategy": "Breakout 248756",
        "latestVerdict": null
       }
      ],
@@ -68,35 +68,35 @@
      "strategyVersion": 2,
      "maxValidationAgeDays": 3650
     },
-    "createdAt": "2026-11-16T06:31:53.434Z",
+    "createdAt": "2026-11-27T22:24:44.328Z",
     "candidate": {
-     "underlying": "TD915A811",
+     "underlying": "T6DFD4AF6",
      "side": "BUY",
      "setup": "BREAKOUT",
      "state": "READY_FOR_DECISION",
      "source": "INDEPENDENT"
     },
-    "strategyName": "Breakout 0f0796",
+    "strategyName": "Breakout 248756",
     "strategyVersion": 2
    },
    {
-    "id": "d9c91925-2703-44a2-a31d-f61cb897a73d",
-    "candidateId": "1f20a590-d63f-4151-a0ff-17e2cc56146f",
+    "id": "eb43a5f3-76b9-4317-91db-583544a67272",
+    "candidateId": "1bd02517-ef6a-422b-b793-4b2bbe20d392",
     "family": "SETUP_BREAKOUT_LONG",
     "mode": "ENFORCE",
     "status": "SUSPENDED",
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
-    "strategyVersionId": "2582c101-5435-4c2c-aec4-2b0cb40cafd7",
-    "validationReportId": "4307cb9c-0464-4740-be88-d9576fa76779",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
+    "strategyVersionId": "05d5170e-b1b8-4517-b33e-d2484ce940b5",
+    "validationReportId": "07154368-b05f-4df8-8d9d-352d55fd48a9",
     "detail": {
-     "detail": "Breakout 0f0796 v1 is SUSPENDED",
+     "detail": "Breakout 248756 v1 is SUSPENDED",
      "considered": [
       {
        "pass": true,
        "state": "SUSPENDED",
-       "ageDays": 1511,
+       "ageDays": 1500,
        "version": 1,
-       "strategy": "Breakout 0f0796",
+       "strategy": "Breakout 248756",
        "latestVerdict": "PASS"
       }
      ],
@@ -104,35 +104,35 @@
      "strategyVersion": 1,
      "maxValidationAgeDays": 3650
     },
-    "createdAt": "2026-11-16T06:31:52.912Z",
+    "createdAt": "2026-11-27T22:24:43.834Z",
     "candidate": {
-     "underlying": "T9DDB6FD5",
+     "underlying": "T317055DA",
      "side": "BUY",
      "setup": "BREAKOUT",
      "state": "READY_FOR_DECISION",
      "source": "INDEPENDENT"
     },
-    "strategyName": "Breakout 0f0796",
+    "strategyName": "Breakout 248756",
     "strategyVersion": 1
    },
    {
-    "id": "e64b651d-541a-4887-84ad-0c4fac8569b7",
-    "candidateId": "b5b28c4f-34ca-4f26-b18e-2ef2ad0567b6",
+    "id": "161b4709-cb97-4829-b4bf-79bf68c7f156",
+    "candidateId": "99c45f5f-85c0-43de-8f09-948717645a27",
     "family": "SETUP_BREAKOUT_LONG",
     "mode": "ENFORCE",
     "status": "SUSPENDED",
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
-    "strategyVersionId": "2582c101-5435-4c2c-aec4-2b0cb40cafd7",
-    "validationReportId": "4307cb9c-0464-4740-be88-d9576fa76779",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
+    "strategyVersionId": "05d5170e-b1b8-4517-b33e-d2484ce940b5",
+    "validationReportId": "07154368-b05f-4df8-8d9d-352d55fd48a9",
     "detail": {
-     "detail": "Breakout 0f0796 v1 is SUSPENDED",
+     "detail": "Breakout 248756 v1 is SUSPENDED",
      "considered": [
       {
        "pass": true,
        "state": "SUSPENDED",
-       "ageDays": 1511,
+       "ageDays": 1500,
        "version": 1,
-       "strategy": "Breakout 0f0796",
+       "strategy": "Breakout 248756",
        "latestVerdict": "PASS"
       }
      ],
@@ -140,35 +140,35 @@
      "strategyVersion": 1,
      "maxValidationAgeDays": 3650
     },
-    "createdAt": "2026-11-16T06:31:52.892Z",
+    "createdAt": "2026-11-27T22:24:43.810Z",
     "candidate": {
-     "underlying": "TB3A4F5C7",
+     "underlying": "TA67E174A",
      "side": "BUY",
      "setup": "BREAKOUT",
      "state": "READY_FOR_DECISION",
      "source": "INDEPENDENT"
     },
-    "strategyName": "Breakout 0f0796",
+    "strategyName": "Breakout 248756",
     "strategyVersion": 1
    },
    {
-    "id": "791e474b-70bf-43b6-8509-d97e860fc907",
-    "candidateId": "844fbb73-282d-43bc-9f17-250fab647217",
+    "id": "b7925b3b-e876-4e7a-b361-e389ea09ea08",
+    "candidateId": "0127674c-2c68-473e-9816-eaa209cc6421",
     "family": "SETUP_BREAKOUT_LONG",
     "mode": "ENFORCE",
     "status": "SUSPENDED",
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
-    "strategyVersionId": "2582c101-5435-4c2c-aec4-2b0cb40cafd7",
-    "validationReportId": "4307cb9c-0464-4740-be88-d9576fa76779",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
+    "strategyVersionId": "05d5170e-b1b8-4517-b33e-d2484ce940b5",
+    "validationReportId": "07154368-b05f-4df8-8d9d-352d55fd48a9",
     "detail": {
-     "detail": "Breakout 0f0796 v1 is SUSPENDED",
+     "detail": "Breakout 248756 v1 is SUSPENDED",
      "considered": [
       {
        "pass": true,
        "state": "SUSPENDED",
-       "ageDays": 1511,
+       "ageDays": 1500,
        "version": 1,
-       "strategy": "Breakout 0f0796",
+       "strategy": "Breakout 248756",
        "latestVerdict": "PASS"
       }
      ],
@@ -176,35 +176,35 @@
      "strategyVersion": 1,
      "maxValidationAgeDays": 3650
     },
-    "createdAt": "2026-11-16T06:31:52.847Z",
+    "createdAt": "2026-11-27T22:24:43.755Z",
     "candidate": {
-     "underlying": "TD82F5D63",
+     "underlying": "TC877C848",
      "side": "BUY",
      "setup": "BREAKOUT",
      "state": "READY_FOR_DECISION",
      "source": "INDEPENDENT"
     },
-    "strategyName": "Breakout 0f0796",
+    "strategyName": "Breakout 248756",
     "strategyVersion": 1
    },
    {
-    "id": "ab4d19c0-8e71-4ddb-8b99-e9d0f65ff73c",
-    "candidateId": "dc772084-d3d7-45ff-abbe-549e38c967b2",
+    "id": "47a0abc4-03cd-463c-963e-bc141417577b",
+    "candidateId": "75aa0395-b25f-45e2-929c-0941f9f73110",
     "family": "SETUP_BREAKOUT_LONG",
     "mode": "ENFORCE",
     "status": "ELIGIBLE",
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
-    "strategyVersionId": "2582c101-5435-4c2c-aec4-2b0cb40cafd7",
-    "validationReportId": "4307cb9c-0464-4740-be88-d9576fa76779",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
+    "strategyVersionId": "05d5170e-b1b8-4517-b33e-d2484ce940b5",
+    "validationReportId": "07154368-b05f-4df8-8d9d-352d55fd48a9",
     "detail": {
-     "detail": "Breakout 0f0796 v1 is APPROVED_FOR_PAPER with a PASS report 1511 day(s) old",
+     "detail": "Breakout 248756 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
      "considered": [
       {
        "pass": true,
        "state": "APPROVED_FOR_PAPER",
-       "ageDays": 1511,
+       "ageDays": 1500,
        "version": 1,
-       "strategy": "Breakout 0f0796",
+       "strategy": "Breakout 248756",
        "latestVerdict": "PASS"
       }
      ],
@@ -212,35 +212,35 @@
      "strategyVersion": 1,
      "maxValidationAgeDays": 3650
     },
-    "createdAt": "2026-11-16T06:31:51.119Z",
+    "createdAt": "2026-11-27T22:24:41.406Z",
     "candidate": {
-     "underlying": "TA1A2046B",
+     "underlying": "TBEF05A6F",
      "side": "BUY",
      "setup": "BREAKOUT",
      "state": "READY_FOR_DECISION",
      "source": "INDEPENDENT"
     },
-    "strategyName": "Breakout 0f0796",
+    "strategyName": "Breakout 248756",
     "strategyVersion": 1
    },
    {
-    "id": "f01f48bb-3e93-488f-ba4e-92d7dc58cbe8",
-    "candidateId": "688a082a-a378-48c8-b013-051a648af342",
+    "id": "f8f01a39-cafa-4310-9316-fb43f237cef6",
+    "candidateId": "31df85d8-3682-4ee9-a150-61dfcfa64dd3",
     "family": "SETUP_BREAKOUT_LONG",
     "mode": "ENFORCE",
     "status": "ELIGIBLE",
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
-    "strategyVersionId": "2582c101-5435-4c2c-aec4-2b0cb40cafd7",
-    "validationReportId": "4307cb9c-0464-4740-be88-d9576fa76779",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
+    "strategyVersionId": "05d5170e-b1b8-4517-b33e-d2484ce940b5",
+    "validationReportId": "07154368-b05f-4df8-8d9d-352d55fd48a9",
     "detail": {
-     "detail": "Breakout 0f0796 v1 is APPROVED_FOR_PAPER with a PASS report 1511 day(s) old",
+     "detail": "Breakout 248756 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
      "considered": [
       {
        "pass": true,
        "state": "APPROVED_FOR_PAPER",
-       "ageDays": 1511,
+       "ageDays": 1500,
        "version": 1,
-       "strategy": "Breakout 0f0796",
+       "strategy": "Breakout 248756",
        "latestVerdict": "PASS"
       }
      ],
@@ -248,35 +248,35 @@
      "strategyVersion": 1,
      "maxValidationAgeDays": 3650
     },
-    "createdAt": "2026-11-16T06:31:50.460Z",
+    "createdAt": "2026-11-27T22:24:40.460Z",
     "candidate": {
-     "underlying": "T12BBBAC4",
+     "underlying": "T7D919A56",
      "side": "BUY",
      "setup": "BREAKOUT",
      "state": "READY_FOR_DECISION",
      "source": "INDEPENDENT"
     },
-    "strategyName": "Breakout 0f0796",
+    "strategyName": "Breakout 248756",
     "strategyVersion": 1
    },
    {
-    "id": "a60e3ab9-659a-47d5-b6b6-2e1d013f43ea",
-    "candidateId": "b5fea347-28f0-401e-8648-f0c35baa2e29",
+    "id": "b5198eb9-0832-4e83-92d9-553fde836399",
+    "candidateId": "53759aed-0b32-4242-92c8-ef93a6036c76",
     "family": "SETUP_BREAKOUT_LONG",
     "mode": "ENFORCE",
     "status": "ELIGIBLE",
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
-    "strategyVersionId": "2582c101-5435-4c2c-aec4-2b0cb40cafd7",
-    "validationReportId": "4307cb9c-0464-4740-be88-d9576fa76779",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
+    "strategyVersionId": "05d5170e-b1b8-4517-b33e-d2484ce940b5",
+    "validationReportId": "07154368-b05f-4df8-8d9d-352d55fd48a9",
     "detail": {
-     "detail": "Breakout 0f0796 v1 is APPROVED_FOR_PAPER with a PASS report 1511 day(s) old",
+     "detail": "Breakout 248756 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
      "considered": [
       {
        "pass": true,
        "state": "APPROVED_FOR_PAPER",
-       "ageDays": 1511,
+       "ageDays": 1500,
        "version": 1,
-       "strategy": "Breakout 0f0796",
+       "strategy": "Breakout 248756",
        "latestVerdict": "PASS"
       }
      ],
@@ -284,35 +284,35 @@
      "strategyVersion": 1,
      "maxValidationAgeDays": 3650
     },
-    "createdAt": "2026-11-16T06:31:49.930Z",
+    "createdAt": "2026-11-27T22:24:39.268Z",
     "candidate": {
-     "underlying": "T4966C775",
+     "underlying": "T63269314",
      "side": "BUY",
      "setup": "BREAKOUT",
      "state": "READY_FOR_DECISION",
      "source": "INDEPENDENT"
     },
-    "strategyName": "Breakout 0f0796",
+    "strategyName": "Breakout 248756",
     "strategyVersion": 1
    },
    {
-    "id": "945ba58c-6fdf-488a-ac89-7349fc6bc500",
-    "candidateId": "9a662d4b-ca10-481d-a60c-c527a8fd17c3",
+    "id": "b16e5340-a2ff-4885-bc84-459c61ef68c6",
+    "candidateId": "2b8ba11d-af7e-443b-aaf4-a43298213222",
     "family": "SETUP_BREAKOUT_LONG",
     "mode": "ENFORCE",
     "status": "ELIGIBLE",
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
-    "strategyVersionId": "2582c101-5435-4c2c-aec4-2b0cb40cafd7",
-    "validationReportId": "4307cb9c-0464-4740-be88-d9576fa76779",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
+    "strategyVersionId": "05d5170e-b1b8-4517-b33e-d2484ce940b5",
+    "validationReportId": "07154368-b05f-4df8-8d9d-352d55fd48a9",
     "detail": {
-     "detail": "Breakout 0f0796 v1 is APPROVED_FOR_PAPER with a PASS report 1511 day(s) old",
+     "detail": "Breakout 248756 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
      "considered": [
       {
        "pass": true,
        "state": "APPROVED_FOR_PAPER",
-       "ageDays": 1511,
+       "ageDays": 1500,
        "version": 1,
-       "strategy": "Breakout 0f0796",
+       "strategy": "Breakout 248756",
        "latestVerdict": "PASS"
       }
      ],
@@ -320,35 +320,35 @@
      "strategyVersion": 1,
      "maxValidationAgeDays": 3650
     },
-    "createdAt": "2026-11-16T06:31:49.427Z",
+    "createdAt": "2026-11-27T22:24:37.527Z",
     "candidate": {
-     "underlying": "TCBD53F42",
+     "underlying": "TCBA2926F",
      "side": "BUY",
      "setup": "BREAKOUT",
      "state": "READY_FOR_DECISION",
      "source": "INDEPENDENT"
     },
-    "strategyName": "Breakout 0f0796",
+    "strategyName": "Breakout 248756",
     "strategyVersion": 1
    },
    {
-    "id": "df226d0f-448c-44a1-8923-3dc7c5510fd5",
-    "candidateId": "baa7ee6d-46b2-4396-b678-92f699c4cbe7",
+    "id": "baffa834-a0b3-4a10-afc0-f516c30b2c7f",
+    "candidateId": "a84e02a2-86c9-4765-b35b-ae484efa2735",
     "family": "SETUP_BREAKOUT_LONG",
     "mode": "ENFORCE",
     "status": "ELIGIBLE",
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
-    "strategyVersionId": "2582c101-5435-4c2c-aec4-2b0cb40cafd7",
-    "validationReportId": "4307cb9c-0464-4740-be88-d9576fa76779",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
+    "strategyVersionId": "05d5170e-b1b8-4517-b33e-d2484ce940b5",
+    "validationReportId": "07154368-b05f-4df8-8d9d-352d55fd48a9",
     "detail": {
-     "detail": "Breakout 0f0796 v1 is APPROVED_FOR_PAPER with a PASS report 1511 day(s) old",
+     "detail": "Breakout 248756 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
      "considered": [
       {
        "pass": true,
        "state": "APPROVED_FOR_PAPER",
-       "ageDays": 1511,
+       "ageDays": 1500,
        "version": 1,
-       "strategy": "Breakout 0f0796",
+       "strategy": "Breakout 248756",
        "latestVerdict": "PASS"
       }
      ],
@@ -356,35 +356,35 @@
      "strategyVersion": 1,
      "maxValidationAgeDays": 3650
     },
-    "createdAt": "2026-11-16T06:31:48.883Z",
+    "createdAt": "2026-11-27T22:24:35.734Z",
     "candidate": {
-     "underlying": "T02B58865",
+     "underlying": "TBE3C99EC",
      "side": "BUY",
      "setup": "BREAKOUT",
      "state": "READY_FOR_DECISION",
      "source": "INDEPENDENT"
     },
-    "strategyName": "Breakout 0f0796",
+    "strategyName": "Breakout 248756",
     "strategyVersion": 1
    },
    {
-    "id": "b2426287-7e70-4c63-820c-f32f87a1c237",
-    "candidateId": "226ef0d4-cc11-4392-9d24-989b698213ec",
+    "id": "9b7438fe-3759-45f8-9b35-03ad3e228a68",
+    "candidateId": "d492beb2-4caf-4ef3-92a5-b5ca1a8cfb6f",
     "family": "SETUP_BREAKOUT_LONG",
     "mode": "ENFORCE",
     "status": "ELIGIBLE",
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
-    "strategyVersionId": "2582c101-5435-4c2c-aec4-2b0cb40cafd7",
-    "validationReportId": "4307cb9c-0464-4740-be88-d9576fa76779",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
+    "strategyVersionId": "05d5170e-b1b8-4517-b33e-d2484ce940b5",
+    "validationReportId": "07154368-b05f-4df8-8d9d-352d55fd48a9",
     "detail": {
-     "detail": "Breakout 0f0796 v1 is APPROVED_FOR_PAPER with a PASS report 1511 day(s) old",
+     "detail": "Breakout 248756 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
      "considered": [
       {
        "pass": true,
        "state": "APPROVED_FOR_PAPER",
-       "ageDays": 1511,
+       "ageDays": 1500,
        "version": 1,
-       "strategy": "Breakout 0f0796",
+       "strategy": "Breakout 248756",
        "latestVerdict": "PASS"
       }
      ],
@@ -392,35 +392,35 @@
      "strategyVersion": 1,
      "maxValidationAgeDays": 3650
     },
-    "createdAt": "2026-11-16T06:31:48.218Z",
+    "createdAt": "2026-11-27T22:24:33.716Z",
     "candidate": {
-     "underlying": "T0F051909",
+     "underlying": "T23E6218C",
      "side": "BUY",
      "setup": "BREAKOUT",
      "state": "READY_FOR_DECISION",
      "source": "INDEPENDENT"
     },
-    "strategyName": "Breakout 0f0796",
+    "strategyName": "Breakout 248756",
     "strategyVersion": 1
    },
    {
-    "id": "867db749-b570-4357-bc29-051d5ab9ad8e",
-    "candidateId": "3a113605-c115-4b26-866d-ad00d148780f",
+    "id": "e6b462f2-ad03-49f8-83b1-1b526f05581b",
+    "candidateId": "b82ddd5d-8fea-4d68-a36a-999a8eafbf38",
     "family": "SETUP_BREAKOUT_LONG",
     "mode": "ENFORCE",
     "status": "ELIGIBLE",
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
-    "strategyVersionId": "2582c101-5435-4c2c-aec4-2b0cb40cafd7",
-    "validationReportId": "4307cb9c-0464-4740-be88-d9576fa76779",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
+    "strategyVersionId": "05d5170e-b1b8-4517-b33e-d2484ce940b5",
+    "validationReportId": "07154368-b05f-4df8-8d9d-352d55fd48a9",
     "detail": {
-     "detail": "Breakout 0f0796 v1 is APPROVED_FOR_PAPER with a PASS report 1511 day(s) old",
+     "detail": "Breakout 248756 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
      "considered": [
       {
        "pass": true,
        "state": "APPROVED_FOR_PAPER",
-       "ageDays": 1511,
+       "ageDays": 1500,
        "version": 1,
-       "strategy": "Breakout 0f0796",
+       "strategy": "Breakout 248756",
        "latestVerdict": "PASS"
       }
      ],
@@ -428,35 +428,35 @@
      "strategyVersion": 1,
      "maxValidationAgeDays": 3650
     },
-    "createdAt": "2026-11-16T06:31:47.712Z",
+    "createdAt": "2026-11-27T22:24:32.671Z",
     "candidate": {
-     "underlying": "TB4836393",
+     "underlying": "T93AE0335",
      "side": "BUY",
      "setup": "BREAKOUT",
      "state": "READY_FOR_DECISION",
      "source": "INDEPENDENT"
     },
-    "strategyName": "Breakout 0f0796",
+    "strategyName": "Breakout 248756",
     "strategyVersion": 1
    },
    {
-    "id": "193776b6-0fa1-446b-b0bf-622817823707",
-    "candidateId": "114980d3-c03d-49c4-8f64-e1af2949292a",
+    "id": "ba85b8fa-6232-4722-83bc-21aa414c678e",
+    "candidateId": "48614543-9ab6-4a9f-a620-23a394dd055d",
     "family": "SETUP_BREAKOUT_LONG",
     "mode": "ENFORCE",
     "status": "ELIGIBLE",
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
-    "strategyVersionId": "2582c101-5435-4c2c-aec4-2b0cb40cafd7",
-    "validationReportId": "4307cb9c-0464-4740-be88-d9576fa76779",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
+    "strategyVersionId": "05d5170e-b1b8-4517-b33e-d2484ce940b5",
+    "validationReportId": "07154368-b05f-4df8-8d9d-352d55fd48a9",
     "detail": {
-     "detail": "Breakout 0f0796 v1 is APPROVED_FOR_PAPER with a PASS report 1511 day(s) old",
+     "detail": "Breakout 248756 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
      "considered": [
       {
        "pass": true,
        "state": "APPROVED_FOR_PAPER",
-       "ageDays": 1511,
+       "ageDays": 1500,
        "version": 1,
-       "strategy": "Breakout 0f0796",
+       "strategy": "Breakout 248756",
        "latestVerdict": "PASS"
       }
      ],
@@ -464,35 +464,35 @@
      "strategyVersion": 1,
      "maxValidationAgeDays": 3650
     },
-    "createdAt": "2026-11-16T06:31:47.272Z",
+    "createdAt": "2026-11-27T22:24:31.678Z",
     "candidate": {
-     "underlying": "TAB98FB0D",
+     "underlying": "T24026CCB",
      "side": "BUY",
      "setup": "BREAKOUT",
      "state": "READY_FOR_DECISION",
      "source": "INDEPENDENT"
     },
-    "strategyName": "Breakout 0f0796",
+    "strategyName": "Breakout 248756",
     "strategyVersion": 1
    },
    {
-    "id": "8ce94b02-b2e1-4123-9d24-fc561939b88f",
-    "candidateId": "15908d56-5d99-4fe5-a720-d5314c852af0",
+    "id": "552cd85e-e61c-4e9a-8024-e6909612a7e2",
+    "candidateId": "c12e3b5a-67a4-45a4-b529-6749f65526cd",
     "family": "SETUP_BREAKOUT_LONG",
     "mode": "ENFORCE",
     "status": "ELIGIBLE",
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
-    "strategyVersionId": "2582c101-5435-4c2c-aec4-2b0cb40cafd7",
-    "validationReportId": "4307cb9c-0464-4740-be88-d9576fa76779",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
+    "strategyVersionId": "05d5170e-b1b8-4517-b33e-d2484ce940b5",
+    "validationReportId": "07154368-b05f-4df8-8d9d-352d55fd48a9",
     "detail": {
-     "detail": "Breakout 0f0796 v1 is APPROVED_FOR_PAPER with a PASS report 1511 day(s) old",
+     "detail": "Breakout 248756 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
      "considered": [
       {
        "pass": true,
        "state": "APPROVED_FOR_PAPER",
-       "ageDays": 1511,
+       "ageDays": 1500,
        "version": 1,
-       "strategy": "Breakout 0f0796",
+       "strategy": "Breakout 248756",
        "latestVerdict": "PASS"
       }
      ],
@@ -500,35 +500,35 @@
      "strategyVersion": 1,
      "maxValidationAgeDays": 3650
     },
-    "createdAt": "2026-11-16T06:31:46.798Z",
+    "createdAt": "2026-11-27T22:24:30.767Z",
     "candidate": {
-     "underlying": "TE0235034",
+     "underlying": "T606F0385",
      "side": "BUY",
      "setup": "BREAKOUT",
      "state": "READY_FOR_DECISION",
      "source": "INDEPENDENT"
     },
-    "strategyName": "Breakout 0f0796",
+    "strategyName": "Breakout 248756",
     "strategyVersion": 1
    },
    {
-    "id": "3c587211-92d6-44e9-beee-896b2361c50c",
-    "candidateId": "076b2cf5-1f86-46b9-b12d-047ccc4a85c8",
+    "id": "ecec0c6e-7754-4656-86e3-a1d453b8ea17",
+    "candidateId": "143f7247-5cb2-476c-a358-5e4b7f147cac",
     "family": "SETUP_BREAKOUT_LONG",
     "mode": "ENFORCE",
     "status": "ELIGIBLE",
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
-    "strategyVersionId": "2582c101-5435-4c2c-aec4-2b0cb40cafd7",
-    "validationReportId": "4307cb9c-0464-4740-be88-d9576fa76779",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
+    "strategyVersionId": "05d5170e-b1b8-4517-b33e-d2484ce940b5",
+    "validationReportId": "07154368-b05f-4df8-8d9d-352d55fd48a9",
     "detail": {
-     "detail": "Breakout 0f0796 v1 is APPROVED_FOR_PAPER with a PASS report 1511 day(s) old",
+     "detail": "Breakout 248756 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
      "considered": [
       {
        "pass": true,
        "state": "APPROVED_FOR_PAPER",
-       "ageDays": 1511,
+       "ageDays": 1500,
        "version": 1,
-       "strategy": "Breakout 0f0796",
+       "strategy": "Breakout 248756",
        "latestVerdict": "PASS"
       }
      ],
@@ -536,35 +536,35 @@
      "strategyVersion": 1,
      "maxValidationAgeDays": 3650
     },
-    "createdAt": "2026-11-16T06:31:46.335Z",
+    "createdAt": "2026-11-27T22:24:30.187Z",
     "candidate": {
-     "underlying": "T130E1E96",
+     "underlying": "T7036D51E",
      "side": "BUY",
      "setup": "BREAKOUT",
      "state": "READY_FOR_DECISION",
      "source": "INDEPENDENT"
     },
-    "strategyName": "Breakout 0f0796",
+    "strategyName": "Breakout 248756",
     "strategyVersion": 1
    },
    {
-    "id": "acc0cf6c-e959-43ae-a63c-6249e7873ee9",
-    "candidateId": "2443a753-6858-4c41-a770-afa91b88f480",
+    "id": "a333da88-e1ef-409b-9e5d-21bed23f6b6f",
+    "candidateId": "9ff0ecc1-17ec-4275-ba6e-e1a5a1fa2a5d",
     "family": "SETUP_BREAKOUT_LONG",
     "mode": "ENFORCE",
     "status": "ELIGIBLE",
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
-    "strategyVersionId": "2582c101-5435-4c2c-aec4-2b0cb40cafd7",
-    "validationReportId": "4307cb9c-0464-4740-be88-d9576fa76779",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
+    "strategyVersionId": "05d5170e-b1b8-4517-b33e-d2484ce940b5",
+    "validationReportId": "07154368-b05f-4df8-8d9d-352d55fd48a9",
     "detail": {
-     "detail": "Breakout 0f0796 v1 is APPROVED_FOR_PAPER with a PASS report 1511 day(s) old",
+     "detail": "Breakout 248756 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
      "considered": [
       {
        "pass": true,
        "state": "APPROVED_FOR_PAPER",
-       "ageDays": 1511,
+       "ageDays": 1500,
        "version": 1,
-       "strategy": "Breakout 0f0796",
+       "strategy": "Breakout 248756",
        "latestVerdict": "PASS"
       }
      ],
@@ -572,35 +572,35 @@
      "strategyVersion": 1,
      "maxValidationAgeDays": 3650
     },
-    "createdAt": "2026-11-16T06:31:45.733Z",
+    "createdAt": "2026-11-27T22:24:28.977Z",
     "candidate": {
-     "underlying": "TBE143BD5",
+     "underlying": "TAB99C5FF",
      "side": "BUY",
      "setup": "BREAKOUT",
      "state": "READY_FOR_DECISION",
      "source": "INDEPENDENT"
     },
-    "strategyName": "Breakout 0f0796",
+    "strategyName": "Breakout 248756",
     "strategyVersion": 1
    },
    {
-    "id": "3dc53eab-d463-44d4-98ee-c1d21d16db1c",
-    "candidateId": "b67d595e-3b6f-4907-95ba-5e4948df1fca",
+    "id": "2776944c-ebc7-4fee-9d25-f3c6088af591",
+    "candidateId": "9af8cb31-7ac9-400a-a926-6250454adbcd",
     "family": "SETUP_BREAKOUT_LONG",
     "mode": "ENFORCE",
     "status": "ELIGIBLE",
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
-    "strategyVersionId": "2582c101-5435-4c2c-aec4-2b0cb40cafd7",
-    "validationReportId": "4307cb9c-0464-4740-be88-d9576fa76779",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
+    "strategyVersionId": "05d5170e-b1b8-4517-b33e-d2484ce940b5",
+    "validationReportId": "07154368-b05f-4df8-8d9d-352d55fd48a9",
     "detail": {
-     "detail": "Breakout 0f0796 v1 is APPROVED_FOR_PAPER with a PASS report 1511 day(s) old",
+     "detail": "Breakout 248756 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
      "considered": [
       {
        "pass": true,
        "state": "APPROVED_FOR_PAPER",
-       "ageDays": 1511,
+       "ageDays": 1500,
        "version": 1,
-       "strategy": "Breakout 0f0796",
+       "strategy": "Breakout 248756",
        "latestVerdict": "PASS"
       }
      ],
@@ -608,35 +608,35 @@
      "strategyVersion": 1,
      "maxValidationAgeDays": 3650
     },
-    "createdAt": "2026-11-16T06:31:45.314Z",
+    "createdAt": "2026-11-27T22:24:27.698Z",
     "candidate": {
-     "underlying": "T96F3F677",
+     "underlying": "T6EC3B051",
      "side": "BUY",
      "setup": "BREAKOUT",
      "state": "READY_FOR_DECISION",
      "source": "INDEPENDENT"
     },
-    "strategyName": "Breakout 0f0796",
+    "strategyName": "Breakout 248756",
     "strategyVersion": 1
    },
    {
-    "id": "ff64fab9-e303-46f0-a279-cd1f55d74380",
-    "candidateId": "c4189a71-e4a8-47ed-89e3-35a95d8f2966",
+    "id": "34e3e78c-7a27-47d3-a513-9202da1b587d",
+    "candidateId": "4a98e41e-3ae1-4753-a601-6e312f3a7d73",
     "family": "SETUP_BREAKOUT_LONG",
     "mode": "ENFORCE",
     "status": "ELIGIBLE",
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
-    "strategyVersionId": "2582c101-5435-4c2c-aec4-2b0cb40cafd7",
-    "validationReportId": "4307cb9c-0464-4740-be88-d9576fa76779",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
+    "strategyVersionId": "05d5170e-b1b8-4517-b33e-d2484ce940b5",
+    "validationReportId": "07154368-b05f-4df8-8d9d-352d55fd48a9",
     "detail": {
-     "detail": "Breakout 0f0796 v1 is APPROVED_FOR_PAPER with a PASS report 1511 day(s) old",
+     "detail": "Breakout 248756 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
      "considered": [
       {
        "pass": true,
        "state": "APPROVED_FOR_PAPER",
-       "ageDays": 1511,
+       "ageDays": 1500,
        "version": 1,
-       "strategy": "Breakout 0f0796",
+       "strategy": "Breakout 248756",
        "latestVerdict": "PASS"
       }
      ],
@@ -644,35 +644,35 @@
      "strategyVersion": 1,
      "maxValidationAgeDays": 3650
     },
-    "createdAt": "2026-11-16T06:31:44.850Z",
+    "createdAt": "2026-11-27T22:24:26.000Z",
     "candidate": {
-     "underlying": "T5A96580C",
+     "underlying": "TFE2246E2",
      "side": "BUY",
      "setup": "BREAKOUT",
      "state": "READY_FOR_DECISION",
      "source": "INDEPENDENT"
     },
-    "strategyName": "Breakout 0f0796",
+    "strategyName": "Breakout 248756",
     "strategyVersion": 1
    },
    {
-    "id": "f909cca6-482b-4cb5-b050-d2254965679e",
-    "candidateId": "19e12026-af83-498c-b3bb-5c02fa786249",
+    "id": "2c12886a-6ef2-442b-8f34-fe7233175682",
+    "candidateId": "2443eb63-06a3-4057-9349-7255767c32d5",
     "family": "SETUP_BREAKOUT_LONG",
     "mode": "ENFORCE",
     "status": "ELIGIBLE",
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
-    "strategyVersionId": "2582c101-5435-4c2c-aec4-2b0cb40cafd7",
-    "validationReportId": "4307cb9c-0464-4740-be88-d9576fa76779",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
+    "strategyVersionId": "05d5170e-b1b8-4517-b33e-d2484ce940b5",
+    "validationReportId": "07154368-b05f-4df8-8d9d-352d55fd48a9",
     "detail": {
-     "detail": "Breakout 0f0796 v1 is APPROVED_FOR_PAPER with a PASS report 1511 day(s) old",
+     "detail": "Breakout 248756 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
      "considered": [
       {
        "pass": true,
        "state": "APPROVED_FOR_PAPER",
-       "ageDays": 1511,
+       "ageDays": 1500,
        "version": 1,
-       "strategy": "Breakout 0f0796",
+       "strategy": "Breakout 248756",
        "latestVerdict": "PASS"
       }
      ],
@@ -680,35 +680,35 @@
      "strategyVersion": 1,
      "maxValidationAgeDays": 3650
     },
-    "createdAt": "2026-11-16T06:31:44.433Z",
+    "createdAt": "2026-11-27T22:24:24.732Z",
     "candidate": {
-     "underlying": "T968AD764",
+     "underlying": "T7DCCC0BD",
      "side": "BUY",
      "setup": "BREAKOUT",
      "state": "READY_FOR_DECISION",
      "source": "INDEPENDENT"
     },
-    "strategyName": "Breakout 0f0796",
+    "strategyName": "Breakout 248756",
     "strategyVersion": 1
    },
    {
-    "id": "46214a14-d527-4df8-a714-4e333c5ebb85",
-    "candidateId": "86994fb2-5eb7-4136-9741-b4c6c358f1f0",
+    "id": "6fbaeb91-55f6-4789-a0dc-f8e4e61ea8aa",
+    "candidateId": "acb66225-20a0-4f4f-bf9d-65c9d5980168",
     "family": "SETUP_BREAKOUT_LONG",
     "mode": "ENFORCE",
     "status": "ELIGIBLE",
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
-    "strategyVersionId": "2582c101-5435-4c2c-aec4-2b0cb40cafd7",
-    "validationReportId": "4307cb9c-0464-4740-be88-d9576fa76779",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
+    "strategyVersionId": "05d5170e-b1b8-4517-b33e-d2484ce940b5",
+    "validationReportId": "07154368-b05f-4df8-8d9d-352d55fd48a9",
     "detail": {
-     "detail": "Breakout 0f0796 v1 is APPROVED_FOR_PAPER with a PASS report 1511 day(s) old",
+     "detail": "Breakout 248756 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
      "considered": [
       {
        "pass": true,
        "state": "APPROVED_FOR_PAPER",
-       "ageDays": 1511,
+       "ageDays": 1500,
        "version": 1,
-       "strategy": "Breakout 0f0796",
+       "strategy": "Breakout 248756",
        "latestVerdict": "PASS"
       }
      ],
@@ -716,35 +716,35 @@
      "strategyVersion": 1,
      "maxValidationAgeDays": 3650
     },
-    "createdAt": "2026-11-16T06:31:44.039Z",
+    "createdAt": "2026-11-27T22:24:22.776Z",
     "candidate": {
-     "underlying": "T0EB59894",
+     "underlying": "T4941CB69",
      "side": "BUY",
      "setup": "BREAKOUT",
      "state": "READY_FOR_DECISION",
      "source": "INDEPENDENT"
     },
-    "strategyName": "Breakout 0f0796",
+    "strategyName": "Breakout 248756",
     "strategyVersion": 1
    },
    {
-    "id": "9728cfdf-af2a-4e8e-b271-36c66622bd95",
-    "candidateId": "775918cf-96a1-4a17-b364-86262440d913",
+    "id": "08616f4f-450d-4ac8-8df4-cb8cb689fddb",
+    "candidateId": "7b514497-3b0a-4bba-8ca4-dbbc7d52e853",
     "family": "SETUP_BREAKOUT_LONG",
     "mode": "ENFORCE",
     "status": "ELIGIBLE",
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
-    "strategyVersionId": "2582c101-5435-4c2c-aec4-2b0cb40cafd7",
-    "validationReportId": "4307cb9c-0464-4740-be88-d9576fa76779",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
+    "strategyVersionId": "05d5170e-b1b8-4517-b33e-d2484ce940b5",
+    "validationReportId": "07154368-b05f-4df8-8d9d-352d55fd48a9",
     "detail": {
-     "detail": "Breakout 0f0796 v1 is APPROVED_FOR_PAPER with a PASS report 1511 day(s) old",
+     "detail": "Breakout 248756 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
      "considered": [
       {
        "pass": true,
        "state": "APPROVED_FOR_PAPER",
-       "ageDays": 1511,
+       "ageDays": 1500,
        "version": 1,
-       "strategy": "Breakout 0f0796",
+       "strategy": "Breakout 248756",
        "latestVerdict": "PASS"
       }
      ],
@@ -752,35 +752,35 @@
      "strategyVersion": 1,
      "maxValidationAgeDays": 3650
     },
-    "createdAt": "2026-11-16T06:31:43.505Z",
+    "createdAt": "2026-11-27T22:24:21.678Z",
     "candidate": {
-     "underlying": "T6C92C4EA",
+     "underlying": "T06A4AFCD",
      "side": "BUY",
      "setup": "BREAKOUT",
      "state": "READY_FOR_DECISION",
      "source": "INDEPENDENT"
     },
-    "strategyName": "Breakout 0f0796",
+    "strategyName": "Breakout 248756",
     "strategyVersion": 1
    },
    {
-    "id": "95b661c2-6f75-4711-a0a6-ae56b645c1b2",
-    "candidateId": "f3e9f2ce-14cf-4b73-913d-356c09375249",
+    "id": "c95b941e-2bad-4b12-ac1b-c8c6f0ccfd51",
+    "candidateId": "956cb2fb-5486-4395-85d8-76996c9bf9c8",
     "family": "SETUP_BREAKOUT_LONG",
     "mode": "ENFORCE",
     "status": "ELIGIBLE",
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
-    "strategyVersionId": "2582c101-5435-4c2c-aec4-2b0cb40cafd7",
-    "validationReportId": "4307cb9c-0464-4740-be88-d9576fa76779",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
+    "strategyVersionId": "05d5170e-b1b8-4517-b33e-d2484ce940b5",
+    "validationReportId": "07154368-b05f-4df8-8d9d-352d55fd48a9",
     "detail": {
-     "detail": "Breakout 0f0796 v1 is APPROVED_FOR_PAPER with a PASS report 1511 day(s) old",
+     "detail": "Breakout 248756 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
      "considered": [
       {
        "pass": true,
        "state": "APPROVED_FOR_PAPER",
-       "ageDays": 1511,
+       "ageDays": 1500,
        "version": 1,
-       "strategy": "Breakout 0f0796",
+       "strategy": "Breakout 248756",
        "latestVerdict": "PASS"
       }
      ],
@@ -788,35 +788,35 @@
      "strategyVersion": 1,
      "maxValidationAgeDays": 3650
     },
-    "createdAt": "2026-11-16T06:31:43.044Z",
+    "createdAt": "2026-11-27T22:24:20.017Z",
     "candidate": {
-     "underlying": "T2490FBCD",
+     "underlying": "TE11BAFB1",
      "side": "BUY",
      "setup": "BREAKOUT",
      "state": "READY_FOR_DECISION",
      "source": "INDEPENDENT"
     },
-    "strategyName": "Breakout 0f0796",
+    "strategyName": "Breakout 248756",
     "strategyVersion": 1
    },
    {
-    "id": "49c8db37-1415-4e57-8ced-4bb290804f36",
-    "candidateId": "7bb241d5-e202-443c-a419-9172b388cdac",
+    "id": "4ad5271c-eccd-4bad-8d9a-c8ab09411b68",
+    "candidateId": "4350983d-5d25-4e4a-81fe-84e55cfd612c",
     "family": "SETUP_BREAKOUT_LONG",
     "mode": "ENFORCE",
     "status": "ELIGIBLE",
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
-    "strategyVersionId": "2582c101-5435-4c2c-aec4-2b0cb40cafd7",
-    "validationReportId": "4307cb9c-0464-4740-be88-d9576fa76779",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
+    "strategyVersionId": "05d5170e-b1b8-4517-b33e-d2484ce940b5",
+    "validationReportId": "07154368-b05f-4df8-8d9d-352d55fd48a9",
     "detail": {
-     "detail": "Breakout 0f0796 v1 is APPROVED_FOR_PAPER with a PASS report 1511 day(s) old",
+     "detail": "Breakout 248756 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
      "considered": [
       {
        "pass": true,
        "state": "APPROVED_FOR_PAPER",
-       "ageDays": 1511,
+       "ageDays": 1500,
        "version": 1,
-       "strategy": "Breakout 0f0796",
+       "strategy": "Breakout 248756",
        "latestVerdict": "PASS"
       }
      ],
@@ -824,35 +824,35 @@
      "strategyVersion": 1,
      "maxValidationAgeDays": 3650
     },
-    "createdAt": "2026-11-16T06:31:42.676Z",
+    "createdAt": "2026-11-27T22:24:18.738Z",
     "candidate": {
-     "underlying": "T99592850",
+     "underlying": "TFED28426",
      "side": "BUY",
      "setup": "BREAKOUT",
      "state": "READY_FOR_DECISION",
      "source": "INDEPENDENT"
     },
-    "strategyName": "Breakout 0f0796",
+    "strategyName": "Breakout 248756",
     "strategyVersion": 1
    },
    {
-    "id": "99e39a40-9582-460f-bdc8-afb88e13167b",
-    "candidateId": "07f2b961-606e-4250-9034-e85064432c9e",
+    "id": "9530ae48-a6f1-42c6-8cde-a41f0f946643",
+    "candidateId": "bffd447b-7095-4f71-b0c8-d8c3f2f0e62b",
     "family": "SETUP_BREAKOUT_LONG",
     "mode": "ENFORCE",
     "status": "ELIGIBLE",
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
-    "strategyVersionId": "2582c101-5435-4c2c-aec4-2b0cb40cafd7",
-    "validationReportId": "4307cb9c-0464-4740-be88-d9576fa76779",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
+    "strategyVersionId": "05d5170e-b1b8-4517-b33e-d2484ce940b5",
+    "validationReportId": "07154368-b05f-4df8-8d9d-352d55fd48a9",
     "detail": {
-     "detail": "Breakout 0f0796 v1 is APPROVED_FOR_PAPER with a PASS report 1511 day(s) old",
+     "detail": "Breakout 248756 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
      "considered": [
       {
        "pass": true,
        "state": "APPROVED_FOR_PAPER",
-       "ageDays": 1511,
+       "ageDays": 1500,
        "version": 1,
-       "strategy": "Breakout 0f0796",
+       "strategy": "Breakout 248756",
        "latestVerdict": "PASS"
       }
      ],
@@ -860,35 +860,35 @@
      "strategyVersion": 1,
      "maxValidationAgeDays": 3650
     },
-    "createdAt": "2026-11-16T06:31:42.320Z",
+    "createdAt": "2026-11-27T22:24:17.733Z",
     "candidate": {
-     "underlying": "TDD7FA83E",
+     "underlying": "T77752D8C",
      "side": "BUY",
      "setup": "BREAKOUT",
      "state": "READY_FOR_DECISION",
      "source": "INDEPENDENT"
     },
-    "strategyName": "Breakout 0f0796",
+    "strategyName": "Breakout 248756",
     "strategyVersion": 1
    },
    {
-    "id": "b826216b-2bbb-48c7-b9ee-f5560359ca81",
-    "candidateId": "27ef2a40-ebd8-4201-a3ce-1c6df2ffe36e",
+    "id": "6d6925ec-57fc-4c9d-aca4-0095ae89266a",
+    "candidateId": "dfa8e7e6-ef2b-479a-9e51-ef61654b0fdc",
     "family": "SETUP_BREAKOUT_LONG",
     "mode": "ENFORCE",
     "status": "ELIGIBLE",
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
-    "strategyVersionId": "2582c101-5435-4c2c-aec4-2b0cb40cafd7",
-    "validationReportId": "4307cb9c-0464-4740-be88-d9576fa76779",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
+    "strategyVersionId": "05d5170e-b1b8-4517-b33e-d2484ce940b5",
+    "validationReportId": "07154368-b05f-4df8-8d9d-352d55fd48a9",
     "detail": {
-     "detail": "Breakout 0f0796 v1 is APPROVED_FOR_PAPER with a PASS report 1511 day(s) old",
+     "detail": "Breakout 248756 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
      "considered": [
       {
        "pass": true,
        "state": "APPROVED_FOR_PAPER",
-       "ageDays": 1511,
+       "ageDays": 1500,
        "version": 1,
-       "strategy": "Breakout 0f0796",
+       "strategy": "Breakout 248756",
        "latestVerdict": "PASS"
       }
      ],
@@ -896,35 +896,35 @@
      "strategyVersion": 1,
      "maxValidationAgeDays": 3650
     },
-    "createdAt": "2026-11-16T06:31:41.916Z",
+    "createdAt": "2026-11-27T22:24:16.059Z",
     "candidate": {
-     "underlying": "T292B9E6B",
+     "underlying": "TC6FB0264",
      "side": "BUY",
      "setup": "BREAKOUT",
      "state": "READY_FOR_DECISION",
      "source": "INDEPENDENT"
     },
-    "strategyName": "Breakout 0f0796",
+    "strategyName": "Breakout 248756",
     "strategyVersion": 1
    },
    {
-    "id": "e373f4ed-0f01-40b1-a019-fdfe1d296a89",
-    "candidateId": "ea36cc67-6b79-44fd-ad9f-389ecf5761ee",
+    "id": "926ca78e-6813-4f20-809a-bbfebbea6669",
+    "candidateId": "db577e2d-87f2-49fc-9054-5986be8d1c5f",
     "family": "SETUP_BREAKOUT_LONG",
     "mode": "ENFORCE",
     "status": "SUSPENDED",
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
-    "strategyVersionId": "2582c101-5435-4c2c-aec4-2b0cb40cafd7",
-    "validationReportId": "4307cb9c-0464-4740-be88-d9576fa76779",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
+    "strategyVersionId": "05d5170e-b1b8-4517-b33e-d2484ce940b5",
+    "validationReportId": "07154368-b05f-4df8-8d9d-352d55fd48a9",
     "detail": {
-     "detail": "Breakout 0f0796 v1 is SUSPENDED",
+     "detail": "Breakout 248756 v1 is SUSPENDED",
      "considered": [
       {
        "pass": true,
        "state": "SUSPENDED",
-       "ageDays": 1511,
+       "ageDays": 1500,
        "version": 1,
-       "strategy": "Breakout 0f0796",
+       "strategy": "Breakout 248756",
        "latestVerdict": "PASS"
       }
      ],
@@ -932,35 +932,35 @@
      "strategyVersion": 1,
      "maxValidationAgeDays": 3650
     },
-    "createdAt": "2026-11-16T06:31:41.530Z",
+    "createdAt": "2026-11-27T22:24:15.158Z",
     "candidate": {
-     "underlying": "TA88124E7",
+     "underlying": "TE925A314",
      "side": "BUY",
      "setup": "BREAKOUT",
      "state": "READY_FOR_DECISION",
      "source": "INDEPENDENT"
     },
-    "strategyName": "Breakout 0f0796",
+    "strategyName": "Breakout 248756",
     "strategyVersion": 1
    },
    {
-    "id": "4d0b1d72-35b0-4583-81d0-5ef3d67b4e07",
-    "candidateId": "16a2be72-85aa-4b9d-a560-4445c1a5549f",
+    "id": "e27d9d58-b29b-4935-b052-ab22b2fa7d2f",
+    "candidateId": "56a4c52d-5ae6-45be-b803-4716b1605c50",
     "family": "SETUP_BREAKOUT_LONG",
     "mode": "ENFORCE",
     "status": "SUSPENDED",
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
-    "strategyVersionId": "2582c101-5435-4c2c-aec4-2b0cb40cafd7",
-    "validationReportId": "4307cb9c-0464-4740-be88-d9576fa76779",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
+    "strategyVersionId": "05d5170e-b1b8-4517-b33e-d2484ce940b5",
+    "validationReportId": "07154368-b05f-4df8-8d9d-352d55fd48a9",
     "detail": {
-     "detail": "Breakout 0f0796 v1 is SUSPENDED",
+     "detail": "Breakout 248756 v1 is SUSPENDED",
      "considered": [
       {
        "pass": true,
        "state": "SUSPENDED",
-       "ageDays": 1511,
+       "ageDays": 1500,
        "version": 1,
-       "strategy": "Breakout 0f0796",
+       "strategy": "Breakout 248756",
        "latestVerdict": "PASS"
       }
      ],
@@ -968,35 +968,35 @@
      "strategyVersion": 1,
      "maxValidationAgeDays": 3650
     },
-    "createdAt": "2026-11-16T06:31:41.160Z",
+    "createdAt": "2026-11-27T22:24:14.676Z",
     "candidate": {
-     "underlying": "T87943510",
+     "underlying": "TC4BFFF6B",
      "side": "BUY",
      "setup": "BREAKOUT",
      "state": "READY_FOR_DECISION",
      "source": "INDEPENDENT"
     },
-    "strategyName": "Breakout 0f0796",
+    "strategyName": "Breakout 248756",
     "strategyVersion": 1
    },
    {
-    "id": "e235bf3f-e5f9-47ff-b94b-834e3967bcef",
-    "candidateId": "71fc5c0f-09aa-4fab-aab3-d25170bb6a79",
+    "id": "3368a786-805e-4fe2-bca2-ed2c1257fce4",
+    "candidateId": "0a49f117-d739-4576-9310-9bbfc3798b13",
     "family": "SETUP_BREAKOUT_LONG",
     "mode": "ENFORCE",
     "status": "SUSPENDED",
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
-    "strategyVersionId": "2582c101-5435-4c2c-aec4-2b0cb40cafd7",
-    "validationReportId": "4307cb9c-0464-4740-be88-d9576fa76779",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
+    "strategyVersionId": "05d5170e-b1b8-4517-b33e-d2484ce940b5",
+    "validationReportId": "07154368-b05f-4df8-8d9d-352d55fd48a9",
     "detail": {
-     "detail": "Breakout 0f0796 v1 is SUSPENDED",
+     "detail": "Breakout 248756 v1 is SUSPENDED",
      "considered": [
       {
        "pass": true,
        "state": "SUSPENDED",
-       "ageDays": 1511,
+       "ageDays": 1500,
        "version": 1,
-       "strategy": "Breakout 0f0796",
+       "strategy": "Breakout 248756",
        "latestVerdict": "PASS"
       }
      ],
@@ -1004,35 +1004,35 @@
      "strategyVersion": 1,
      "maxValidationAgeDays": 3650
     },
-    "createdAt": "2026-11-16T06:31:41.152Z",
+    "createdAt": "2026-11-27T22:24:14.599Z",
     "candidate": {
-     "underlying": "T8347F4F4",
+     "underlying": "T9784C8CD",
      "side": "BUY",
      "setup": "BREAKOUT",
      "state": "READY_FOR_DECISION",
      "source": "INDEPENDENT"
     },
-    "strategyName": "Breakout 0f0796",
+    "strategyName": "Breakout 248756",
     "strategyVersion": 1
    },
    {
-    "id": "68cde1ce-ad27-4887-9dae-7215e41ba8da",
-    "candidateId": "efc90c25-30f9-4dca-bd59-74b7b27d26fb",
+    "id": "92cdb769-47a0-41d9-b63d-d269a8359726",
+    "candidateId": "2deba246-9e28-404b-b16d-ec90f1d220b6",
     "family": "SETUP_BREAKOUT_LONG",
     "mode": "ENFORCE",
     "status": "VALIDATION_EXPIRED",
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
-    "strategyVersionId": "2582c101-5435-4c2c-aec4-2b0cb40cafd7",
-    "validationReportId": "4307cb9c-0464-4740-be88-d9576fa76779",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
+    "strategyVersionId": "05d5170e-b1b8-4517-b33e-d2484ce940b5",
+    "validationReportId": "07154368-b05f-4df8-8d9d-352d55fd48a9",
     "detail": {
-     "detail": "Breakout 0f0796 v1: its PASS report is 1511 day(s) old; the validity period is 180 day(s)",
+     "detail": "Breakout 248756 v1: its PASS report is 1500 day(s) old; the validity period is 180 day(s)",
      "considered": [
       {
        "pass": true,
        "state": "VALIDATED",
-       "ageDays": 1511,
+       "ageDays": 1500,
        "version": 1,
-       "strategy": "Breakout 0f0796",
+       "strategy": "Breakout 248756",
        "latestVerdict": "PASS"
       }
      ],
@@ -1040,35 +1040,35 @@
      "strategyVersion": 1,
      "maxValidationAgeDays": 180
     },
-    "createdAt": "2026-11-16T06:31:40.516Z",
+    "createdAt": "2026-11-27T22:24:11.791Z",
     "candidate": {
-     "underlying": "T03614DB8",
+     "underlying": "TA3918284",
      "side": "BUY",
      "setup": "BREAKOUT",
      "state": "READY_FOR_DECISION",
      "source": "INDEPENDENT"
     },
-    "strategyName": "Breakout 0f0796",
+    "strategyName": "Breakout 248756",
     "strategyVersion": 1
    },
    {
-    "id": "445de149-31fd-4133-82c0-3c0bc7919737",
-    "candidateId": "1cddccfe-366b-4ce4-982b-587e0fa403c8",
+    "id": "a70fc8be-2ebe-43e5-920d-b6a63d867b9d",
+    "candidateId": "d26404b9-3204-4b85-994f-9ae20d87e457",
     "family": "SETUP_BREAKOUT_LONG",
     "mode": "ENFORCE",
     "status": "VALIDATION_EXPIRED",
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
-    "strategyVersionId": "2582c101-5435-4c2c-aec4-2b0cb40cafd7",
-    "validationReportId": "4307cb9c-0464-4740-be88-d9576fa76779",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
+    "strategyVersionId": "05d5170e-b1b8-4517-b33e-d2484ce940b5",
+    "validationReportId": "07154368-b05f-4df8-8d9d-352d55fd48a9",
     "detail": {
-     "detail": "Breakout 0f0796 v1: its PASS report is 1511 day(s) old; the validity period is 180 day(s)",
+     "detail": "Breakout 248756 v1: its PASS report is 1500 day(s) old; the validity period is 180 day(s)",
      "considered": [
       {
        "pass": true,
        "state": "VALIDATED",
-       "ageDays": 1511,
+       "ageDays": 1500,
        "version": 1,
-       "strategy": "Breakout 0f0796",
+       "strategy": "Breakout 248756",
        "latestVerdict": "PASS"
       }
      ],
@@ -1076,35 +1076,35 @@
      "strategyVersion": 1,
      "maxValidationAgeDays": 180
     },
-    "createdAt": "2026-11-16T06:31:40.500Z",
+    "createdAt": "2026-11-27T22:24:11.744Z",
     "candidate": {
-     "underlying": "TE5DAB31A",
+     "underlying": "TA68B1241",
      "side": "BUY",
      "setup": "BREAKOUT",
      "state": "READY_FOR_DECISION",
      "source": "INDEPENDENT"
     },
-    "strategyName": "Breakout 0f0796",
+    "strategyName": "Breakout 248756",
     "strategyVersion": 1
    },
    {
-    "id": "cdb7c78e-6990-4c03-ae68-def60d7623c3",
-    "candidateId": "4b355fe3-3fe7-44be-bbfb-231bdba9e8cd",
+    "id": "179b379c-4648-48a5-b23a-472dc6c7d120",
+    "candidateId": "be28ed4f-0aa4-49a4-9a11-26e655acbe3a",
     "family": "SETUP_BREAKOUT_LONG",
     "mode": "ENFORCE",
     "status": "RESEARCH_ONLY",
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
-    "strategyVersionId": "2582c101-5435-4c2c-aec4-2b0cb40cafd7",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
+    "strategyVersionId": "05d5170e-b1b8-4517-b33e-d2484ce940b5",
     "validationReportId": null,
     "detail": {
-     "detail": "Breakout 0f0796 v1 is CANDIDATE (latest verdict INSUFFICIENT_EVIDENCE)",
+     "detail": "Breakout 248756 v1 is CANDIDATE (latest verdict INSUFFICIENT_EVIDENCE)",
      "considered": [
       {
        "pass": false,
        "state": "CANDIDATE",
        "ageDays": null,
        "version": 1,
-       "strategy": "Breakout 0f0796",
+       "strategy": "Breakout 248756",
        "latestVerdict": "INSUFFICIENT_EVIDENCE"
       }
      ],
@@ -1112,20 +1112,20 @@
      "strategyVersion": 1,
      "maxValidationAgeDays": 3650
     },
-    "createdAt": "2026-11-16T06:31:40.107Z",
+    "createdAt": "2026-11-27T22:24:11.216Z",
     "candidate": {
-     "underlying": "TDACB961D",
+     "underlying": "TA0A8FC5D",
      "side": "BUY",
      "setup": "BREAKOUT",
      "state": "READY_FOR_DECISION",
      "source": "INDEPENDENT"
     },
-    "strategyName": "Breakout 0f0796",
+    "strategyName": "Breakout 248756",
     "strategyVersion": 1
    },
    {
-    "id": "4a7c77e8-2ba6-40ec-b9b6-5e1ae6aced1f",
-    "candidateId": "bad3960e-5aaa-4ac1-8ecf-db67f58cb874",
+    "id": "c3bff146-33b6-4c80-856d-60dcff4d58bb",
+    "candidateId": "c10c4eb3-175e-400c-a497-187b0f28e8ff",
     "family": "SETUP_BREAKOUT_LONG",
     "mode": "ENFORCE",
     "status": "NO_STRATEGY",
@@ -1139,9 +1139,9 @@
      "strategyVersion": null,
      "maxValidationAgeDays": 3650
     },
-    "createdAt": "2026-11-16T06:31:39.077Z",
+    "createdAt": "2026-11-27T22:24:08.595Z",
     "candidate": {
-     "underlying": "T541C8A33",
+     "underlying": "T541099DF",
      "side": "BUY",
      "setup": "BREAKOUT",
      "state": "READY_FOR_DECISION",
@@ -1153,16 +1153,16 @@
   ],
   "strategies": [
    {
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
-    "strategyName": "Breakout 0f0796",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
+    "strategyName": "Breakout 248756",
     "state": "RESEARCH",
-    "strategyVersionId": "22233c07-8a4f-48bc-b581-fd4d3e4792b2",
+    "strategyVersionId": "9c5a417b-4e92-46e3-8780-0ec0a94dd6ff",
     "version": 5,
     "family": "SETUP_BREAKOUT_LONG",
     "latestVerdict": null,
     "pass": {
-     "reportId": "4307cb9c-0464-4740-be88-d9576fa76779",
-     "createdAt": "2026-11-16T06:31:40.128Z",
+     "reportId": "07154368-b05f-4df8-8d9d-352d55fd48a9",
+     "createdAt": "2026-11-27T22:24:11.253Z",
      "policyVersion": "test-fixture-pass",
      "fromVersion": 1
     }
@@ -1200,8 +1200,8 @@
   },
   "strategies": [
    {
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
-    "name": "Breakout 0f0796",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
+    "name": "Breakout 248756",
     "state": "RESEARCH",
     "currentVersion": 5,
     "status": "ASSESSED",
@@ -1226,7 +1226,7 @@
      "profitFactor": 0.075261,
      "netPnl": -227514.43,
      "maxDrawdown": 227514.43,
-     "maxLosingRun": 7,
+     "maxLosingRun": 11,
      "from": "2031-01-06T05:00:00.000Z",
      "to": "2031-01-06T05:00:00.000Z"
     },
@@ -1235,10 +1235,10 @@
   ],
   "findings": [
    {
-    "id": "e48f4e71-b04b-4523-83d3-b5aad9243eda",
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
-    "strategyVersionId": "2582c101-5435-4c2c-aec4-2b0cb40cafd7",
-    "strategyName": "Breakout 0f0796",
+    "id": "74130102-baf4-451c-b5e9-1a7e86adac27",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
+    "strategyVersionId": "05d5170e-b1b8-4517-b33e-d2484ce940b5",
+    "strategyName": "Breakout 248756",
     "strategyVersion": 1,
     "kind": "SUSPENSION_PROPOSAL",
     "severity": "ALERT",
@@ -1260,7 +1260,7 @@
        0.052369,
        0.360419
       ],
-      "maxLosingRun": 7,
+      "maxLosingRun": 11,
       "profitFactor": 0.075261
      },
      "rolling": {
@@ -1278,7 +1278,7 @@
        0.052369,
        0.360419
       ],
-      "maxLosingRun": 7,
+      "maxLosingRun": 11,
       "profitFactor": 0.075261
      },
      "signals": [
@@ -1289,21 +1289,21 @@
        "statistic": -6.726581
       }
      ],
-     "baselineReportId": "4307cb9c-0464-4740-be88-d9576fa76779"
+     "baselineReportId": "07154368-b05f-4df8-8d9d-352d55fd48a9"
     },
-    "createdAt": "2026-11-16T06:31:51.408Z",
+    "createdAt": "2026-11-27T22:24:41.878Z",
     "review": {
      "decision": "ACCEPTED",
      "reason": "seventeen losses in twenty: suspend and investigate",
-     "actor": "user:b59a63af",
-     "at": "2026-11-16T06:31:52.407Z"
+     "actor": "user:e6ddea2e",
+     "at": "2026-11-27T22:24:43.306Z"
     }
    },
    {
-    "id": "d39d168a-a53e-4d45-a7af-a77c93222f7b",
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
-    "strategyVersionId": "2582c101-5435-4c2c-aec4-2b0cb40cafd7",
-    "strategyName": "Breakout 0f0796",
+    "id": "a44f0945-d4df-492a-9ff3-dc617b9e8afa",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
+    "strategyVersionId": "05d5170e-b1b8-4517-b33e-d2484ce940b5",
+    "strategyName": "Breakout 248756",
     "strategyVersion": 1,
     "kind": "DEGRADATION",
     "severity": "ALERT",
@@ -1325,7 +1325,7 @@
        0.052369,
        0.360419
       ],
-      "maxLosingRun": 7,
+      "maxLosingRun": 11,
       "profitFactor": 0.075261
      },
      "rolling": {
@@ -1343,7 +1343,7 @@
        0.052369,
        0.360419
       ],
-      "maxLosingRun": 7,
+      "maxLosingRun": 11,
       "profitFactor": 0.075261
      },
      "signals": [
@@ -1355,10 +1355,10 @@
       }
      ],
      "baseline": {
-      "runId": "e7b4d4f4-50f1-4f90-b8c6-8b77fe94ca03",
+      "runId": "f910470a-b325-4ffa-ae14-49c534aa819a",
       "trades": 0,
       "winRate": null,
-      "reportId": "4307cb9c-0464-4740-be88-d9576fa76779",
+      "reportId": "07154368-b05f-4df8-8d9d-352d55fd48a9",
       "expectancyR": null,
       "profitFactor": null,
       "maxDrawdownPct": null,
@@ -1366,18 +1366,26 @@
      },
      "minTrades": 20
     },
-    "createdAt": "2026-11-16T06:31:51.403Z",
+    "createdAt": "2026-11-27T22:24:41.871Z",
     "review": null
    }
   ]
  },
  "strategyLearning": {
-  "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
-  "name": "Breakout 0f0796",
+  "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
+  "name": "Breakout 248756",
   "state": "RESEARCH",
   "currentVersion": 5,
-  "currentVersionId": "22233c07-8a4f-48bc-b581-fd4d3e4792b2",
+  "currentVersionId": "9c5a417b-4e92-46e3-8780-0ec0a94dd6ff",
   "report": {
+   "effects": {
+    "trades": 20,
+    "meanNetR": -1.263969,
+    "meanPlanR": -1.179422,
+    "meanEntryR": -0.025,
+    "meanCostsR": 0.059547,
+    "selectionVsValidatedR": null
+   },
    "policyVersion": "quant-learning-v1",
    "attributed": 20,
    "verifiable": 20,
@@ -1396,7 +1404,7 @@
     "profitFactor": 0.075261,
     "netPnl": -227514.43,
     "maxDrawdown": 227514.43,
-    "maxLosingRun": 7,
+    "maxLosingRun": 11,
     "from": "2031-01-06T05:00:00.000Z",
     "to": "2031-01-06T05:00:00.000Z"
    },
@@ -1414,7 +1422,7 @@
     "profitFactor": 0.075261,
     "netPnl": -227514.43,
     "maxDrawdown": 227514.43,
-    "maxLosingRun": 7,
+    "maxLosingRun": 11,
     "from": "2031-01-06T05:00:00.000Z",
     "to": "2031-01-06T05:00:00.000Z"
    },
@@ -1433,7 +1441,7 @@
      "profitFactor": 0.075261,
      "netPnl": -227514.43,
      "maxDrawdown": 227514.43,
-     "maxLosingRun": 7,
+     "maxLosingRun": 11,
      "from": "2031-01-06T05:00:00.000Z",
      "to": "2031-01-06T05:00:00.000Z"
     }
@@ -1444,13 +1452,13 @@
     "expectancyR": null,
     "profitFactor": null,
     "maxDrawdownPct": null,
-    "reportId": "4307cb9c-0464-4740-be88-d9576fa76779",
-    "runId": "e7b4d4f4-50f1-4f90-b8c6-8b77fe94ca03",
+    "reportId": "07154368-b05f-4df8-8d9d-352d55fd48a9",
+    "runId": "f910470a-b325-4ffa-ae14-49c534aa819a",
     "regimeExpectancyR": {}
    },
    "trades": [
     {
-     "id": "027906af-3d51-4aa5-8dda-a074ec437005",
+     "id": "05dc43f7-9126-4a38-85d1-5d418b8ddaf9",
      "result": "LOSS",
      "rMultiple": -1.56882493,
      "regime": "NOT_AVAILABLE",
@@ -1464,10 +1472,16 @@
      },
      "causes": [
       "EXIT_BEYOND_STOP"
-     ]
+     ],
+     "effects": {
+      "netR": -1.608046,
+      "planR": -1.52425,
+      "entryR": -0.025,
+      "costsR": 0.058796
+     }
     },
     {
-     "id": "110493d9-43b2-4604-8424-06b4ae401de4",
+     "id": "0df50d51-9bb8-4e60-862a-90b70f820dc4",
      "result": "LOSS",
      "rMultiple": -1.56882493,
      "regime": "NOT_AVAILABLE",
@@ -1481,78 +1495,16 @@
      },
      "causes": [
       "EXIT_BEYOND_STOP"
-     ]
+     ],
+     "effects": {
+      "netR": -1.608046,
+      "planR": -1.52425,
+      "entryR": -0.025,
+      "costsR": 0.058796
+     }
     },
     {
-     "id": "18986613-65c4-421b-af1b-656b56d00a96",
-     "result": "LOSS",
-     "rMultiple": -1.56882493,
-     "regime": "NOT_AVAILABLE",
-     "entryQuality": {
-      "status": "AS_PLANNED",
-      "slipOfRisk": 0.025
-     },
-     "exitQuality": {
-      "status": "BEYOND_STOP",
-      "gapOfRisk": 0.52425
-     },
-     "causes": [
-      "EXIT_BEYOND_STOP"
-     ]
-    },
-    {
-     "id": "1e61f32c-47cd-4098-89b4-35867cc060ab",
-     "result": "LOSS",
-     "rMultiple": -1.56882493,
-     "regime": "NOT_AVAILABLE",
-     "entryQuality": {
-      "status": "AS_PLANNED",
-      "slipOfRisk": 0.025
-     },
-     "exitQuality": {
-      "status": "BEYOND_STOP",
-      "gapOfRisk": 0.52425
-     },
-     "causes": [
-      "EXIT_BEYOND_STOP"
-     ]
-    },
-    {
-     "id": "2d735a81-44e1-4141-aef4-19e1382f3f4a",
-     "result": "LOSS",
-     "rMultiple": -1.56882493,
-     "regime": "NOT_AVAILABLE",
-     "entryQuality": {
-      "status": "AS_PLANNED",
-      "slipOfRisk": 0.025
-     },
-     "exitQuality": {
-      "status": "BEYOND_STOP",
-      "gapOfRisk": 0.52425
-     },
-     "causes": [
-      "EXIT_BEYOND_STOP"
-     ]
-    },
-    {
-     "id": "563b8e2b-8dbf-4071-85b9-b890e4b9101f",
-     "result": "LOSS",
-     "rMultiple": -1.56882493,
-     "regime": "NOT_AVAILABLE",
-     "entryQuality": {
-      "status": "AS_PLANNED",
-      "slipOfRisk": 0.025
-     },
-     "exitQuality": {
-      "status": "BEYOND_STOP",
-      "gapOfRisk": 0.52425
-     },
-     "causes": [
-      "EXIT_BEYOND_STOP"
-     ]
-    },
-    {
-     "id": "667025d4-982a-49ea-bded-ad0dea862512",
+     "id": "10db556b-1339-4f50-825d-195331df9633",
      "result": "WIN",
      "rMultiple": 0.669071,
      "regime": "NOT_AVAILABLE",
@@ -1564,10 +1516,16 @@
       "status": "AT_STOP",
       "gapOfRisk": -1.7746
      },
-     "causes": []
+     "causes": [],
+     "effects": {
+      "netR": 0.685798,
+      "planR": 0.7746,
+      "entryR": -0.025,
+      "costsR": 0.063802
+     }
     },
     {
-     "id": "68046ba7-0180-4e87-b7a0-93f82a3a8cfb",
+     "id": "1195653d-206b-4c89-914b-c7250d2b05cc",
      "result": "LOSS",
      "rMultiple": -1.56882493,
      "regime": "NOT_AVAILABLE",
@@ -1581,10 +1539,16 @@
      },
      "causes": [
       "EXIT_BEYOND_STOP"
-     ]
+     ],
+     "effects": {
+      "netR": -1.608046,
+      "planR": -1.52425,
+      "entryR": -0.025,
+      "costsR": 0.058796
+     }
     },
     {
-     "id": "7086b0db-fac2-4f70-a0a1-39ea0ad79e29",
+     "id": "236b4892-71ab-484c-83a6-c1b82459abe8",
      "result": "LOSS",
      "rMultiple": -1.56882493,
      "regime": "NOT_AVAILABLE",
@@ -1598,10 +1562,16 @@
      },
      "causes": [
       "EXIT_BEYOND_STOP"
-     ]
+     ],
+     "effects": {
+      "netR": -1.608046,
+      "planR": -1.52425,
+      "entryR": -0.025,
+      "costsR": 0.058796
+     }
     },
     {
-     "id": "722127c4-103a-4335-9f8c-61a484c28a05",
+     "id": "2557eac4-3edf-4660-987a-b6c2ba29b27d",
      "result": "LOSS",
      "rMultiple": -1.56882493,
      "regime": "NOT_AVAILABLE",
@@ -1615,78 +1585,16 @@
      },
      "causes": [
       "EXIT_BEYOND_STOP"
-     ]
+     ],
+     "effects": {
+      "netR": -1.608046,
+      "planR": -1.52425,
+      "entryR": -0.025,
+      "costsR": 0.058796
+     }
     },
     {
-     "id": "834c6894-23f8-41ca-9b4b-8725184b1618",
-     "result": "LOSS",
-     "rMultiple": -1.56882493,
-     "regime": "NOT_AVAILABLE",
-     "entryQuality": {
-      "status": "AS_PLANNED",
-      "slipOfRisk": 0.025
-     },
-     "exitQuality": {
-      "status": "BEYOND_STOP",
-      "gapOfRisk": 0.52425
-     },
-     "causes": [
-      "EXIT_BEYOND_STOP"
-     ]
-    },
-    {
-     "id": "a1ee9a3e-9517-49f6-bfaf-ef7d05c24cce",
-     "result": "LOSS",
-     "rMultiple": -1.56882493,
-     "regime": "NOT_AVAILABLE",
-     "entryQuality": {
-      "status": "AS_PLANNED",
-      "slipOfRisk": 0.025
-     },
-     "exitQuality": {
-      "status": "BEYOND_STOP",
-      "gapOfRisk": 0.52425
-     },
-     "causes": [
-      "EXIT_BEYOND_STOP"
-     ]
-    },
-    {
-     "id": "aac47d41-4de0-482a-a9a6-74942469c6b5",
-     "result": "LOSS",
-     "rMultiple": -1.56882493,
-     "regime": "NOT_AVAILABLE",
-     "entryQuality": {
-      "status": "AS_PLANNED",
-      "slipOfRisk": 0.025
-     },
-     "exitQuality": {
-      "status": "BEYOND_STOP",
-      "gapOfRisk": 0.52425
-     },
-     "causes": [
-      "EXIT_BEYOND_STOP"
-     ]
-    },
-    {
-     "id": "ab07f449-1580-43e7-ade6-ff3c1b3087cb",
-     "result": "LOSS",
-     "rMultiple": -1.56882493,
-     "regime": "NOT_AVAILABLE",
-     "entryQuality": {
-      "status": "AS_PLANNED",
-      "slipOfRisk": 0.025
-     },
-     "exitQuality": {
-      "status": "BEYOND_STOP",
-      "gapOfRisk": 0.52425
-     },
-     "causes": [
-      "EXIT_BEYOND_STOP"
-     ]
-    },
-    {
-     "id": "ac9a706e-99a2-466e-a906-1426c707bedc",
+     "id": "35286b7c-2476-4507-aa8c-c9d797154426",
      "result": "WIN",
      "rMultiple": 0.669071,
      "regime": "NOT_AVAILABLE",
@@ -1698,10 +1606,269 @@
       "status": "AT_STOP",
       "gapOfRisk": -1.7746
      },
-     "causes": []
+     "causes": [],
+     "effects": {
+      "netR": 0.685798,
+      "planR": 0.7746,
+      "entryR": -0.025,
+      "costsR": 0.063802
+     }
     },
     {
-     "id": "bad5b43d-0f0b-4128-8e12-3f34e5afc53d",
+     "id": "3c8df5c8-b9e3-47b0-9e3a-c7ff1c88e299",
+     "result": "LOSS",
+     "rMultiple": -1.56882493,
+     "regime": "NOT_AVAILABLE",
+     "entryQuality": {
+      "status": "AS_PLANNED",
+      "slipOfRisk": 0.025
+     },
+     "exitQuality": {
+      "status": "BEYOND_STOP",
+      "gapOfRisk": 0.52425
+     },
+     "causes": [
+      "EXIT_BEYOND_STOP"
+     ],
+     "effects": {
+      "netR": -1.608046,
+      "planR": -1.52425,
+      "entryR": -0.025,
+      "costsR": 0.058796
+     }
+    },
+    {
+     "id": "4cc2cb05-4a42-4349-9dd2-af55cd1f91d0",
+     "result": "LOSS",
+     "rMultiple": -1.56882493,
+     "regime": "NOT_AVAILABLE",
+     "entryQuality": {
+      "status": "AS_PLANNED",
+      "slipOfRisk": 0.025
+     },
+     "exitQuality": {
+      "status": "BEYOND_STOP",
+      "gapOfRisk": 0.52425
+     },
+     "causes": [
+      "EXIT_BEYOND_STOP"
+     ],
+     "effects": {
+      "netR": -1.608046,
+      "planR": -1.52425,
+      "entryR": -0.025,
+      "costsR": 0.058796
+     }
+    },
+    {
+     "id": "641204f9-4470-40fa-aa1d-93c9d605a9da",
+     "result": "LOSS",
+     "rMultiple": -1.56882493,
+     "regime": "NOT_AVAILABLE",
+     "entryQuality": {
+      "status": "AS_PLANNED",
+      "slipOfRisk": 0.025
+     },
+     "exitQuality": {
+      "status": "BEYOND_STOP",
+      "gapOfRisk": 0.52425
+     },
+     "causes": [
+      "EXIT_BEYOND_STOP"
+     ],
+     "effects": {
+      "netR": -1.608046,
+      "planR": -1.52425,
+      "entryR": -0.025,
+      "costsR": 0.058796
+     }
+    },
+    {
+     "id": "6e62c19b-60d0-4ea0-8e1a-e8349460c07c",
+     "result": "LOSS",
+     "rMultiple": -1.56882493,
+     "regime": "NOT_AVAILABLE",
+     "entryQuality": {
+      "status": "AS_PLANNED",
+      "slipOfRisk": 0.025
+     },
+     "exitQuality": {
+      "status": "BEYOND_STOP",
+      "gapOfRisk": 0.52425
+     },
+     "causes": [
+      "EXIT_BEYOND_STOP"
+     ],
+     "effects": {
+      "netR": -1.608046,
+      "planR": -1.52425,
+      "entryR": -0.025,
+      "costsR": 0.058796
+     }
+    },
+    {
+     "id": "74a73735-8640-43da-ad69-9ec35e07afba",
+     "result": "LOSS",
+     "rMultiple": -1.56882493,
+     "regime": "NOT_AVAILABLE",
+     "entryQuality": {
+      "status": "AS_PLANNED",
+      "slipOfRisk": 0.025
+     },
+     "exitQuality": {
+      "status": "BEYOND_STOP",
+      "gapOfRisk": 0.52425
+     },
+     "causes": [
+      "EXIT_BEYOND_STOP"
+     ],
+     "effects": {
+      "netR": -1.608046,
+      "planR": -1.52425,
+      "entryR": -0.025,
+      "costsR": 0.058796
+     }
+    },
+    {
+     "id": "8003edb7-6981-45c1-b30a-c03a6ee4db05",
+     "result": "LOSS",
+     "rMultiple": -1.56882493,
+     "regime": "NOT_AVAILABLE",
+     "entryQuality": {
+      "status": "AS_PLANNED",
+      "slipOfRisk": 0.025
+     },
+     "exitQuality": {
+      "status": "BEYOND_STOP",
+      "gapOfRisk": 0.52425
+     },
+     "causes": [
+      "EXIT_BEYOND_STOP"
+     ],
+     "effects": {
+      "netR": -1.608046,
+      "planR": -1.52425,
+      "entryR": -0.025,
+      "costsR": 0.058796
+     }
+    },
+    {
+     "id": "8816d53e-82b9-4d77-9655-86d03d45d2ba",
+     "result": "LOSS",
+     "rMultiple": -1.56882493,
+     "regime": "NOT_AVAILABLE",
+     "entryQuality": {
+      "status": "AS_PLANNED",
+      "slipOfRisk": 0.025
+     },
+     "exitQuality": {
+      "status": "BEYOND_STOP",
+      "gapOfRisk": 0.52425
+     },
+     "causes": [
+      "EXIT_BEYOND_STOP"
+     ],
+     "effects": {
+      "netR": -1.608046,
+      "planR": -1.52425,
+      "entryR": -0.025,
+      "costsR": 0.058796
+     }
+    },
+    {
+     "id": "8facf9aa-3aa7-484e-826e-c150800c9963",
+     "result": "LOSS",
+     "rMultiple": -1.56882493,
+     "regime": "NOT_AVAILABLE",
+     "entryQuality": {
+      "status": "AS_PLANNED",
+      "slipOfRisk": 0.025
+     },
+     "exitQuality": {
+      "status": "BEYOND_STOP",
+      "gapOfRisk": 0.52425
+     },
+     "causes": [
+      "EXIT_BEYOND_STOP"
+     ],
+     "effects": {
+      "netR": -1.608046,
+      "planR": -1.52425,
+      "entryR": -0.025,
+      "costsR": 0.058796
+     }
+    },
+    {
+     "id": "a66ed4a2-016b-4372-b8c9-7e2faa55238d",
+     "result": "LOSS",
+     "rMultiple": -1.56882493,
+     "regime": "NOT_AVAILABLE",
+     "entryQuality": {
+      "status": "AS_PLANNED",
+      "slipOfRisk": 0.025
+     },
+     "exitQuality": {
+      "status": "BEYOND_STOP",
+      "gapOfRisk": 0.52425
+     },
+     "causes": [
+      "EXIT_BEYOND_STOP"
+     ],
+     "effects": {
+      "netR": -1.608046,
+      "planR": -1.52425,
+      "entryR": -0.025,
+      "costsR": 0.058796
+     }
+    },
+    {
+     "id": "a7ce9a7a-0948-4e95-841f-48f17e9eb5b1",
+     "result": "LOSS",
+     "rMultiple": -1.56882493,
+     "regime": "NOT_AVAILABLE",
+     "entryQuality": {
+      "status": "AS_PLANNED",
+      "slipOfRisk": 0.025
+     },
+     "exitQuality": {
+      "status": "BEYOND_STOP",
+      "gapOfRisk": 0.52425
+     },
+     "causes": [
+      "EXIT_BEYOND_STOP"
+     ],
+     "effects": {
+      "netR": -1.608046,
+      "planR": -1.52425,
+      "entryR": -0.025,
+      "costsR": 0.058796
+     }
+    },
+    {
+     "id": "b94f31d5-cc88-4d17-b10c-ba5035050e49",
+     "result": "LOSS",
+     "rMultiple": -1.56882493,
+     "regime": "NOT_AVAILABLE",
+     "entryQuality": {
+      "status": "AS_PLANNED",
+      "slipOfRisk": 0.025
+     },
+     "exitQuality": {
+      "status": "BEYOND_STOP",
+      "gapOfRisk": 0.52425
+     },
+     "causes": [
+      "EXIT_BEYOND_STOP"
+     ],
+     "effects": {
+      "netR": -1.608046,
+      "planR": -1.52425,
+      "entryR": -0.025,
+      "costsR": 0.058796
+     }
+    },
+    {
+     "id": "be75430d-0079-4e03-9a95-faef0d2e339e",
      "result": "WIN",
      "rMultiple": 0.669071,
      "regime": "NOT_AVAILABLE",
@@ -1713,10 +1880,16 @@
       "status": "AT_STOP",
       "gapOfRisk": -1.7746
      },
-     "causes": []
+     "causes": [],
+     "effects": {
+      "netR": 0.685798,
+      "planR": 0.7746,
+      "entryR": -0.025,
+      "costsR": 0.063802
+     }
     },
     {
-     "id": "c7a294f0-b117-4ba9-af57-d0f05eb42860",
+     "id": "c125b20d-4446-450c-899f-f2837dc0b2b7",
      "result": "LOSS",
      "rMultiple": -1.56882493,
      "regime": "NOT_AVAILABLE",
@@ -1730,58 +1903,13 @@
      },
      "causes": [
       "EXIT_BEYOND_STOP"
-     ]
-    },
-    {
-     "id": "ca921175-dae9-40bb-b089-9065247d6fc6",
-     "result": "LOSS",
-     "rMultiple": -1.56882493,
-     "regime": "NOT_AVAILABLE",
-     "entryQuality": {
-      "status": "AS_PLANNED",
-      "slipOfRisk": 0.025
-     },
-     "exitQuality": {
-      "status": "BEYOND_STOP",
-      "gapOfRisk": 0.52425
-     },
-     "causes": [
-      "EXIT_BEYOND_STOP"
-     ]
-    },
-    {
-     "id": "e8d91a26-b0d6-472b-a05e-b60771702497",
-     "result": "LOSS",
-     "rMultiple": -1.56882493,
-     "regime": "NOT_AVAILABLE",
-     "entryQuality": {
-      "status": "AS_PLANNED",
-      "slipOfRisk": 0.025
-     },
-     "exitQuality": {
-      "status": "BEYOND_STOP",
-      "gapOfRisk": 0.52425
-     },
-     "causes": [
-      "EXIT_BEYOND_STOP"
-     ]
-    },
-    {
-     "id": "f3547729-3307-4be1-8598-4c6b5688c7b7",
-     "result": "LOSS",
-     "rMultiple": -1.56882493,
-     "regime": "NOT_AVAILABLE",
-     "entryQuality": {
-      "status": "AS_PLANNED",
-      "slipOfRisk": 0.025
-     },
-     "exitQuality": {
-      "status": "BEYOND_STOP",
-      "gapOfRisk": 0.52425
-     },
-     "causes": [
-      "EXIT_BEYOND_STOP"
-     ]
+     ],
+     "effects": {
+      "netR": -1.608046,
+      "planR": -1.52425,
+      "entryR": -0.025,
+      "costsR": 0.058796
+     }
     }
    ],
    "setups": {
@@ -1808,7 +1936,7 @@
   "versions": [
    {
     "version": 5,
-    "versionId": "22233c07-8a4f-48bc-b581-fd4d3e4792b2",
+    "versionId": "9c5a417b-4e92-46e3-8780-0ec0a94dd6ff",
     "attributed": 0,
     "live": {
      "trades": 0,
@@ -1829,7 +1957,7 @@
    },
    {
     "version": 4,
-    "versionId": "960332b3-e022-49da-a7c2-781be830db8c",
+    "versionId": "afcb085c-be3b-43f8-836b-c82c3d2bd638",
     "attributed": 0,
     "live": {
      "trades": 0,
@@ -1850,7 +1978,7 @@
    },
    {
     "version": 3,
-    "versionId": "b9d05cfb-c5f4-4aea-96bf-bbb432c43f5c",
+    "versionId": "3473594e-d549-4ad5-8821-663c69ec0a59",
     "attributed": 0,
     "live": {
      "trades": 0,
@@ -1871,7 +1999,7 @@
    },
    {
     "version": 2,
-    "versionId": "9fb5987e-f56d-493a-b375-0ded63af9aa7",
+    "versionId": "68ccb9f6-2aa0-4f99-9e20-9bb4cbd3bfb4",
     "attributed": 0,
     "live": {
      "trades": 0,
@@ -1892,7 +2020,7 @@
    },
    {
     "version": 1,
-    "versionId": "2582c101-5435-4c2c-aec4-2b0cb40cafd7",
+    "versionId": "05d5170e-b1b8-4517-b33e-d2484ce940b5",
     "attributed": 20,
     "live": {
      "trades": 20,
@@ -1908,7 +2036,7 @@
      "profitFactor": 0.075261,
      "netPnl": -227514.43,
      "maxDrawdown": 227514.43,
-     "maxLosingRun": 7,
+     "maxLosingRun": 11,
      "from": "2031-01-06T05:00:00.000Z",
      "to": "2031-01-06T05:00:00.000Z"
     },
@@ -1918,8 +2046,8 @@
      "expectancyR": null,
      "profitFactor": null,
      "maxDrawdownPct": null,
-     "reportId": "4307cb9c-0464-4740-be88-d9576fa76779",
-     "runId": "e7b4d4f4-50f1-4f90-b8c6-8b77fe94ca03",
+     "reportId": "07154368-b05f-4df8-8d9d-352d55fd48a9",
+     "runId": "f910470a-b325-4ffa-ae14-49c534aa819a",
      "regimeExpectancyR": {}
     }
    }
@@ -1928,19 +2056,19 @@
  },
  "strategy": {
   "strategy": {
-   "id": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
-   "name": "Breakout 0f0796",
+   "id": "eeee158f-0092-4748-9642-15721eeee9c0",
+   "name": "Breakout 248756",
    "category": "BREAKOUT",
    "hypothesis": "Breakouts continue (a synthetic test strategy, not a claim).",
    "state": "RESEARCH",
    "currentVersion": 5,
-   "createdAt": "2026-11-16T06:31:39.241Z",
-   "updatedAt": "2026-11-16T06:31:53.918Z"
+   "createdAt": "2026-11-27T22:24:09.197Z",
+   "updatedAt": "2026-11-27T22:24:44.866Z"
   },
   "versions": [
    {
-    "id": "22233c07-8a4f-48bc-b581-fd4d3e4792b2",
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
+    "id": "9c5a417b-4e92-46e3-8780-0ec0a94dd6ff",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
     "version": 5,
     "family": "SETUP_BREAKOUT_LONG",
     "definition": {
@@ -1969,11 +2097,11 @@
      "sizingAssumptions": "Set per backtest."
     },
     "definitionSha256": "57e0537ee7db2a0ea38d917ac5ba8251e3e91f46154a6ea6f4149346a9531824",
-    "createdAt": "2026-11-16T06:31:53.918Z"
+    "createdAt": "2026-11-27T22:24:44.866Z"
    },
    {
-    "id": "960332b3-e022-49da-a7c2-781be830db8c",
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
+    "id": "afcb085c-be3b-43f8-836b-c82c3d2bd638",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
     "version": 4,
     "family": "SETUP_BREAKOUT_LONG",
     "definition": {
@@ -2002,11 +2130,11 @@
      "sizingAssumptions": "Set per backtest."
     },
     "definitionSha256": "b7a79e9e9ff84b0193586fece20a2b9fdedf9193c672b66d3558f4af7ae33c2b",
-    "createdAt": "2026-11-16T06:31:53.913Z"
+    "createdAt": "2026-11-27T22:24:44.860Z"
    },
    {
-    "id": "b9d05cfb-c5f4-4aea-96bf-bbb432c43f5c",
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
+    "id": "3473594e-d549-4ad5-8821-663c69ec0a59",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
     "version": 3,
     "family": "SETUP_BREAKOUT_LONG",
     "definition": {
@@ -2035,11 +2163,11 @@
      "sizingAssumptions": "Set per backtest."
     },
     "definitionSha256": "57e0537ee7db2a0ea38d917ac5ba8251e3e91f46154a6ea6f4149346a9531824",
-    "createdAt": "2026-11-16T06:31:53.449Z"
+    "createdAt": "2026-11-27T22:24:44.352Z"
    },
    {
-    "id": "9fb5987e-f56d-493a-b375-0ded63af9aa7",
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
+    "id": "68ccb9f6-2aa0-4f99-9e20-9bb4cbd3bfb4",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
     "version": 2,
     "family": "SETUP_BREAKOUT_LONG",
     "definition": {
@@ -2068,11 +2196,11 @@
      "sizingAssumptions": "Set per backtest."
     },
     "definitionSha256": "c4c7b326d5f27d4f4368d08aa220a2290ad7d9a036cdb95ac6aac4ed615f5542",
-    "createdAt": "2026-11-16T06:31:52.924Z"
+    "createdAt": "2026-11-27T22:24:43.845Z"
    },
    {
-    "id": "2582c101-5435-4c2c-aec4-2b0cb40cafd7",
-    "strategyId": "b0acf9fb-4f5f-4a94-839e-3912f2466331",
+    "id": "05d5170e-b1b8-4517-b33e-d2484ce940b5",
+    "strategyId": "eeee158f-0092-4748-9642-15721eeee9c0",
     "version": 1,
     "family": "SETUP_BREAKOUT_LONG",
     "definition": {
@@ -2101,20 +2229,20 @@
      "sizingAssumptions": "Set per backtest."
     },
     "definitionSha256": "57e0537ee7db2a0ea38d917ac5ba8251e3e91f46154a6ea6f4149346a9531824",
-    "createdAt": "2026-11-16T06:31:39.246Z"
+    "createdAt": "2026-11-27T22:24:09.220Z"
    }
   ],
   "events": [
    {
-    "at": "2026-11-16T06:31:53.918Z",
+    "at": "2026-11-27T22:24:44.866Z",
     "from": "RESEARCH",
     "to": "RESEARCH",
     "reason": "rollback: version 5 restores the definition of version 1; no current passing validation, so it must be validated again. restore again, but the report is now too old",
-    "actor": "user:b59a63af",
+    "actor": "user:e6ddea2e",
     "validationReportId": null
    },
    {
-    "at": "2026-11-16T06:31:53.913Z",
+    "at": "2026-11-27T22:24:44.860Z",
     "from": "APPROVED_FOR_PAPER",
     "to": "RESEARCH",
     "reason": "version 4 created: earlier evidence does not apply to it",
@@ -2122,23 +2250,23 @@
     "validationReportId": null
    },
    {
-    "at": "2026-11-16T06:31:53.864Z",
+    "at": "2026-11-27T22:24:44.758Z",
     "from": "VALIDATED",
     "to": "APPROVED_FOR_PAPER",
     "reason": "approved again after the rollback",
-    "actor": "user:b59a63af",
+    "actor": "user:e6ddea2e",
     "validationReportId": null
    },
    {
-    "at": "2026-11-16T06:31:53.449Z",
+    "at": "2026-11-27T22:24:44.352Z",
     "from": "RESEARCH",
     "to": "VALIDATED",
     "reason": "rollback: version 3 restores the definition of version 1; its passing validation applies to the identical definition. version 2 was a mistake; restore the validated definition",
-    "actor": "user:b59a63af",
-    "validationReportId": "4307cb9c-0464-4740-be88-d9576fa76779"
+    "actor": "user:e6ddea2e",
+    "validationReportId": "07154368-b05f-4df8-8d9d-352d55fd48a9"
    },
    {
-    "at": "2026-11-16T06:31:52.924Z",
+    "at": "2026-11-27T22:24:43.845Z",
     "from": "SUSPENDED",
     "to": "RESEARCH",
     "reason": "version 2 created: earlier evidence does not apply to it",
@@ -2146,94 +2274,94 @@
     "validationReportId": null
    },
    {
-    "at": "2026-11-16T06:31:52.414Z",
+    "at": "2026-11-27T22:24:43.318Z",
     "from": "APPROVED_FOR_PAPER",
     "to": "SUSPENDED",
     "reason": "accepted degradation proposal: seventeen losses in twenty: suspend and investigate",
-    "actor": "user:b59a63af",
+    "actor": "user:e6ddea2e",
     "validationReportId": null
    },
    {
-    "at": "2026-11-16T06:31:41.538Z",
+    "at": "2026-11-27T22:24:15.211Z",
     "from": "SUSPENDED",
     "to": "APPROVED_FOR_PAPER",
     "reason": "reviewed, restored and approved for paper",
-    "actor": "user:b59a63af",
+    "actor": "user:e6ddea2e",
     "validationReportId": null
    },
    {
-    "at": "2026-11-16T06:31:40.960Z",
+    "at": "2026-11-27T22:24:14.468Z",
     "from": "VALIDATED",
     "to": "SUSPENDED",
     "reason": "a person suspends it for review",
-    "actor": "user:b59a63af",
+    "actor": "user:e6ddea2e",
     "validationReportId": null
    },
    {
-    "at": "2026-11-16T06:31:40.142Z",
+    "at": "2026-11-27T22:24:11.283Z",
     "from": "VALIDATION_PENDING",
     "to": "VALIDATED",
     "reason": "validation PASS (test-fixture-pass)",
     "actor": "system:validation",
-    "validationReportId": "4307cb9c-0464-4740-be88-d9576fa76779"
+    "validationReportId": "07154368-b05f-4df8-8d9d-352d55fd48a9"
    },
    {
-    "at": "2026-11-16T06:31:40.134Z",
+    "at": "2026-11-27T22:24:11.265Z",
     "from": "CANDIDATE",
     "to": "VALIDATION_PENDING",
     "reason": "validation requested again",
-    "actor": "user:b59a63af",
+    "actor": "user:e6ddea2e",
     "validationReportId": null
    },
    {
-    "at": "2026-11-16T06:31:39.926Z",
+    "at": "2026-11-27T22:24:11.054Z",
     "from": "VALIDATION_PENDING",
     "to": "CANDIDATE",
     "reason": "validation INSUFFICIENT_EVIDENCE (quant-validation-v1)",
     "actor": "system:validation",
-    "validationReportId": "5f59f597-be3b-4a9a-afec-bd2cada2ed34"
+    "validationReportId": "15b5c2b7-65d8-4896-9e31-06cfffabcc98"
    },
    {
-    "at": "2026-11-16T06:31:39.254Z",
+    "at": "2026-11-27T22:24:09.245Z",
     "from": "CANDIDATE",
     "to": "VALIDATION_PENDING",
     "reason": "validation requested",
-    "actor": "user:b59a63af",
+    "actor": "user:e6ddea2e",
     "validationReportId": null
    },
    {
-    "at": "2026-11-16T06:31:39.250Z",
+    "at": "2026-11-27T22:24:09.232Z",
     "from": "RESEARCH",
     "to": "CANDIDATE",
     "reason": "ready for a validation run",
-    "actor": "user:b59a63af",
+    "actor": "user:e6ddea2e",
     "validationReportId": null
    },
    {
-    "at": "2026-11-16T06:31:39.241Z",
+    "at": "2026-11-27T22:24:09.197Z",
     "from": null,
     "to": "RESEARCH",
     "reason": "hypothesis recorded",
-    "actor": "user:b59a63af",
+    "actor": "user:e6ddea2e",
     "validationReportId": null
    }
   ],
   "reports": [
    {
-    "id": "4307cb9c-0464-4740-be88-d9576fa76779",
-    "strategyVersionId": "2582c101-5435-4c2c-aec4-2b0cb40cafd7",
+    "id": "07154368-b05f-4df8-8d9d-352d55fd48a9",
+    "strategyVersionId": "05d5170e-b1b8-4517-b33e-d2484ce940b5",
     "strategyVersion": 1,
-    "runId": "e7b4d4f4-50f1-4f90-b8c6-8b77fe94ca03",
+    "runId": "f910470a-b325-4ffa-ae14-49c534aa819a",
     "policyVersion": "test-fixture-pass",
     "verdict": "PASS",
     "criteria": [],
-    "createdAt": "2026-11-16T06:31:40.128Z"
+    "createdAt": "2026-11-27T22:24:11.253Z"
    },
    {
-    "id": "5f59f597-be3b-4a9a-afec-bd2cada2ed34",
-    "strategyVersionId": "2582c101-5435-4c2c-aec4-2b0cb40cafd7",
+    "id": "15b5c2b7-65d8-4896-9e31-06cfffabcc98",
+    "strategyVersionId": "05d5170e-b1b8-4517-b33e-d2484ce940b5",
     "strategyVersion": 1,
-    "runId": "e7b4d4f4-50f1-4f90-b8c6-8b77fe94ca03",
+    "runId": "f910470a-b325-4ffa-ae14-49c534aa819a",
     "policyVersion": "quant-validation-v1",
     "verdict": "INSUFFICIENT_EVIDENCE",
     "criteria": [
@@ -2342,6 +2470,14 @@
       "mandatory": false
      },
      {
+      "id": "SURVIVORSHIP",
+      "pass": true,
+      "title": "The instrument universe is free of survivorship bias",
+      "observed": "one instrument's own history",
+      "required": "one instrument, or a point-in-time universe",
+      "mandatory": false
+     },
+     {
       "id": "COST_SOURCE",
       "pass": false,
       "title": "The fee schedule is from an official source",
@@ -2350,7 +2486,7 @@
       "mandatory": false
      }
     ],
-    "createdAt": "2026-11-16T06:31:39.922Z"
+    "createdAt": "2026-11-27T22:24:11.042Z"
    }
   ]
  }

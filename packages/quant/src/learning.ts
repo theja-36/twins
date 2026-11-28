@@ -22,12 +22,24 @@ import { f6 } from "./types";
 
 export const LEARNING_POLICY_VERSION = "quant-learning-v1";
 export const LEARNING_POLICY = { minTrades: 20, window: 20, tCritical: 1.645, runProbability: 0.01, cusumSlackSd: 0.5, cusumLimitSd: 4, minRegimeTrades: 10, entrySlipOfRisk: 0.25, stopGapOfRisk: 0.25 } as const;
-export interface AttributedOutcome { id: string; closedAt: string; openedAt: string | null; instrument: string; side: string; pnl: number | null; rMultiple: number | null; exitReason: string | null; entryPrice: number | null; exitPrice: number | null; plannedEntryLow: number | null; plannedEntryHigh: number | null; plannedStop: number | null; regime: string | null }
+export interface AttributedOutcome { id: string; closedAt: string; openedAt: string | null; instrument: string; side: string; pnl: number | null; rMultiple: number | null; exitReason: string | null; entryPrice: number | null; exitPrice: number | null; plannedEntryLow: number | null; plannedEntryHigh: number | null; plannedStop: number | null; regime: string | null; /** step 21: the traded quantity, for the cost effect (absent on older callers) */ quantity?: number | null }
 export interface Baseline { trades: number; winRate: number | null; expectancyR: number | null; profitFactor: number | null; maxDrawdownPct: number | null; reportId: string; runId: string; regimeExpectancyR: Record<string, { trades: number; expectancyR: number | null }> }
 export interface Rolling { trades: number; wins: number; losses: number; winRate: number | null; winRateCi95: [number, number] | null; meanR: number | null; sdR: number | null; profitFactor: number | null; netPnl: number; maxDrawdown: number; maxLosingRun: number; from: string | null; to: string | null }
 export interface DegradationSignal { code: "WIN_RATE_BELOW_VALIDATED" | "EXPECTANCY_BELOW_VALIDATED" | "NEGATIVE_EXPECTANCY" | "LOSING_RUN_IMPLAUSIBLE" | "DRIFT"; observed: string; expected: string; statistic: number | null }
-export interface TradeAnalysis { id: string; result: "WIN" | "LOSS" | "FLAT" | "UNVERIFIABLE"; rMultiple: number | null; regime: string; entryQuality: { status: "AS_PLANNED" | "WORSE_THAN_PLANNED" | "BETTER_THAN_PLANNED" | "NOT_MEASURABLE"; slipOfRisk: number | null }; exitQuality: { status: "AT_STOP" | "BEYOND_STOP" | "NOT_MEASURABLE" | "NOT_A_STOP"; gapOfRisk: number | null }; causes: string[] }
-export interface LearningReport { policyVersion: string; status: "INSUFFICIENT_DATA" | "ASSESSED"; attributed: number; verifiable: number; unverifiable: number; rolling: Rolling; overall: Rolling; byRegime: Record<string, Rolling>; signals: DegradationSignal[]; severity: "INFO" | "WATCH" | "ALERT"; baseline: Baseline | null; trades: TradeAnalysis[]; setups: { successful: Record<string, number>; failed: Record<string, number> }; proposals: Array<{ kind: "SUSPENSION_PROPOSAL" | "IMPROVEMENT_PROPOSAL"; summary: string; evidence: Record<string, unknown> }>; notes: string[] }
+/**
+ * OL-07 (Phase 9 step 21): where ONE trade's result came from, in units of its PLANNED risk (|planned entry - planned stop| x quantity), so the parts add up exactly:
+ *   netR = planR + entryR - costsR
+ *   planR   the move from the PLANNED entry to the actual exit (what the plan itself earned, given how the trade ended)
+ *   entryR  the fill against the planned entry (positive: filled better than planned)
+ *   costsR  charges (gross P&L minus net P&L)
+ * (How a stop exit compared with its stop is `exitQuality`; it is not repeated here, because after a partial booking and a moved stop the average exit is not a stop's.)
+ * null when an input is missing (planned levels, prices, quantity): never estimated.
+ */
+export interface TradeEffects { netR: number; planR: number; entryR: number; costsR: number }
+export interface TradeAnalysis { effects?: TradeEffects | null; id: string; result: "WIN" | "LOSS" | "FLAT" | "UNVERIFIABLE"; rMultiple: number | null; regime: string; entryQuality: { status: "AS_PLANNED" | "WORSE_THAN_PLANNED" | "BETTER_THAN_PLANNED" | "NOT_MEASURABLE"; slipOfRisk: number | null }; exitQuality: { status: "AT_STOP" | "BEYOND_STOP" | "NOT_MEASURABLE" | "NOT_A_STOP"; gapOfRisk: number | null }; causes: string[] }
+/** OL-07: the strategy's mean effects over the trades they can be measured for, and SELECTION: the mean planR against the validated mean R (what the chosen trades' plans earned, versus what validation promised). */
+export interface EffectsSummary { trades: number; meanNetR: number | null; meanPlanR: number | null; meanEntryR: number | null; meanCostsR: number | null; selectionVsValidatedR: number | null }
+export interface LearningReport { effects?: EffectsSummary; policyVersion: string; status: "INSUFFICIENT_DATA" | "ASSESSED"; attributed: number; verifiable: number; unverifiable: number; rolling: Rolling; overall: Rolling; byRegime: Record<string, Rolling>; signals: DegradationSignal[]; severity: "INFO" | "WATCH" | "ALERT"; baseline: Baseline | null; trades: TradeAnalysis[]; setups: { successful: Record<string, number>; failed: Record<string, number> }; proposals: Array<{ kind: "SUSPENSION_PROPOSAL" | "IMPROVEMENT_PROPOSAL"; summary: string; evidence: Record<string, unknown> }>; notes: string[] }
 
 const mean = (xs: readonly number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length;
 const sd = (xs: readonly number[]): number => { const m = mean(xs); return Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / (xs.length - 1)); };
@@ -56,14 +68,24 @@ export function analyseTrade(o: AttributedOutcome, baseline: Baseline | null): T
     const br = baseline?.regimeExpectancyR[regime]; if (br && br.trades >= P.minRegimeTrades && br.expectancyR !== null && br.expectancyR < 0) causes.push("REGIME_NEGATIVE_IN_VALIDATION");
     if (causes.length === 0) causes.push("UNCERTAIN");
   }
-  return { id: o.id, result, rMultiple: o.rMultiple, regime, entryQuality, exitQuality, causes };
+  return { id: o.id, result, rMultiple: o.rMultiple, regime, entryQuality, exitQuality, causes, effects: effectsOf(o, ref) };
+}
+/** OL-07: the exact split of one trade's net result (see TradeEffects). */
+export function effectsOf(o: AttributedOutcome, ref: number | null): TradeEffects | null {
+  const q = o.quantity ?? null;
+  if (o.pnl === null || o.entryPrice === null || o.exitPrice === null || ref === null || o.plannedStop === null || q === null || !(q > 0)) return null;
+  const dir = o.side === "BUY" ? 1 : -1, unit = Math.abs(ref - o.plannedStop), riskP = unit * q;
+  if (!(unit > 0)) return null;
+  const gross = dir * (o.exitPrice - o.entryPrice) * q, costs = gross - o.pnl;
+  const planR = (dir * (o.exitPrice - ref)) / unit, entryR = (dir * (ref - o.entryPrice)) / unit, costsR = costs / riskP;
+  return { netR: f6(o.pnl / riskP) as number, planR: f6(planR) as number, entryR: f6(entryR) as number, costsR: f6(costsR) as number };
 }
 export function analyseStrategy(i: { outcomes: readonly AttributedOutcome[]; baseline: Baseline | null; strategyState: string; /** step 15: the timeframe the regimes were read on, for the rule an improvement proposal suggests */ regimeTimeframeSeconds?: number | null }): LearningReport {
   const P = LEARNING_POLICY, all = [...i.outcomes].sort((a, b) => a.closedAt.localeCompare(b.closedAt) || a.id.localeCompare(b.id)), v = all.filter((o) => o.pnl !== null), b = i.baseline, notes: string[] = [];
   const overall = rollingOf(v), rolling = rollingOf(v.slice(-P.window)), byRegime: Record<string, Rolling> = {};
   for (const reg of [...new Set(v.map((o) => o.regime ?? "NOT_AVAILABLE"))].sort()) byRegime[reg] = rollingOf(v.filter((o) => (o.regime ?? "NOT_AVAILABLE") === reg));
   const trades = all.map((o) => analyseTrade(o, b)), tally = (res: string): Record<string, number> => { const m: Record<string, number> = {}; for (const t of trades.filter((x) => x.result === res)) { const k = `${t.regime}|entry ${t.entryQuality.status}`; m[k] = (m[k] ?? 0) + 1; } return m; };
-  const base: Omit<LearningReport, "status" | "signals" | "severity" | "proposals"> = { policyVersion: LEARNING_POLICY_VERSION, attributed: all.length, verifiable: v.length, unverifiable: all.length - v.length, rolling, overall, byRegime, baseline: b, trades: trades.slice(-200), setups: { successful: tally("WIN"), failed: tally("LOSS") }, notes };
+  const base: Omit<LearningReport, "status" | "signals" | "severity" | "proposals"> = { effects: summariseEffects(trades, b), policyVersion: LEARNING_POLICY_VERSION, attributed: all.length, verifiable: v.length, unverifiable: all.length - v.length, rolling, overall, byRegime, baseline: b, trades: trades.slice(-200), setups: { successful: tally("WIN"), failed: tally("LOSS") }, notes };
   if (v.length < P.minTrades) { notes.push(`${v.length} verifiable outcome(s): at least ${P.minTrades} are needed before any conclusion is drawn. Individual wins and losses change nothing.`); return { ...base, status: "INSUFFICIENT_DATA", signals: [], severity: "INFO", proposals: [] }; }
   const signals: DegradationSignal[] = [], rs = v.map((o) => o.rMultiple).filter((x): x is number => x !== null), n = rs.length, s = n >= 2 ? sd(rs) : 0, m = n ? mean(rs) : 0;
   if (!b) notes.push("No validated baseline is recorded for this strategy version: only the test against zero can be made.");
@@ -87,4 +109,12 @@ export function compareVersions(a: { version: number; baseline: Baseline | null;
     { metric: "paper trades", a: a.live.trades, b: b.live.trades }, { metric: "paper win rate", a: a.live.winRate, b: b.live.winRate }, { metric: "paper mean R", a: a.live.meanR, b: b.live.meanR }, { metric: "paper profit factor", a: a.live.profitFactor, b: b.live.profitFactor }, { metric: "paper net P&L", a: a.live.netPnl, b: b.live.netPnl }];
   const caution: string[] = []; for (const x of [a, b]) { if (!x.baseline) caution.push(`version ${x.version} has no validated baseline`); if (x.live.trades < LEARNING_POLICY.minTrades) caution.push(`version ${x.version} has ${x.live.trades} paper trade(s): fewer than ${LEARNING_POLICY.minTrades}, so its paper figures are not evidence`); }
   return { rows, caution };
+}
+
+/** OL-07: means over the trades whose effects are measurable. Selection is reported only against a validated baseline. */
+export function summariseEffects(trades: readonly TradeAnalysis[], baseline: Baseline | null): EffectsSummary {
+  const e = trades.map((t) => t.effects).filter((x): x is TradeEffects => !!x), m = (xs: number[]): number | null => (xs.length ? (f6(xs.reduce((a, b) => a + b, 0) / xs.length) as number) : null);
+  const planMean = m(e.map((x) => x.planR));
+  return { trades: e.length, meanNetR: m(e.map((x) => x.netR)), meanPlanR: planMean, meanEntryR: m(e.map((x) => x.entryR)), meanCostsR: m(e.map((x) => x.costsR)),
+    selectionVsValidatedR: planMean !== null && baseline?.expectancyR !== null && baseline?.expectancyR !== undefined ? (f6(planMean - baseline.expectancyR) as number) : null };
 }

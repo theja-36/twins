@@ -120,6 +120,10 @@ describe("acceptance workflow 7: learning proposal -> backtest -> human review -
     const l = await strategyLearning(db, me(), ids["st"] as string);
     expect(l?.report).toMatchObject({ status: "ASSESSED", attributed: 20, verifiable: 20, severity: "ALERT" }); expect(l?.report.signals.map((s) => s.code)).toContain("NEGATIVE_EXPECTANCY");
     expect(l?.report.trades.every((t) => t.regime === ids["regime"])).toBe(true);
+    // OL-07 (step 21): each real paper trade's result splits exactly into plan, entry and costs (planned-risk units)
+    const fx = l?.report.trades.map((t) => t.effects) ?? []; expect(fx.every((e) => !!e)).toBe(true);
+    for (const e of fx) expect(Math.abs(e!.planR + e!.entryR - e!.costsR - e!.netR)).toBeLessThan(1e-5);
+    expect(l?.report.effects).toMatchObject({ trades: 20 }); expect(l?.report.effects?.meanNetR).toBeLessThan(0); // most of the twenty were stopped out
     expect(await runStrategyLearningCycle({ db, config: { enabled: true, maxUsers: 50 }, only: [me()] })).toMatchObject({ strategies: 1, findings: 1, proposals: 2, failed: 0 });
     expect(await runStrategyLearningCycle({ db, config: { enabled: true, maxUsers: 50 }, only: [me()] })).toMatchObject({ findings: 0, proposals: 0 }); // stored once
     const f = await listQuantLearningFindings(db, me(), { strategyId: ids["st"] as string, limit: 10 });

@@ -160,6 +160,14 @@ describe("Learning, performance and degradation alerts", () => {
     expect(within(await within(d).findByRole("table", { name: "Trade analysis" })).getAllByText(/exited beyond the stop/).length).toBeGreaterThan(5); // a cause WITH its recorded fact: these fixture trades closed below their stop
     expect(within(await within(d).findByRole("table", { name: "Version comparison" })).getAllByText("no attributed trade").length).toBeGreaterThan(0);
   });
+  it("step 21 (OL-07): splits the paper result into the plan, the entry fills and the costs, from the real report; without such trades it shows nothing", async () => {
+    serve(); wrap(<LearningScreen />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Open Breakout/ })); const fx = await screen.findByTestId("outcome-effects");
+    expect(fx.textContent).toMatch(/over 20 trade\(s\), in units of the planned risk: net -1\.26 R = the plan -1\.18 R \+ the entry fills -0\.03 R − costs 0\.06 R/); // the captured service figures, as computed
+    expect(fx.textContent).not.toMatch(/Selection/); // no validated plan figure to compare against: nothing is claimed
+    cleanup(); serve({ strategyLearning: (b: { report: Record<string, unknown> }) => ({ ...b, report: { ...b.report, effects: { trades: 0, meanNetR: null, meanPlanR: null, meanEntryR: null, meanCostsR: null, selectionVsValidatedR: null } } }) }); wrap(<LearningScreen />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Open Breakout/ })); await screen.findByTestId("learning-detail"); expect(screen.queryByTestId("outcome-effects")).toBeNull();
+  });
   it("a loss with no recorded fact behind it is shown as uncertain, never explained away", async () => {
     serve({ strategyLearning: (b: { report: { trades: Array<Record<string, unknown>> } }) => ({ ...b, report: { ...b.report, trades: b.report.trades.map((t) => (t["result"] === "LOSS" ? { ...t, causes: ["UNCERTAIN"], exitQuality: { status: "AT_STOP", gapOfRisk: 0 } } : t)) } }) }); wrap(<LearningScreen />);
     fireEvent.click(await screen.findByRole("button", { name: /^Open Breakout/ }));

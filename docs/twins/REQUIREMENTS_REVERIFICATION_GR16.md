@@ -3,8 +3,8 @@
 **What this is.** `REQUIREMENTS_TRACEABILITY.md` holds the detailed requirement IDs with statuses from 24–31 October 2026: 130 at the time, 149 today (later stages added rows, and SZ-14 is used twice). This pass re-checks every one against the code as it stands, and names its evidence.
 
 **Evidence base:**
-- the repository at the chain tip (`.claude/worktrees/p5-step20`: Phase 5 plus steps 6–20, uncommitted), not the running :3180, which serves the Phase 4 build at f3e3b69;
-- every cited file, and every cited phrase inside it, was checked to exist by the generator of this page (`247` citations, 0 missing);
+- the repository at the chain tip (`.claude/worktrees/p5-step21`: Phase 5 plus steps 6–21, uncommitted), not the running :3180, which serves the Phase 4 build at f3e3b69;
+- every cited file, and every cited phrase inside it, was checked to exist by the generator of this page (`250` citations, 0 missing);
 - a status of VERIFIED means the behaviour exists in code and an automated test asserts it. Most tests run on real PostgreSQL. They use synthetic fixtures, not real market data.
 
 **Statuses:**
@@ -246,7 +246,7 @@
 | OL-04 | Calibration, drift and operational-incident monitoring; reviewed strategy changes | MISSING | **VERIFIED** | `packages/outcomes/src/calibration.ts`<br>`packages/outcomes/src/drift.ts`<br>`packages/quant/src/learning.ts` | Was MISSING; mechanism verified, with no real outcomes yet |
 | OL-05 | Learning cannot change live risk policy or promote a strategy | MISSING | **VERIFIED** | `packages/quant/src/learning.ts`<br>`tests/integration/acceptance/workflow7.test.ts` | Was MISSING |
 | OL-06 | Compare source, fixed-TWINS and adaptive policies on the same cases | MISSING | **PARTIAL** | `packages/quant/src/learning.ts` | Versions of one strategy are compared; source vs fixed-TWINS vs adaptive policies on the same cases is not built |
-| OL-07 | Attribute outcome differences to selection, entry, exit and execution effects | MISSING | **PARTIAL** | `packages/quant/src/learning.ts` | Entry and exit quality are attributed per trade; selection and execution effects are not separated |
+| OL-07 | Attribute outcome differences to selection, entry, exit and execution effects | MISSING | **PARTIAL** | `packages/quant/src/learning.ts`<br>`tests/unit/quant/outcomeEffects.test.ts`<br>`tests/integration/acceptance/workflow7.test.ts`<br>`docs/twins/PHASE9_STEP21_OUTCOME_EFFECTS.md` | Step 21: each trade's net R splits exactly into plan, entry fills and costs, and selection is measured against the validated mean R (proved on fixtures and the real paper pipeline). The exit effect is not a separate term: it stays inside the plan term |
 | OL-08 | Promotion pipeline: learn -> test -> unseen evaluation -> paper/shadow -> independent review -> explicit promotion -> monitoring; no automatic live promotion or… | MISSING | **VERIFIED** | `tests/integration/acceptance/workflow7.test.ts`<br>`tests/integration/quant/r5EndToEnd.test.ts` | Was MISSING; learn, backtest, system validation, a person's release, monitoring, suspension and rollback |
 
 ## Operations/security
