@@ -1,5 +1,5 @@
 import Fastify from "fastify";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { AuthService, memoryAuthStore } from "@twins/auth";
 import { ApprovalError } from "@twins/decision";
@@ -46,6 +46,8 @@ function fakeOps(calls: string[] = []) {
     },
     async outcomes(u) { calls.push(`outcomes:${u}`); return []; },
     async insights() { return []; },
+    async counterfactuals() { return []; },
+    async eventHistory() { return { calendar: { missing: "NO_EVENT_CALENDAR" }, prices: null }; },
   };
   return { ops, decisions, accounts, approvals, staleUsers };
 }
@@ -76,6 +78,31 @@ describe("B-11: GET /risk/stress (the trader's own open paper positions)", () =>
     expect(body.stressed.map((x: { instrument: string }) => x.instrument)).toEqual(["S1"]); // S4 belongs to the other account
     expect(body.excluded).toEqual([{ instrument: "S2", exchange: "NSE", reason: "NO_FRESH_MARK" }, { instrument: "S3", exchange: "NFO", reason: "OPTION_NEEDS_RATE" }]);
     expect(body.report.results.map((x: { id: string }) => x.id)).toEqual(["MARKET_DOWN_3", "MARKET_DOWN_7", "MARKET_UP_5", "GAP_DOWN_10", "VOL_SPIKE"]); expect(body.report.grantsApproval).toBe(false);
+  });
+  it("RA-07 (step 31): without an economic calendar or market-history bars there is NO event scenario, and the response names what is missing", async () => {
+    const b = await build(), a = await b.mk("a@example.com"); b.accounts.set(a.id, [{ id: ID(1), name: "x", tradingMode: "PAPER", baseCurrency: "INR", isActive: true }]);
+    const body = (await b.call("GET", `/risk/stress?accountId=${ID(1)}`, a.token)).json();
+    expect(body.events).toEqual({ version: "event-scenario-v1", state: "NOT_AVAILABLE", instrument: "NSE:NIFTY", missing: ["NO_EVENT_CALENDAR", "NO_PRICE_HISTORY"], calendar: null, dataset: null, measurement: null, stress: null });
+  });
+  it("RA-07 (step 31): synthetic bars are refused for a shock; ten measured RBI days of market history give a measured scenario, run on the same position (hand-calculated)", async () => {
+    const b = await build(), a = await b.mk("a@example.com"); b.accounts.set(a.id, [{ id: ID(1), name: "x", tradingMode: "PAPER", baseCurrency: "INR", isActive: true }]);
+    const mark = { price: "100", asOf: NOW.toISOString(), source: "memory-fixture" }, pos = { id: ID(701), userId: a.id, accountId: ID(1), decisionId: ID(801), instrument: "S1", exchange: "NSE", side: "BUY", quantity: "100", initialQuantity: "100", avgEntryPrice: "100", initialStop: "99", stopLoss: "99", targets: [], rules: { instrumentKind: "equity" }, status: "OPEN", mark };
+    // twenty sessions: an RBI decision (10:00 IST) on every second one; each event day opens at 99 and closes at 98 after a close of 100 (-2%, gap -1%); every other day closes back at 100
+    const day = (k: number): string => new Date(Date.UTC(2031, 0, 1) + k * 86_400_000).toISOString().slice(0, 10);
+    const bars = Array.from({ length: 21 }, (_, k) => k % 2 === 1 ? { t: `${day(k)}T03:45:00.000Z`, o: "99", h: "99", l: "98", c: "98", v: null } : { t: `${day(k)}T03:45:00.000Z`, o: "98", h: "100", l: "98", c: "100", v: null });
+    const events = Array.from({ length: 10 }, (_, j) => ({ id: `rbi-${j}`, name: "RBI policy decision", at: `${day(2 * j + 1)}T10:00:00+05:30`, impact: "HIGH", category: "RBI policy" }));
+    const run = async (provenance: string) => { const ops = { ...b.ops, positions: async () => ({ rows: [pos], next: null }) as never, riskPolicy: async () => ({ maxDailyLoss: "1800" }) as never,
+      eventHistory: async () => ({ calendar: { source: "file:test-calendar", asOf: "2031-02-01T00:00:00+05:30", events }, prices: { dataset: { id: ID(950), datasetKey: "nifty-daily", version: "v1", provider: "test", provenance }, bars } }) };
+      const app2 = Fastify(); registerAuthRoutes(app2, { auth: b.auth }); registerUserRoutes(app2, { auth: b.auth, ops, now: () => NOW });
+      return (await app2.inject({ method: "GET", url: `/risk/stress?accountId=${ID(1)}`, headers: { authorization: `Bearer ${a.token}` } })).json().events; };
+    for (const p of ["FIXTURE", "SIMULATED"]) expect(await run(p), p).toMatchObject({ state: "NOT_AVAILABLE", missing: ["NOT_MARKET_HISTORY"], measurement: null, stress: null, dataset: { provenance: p, bars: 21 } });
+    const fixtureRefused = await run("FIXTURE"), e = await run("REAL");
+    if (process.env["R5_CAPTURE"] === "1") writeFileSync("frontend/e2e/fixtures/eventStress.sample.json", JSON.stringify({ _note: "The REAL route GET /risk/stress (apps/api/src/userApi.ts) on TEST inputs, captured by tests/unit/api/userApi.test.ts (R5_CAPTURE=1): hand-made bars and events, NOT market data. `measured` is the route's events section with a dataset labelled REAL in the test double; `refused` is the same with a FIXTURE dataset.", measured: e, refused: fixtureRefused }, null, 1));
+    expect(e).toMatchObject({ state: "OK", missing: [], calendar: { source: "file:test-calendar", events: 10 }, dataset: { datasetKey: "nifty-daily", provenance: "REAL", bars: 21 } });
+    expect(e.measurement.groups).toMatchObject([{ key: "RBI_POLICY", measured: 10, status: "SCENARIO", worstDownPct: -2, worstUpPct: -2, worstGapDownPct: -1 }]); // every RBI day fell 2%: no rise to make an UP scenario
+    expect(e.measurement.scenarios).toEqual([{ id: "EVENT_RBI_POLICY_DOWN", label: "RBI policy: worst measured fall (10 events)", marketMovePct: -2, volShockPoints: 0, gapThroughPct: 1 }]);
+    // long 100 at 100, stop 99: -2% is -200; the stop caps it at 1 x 100 + 1% x 100 x 100 = 200: -200, which is -0.22% of the 90000 capital
+    expect(e.stress.report.results.map((x: { id: string; pnl: number; pnlPctOfCapital: number }) => [x.id, x.pnl, x.pnlPctOfCapital])).toEqual([["EVENT_RBI_POLICY_DOWN", -200, -0.22]]);
   });
   it("an account the trader does not hold is 404; a missing account is a validation error", async () => {
     const b = await build(), a = await b.mk("a@example.com"); b.accounts.set(a.id, [{ id: ID(1), name: "x", tradingMode: "PAPER", baseCurrency: "INR", isActive: true }]);

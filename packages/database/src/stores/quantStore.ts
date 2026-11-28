@@ -43,6 +43,23 @@ export async function quantUsage(db: Tx, userId: string): Promise<{ datasets: nu
   return withUser(db, userId, async (tx) => { const r = rowsOf(await x(tx).execute(sql`select (select count(*) from quant_datasets where user_id = ${userId}::uuid)::int as d, (select coalesce(sum(bar_count), 0) from quant_datasets where user_id = ${userId}::uuid)::bigint as b, (select count(*) from quant_strategies where user_id = ${userId}::uuid)::int as s, (select count(*) from quant_backtest_runs where user_id = ${userId}::uuid and status in ('QUEUED', 'RUNNING'))::int as o`))[0] as Record<string, unknown>; return { datasets: Number(r["d"]), bars: Number(r["b"]), strategies: Number(r["s"]), openRuns: Number(r["o"]) }; });
 }
 export interface QuantBarRow { t: string; o: string; h: string; l: string; c: string; v: string | null }
+/**
+ * RA-07 (Phase 9 step 31): the DAILY bars of one instrument from the newest PLATFORM dataset (visibility PLATFORM, shared read-only) that has them, with that dataset's provenance, so the event
+ * scenarios can say exactly what they were measured on. A dataset of market history (REAL or DELAYED) is preferred over a FIXTURE or SIMULATED one; the caller refuses the latter for any shock.
+ * null when no platform dataset has daily bars of the instrument.
+ */
+export interface PlatformDailyBars { dataset: { id: string; datasetKey: string; version: string; provider: string; provenance: string }; bars: QuantBarRow[] }
+export async function platformDailyBars(db: Tx, userId: string, instrument: string, limit = 5000): Promise<PlatformDailyBars | null> {
+  return withUser(db, userId, async (tx) => {
+    const d = rowsOf(await x(tx).execute(sql`select q.id, q.dataset_key, q.version, q.provider, q.provenance from quant_datasets q
+      join lateral (select max(b.ts) as last, count(*) as n from quant_bars b where b.dataset_id = q.id and b.owner_key = ${NIL}::uuid and b.instrument = ${instrument} and b.interval_seconds = 86400) b on b.n > 0
+     where q.visibility = 'PLATFORM' and q.owner_key = ${NIL}::uuid order by (q.provenance in ('REAL', 'DELAYED')) desc, b.last desc, b.n desc, q.id limit 1`))[0];
+    if (!d) return null;
+    const bars = rowsOf(await x(tx).execute(sql`select ts, open::text as o, high::text as h, low::text as l, close::text as c, volume::text as v from quant_bars where dataset_id = ${d["id"] as string}::uuid and owner_key = ${NIL}::uuid and instrument = ${instrument} and interval_seconds = 86400 order by ts desc limit ${limit}`))
+      .map((r) => ({ t: iso(r["ts"]) as string, o: r["o"] as string, h: r["h"] as string, l: r["l"] as string, c: r["c"] as string, v: (r["v"] ?? null) as string | null })).reverse();
+    return { dataset: { id: d["id"] as string, datasetKey: String(d["dataset_key"]), version: String(d["version"]), provider: String(d["provider"]), provenance: String(d["provenance"]) }, bars };
+  });
+}
 /** Bars of one series inside [from, to], oldest first, at most `limit`. Prices come back as exact decimal text. */
 export async function loadQuantBars(db: Tx, userId: string, o: { datasetId: string; instrument: string; intervalSeconds: number; from: string; to: string; limit: number }): Promise<QuantBarRow[]> {
   return withUser(db, userId, async (tx) => rowsOf(await x(tx).execute(sql`select ts, open::text as o, high::text as h, low::text as l, close::text as c, volume::text as v from quant_bars where dataset_id = ${o.datasetId}::uuid and owner_key in (${userId}::uuid, ${NIL}::uuid) and instrument = ${o.instrument} and interval_seconds = ${o.intervalSeconds} and ts >= ${o.from}::timestamptz and ts <= ${o.to}::timestamptz order by ts limit ${o.limit}`)).map((r) => ({ t: iso(r["ts"]) as string, o: r["o"] as string, h: r["h"] as string, l: r["l"] as string, c: r["c"] as string, v: (r["v"] ?? null) as string | null })));

@@ -30,4 +30,5 @@ export * from "./regime/detect";
 export * from "./liquidity/guard";
 export * from "./exposure/governor";
 export * from "./stress/scenarios";
+export * from "./stress/eventScenarios";
 export * from "./correlation/matrix";

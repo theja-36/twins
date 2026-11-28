@@ -1,0 +1,246 @@
+{
+ "_note": "The REAL route GET /risk/stress (apps/api/src/userApi.ts) on TEST inputs, captured by tests/unit/api/userApi.test.ts (R5_CAPTURE=1): hand-made bars and events, NOT market data. `measured` is the route's events section with a dataset labelled REAL in the test double; `refused` is the same with a FIXTURE dataset.",
+ "measured": {
+  "version": "event-scenario-v1",
+  "state": "OK",
+  "instrument": "NSE:NIFTY",
+  "missing": [],
+  "calendar": {
+   "source": "file:test-calendar",
+   "asOf": "2031-02-01T00:00:00+05:30",
+   "events": 10
+  },
+  "dataset": {
+   "id": "00000000-0000-4000-8000-000000000950",
+   "datasetKey": "nifty-daily",
+   "version": "v1",
+   "provider": "test",
+   "provenance": "REAL",
+   "bars": 21
+  },
+  "measurement": {
+   "version": "event-scenario-v1",
+   "instrument": "NSE:NIFTY",
+   "minOccurrences": 10,
+   "history": {
+    "from": "2031-01-01",
+    "to": "2031-01-21",
+    "days": 21
+   },
+   "scenarios": [
+    {
+     "id": "EVENT_RBI_POLICY_DOWN",
+     "label": "RBI policy: worst measured fall (10 events)",
+     "marketMovePct": -2,
+     "volShockPoints": 0,
+     "gapThroughPct": 1
+    }
+   ],
+   "limitations": [
+    "Each shock is the worst move the reference instrument made on the reaction day of past events of that kind: a fact about that sample, not a bound on the next event.",
+    "Implied volatility on event days is not stored, so it is not measured: the volatility shock is 0 and option positions stay out of the stress.",
+    "Every position is assumed to move with the reference instrument (beta 1), as in the standard scenarios."
+   ],
+   "state": "OK",
+   "groups": [
+    {
+     "key": "RBI_POLICY",
+     "name": "RBI policy",
+     "impact": "HIGH",
+     "occurrences": 10,
+     "measured": 10,
+     "status": "SCENARIO",
+     "worstDownPct": -2,
+     "worstUpPct": -2,
+     "worstGapDownPct": -1,
+     "worstGapUpPct": -1,
+     "medianAbsMovePct": 2,
+     "days": [
+      {
+       "date": "2031-01-02",
+       "prevClose": 100,
+       "movePct": -2,
+       "gapPct": -1,
+       "events": [
+        "rbi-0"
+       ]
+      },
+      {
+       "date": "2031-01-04",
+       "prevClose": 100,
+       "movePct": -2,
+       "gapPct": -1,
+       "events": [
+        "rbi-1"
+       ]
+      },
+      {
+       "date": "2031-01-06",
+       "prevClose": 100,
+       "movePct": -2,
+       "gapPct": -1,
+       "events": [
+        "rbi-2"
+       ]
+      },
+      {
+       "date": "2031-01-08",
+       "prevClose": 100,
+       "movePct": -2,
+       "gapPct": -1,
+       "events": [
+        "rbi-3"
+       ]
+      },
+      {
+       "date": "2031-01-10",
+       "prevClose": 100,
+       "movePct": -2,
+       "gapPct": -1,
+       "events": [
+        "rbi-4"
+       ]
+      },
+      {
+       "date": "2031-01-12",
+       "prevClose": 100,
+       "movePct": -2,
+       "gapPct": -1,
+       "events": [
+        "rbi-5"
+       ]
+      },
+      {
+       "date": "2031-01-14",
+       "prevClose": 100,
+       "movePct": -2,
+       "gapPct": -1,
+       "events": [
+        "rbi-6"
+       ]
+      },
+      {
+       "date": "2031-01-16",
+       "prevClose": 100,
+       "movePct": -2,
+       "gapPct": -1,
+       "events": [
+        "rbi-7"
+       ]
+      },
+      {
+       "date": "2031-01-18",
+       "prevClose": 100,
+       "movePct": -2,
+       "gapPct": -1,
+       "events": [
+        "rbi-8"
+       ]
+      },
+      {
+       "date": "2031-01-20",
+       "prevClose": 100,
+       "movePct": -2,
+       "gapPct": -1,
+       "events": [
+        "rbi-9"
+       ]
+      }
+     ]
+    }
+   ],
+   "baseline": {
+    "days": 10,
+    "medianAbsMovePct": 2.0408,
+    "p90AbsMovePct": 2.0408
+   }
+  },
+  "stress": {
+   "version": "portfolio-stress-v1",
+   "method": "scenario-stress-v1",
+   "assumptions": [
+    "Each position moves with the market (beta 1): no beta source is configured.",
+    "A position's stop caps its loss at the stop distance plus the scenario's gap-through; without a stop the full move is taken.",
+    "Prices are each position's latest fresh mark, by the same rule as the Trading screen; a position without one is left out and listed.",
+    "Option positions are left out until a risk-free rate is configured for their Greeks (decision D9).",
+    "The limit is your maximum daily loss as a percent of your available capital."
+   ],
+   "state": "OK",
+   "reason": null,
+   "capital": 90000,
+   "maxLossPct": 2,
+   "report": {
+    "version": "scenario-stress-v1",
+    "capital": 90000,
+    "maxLossPct": 2,
+    "results": [
+     {
+      "id": "EVENT_RBI_POLICY_DOWN",
+      "label": "RBI policy: worst measured fall (10 events)",
+      "pnl": -200,
+      "pnlPctOfCapital": -0.22,
+      "worstPosition": {
+       "symbol": "S1",
+       "pnl": -200
+      },
+      "breachesLimit": false
+     }
+    ],
+    "worst": {
+     "id": "EVENT_RBI_POLICY_DOWN",
+     "label": "RBI policy: worst measured fall (10 events)",
+     "pnl": -200,
+     "pnlPctOfCapital": -0.22,
+     "worstPosition": {
+      "symbol": "S1",
+      "pnl": -200
+     },
+     "breachesLimit": false
+    },
+    "anyBreach": false,
+    "limitations": [
+     "Linear moves scaled by a supplied beta; no correlation breakdown or liquidity gaps beyond the stated gap-through.",
+     "Option approximation is delta-vega with gamma capped conservatively (at most half of a delta loss), long options only.",
+     "Scenarios are fixed what-ifs, not probabilities or forecasts."
+    ],
+    "grantsApproval": false
+   },
+   "stressed": [
+    {
+     "instrument": "S1",
+     "exchange": "NSE",
+     "side": "BUY",
+     "quantity": 100,
+     "price": 100,
+     "priceAsOf": "2031-01-06T05:00:00.000Z",
+     "priceSource": "memory-fixture",
+     "stop": 99
+    }
+   ],
+   "excluded": []
+  }
+ },
+ "refused": {
+  "version": "event-scenario-v1",
+  "state": "NOT_AVAILABLE",
+  "instrument": "NSE:NIFTY",
+  "missing": [
+   "NOT_MARKET_HISTORY"
+  ],
+  "calendar": {
+   "source": "file:test-calendar",
+   "asOf": "2031-02-01T00:00:00+05:30",
+   "events": 10
+  },
+  "dataset": {
+   "id": "00000000-0000-4000-8000-000000000950",
+   "datasetKey": "nifty-daily",
+   "version": "v1",
+   "provider": "test",
+   "provenance": "FIXTURE",
+   "bars": 21
+  },
+  "measurement": null,
+  "stress": null
+ }
+}

@@ -2,6 +2,8 @@
 /** B-11: the stress test panel on Capital & Risk. The fetch double returns what the relay returns: a body parsed by the STRICT relay schema (`RiskStressRelay`). */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, within } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RiskStressRelay } from "@/bff/schemas.capital";
 import { StressSection } from "./StressSection";
@@ -33,5 +35,31 @@ describe("Capital & Risk: stress test (B-11)", () => {
     cleanup(); vi.unstubAllGlobals();
     serve({ ...base, state: "UNAVAILABLE", reason: "No capital profile with available capital: set it on Capital & Risk.", capital: null, maxLossPct: null, report: null, stressed: [], excluded: [] }); mount();
     const p = await screen.findByTestId("stress-test"); expect(p.textContent).toMatch(/Stress test not available/); expect(p.textContent).toMatch(/No capital profile/); expect(screen.queryByRole("table")).toBeNull();
+  });
+});
+
+describe("Capital & Risk: event scenarios measured from past events (RA-07, step 31)", () => {
+  const EV = JSON.parse(readFileSync(join(process.cwd(), "e2e/fixtures/eventStress.sample.json"), "utf8")) as { measured: unknown; refused: unknown }; // the REAL route on TEST inputs
+  it("without the inputs: no event figure at all, and each missing input in words", async () => {
+    serve({ ...OK, events: { version: "event-scenario-v1", state: "NOT_AVAILABLE", instrument: "NSE:NIFTY", missing: ["NO_EVENT_CALENDAR", "NO_PRICE_HISTORY"], calendar: null, dataset: null, measurement: null, stress: null } }); mount();
+    const ev = await screen.findByTestId("stress-events");
+    expect(screen.getByTestId("stress-events-missing").textContent).toBe("No event scenario is shown, because no economic calendar history is configured on this system; and no platform dataset holds daily bars of NSE:NIFTY. A shock is only ever a measured move, never an assumed one.");
+    expect(within(ev).queryByRole("table")).toBeNull();
+  });
+  it("synthetic bars are refused for a shock, and say so", async () => {
+    serve({ ...OK, events: EV.refused }); mount();
+    expect((await screen.findByTestId("stress-events-missing")).textContent).toMatch(/the only daily NSE:NIFTY bars are FIXTURE data, and a shock is never measured on synthetic bars/);
+  });
+  it("measured: the event scenarios are their own table, with where each shock was measured", async () => {
+    serve({ ...OK, events: EV.measured }); mount();
+    const ev = await screen.findByTestId("stress-events");
+    expect(screen.getByTestId("stress-events-source").textContent).toMatch(/10 past events from file:test-calendar, daily bars from nifty-daily \(REAL, 21 days\)/);
+    const t = within(ev).getByRole("table", { name: "Event stress scenarios for your open paper positions" });
+    expect(within(t).getByText("RBI policy: worst measured fall (10 events)")).toBeTruthy(); expect(within(t).getAllByText("WITHIN")).toHaveLength(1);
+    const g = within(ev).getByRole("table", { name: "Kinds of event and their measured moves" }); expect(g.textContent).toMatch(/RBI policy/); expect(g.textContent).toMatch(/10 of 10/); expect(g.textContent).toMatch(/−2%/); /* formatDecimal prints a true minus sign */ expect(within(g).getByText("MEASURED")).toBeTruthy();
+    expect(screen.getByTestId("stress-method").textContent).toMatch(/not a bound on the next event/); // the event limitations travel with the figures
+  });
+  it("an older service without the section shows the standard stress only", async () => {
+    serve(OK); mount(); await screen.findByTestId("stress-test"); expect(screen.queryByTestId("stress-events")).toBeNull();
   });
 });

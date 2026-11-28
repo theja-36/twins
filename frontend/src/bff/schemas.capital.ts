@@ -27,15 +27,30 @@ export const RiskControlsRelay = z.object({ controls: z.array(RiskControlRow).ma
 export const AlertReadMarkerRelay = z.object({ scope: z.literal("TRADER_ALERTS"), seenThrough: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/).nullable() }).strict();
 /** B-11: the stress test of the trader's own open paper positions (GET /risk/stress). Numbers are the stress library's money and percent figures; every assumption and left-out position travels with them. */
 const Num = z.number().finite();
-const StressScenario = z.object({ id: txt(40), label: txt(80), pnl: Num, pnlPctOfCapital: Num, worstPosition: z.object({ symbol: txt(80), pnl: Num }).nullable(), breachesLimit: z.boolean() });
-export const RiskStressRelay = z.object({
-  accountId: id, mode: z.literal("PAPER"), asOf: ts, version: z.literal("portfolio-stress-v1"), method: z.literal("scenario-stress-v1"),
+const StressScenario = z.object({ id: txt(60), label: txt(200), pnl: Num, pnlPctOfCapital: Num, worstPosition: z.object({ symbol: txt(80), pnl: Num }).nullable(), breachesLimit: z.boolean() }); // step 31: event scenario ids and labels are longer
+const StressCore = {
+  version: z.literal("portfolio-stress-v1"), method: z.literal("scenario-stress-v1"),
   state: z.enum(["OK", "NO_OPEN_POSITIONS", "NOTHING_STRESSABLE", "UNAVAILABLE"]), reason: txt(200).nullable(), capital: Num.nullable(), maxLossPct: Num.nullable(),
   report: z.object({ version: z.literal("scenario-stress-v1"), capital: Num, maxLossPct: Num, results: z.array(StressScenario).max(20), worst: StressScenario.nullable(), anyBreach: z.boolean(), limitations: z.array(txt(400)).max(10), grantsApproval: z.literal(false) }).nullable(),
   stressed: z.array(z.object({ instrument: txt(80), exchange: txt(20), side: z.enum(["BUY", "SELL"]), quantity: Num, price: Num, priceAsOf: ts, priceSource: txt(80), stop: Num.nullable() })).max(500),
   excluded: z.array(z.object({ instrument: txt(80), exchange: txt(20), reason: z.enum(["NO_FRESH_MARK", "OPTION_NEEDS_RATE", "UNKNOWN_INSTRUMENT_KIND", "INVALID_POSITION"]) })).max(500),
   assumptions: z.array(txt(300)).max(10),
+};
+/**
+ * RA-07 (Phase 9 step 31): the EVENT scenarios of `event-scenario-v1`, measured from the configured calendar's past events and a platform dataset of market history, then run on the same
+ * positions. NOT_AVAILABLE names each missing input; a measured shock always travels with the days it was measured on. Absent from a service before step 31.
+ */
+const Int = z.number().int().nonnegative();
+const EventDay = z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), prevClose: Num, movePct: Num, gapPct: Num, events: z.array(txt(80)).max(20) });
+const EventGroup = z.object({ key: txt(40), name: txt(120), impact: txt(20), occurrences: Int, measured: Int, status: z.enum(["SCENARIO", "INSUFFICIENT_HISTORY"]), worstDownPct: Num.nullable(), worstUpPct: Num.nullable(), worstGapDownPct: Num.nullable(), worstGapUpPct: Num.nullable(), medianAbsMovePct: Num.nullable(), days: z.array(EventDay).max(30) });
+const EventMeasurement = z.object({ version: z.literal("event-scenario-v1"), instrument: txt(40), state: z.enum(["OK", "NO_EVENTS", "NO_PRICE_HISTORY", "INSUFFICIENT_HISTORY"]), minOccurrences: Int, history: z.object({ from: txt(10).nullable(), to: txt(10).nullable(), days: Int }),
+  groups: z.array(EventGroup).max(30), scenarios: z.array(z.object({ id: txt(60), label: txt(200), marketMovePct: Num, volShockPoints: Num, gapThroughPct: Num })).max(60), baseline: z.object({ days: Int, medianAbsMovePct: Num.nullable(), p90AbsMovePct: Num.nullable() }), limitations: z.array(txt(400)).max(10) });
+export const EventStressRelay = z.object({
+  version: z.literal("event-scenario-v1"), state: z.enum(["OK", "NOT_AVAILABLE"]), instrument: txt(40), missing: z.array(z.enum(["NO_EVENT_CALENDAR", "EVENT_CALENDAR_UNREADABLE", "NO_PRICE_HISTORY", "NOT_MARKET_HISTORY", "NO_EVENTS", "INSUFFICIENT_HISTORY"])).max(6),
+  calendar: z.object({ source: txt(80), asOf: ts.nullable(), events: Int }).nullable(), dataset: z.object({ id, datasetKey: txt(80), version: txt(40), provider: txt(80), provenance: z.enum(["REAL", "DELAYED", "FIXTURE", "SIMULATED"]), bars: Int }).nullable(),
+  measurement: EventMeasurement.nullable(), stress: z.object(StressCore).nullable(),
 });
+export const RiskStressRelay = z.object({ accountId: id, mode: z.literal("PAPER"), asOf: ts, ...StressCore, events: EventStressRelay.optional() });
 export const CAPITAL_RELAY_SCHEMAS = { "capital.profile": CapitalProfileRelay, "risk.policy": RiskPolicyRelay, "risk.controls": RiskControlsRelay, "risk.stress": RiskStressRelay, "alerts.readMarker": AlertReadMarkerRelay } as const;
 
 /**

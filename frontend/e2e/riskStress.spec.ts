@@ -14,6 +14,9 @@ test.describe("Capital & Risk: stress test", () => {
     await expect(table.getByRole("row")).toHaveCount(6); // header + five scenarios
     await expect(table.getByRole("row", { name: /Gap down -10%/ }).getByText("BREACHED")).toBeVisible();
     await expect(page.getByTestId("stress-excluded").getByText(/NIFTY 24500 CE/)).toBeVisible();
+    // RA-07 (step 31): with no calendar history and no platform daily bars there is no event figure, and the panel says which inputs are missing
+    await expect(page.getByTestId("stress-events-missing")).toHaveText(/no economic calendar history is configured on this system; and no platform dataset holds daily bars of NSE:NIFTY/);
+    await expect(page.getByTestId("stress-events").getByRole("table")).toHaveCount(0);
     await page.getByTestId("stress-method").locator("summary").click(); await expect(page.getByTestId("stress-method").getByText(/beta 1/)).toBeVisible();
     await expect(panel.getByRole("button", { name: /save|approve|reject|close|exit|place|order|buy|sell/i })).toHaveCount(0); // a what-if: it writes nothing
   });

@@ -11,6 +11,8 @@
  * - The limit a scenario is compared with is the trader's own maximum daily loss as a percent of available capital. Without a capital profile or a policy the stress is UNAVAILABLE, with the reason.
  */
 import { DEFAULT_SCENARIOS, STRESS_VERSION, runStress, type Scenario, type StressPosition, type StressReport } from "@twins/risk";
+/** RA-07 (Phase 9 step 31): event scenarios MEASURED from stored history, for the trader routes (which reach the risk package only through planning). */
+export { EVENT_SCENARIO_LIMITATIONS, EVENT_SCENARIO_POLICY, EVENT_SCENARIO_VERSION, dayBarsOf, measureEventScenarios, type EventRecord, type EventScenarioReport, type MarketBar } from "@twins/risk";
 
 export const PORTFOLIO_STRESS_VERSION = "portfolio-stress-v1";
 export interface OpenPositionForStress {

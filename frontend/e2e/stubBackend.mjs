@@ -1526,7 +1526,9 @@ http.createServer((req, res) => {
         return send(res, 200, { ...base, state: "OK", reason: null, capital: 500000, maxLossPct: 2,
           report: { version: "scenario-stress-v1", capital: 500000, maxLossPct: 2, results, worst: results[3], anyBreach: true, limitations: ["Linear moves scaled by a supplied beta; no correlation breakdown or liquidity gaps beyond the stated gap-through.", "Scenarios are fixed what-ifs, not probabilities or forecasts."], grantsApproval: false },
           stressed: [{ instrument: "RELIANCE", exchange: "NSE", side: "BUY", quantity: 30, price: 3000, priceAsOf: T, priceSource: "memory-fixture", stop: 2850 }, { instrument: "INFY", exchange: "NSE", side: "BUY", quantity: 40, price: 1450, priceAsOf: T, priceSource: "memory-fixture", stop: 1380 }],
-          excluded: [{ instrument: "NIFTY 24500 CE", exchange: "NFO", reason: "OPTION_NEEDS_RATE" }] });
+          excluded: [{ instrument: "NIFTY 24500 CE", exchange: "NFO", reason: "OPTION_NEEDS_RATE" }],
+          // RA-07 (step 31): the event section as the real route sends it on a system with no calendar history and no platform daily bars (the state of :3180 on 28 Nov 2026)
+          events: { version: "event-scenario-v1", state: "NOT_AVAILABLE", instrument: "NSE:NIFTY", missing: ["NO_EVENT_CALENDAR", "NO_PRICE_HISTORY"], calendar: null, dataset: null, measurement: null, stress: null } });
       }
       if (url.pathname === "/risk/controls") return send(res, 200, { controls: SCENARIO[user.email] === "capital" ? [{ id: "00000000-0000-4000-8000-000000000903", userId: user.id, scope: "USER", scopeKey: null, kind: "DAILY_LOSS_HALT", reason: "daily loss limit reached", setAt: "2026-11-12T05:00:00.000Z", expiresAt: "2026-11-13T00:00:00.000Z" }] : [] });
       { const r = paperFor(url, user); if (r) return send(res, r.status, r.body); }

@@ -3,8 +3,8 @@
 **What this is.** `REQUIREMENTS_TRACEABILITY.md` holds the detailed requirement IDs with statuses from 24–31 October 2026: 130 at the time, 149 today (later stages added rows, and SZ-14 is used twice). This pass re-checks every one against the code as it stands, and names its evidence.
 
 **Evidence base:**
-- the repository at the chain tip (`.claude/worktrees/p5-step30`: Phase 5 plus steps 6–30, uncommitted), not the running :3180, which serves the Phase 4 build at f3e3b69;
-- every cited file, and every cited phrase inside it, was checked to exist by the generator of this page (`271` citations, 0 missing);
+- the repository at the chain tip (`.claude/worktrees/p5-step31`: Phase 5 plus steps 6–31, uncommitted), not the running :3180, which serves the Phase 4 build at f3e3b69;
+- every cited file, and every cited phrase inside it, was checked to exist by the generator of this page (`275` citations, 0 missing);
 - a status of VERIFIED means the behaviour exists in code and an automated test asserts it. Most tests run on real PostgreSQL. They use synthetic fixtures, not real market data.
 
 **Statuses:**
@@ -19,9 +19,9 @@
 | Status | October 2026 | 27 November 2026 |
 |---|---|---|
 | VERIFIED | 10 | 115 |
-| PARTIAL | 66 | 26 |
+| PARTIAL | 66 | 25 |
 | MISSING | 69 | 1 |
-| BLOCKED | 1 | 6 |
+| BLOCKED | 1 | 7 |
 | SUPERSEDED | 0 | 1 |
 | UNVERIFIED | 3 | 0 |
 | **Total IDs** | 149 | 149 |
@@ -101,7 +101,7 @@
 | RA-04 | Technical structure and invalidation (Agent 6) | MISSING | **VERIFIED** | `tests/integration/agents/technicalPriceActionAgents.test.ts` | Was MISSING |
 | RA-05 | Options and execution feasibility (Agent 7) | PARTIAL | **VERIFIED** | `tests/integration/agents/liquidityOptionsRiskAgents.test.ts` | — |
 | RA-06 | Signal DNA / source-strategy hypotheses (Agent 8, secondary) | MISSING | **VERIFIED** | `packages/quant/src/signalKnowledge.ts`<br>`tests/integration/quant/signalKnowledge.test.ts` | Was MISSING; mechanism verified, with no real channel history replayed yet |
-| RA-07 | Event and stress scenarios (Agent 9, secondary) | MISSING | **PARTIAL** | `packages/planning/src/stress.ts`<br>`tests/integration/agents/calendarMacroAgents.test.ts` | The calendar agent and the portfolio stress what-if exist; event-specific scenario generation is not built |
+| RA-07 | Event and stress scenarios (Agent 9, secondary) | MISSING | **BLOCKED** | `packages/risk/src/stress/eventScenarios.ts`<br>`apps/api/src/userApi.ts`<br>`tests/unit/risk/eventScenarios.test.ts`<br>`tests/integration/risk/eventHistory.test.ts`<br>`frontend/src/components/control/StressSection.tsx`<br>`docs/twins/PHASE9_STEP31_EVENT_SCENARIOS.md` | Step 31: event scenarios are MEASURED (event-scenario-v1: the worst reaction-day move of past events of one kind, at least 10 measured days, from the configured economic calendar and a platform REAL/DELAYED daily dataset; FIXTURE/SIMULATED bars refused), run on the trader's positions beside the standard stress, and shown with their source; hand-calculated and proved on real PostgreSQL. BLOCKED - OWNER DATA REQUIRED: the live system has no calendar history and 0 stored daily bars (assessed read-only 28 Nov), so no shock is shown; the owner must supply a twins-economic-calendar-v1 history and a daily NSE:NIFTY platform dataset |
 | MA-01 | Model-assisted components run behind deterministic gates: untrusted-text boundary, schema-validated structured outputs with provenance, no credentials or tools,… | MISSING | **PARTIAL** | `packages/agents/src/sanitize.ts`<br>`tests/integration/auth/aiGovernance.test.ts` | Untrusted-text boundary, budget hard stop and governance exist; every model route is OFF, so the model-assisted components are not running |
 
 ## Case reconstruction

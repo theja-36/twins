@@ -1,8 +1,9 @@
 import {
   getCandidate, getExecutionRequest, getAccountPortfolioFacts, getApproval, getResearchPackageById, isDecisionWatched, recordDecisionWatch, getAlertReadMarker, recordAlertReadMarker, getDecision, getEffectiveCapitalProfile, getEffectiveRiskPolicy, openPaperAccount, recordOwnCapitalProfile, recordOwnRiskPolicy, latestAttributions, listActiveControls, listCapitalProfileVersions, listDecisionEvents, listDecisions, pageDecisions, pagePaperOrders, pagePaperPositions, listInsights, listPaperFills, listPaperOrders, listPaperPositions, listUserAccounts, listPositionEvents,
-  type Db, type KeysetCursor, type Page, getOwnTraderPolicy, listCounterfactuals } from "@twins/database";
+  type Db, type KeysetCursor, type Page, getOwnTraderPolicy, listCounterfactuals, platformDailyBars, type PlatformDailyBars } from "@twins/database";
 import { ApprovalError, approveDecision, cancelDecision, comparablePatterns, rejectDecision, type ComparablePatterns } from "@twins/decision";
-import { fileLastPriceProvider, fileOptionsQuoteProvider, reloadingLastPriceProvider, reloadingOptionsQuoteProvider } from "@twins/agents";
+import { fileEconomicCalendar, fileLastPriceProvider, fileOptionsQuoteProvider, reloadingLastPriceProvider, reloadingOptionsQuoteProvider } from "@twins/agents";
+import type { EventRecord } from "@twins/planning";
 import { priceLabelForSource } from "./providerRegistry.js";
 import { createInboxOps, type InboxOps } from "./inboxOps.js";
 import { readSource } from "./providerStatus.js";
@@ -69,7 +70,10 @@ export interface UserOps extends InboxOps {
   insights(userId: string, o: { kind?: string; limit: number }): Promise<Awaited<ReturnType<typeof listInsights>>>;
   /** step 30 (OL-02): the HYPOTHETICAL results of the user's own decisions not taken (counterfactual_reviews), newest first. Never part of analytics or performance. */
   counterfactuals(userId: string, limit: number): Promise<Awaited<ReturnType<typeof listCounterfactuals>>>;
+  /** step 31 (RA-07): the PAST events of the configured economic calendar (TWINS_AGENT_ECONOMIC_CALENDAR=file:<path>, twins-economic-calendar-v1) and the daily bars of the reference instrument from a platform dataset. Nothing is fetched from any provider. */
+  eventHistory(userId: string, instrument: string, now: Date): Promise<EventHistory>;
 }
+export interface EventHistory { calendar: { source: string; asOf: string | null; events: EventRecord[] } | { missing: "NO_EVENT_CALENDAR" | "EVENT_CALENDAR_UNREADABLE" }; prices: PlatformDailyBars | null }
 
 /**
  * The option-quote snapshot the research agents read (`TWINS_AGENT_OPTION_QUOTE_PROVIDER=file:<path>` or `reload:<path>`), used to price option positions on their own premium. None configured: an option has no price.
@@ -166,6 +170,15 @@ export function buildUserOps(db: Db, env: NodeJS.ProcessEnv = process.env, clock
     outcomes: (u, o) => latestAttributions(db, u, { mode: "PAPER", ...(o.finality ? { finality: o.finality } : {}), limit: o.limit }),
     insights: (u, o) => listInsights(db, u, o),
     counterfactuals: (u, limit) => listCounterfactuals(db, u, limit),
+    eventHistory: async (u, instrument, at) => {
+      const ref = env["TWINS_AGENT_ECONOMIC_CALENDAR"] ?? "";
+      let calendar: EventHistory["calendar"] = { missing: "NO_EVENT_CALENDAR" };
+      if (ref.startsWith("file:")) {
+        try { const p = fileEconomicCalendar(ref.slice(5)); calendar = { source: p.name, asOf: p.asOf, events: (await p.events({ from: new Date(at.getTime() - 20 * 365 * 86_400_000).toISOString(), to: at.toISOString() })).map((e) => ({ id: e.id, name: e.name, at: e.at, impact: e.impact, category: e.category ?? null })) }; }
+        catch { calendar = { missing: "EVENT_CALENDAR_UNREADABLE" }; } // never a guess: an unreadable calendar is said to be unreadable
+      }
+      return { calendar, prices: await platformDailyBars(db, u, instrument) };
+    },
     ...createInboxOps(db, (u, o) => approveDecision(evalDeps, { userId: u, ...o }), (u, o) => rejectDecision(evalDeps, { userId: u, ...o }), clock),
   };
 }

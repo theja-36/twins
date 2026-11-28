@@ -4,7 +4,7 @@ import type { AuthService } from "@twins/auth";
 import { ANALYTICS_ENDPOINTS, envelope, parseListQuery, sectionOf, type AnalyticsSection } from "@twins/outcomes";
 import { bearerSessionToken } from "./authApi.js";
 import type { UserOps } from "./userOps.js";
-import { dec, portfolioStress, str, type OpenPositionForStress } from "@twins/planning";
+import { EVENT_SCENARIO_VERSION, dec, measureEventScenarios, portfolioStress, str, type OpenPositionForStress } from "@twins/planning";
 import { COUNTERFACTUAL_MIN_SAMPLE, COUNTERFACTUAL_VERSION, summariseCounterfactuals } from "@twins/quant";
 import { decodeCursor, encodeCursor, InvalidCursorError, type CursorKind, type KeysetCursor } from "@twins/database";
 
@@ -18,6 +18,8 @@ import { decodeCursor, encodeCursor, InvalidCursorError, type CursorKind, type K
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SPOOF = ["userId", "user_id", "ownerId", "owner_id", "owner", "accountOwner", "approverUserId", "approver_user_id", "actorId", "actor_id"];
 const DECISION_STATES = ["PENDING", "APPROVED", "REJECTED", "EXPIRED", "SUPERSEDED", "CANCELLED"];
+/** RA-07 (step 31): the instrument whose measured event-day moves stand for the market (each position moves with it, beta 1, as in the standard scenarios). */
+export const EVENT_REFERENCE_INSTRUMENT = "NSE:NIFTY";
 
 function rec(v: unknown): Record<string, unknown> { return typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {}; }
 export function refuseSpoof(...sources: unknown[]): void { for (const s of sources) for (const k of Object.keys(rec(s))) if (SPOOF.includes(k)) throw new PlatformError("VALIDATION", "identity comes from the session; this field is not accepted", [`not allowed: ${k}`]); }
@@ -149,6 +151,22 @@ export function registerUserRoutes(app: FastifyInstance, deps: { auth: AuthServi
     return { accountId, mode: "PAPER", isolation: "PER_USER_ACCOUNT", facts, open, notes: ["Allocated notional is paper notional at entry price; margin is not modelled and no live portfolio source is connected, so no live balance is shown.", "The unrealised result covers only open positions with a fresh price from the configured source; positions without one are counted, never valued."] };
   });
   get("/risk/controls", "risk:read", async (u, req) => { query(req, []); return { controls: await ops.controls(u, now()) }; });
+  /**
+   * RA-07 (Phase 9 step 31): the EVENT scenarios of `event-scenario-v1`, MEASURED from the configured economic calendar's past events and a platform dataset's daily bars of the reference
+   * instrument, then run on the same positions as the standard stress. A shock is never assumed: without a calendar, without market-history bars (REAL or DELAYED: a FIXTURE or SIMULATED dataset
+   * is refused), or without enough measured occurrences, there is no event scenario and the response says which input is missing.
+   */
+  const eventStress = async (u: string, at: Date, inputs: Parameters<typeof portfolioStress>[0]) => {
+    const h = await ops.eventHistory(u, EVENT_REFERENCE_INSTRUMENT, at), missing: string[] = [];
+    if ("missing" in h.calendar) missing.push(h.calendar.missing);
+    if (!h.prices) missing.push("NO_PRICE_HISTORY"); else if (h.prices.dataset.provenance !== "REAL" && h.prices.dataset.provenance !== "DELAYED") missing.push("NOT_MARKET_HISTORY");
+    const calendar = "events" in h.calendar ? { source: h.calendar.source, asOf: h.calendar.asOf, events: h.calendar.events.length } : null, dataset = h.prices ? { ...h.prices.dataset, bars: h.prices.bars.length } : null;
+    if (missing.length || !("events" in h.calendar) || !h.prices) return { version: EVENT_SCENARIO_VERSION, state: "NOT_AVAILABLE" as const, instrument: EVENT_REFERENCE_INSTRUMENT, missing, calendar, dataset, measurement: null, stress: null };
+    const m = measureEventScenarios({ instrument: EVENT_REFERENCE_INSTRUMENT, events: h.calendar.events, bars: h.prices.bars.map((b) => ({ t: b.t, open: Number(b.o), high: Number(b.h), low: Number(b.l), close: Number(b.c) })) });
+    const measurement = { ...m, groups: m.groups.slice(0, 30).map((g) => ({ ...g, days: g.days.slice(-30) })) }; // the newest 30 reaction days of at most 30 kinds are relayed; the figures cover them all
+    return { version: EVENT_SCENARIO_VERSION, state: m.scenarios.length ? "OK" as const : "NOT_AVAILABLE" as const, instrument: EVENT_REFERENCE_INSTRUMENT, missing: m.scenarios.length ? [] : [m.state], calendar, dataset, measurement,
+      stress: m.scenarios.length ? portfolioStress({ ...inputs, scenarios: m.scenarios }) : null };
+  };
   // B-11: the stress test of THIS account's own open paper positions (scenario-stress-v1 on fresh marks; options and unmarked positions are listed as left out, never valued by guesswork)
   get("/risk/stress", "risk:read", async (u, req) => {
     const q = query(req, ["accountId"]), accountId = uuid(q["accountId"], "accountId");
@@ -159,8 +177,8 @@ export function registerUserRoutes(app: FastifyInstance, deps: { auth: AuthServi
       for (const p of pg.rows) if (p.accountId === accountId) { const k = (p.rules as { instrumentKind?: unknown } | null)?.instrumentKind; open.push({ instrument: p.instrument, exchange: p.exchange, side: p.side, quantity: p.quantity, stopLoss: p.stopLoss, instrumentKind: k === "equity" || k === "option" ? k : "unknown", mark: p.mark }); }
       if (!pg.next) break; after = pg.next;
     }
-    const capital = (await ops.capital(u, accountId, at)).effective, policy = await ops.riskPolicy(u, accountId, at);
-    return { accountId, mode: "PAPER", asOf: at.toISOString(), ...portfolioStress({ positions: open, availableCapital: capital?.availableCapital ?? null, maxDailyLoss: policy?.maxDailyLoss ?? null }) };
+    const capital = (await ops.capital(u, accountId, at)).effective, policy = await ops.riskPolicy(u, accountId, at), inputs = { positions: open, availableCapital: capital?.availableCapital ?? null, maxDailyLoss: policy?.maxDailyLoss ?? null };
+    return { accountId, mode: "PAPER", asOf: at.toISOString(), ...portfolioStress(inputs), events: await eventStress(u, at, inputs) };
   });
 
   // ── decisions ─────────────────────────────────────────────────────────────

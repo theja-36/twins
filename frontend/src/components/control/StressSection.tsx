@@ -26,6 +26,42 @@ const EXCLUDED_TEXT: Record<Excluded["reason"], string> = {
   INVALID_POSITION: "its quantity or price could not be read",
 };
 const money = (n: number): string => formatMoney(n.toFixed(2));
+type Events = NonNullable<RiskStressResponse["events"]>;
+type Group = NonNullable<Events["measurement"]>["groups"][number];
+const pct = (v: number | null): string => (v === null ? "—" : `${v > 0 ? "+" : ""}${formatDecimal(v)}%`);
+const MISSING_TEXT = (code: Events["missing"][number], e: Events): string => ({
+  NO_EVENT_CALENDAR: "no economic calendar history is configured on this system",
+  EVENT_CALENDAR_UNREADABLE: "the configured economic calendar file could not be read",
+  NO_PRICE_HISTORY: `no platform dataset holds daily bars of ${e.instrument}`,
+  NOT_MARKET_HISTORY: `the only daily ${e.instrument} bars are ${e.dataset?.provenance ?? "synthetic"} data, and a shock is never measured on synthetic bars`,
+  NO_EVENTS: "the calendar holds no past event",
+  INSUFFICIENT_HISTORY: `no kind of event has ${e.measurement?.minOccurrences ?? 10} measured days yet`,
+})[code];
+
+/** RA-07 (Phase 9 step 31): event scenarios MEASURED from past events. Shown apart from the standard scenarios; without the inputs it says which are missing and shows no figure. */
+function EventStress({ e, cols }: { e: Events; cols: Array<{ key: string; header: string; render: (r: Row) => React.ReactNode }> }) {
+  const groupCols = [
+    { key: "n", header: "Kind of event", render: (g: Group) => <b>{g.name}</b> },
+    { key: "m", header: "Measured days", align: "right" as const, render: (g: Group) => <span className="num">{g.measured} of {g.occurrences}</span> },
+    { key: "d", header: "Worst fall", align: "right" as const, render: (g: Group) => <span className="num">{pct(g.worstDownPct)}</span> },
+    { key: "u", header: "Largest rise", align: "right" as const, render: (g: Group) => <span className="num">{pct(g.worstUpPct)}</span> },
+    { key: "s", header: "Scenario", render: (g: Group) => (g.status === "SCENARIO" ? <span className="badge b-ok">MEASURED</span> : <span className="badge b-na">TOO FEW DAYS</span>) },
+  ];
+  return (
+    <div className="mt-4" data-testid="stress-events">
+      <p className="small m-0 mb-2"><b>Event scenarios, measured from past events</b> on {e.instrument}</p>
+      {e.state === "OK" && e.measurement && e.stress?.report ? (
+        <>
+          <p className="small muted m-0 mb-2" data-testid="stress-events-source">Each shock is the worst move {e.instrument} actually made on the reaction day of past events of that kind: {e.calendar?.events ?? 0} past events from {e.calendar?.source}, daily bars from {e.dataset?.datasetKey} ({e.dataset?.provenance}, {e.dataset?.bars} days).</p>
+          <DataTable caption="Event stress scenarios for your open paper positions" columns={cols} rows={e.stress.report.results} rowKey={(r) => r.id} />
+          <details className="explain mt-3"><summary>Kinds of event measured ({e.measurement.groups.length})</summary><DataTable caption="Kinds of event and their measured moves" columns={groupCols} rows={e.measurement.groups} rowKey={(g) => g.key} /></details>
+        </>
+      ) : (
+        <PlannedPanel title="Event scenarios not available" kind="UNAVAILABLE"><span data-testid="stress-events-missing">No event scenario is shown, because {e.missing.map((m) => MISSING_TEXT(m, e)).join("; and ")}. A shock is only ever a measured move, never an assumed one.</span></PlannedPanel>
+      )}
+    </div>
+  );
+}
 
 export function StressSection({ accountId }: { accountId: string }) {
   const q = useRiskStress(accountId), d = q.data;
@@ -64,6 +100,7 @@ export function StressSection({ accountId }: { accountId: string }) {
             ) : (
               <PlannedPanel title={d.state === "UNAVAILABLE" ? "Stress test not available" : "Nothing could be stressed"} kind="UNAVAILABLE">{d.reason ?? "No result."}</PlannedPanel>
             )}
+            {d.events && <EventStress e={d.events} cols={cols} />}
             {d.excluded.length > 0 && (
               <div className="mt-3" data-testid="stress-excluded">
                 <p className="small m-0"><b>Left out ({d.excluded.length})</b>: not counted in any scenario above.</p>
@@ -71,7 +108,7 @@ export function StressSection({ accountId }: { accountId: string }) {
               </div>
             )}
             <details className="explain mt-3" data-testid="stress-method"><summary>How this is calculated</summary>
-              <ul className="plain small muted">{[...d.assumptions, ...(d.report?.limitations ?? [])].map((a) => <li key={a}>{a}</li>)}</ul>
+              <ul className="plain small muted">{[...d.assumptions, ...(d.report?.limitations ?? []), ...(d.events?.measurement?.limitations ?? [])].map((a) => <li key={a}>{a}</li>)}</ul>
               <p className="xs muted m-0">Method {d.method} ({d.version}), worked out {formatIst(d.asOf)}. A what-if, not a forecast: it places, closes and approves nothing.</p>
             </details>
           </div>
