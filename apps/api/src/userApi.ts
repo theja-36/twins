@@ -214,6 +214,19 @@ export function registerUserRoutes(app: FastifyInstance, deps: { auth: AuthServi
     try { const r = await ops.setAutoExecution(u, o); return reply.code(200).header("cache-control", "no-store").send({ rule: { version: r.version, enabled: r.enabled, minStrength: r.minStrength, maxTradesPerDay: r.maxTradesPerDay, createdAt: r.createdAt }, mode: "PAPER" }); }
     catch (e) { if ((e as { code?: string }).code === "CONCURRENT_CHANGE") throw new PlatformError("CONFLICT", "your rule changed since you read it: nothing was written", ["concurrent_change"]); throw e; }
   });
+  // Phase 10 step 43 (0101): the trader's OWN Telegram link: its state (never the chat id), a one-time code to send to the platform's bot from a private chat, and unlinking
+  get("/telegram-link", "decisions:read", async (u, req) => {
+    query(req, []); const r = await ops.telegramLink(u);
+    return { version: "trader-telegram-v1", bot: r.bot, link: r.link,
+      notes: ["Your approval requests arrive in your linked chat with Approve and Reject buttons; your paper results follow. A button press goes through the same checks as the app.", "Only the chat you link with a code from this page can act for you. Send /stop in the chat, or unlink here, at any time.", "Paper only: nothing here can place a real order."] };
+  });
+  post("/telegram-link/code", "decisions:approve", async (u, req, reply) => {
+    body(req, [], []); const r = await ops.telegramLinkCode(u);
+    if (r === "BOT_OFF") throw new PlatformError("CONFLICT", "the platform's Telegram bot is not switched on", ["bot_off"]);
+    if (r === "TOO_MANY") throw new PlatformError("CONFLICT", "you have 5 unused codes: use one, or wait for them to expire", ["too_many_codes"]);
+    return reply.code(200).header("cache-control", "no-store").send({ code: r.code, expiresAt: r.expiresAt, bot: ops.telegramBot() });
+  });
+  post("/telegram-link/unlink", "decisions:approve", async (u, req) => { body(req, [], []); return { unlinked: await ops.telegramUnlink(u) }; });
   const act = (verb: "approve" | "reject") => post<{ id: string }>(`/decisions/:id/${verb}`, "decisions:approve", async (u, req, reply) => {
     const b = body(req as never, ["idempotencyKey", "reason"], ["idempotencyKey"]), id = uuid(req.params.id, "id"), r = reason(b["reason"], verb === "reject"); // a rejection always carries the owner's reason
     try {

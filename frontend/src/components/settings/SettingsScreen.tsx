@@ -11,6 +11,7 @@ import { useIntegrationInstances } from "@/api/integrationHooks";
 import { formatDecimal, formatMoney } from "@/lib/format";
 import { OpenPaperAccount } from "@/components/control/CapitalRiskScreen";
 import { AutoExecutionSummary } from "@/components/control/AutoExecutionCard";
+import { TelegramLinkSummary } from "@/components/control/TelegramLinkCard";
 import { PageHead } from "@/ui/primitives";
 import { Figures, KV2, Note, RSection, StatusPill } from "@/ui/reference";
 import { Icon } from "@/ui/icons";
@@ -58,6 +59,9 @@ export function SettingsScreen({ user }: { user: PublicUser }) {
           </RSection>
           <RSection n={5} icon="gauge" title="Automatic paper trading" testId="set-auto-exec" className="page-block" aside={<Link href="/capital-risk#cr-a" className="linkarrow">Change<Icon name="arrow" /></Link>}>
             <AutoExecutionSummary />
+          </RSection>
+          <RSection n={6} icon="send" title="Telegram signals" testId="set-telegram" className="page-block" aside={<Link href="/capital-risk#cr-t" className="linkarrow">Change<Icon name="arrow" /></Link>}>
+            <TelegramLinkSummary />
           </RSection>
         </div>
       </div>

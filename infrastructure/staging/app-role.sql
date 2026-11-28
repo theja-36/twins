@@ -79,6 +79,11 @@ BEGIN
 	IF to_regprocedure('public.twins_reassign_recommendation(uuid, uuid, uuid, uuid, text)') IS NOT NULL THEN
 		EXECUTE format('GRANT EXECUTE ON FUNCTION twins_due_inbox_retries(integer), twins_reassign_recommendation(uuid, uuid, uuid, uuid, text) TO %I', r);
 	END IF;
+	-- Phase 10 step 43 (migration 0101): the trader Telegram doors (redeem a one-time link code from a private chat; the active link of a chat for its own Telegram user; the active links). Each returns
+	-- identifiers only; everything else the bot does runs in the trader's own bound transaction. Granted whenever they exist.
+	IF to_regprocedure('public.twins_telegram_link_redeem(text, bigint, bigint, text)') IS NOT NULL THEN
+		EXECUTE format('GRANT EXECUTE ON FUNCTION twins_telegram_link_redeem(text, bigint, bigint, text), twins_telegram_link_for_chat(bigint, bigint), twins_telegram_active_links() TO %I', r);
+	END IF;
 	-- Phase 8 step 10 (migration 0091, GR-05): the administrator's review door (refuses unless an ACTIVE ADMIN is bound as themself) and the identifier-only review read the worker's distribution
 	-- step uses. Granted whenever they exist.
 	IF to_regprocedure('public.twins_review_candidate(uuid, uuid, text, text)') IS NOT NULL THEN

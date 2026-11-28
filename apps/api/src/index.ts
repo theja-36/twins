@@ -70,6 +70,7 @@ import { installGracefulShutdown } from "./shutdown.js";
 import { auditTrail, dataSources, queueHealth } from "./adminObservability.js";
 import { registerUserRoutes } from "./userApi.js";
 import { buildUserOps } from "./userOps.js";
+import { BotCallError, createTraderBotApi, setTraderBotStatus, startTraderBot } from "./traderBot.js";
 import { buildTelegramIntelOps, marketFeedGate, registerTelegramIntelRoutes } from "./telegramIntelApi.js";
 import { registerHistoryIntelRoutes } from "./intelligenceApi.js";
 import { buildOpportunityOps, registerOpportunityRoutes } from "./opportunityApi.js";
@@ -478,7 +479,19 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
   const authService = new AuthService({ store: sqlAuthStore(authDb), audit: sqlAuditSink(authDb), config: { registrationOpen: process.env["TWINS_REGISTRATION_OPEN"] === "true" }, ...(mailer ? { notifier: mailer } : {}), onBackgroundError: (what) => structuredLog.warn("api.mail.background_failed", { what }) });
   authForLimits.current = authService;
   registerTraderRoutes(app, { auth: authService, ops: buildTraderOps(db, mailer) }); // D27/D28: an administrator manages traders and distribution; a trader reads their own signals and policy; D34/D35 invitations
-  registerUserRoutes(app, { auth: authService, ops: buildUserOps(db) }); // session-protected, owner-scoped decisions / approvals / capital / risk / paper / analytics
+  const userOps = buildUserOps(db);
+  registerUserRoutes(app, { auth: authService, ops: userOps }); // session-protected, owner-scoped decisions / approvals / capital / risk / paper / analytics
+  // Phase 10 step 43 (0101): the trader Telegram bot, OFF unless the owner switched it on (launcher `trader-bot on`: TWINS_TRADER_BOT_ENABLED=true and the token from the Keychain). It polls Telegram;
+  // a button press goes through the same inbox redemption and approval service as the app, then the same paper execution request. The token is never logged.
+  if (process.env["TWINS_TRADER_BOT_ENABLED"] === "true") {
+    const token = process.env["TWINS_TRADER_BOT_TOKEN"] ?? "";
+    try {
+      const api = createTraderBotApi({ token }), me = await api.getMe();
+      setTraderBotStatus({ enabled: true, username: me.username });
+      const bot = startTraderBot({ db: db as never, api, ops: { redeemLink: (u, o) => userOps.redeemLink(u, o), execute: (u, o) => userOps.execute(u, o) }, log: (event, fields) => app.log.info({ event, ...fields }) });
+      app.addHook("onClose", async () => { await bot.stop(); });
+    } catch (e) { setTraderBotStatus({ enabled: false, username: null }); app.log.warn({ event: "trader_bot.not_started", reason: e instanceof BotCallError ? `telegram ${e.method} ${e.code}` : "bad_token" }); }
+  }
   const intelOps = buildTelegramIntelOps(db);
   registerHistoryIntelRoutes(app, { auth: authService, ops: intelOps }); // Stage 03: archive similarity and score tables (read-only, session-protected)
   // Market feed scope (owner decision D3): unset = unscoped, as before; a user id = market-derived reads for that user only. A malformed value stops the API at start-up.

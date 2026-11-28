@@ -1,0 +1,56 @@
+{
+ "_note": "Captured from the REAL routes /telegram-link, /telegram-link/code and /telegram-link/unlink by tests/integration/auth/telegramLinkApi.test.ts (R5_CAPTURE=1). TEST data on a throwaway database: a synthetic trader and a synthetic bot name; the code is a test code that was never sent anywhere.",
+ "botOff": {
+  "version": "trader-telegram-v1",
+  "bot": {
+   "enabled": false,
+   "username": null
+  },
+  "link": null,
+  "notes": [
+   "Your approval requests arrive in your linked chat with Approve and Reject buttons; your paper results follow. A button press goes through the same checks as the app.",
+   "Only the chat you link with a code from this page can act for you. Send /stop in the chat, or unlink here, at any time.",
+   "Paper only: nothing here can place a real order."
+  ]
+ },
+ "notLinked": {
+  "version": "trader-telegram-v1",
+  "bot": {
+   "enabled": true,
+   "username": "twins_signals_test_bot"
+  },
+  "link": null,
+  "notes": [
+   "Your approval requests arrive in your linked chat with Approve and Reject buttons; your paper results follow. A button press goes through the same checks as the app.",
+   "Only the chat you link with a code from this page can act for you. Send /stop in the chat, or unlink here, at any time.",
+   "Paper only: nothing here can place a real order."
+  ]
+ },
+ "code": {
+  "code": "TW-Z6SPUW3U",
+  "expiresAt": "2026-11-28T18:12:06.280Z",
+  "bot": {
+   "enabled": true,
+   "username": "twins_signals_test_bot"
+  }
+ },
+ "linked": {
+  "version": "trader-telegram-v1",
+  "bot": {
+   "enabled": true,
+   "username": "twins_signals_test_bot"
+  },
+  "link": {
+   "username": "synthetic_trader",
+   "linkedAt": "2026-11-28T18:02:06.312Z"
+  },
+  "notes": [
+   "Your approval requests arrive in your linked chat with Approve and Reject buttons; your paper results follow. A button press goes through the same checks as the app.",
+   "Only the chat you link with a code from this page can act for you. Send /stop in the chat, or unlink here, at any time.",
+   "Paper only: nothing here can place a real order."
+  ]
+ },
+ "unlinked": {
+  "unlinked": true
+ }
+}

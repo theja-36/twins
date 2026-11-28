@@ -50,7 +50,7 @@ function fakeOps(calls: string[] = []) {
     async probabilityEvent() { return null; },
     async twinsPlan() { return null; },
     async strength() { return null; },
-    async autoExecution() { return { current: null, usedToday: 0 }; },
+    async autoExecution() { return { current: null, usedToday: 0 }; }, async telegramLink() { return { link: null, bot: { enabled: true, username: "twins_test_bot" } }; }, async telegramLinkCode() { return { code: "TW-ABCDEFGH", expiresAt: "2031-01-06T05:10:00.000Z" }; }, async telegramUnlink() { return false; }, telegramBot() { return { enabled: true, username: "twins_test_bot" }; },
     async setAutoExecution() { throw new Error("not used here"); },
     async eventHistory() { return { calendar: { missing: "NO_EVENT_CALENDAR" }, prices: null }; },
   };
@@ -312,7 +312,7 @@ describe("WATCH / UNWATCH and comparables (G-27)", () => {
     const src = readFileSync("apps/api/src/userApi.ts", "utf8");
     expect(src).toMatch(/watchRoute = .*post<\{ id: string \}>\(`\/decisions\/:id\/\$\{verb\}`, "decisions:watch"/);
     expect(src).not.toMatch(/\/decisions\/:id\/\$\{verb\}`, "decisions:read"/); // no decisions:read route writes
-    expect((src.match(/"decisions:approve"/g) ?? []).length).toBe(6); // approve + reject (one registration) and cancel, plus the approval inbox (0086): approve, reject and a link redemption, which call the SAME approval service (inboxOps.ts); plus (step 42, 0100) setting the trader's OWN auto-execution rule, a delegation of the approve permission whose approvals go through the SAME approval service; these remain the only decision mutations under decisions:approve
+    expect((src.match(/"decisions:approve"/g) ?? []).length).toBe(8); // approve + reject (one registration) and cancel, plus the approval inbox (0086): approve, reject and a link redemption, which call the SAME approval service (inboxOps.ts); plus (step 42, 0100) setting the trader's OWN auto-execution rule, a delegation of the approve permission whose approvals go through the SAME approval service; plus (step 43, 0101) a Telegram link code and unlinking: the linked chat's buttons redeem through the SAME inbox path and approval service; these remain the only decision mutations under decisions:approve
     for (const read of ['get("/decisions", "decisions:read"', 'get<{ id: string }>("/decisions/:id", "decisions:read"', 'get("/approvals", "decisions:read"']) expect(src).toContain(read); // reading stays read-only
   });
   it("one user's watch and unwatch can never touch another user's list, the decision, or an approval (the data layer only ever sees the session's own user id)", async () => {

@@ -203,6 +203,10 @@ export const PRIVATE_ROUTES: readonly RouteEntry[] = [
   // Phase 10 step 42: the trader's own auto-execution rule (PAPER only)
   r({ id: "trader.autoExecution.get", method: "GET", path: "/auto-execution", scope: "PRIVATE", permission: "decisions:read", query: none, response: "AutoExecutionResponse" }),
   r({ id: "trader.autoExecution.set", method: "POST", path: "/auto-execution", scope: "PRIVATE", permission: "decisions:approve", query: none, body: { required: ["enabled", "minStrength", "maxTradesPerDay", "expectedVersion"], optional: [] }, response: "AutoExecutionSetResponse" }),
+  // Phase 10 step 43 (0101): the trader's own Telegram link (state, a one-time code for the platform's bot, unlinking)
+  r({ id: "trader.telegram.get", method: "GET", path: "/telegram-link", scope: "PRIVATE", permission: "decisions:read", query: none, response: "TelegramLinkResponse" }),
+  r({ id: "trader.telegram.linkCode", method: "POST", path: "/telegram-link/code", scope: "PRIVATE", permission: "decisions:approve", query: none, body: { required: [], optional: [] }, response: "TelegramLinkCodeResponse" }),
+  r({ id: "trader.telegram.unlink", method: "POST", path: "/telegram-link/unlink", scope: "PRIVATE", permission: "decisions:approve", query: none, body: { required: [], optional: [] }, response: "TelegramUnlinkResponse" }),
   r({ id: "decisions.approve", method: "POST", path: "/decisions/:id/approve", scope: "PRIVATE", permission: "decisions:approve", query: none, body: { required: ["idempotencyKey"], optional: ["reason"] }, response: "ApprovalActionResponse" }),
   r({ id: "decisions.reject", method: "POST", path: "/decisions/:id/reject", scope: "PRIVATE", permission: "decisions:approve", query: none, body: { required: ["idempotencyKey", "reason"], optional: [] }, response: "ApprovalActionResponse" }),
   r({ id: "decisions.cancel", method: "POST", path: "/decisions/:id/cancel", scope: "PRIVATE", permission: "decisions:approve", query: none, body: { required: ["reason"], optional: [] }, response: "CancelResponse" }),

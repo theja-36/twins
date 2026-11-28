@@ -1,12 +1,13 @@
 import {
   getCandidate, getExecutionRequest, getAccountPortfolioFacts, getApproval, getResearchPackageById, isDecisionWatched, recordDecisionWatch, getAlertReadMarker, recordAlertReadMarker, getDecision, getEffectiveCapitalProfile, getEffectiveRiskPolicy, openPaperAccount, recordOwnCapitalProfile, recordOwnRiskPolicy, latestAttributions, listActiveControls, listCapitalProfileVersions, listDecisionEvents, listDecisions, pageDecisions, pagePaperOrders, pagePaperPositions, listInsights, listPaperFills, listPaperOrders, listPaperPositions, listUserAccounts, listPositionEvents,
-  type Db, type KeysetCursor, type Page, autoApprovalsSince, getConfidenceAssessment, latestAutoExecutionRule, setAutoExecutionRule, getManagementPolicy, getPositionForDecision, latestEmergencyPolicy, latestManagementPolicy, getOwnTraderPolicy, listCounterfactuals, platformDailyBars, type PlatformDailyBars } from "@twins/database";
+  type Db, type KeysetCursor, type Page, autoApprovalsSince, getConfidenceAssessment, latestAutoExecutionRule, setAutoExecutionRule, issueTelegramLinkCode, revokeTelegramLink, telegramLinkOf, getManagementPolicy, getPositionForDecision, latestEmergencyPolicy, latestManagementPolicy, getOwnTraderPolicy, listCounterfactuals, platformDailyBars, type PlatformDailyBars } from "@twins/database";
 import { CONFIDENCE_MODEL_VERSION } from "@twins/confidence";
 import { ApprovalError, approveDecision, cancelDecision, comparablePatterns, probabilityEventOf, rejectDecision, type ComparablePatterns, type ProbabilityEvent } from "@twins/decision";
 import { fileEconomicCalendar, fileLastPriceProvider, fileOptionsQuoteProvider, reloadingLastPriceProvider, reloadingOptionsQuoteProvider } from "@twins/agents";
 import type { EventRecord } from "@twins/planning";
 import { priceLabelForSource } from "./providerRegistry.js";
 import { createInboxOps, type InboxOps } from "./inboxOps.js";
+import { traderBotStatus } from "./traderBot.js";
 import { readSource } from "./providerStatus.js";
 import { DEFAULT_RULES_BASE, twinsPlanOf, type TwinsPlan, holdingDeadline, freshPrice, priceQueryFor, loadExecutionConfig, paperPortfolioProvider, unrealizedPnl as openPnl, priceProviderFrom, requestPaperExecution, requestPositionExit, requestStopMove, cancelOpenEntryOrder, type ExecutionOutcome, type ExitResult, type StopResult, type CancelResult, type ManualResult, type PriceProvider } from "@twins/execution";
 import { currentAnalytics, loadOutcomeLearningConfig, type AnalyticsView } from "@twins/outcomes";
@@ -45,6 +46,11 @@ export interface UserOps extends InboxOps {
   /** PB-01 (step 36): the precise event any probability about this decision would be about (probability-event-v1); not estimated, never used to decide. null when not found. */
   probabilityEvent(userId: string, decisionId: string): Promise<ProbabilityEvent | null>;
   /** PL-02 (step 39): the case's TWINS_PLAN (twins-plan-v1), separate from the source's plan; null when the decision or its candidate is not found */
+  /** Phase 10 step 43 (0101): the trader's own Telegram link (never the chat id), the bot's state, a one-time link code, and unlinking */
+  telegramLink(userId: string): Promise<{ link: { username: string | null; linkedAt: string } | null; bot: { enabled: boolean; username: string | null } }>;
+  telegramLinkCode(userId: string): Promise<{ code: string; expiresAt: string } | "TOO_MANY" | "BOT_OFF">;
+  telegramUnlink(userId: string): Promise<boolean>;
+  telegramBot(): { enabled: boolean; username: string | null };
   /** Phase 10 step 42: the candidate's strength (confidence strength, 0-100) for a decision; null when none is recorded */
   strength(userId: string, decisionId: string): Promise<{ score: number; model: string; calibrationStatus: string } | null>;
   /** Phase 10 step 42: the trader's own auto-execution rule (PAPER only) and how many automatic approvals today (IST) */
@@ -134,6 +140,10 @@ export function buildUserOps(db: Db, env: NodeJS.ProcessEnv = process.env, clock
       const c = await getCandidate(db, d.candidateId); if (!c) return null;
       return probabilityEventOf({ validFrom: d.validFrom, validUntil: d.validUntil, underlying: c.underlying, exchange: c.exchange, side: c.side, stopLoss: c.stopLoss, targets: c.targets, strike: c.strike, optionType: c.optionType });
     },
+    telegramLink: async (u) => { const l = await telegramLinkOf(db, u); return { link: l && { username: l.username, linkedAt: l.linkedAt }, bot: traderBotStatus() }; },
+    telegramLinkCode: async (u) => (traderBotStatus().enabled ? issueTelegramLinkCode(db, u) : "BOT_OFF"),
+    telegramUnlink: (u) => revokeTelegramLink(db, u, "TRADER_UNLINKED"),
+    telegramBot: () => traderBotStatus(),
     strength: async (u, id) => {
       const d = await getDecision(db, u, id); if (!d) return null;
       const c = await getConfidenceAssessment(db, d.candidateId, CONFIDENCE_MODEL_VERSION);

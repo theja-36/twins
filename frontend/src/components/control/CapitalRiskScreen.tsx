@@ -16,6 +16,7 @@ import { MetricStrip, WorkArea } from "@/ui/trading";
 import { CapitalForm, RiskPolicyForm } from "./CapitalRiskForms";
 import { StressSection } from "./StressSection";
 import { AutoExecutionCard } from "./AutoExecutionCard";
+import { TelegramLinkCard } from "./TelegramLinkCard";
 
 const NOT_SET = <span className="muted">not set</span>;
 const money = (v: string | null, cur = "INR") => (v === null ? NOT_SET : <span className="num">{formatMoney(v, cur)}</span>);
@@ -147,6 +148,7 @@ export function CapitalRiskScreen() {
                     : <p className="small muted m-0">The risk policy form appears once the current policy has loaded.</p>}
                 </Section>
                 <Section id="cr-a" title="Automatic paper trading"><AutoExecutionCard /></Section>
+                <Section id="cr-t" title="Telegram signals"><TelegramLinkCard /></Section>
               </>} />
             </div>
           )}

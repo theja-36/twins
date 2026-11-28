@@ -437,6 +437,9 @@ describe("[DEFINER] privileged functions reachable by the runtime role", () => {
       // Phase 8 step 10 (0091, GR-05): reviewed. The worker's read of the administrator's verdict for the candidates it is about to distribute: candidate id, APPROVED/REJECTED and the review id
       // (no reason, no author, no user). Candidates are platform-wide; the review door itself checks the bound ACTIVE ADMIN (twins_bound_user_id).
       "twins_candidate_reviews(uuid[])": "identifier-only verdicts for platform-wide candidates (candidate id, APPROVED/REJECTED, review id); no reason, author or user",
+      "twins_telegram_link_redeem(text,bigint,bigint,text)": "binds a private Telegram chat to the trader whose one-time code (hash, unexpired, unused, active account) it presents; returns the trader and link ids only (0101)",
+      "twins_telegram_link_for_chat(bigint,bigint)": "identifier-only: the trader and link of an active link on that chat, for the Telegram user who linked it (0101)",
+      "twins_telegram_active_links()": "identifier-only cross-user listing for the trader bot (trader, link, chat, linked time); every send then runs in the trader's own bound transaction (0101)",
       "twins_distribution_policies()": "active traders' ids and the policy an administrator set for each, including its capital CEILING since 0074 (never the trader's own capital, positions, decisions or other private data)",
       // D35 (0074): retired. The D30 link door answers NULL and reads or writes nothing (kept defined so the role scripts' grants stay valid); its replacement twins_invitation_issue acts only for the bound administrator.
       "twins_invitation_create(uuid,text,text,text,timestamp with time zone)": "retired by migration 0074: returns NULL, reads and writes nothing",

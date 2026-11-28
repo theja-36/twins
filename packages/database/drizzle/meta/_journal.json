@@ -708,6 +708,13 @@
       "when": 1797412631288,
       "tag": "0100_auto_release_and_auto_execution",
       "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1797416231288,
+      "tag": "0101_trader_telegram",
+      "breakpoints": true
     }
   ]
 }

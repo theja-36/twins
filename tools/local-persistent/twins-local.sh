@@ -22,6 +22,7 @@
 #   bash tools/local-persistent/twins-local.sh canary          GR-11: the end-to-end canary on a THROWAWAY database (its own tmpfs container, removed afterwards); never the live one. Result in Operations
 #   bash tools/local-persistent/twins-local.sh build-backend   pin ONE COMMITTED state of the API, worker, scheduler, migrations and role scripts into ~/.twins-local/backend (refused with uncommitted runtime changes); the next `up` / restart-api runs it
 #   bash tools/local-persistent/twins-local.sh verify-db | vault-check | build-frontend | restart-frontend | restart-api | restore-drop
+#   bash tools/local-persistent/twins-local.sh trader-bot [status | setup | on --reason "..." | off --reason "..."]   step 43: the trader Telegram bot (token at a hidden prompt into the Keychain; off by default)
 #   bash tools/local-persistent/twins-local.sh pg-tools        the host PostgreSQL client tools: where they are, their versions against the server, and a readiness check (no credential used)
 #
 # Secrets (database passwords, Redis password, service keys, the credential-vault key ring) are generated on this machine and kept ONLY in the macOS
@@ -238,6 +239,31 @@ scheduler_cmd() {
        printf '%s %s operator:%s %s\n' "$at" "$arg" "${USER:-unknown}" "${reason:0:300}" >>"$SCHED_LOG"
        echo "scheduler $arg (provider-free); takes effect at the next 'up'";;
     *) die "usage: scheduler [status | on --reason \"...\" | off --reason \"...\"]";;
+  esac
+}
+# ── trader Telegram bot (Phase 10 step 43, migration 0101) ──────────────────────────────────────────────────────────────────────────
+# OFF unless the owner turns it on. With it on (and a token set up), the API runs the platform's trader bot: a trader links their own chat with a one-time code from their signed-in session, then
+# receives their approval requests with Approve / Reject buttons and their paper position results. Every button press goes through the same approval service as the app; paper only.
+# The token is the owner's bot from @BotFather (a bot of its own, not the message-intake one). It is typed at a hidden prompt into the Keychain, never shown, logged or put in a file.
+# The bot polls Telegram (getUpdates); it needs no public webhook. Takes effect at the next 'up'.
+TBOT_FILE="$STATE/trader-bot"; TBOT_LOG="$STATE/trader-bot.log"
+trader_bot_on() { [ -f "$TBOT_FILE" ] && [ "$(head -1 "$TBOT_FILE")" = on ]; }
+trader_bot_cmd() {
+  local arg="${1:-status}" reason="${3:-}"
+  case "$arg" in
+    status) if trader_bot_on; then echo "trader bot ON: $(sed -n 2,3p "$TBOT_FILE" | tr '\n' ' ')"; else echo "trader bot off (traders get their signals in the app only)"; fi
+       echo "  token: $(kc_has trader-bot-token && echo 'in the Keychain' || echo 'not set up (run: trader-bot setup)')";;
+    setup)
+      local tok; read -r -s -p "Bot token from @BotFather (hidden): " tok; echo
+      [[ "$tok" =~ ^[0-9]{5,15}:[A-Za-z0-9_-]{30,60}$ ]] || { tok=""; die "that is not the shape of a bot token (digits, a colon, then 30-60 letters, digits, _ or -)"; }
+      kc_put trader-bot-token "$tok"; tok=""; echo "stored in the Keychain. Next: trader-bot on --reason \"...\", then 'up'";;
+    on|off) [ "${2:-}" = --reason ] && [ "${#reason}" -ge 10 ] || die "usage: trader-bot [status | setup | on --reason \"<at least 10 characters>\" | off --reason \"...\"]"
+       [ "$arg" = off ] || kc_has trader-bot-token || die "set up the token first: trader-bot setup"
+       umask 077; mkdir -p "$STATE"; local at; at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+       printf '%s\n%s\n%s\n' "$arg" "set $at by operator:${USER:-unknown}" "reason: ${reason:0:300}" >"$TBOT_FILE"
+       printf '%s %s operator:%s %s\n' "$at" "$arg" "${USER:-unknown}" "${reason:0:300}" >>"$TBOT_LOG"
+       echo "trader bot $arg; takes effect at the next 'up'";;
+    *) die "usage: trader-bot [status | setup | on --reason \"...\" | off --reason \"...\"]";;
   esac
 }
 # ── web intelligence (Crawlee, migration 0079) ────────────────────────────────────────────────────────────────────────────────────
@@ -466,6 +492,7 @@ start_api() {
     vault_env
     case "$INSTANCE" in verify*) export TWINS_INTEGRATIONS_TEST_PROVIDER=true;; esac   # the simulated provider exists ONLY in a verification instance
     mail_env
+    if trader_bot_on && kc_has trader-bot-token; then export TWINS_TRADER_BOT_ENABLED=true TWINS_TRADER_BOT_TOKEN; TWINS_TRADER_BOT_TOKEN="$(kc_get trader-bot-token)"; fi   # step 43: the trader bot (off unless switched on)
     ! kc_has capture-ingest-token || export TWINS_CAPTURE_INGEST_TOKEN="$(kc_get capture-ingest-token)"   # ADR-030: the internal capture endpoints exist only once telegram-capture setup ran
     cd "$(be_root)"; exec nohup "$(be_root)/node_modules/.bin/tsx" apps/api/src/./index.ts "$MARK" >>"$LOGS/api.log" 2>&1 ) &
   wait_for "the API" curl -fs -m 2 "http://127.0.0.1:$API_PORT/health"
@@ -535,6 +562,7 @@ status() {
   if [ -n "$(scheduler_pid)" ]; then echo "  scheduler  running (provider-free: ops alerts, retention, risk housekeeping; no provider job)"
   elif pgrep -f "services/scheduler/src" >/dev/null 2>&1; then echo "  scheduler  a scheduler this launcher did not start is RUNNING (it must not be)"
   elif scheduler_on; then echo "  scheduler  NOT RUNNING (switched on: it starts at the next 'up')"; else echo "  scheduler  not running (off)"; fi
+  if trader_bot_on; then echo "  trader bot ON (inside the API; polls Telegram; token $(kc_has trader-bot-token && echo set || echo MISSING))"; else echo "  trader bot off"; fi
   echo "  ledger export  $(pgrep -f -- "scripts/ops/ledger-news-export.ts .*$MARK\$" >/dev/null 2>&1 && echo "running ($(ledger_mode))" || echo "not running ($(ledger_mode))")"
   echo "── API"; echo "  $(curl -fs -m 3 "http://127.0.0.1:$API_PORT/health" || echo "not answering")"
   if docker inspect "$PGC" >/dev/null 2>&1 && pg_ready 2>/dev/null; then
@@ -694,7 +722,7 @@ destroy() {   # verification instances only: it can never be pointed at the real
 case "${1:-}" in
   up) up;; down) down;; status) status;; restart-api) restart_api;; build-frontend) build_frontend;; build-backend) build_backend;; restart-frontend) restart_frontend;;
   admin-init) admin_init;; user-add) user_add;; rotate-key) rotate_key;; verify-db) verify_db;; vault-check) vault_check "${2:-$DB}";;
-  feed-owner) feed_owner_cmd "${2:-}";; feed-coholders) feed_coholders_cmd "${2:-}";; pending-migrations) pending_migrations;; agents) agents_cmd "${2:-}" "${3:-}" "${4:-}";; pipeline) pipeline_cmd "${2:-}" "${3:-}" "${4:-}";; scheduler) scheduler_cmd "${2:-}" "${3:-}" "${4:-}";; web-crawl) web_crawl_cmd "${2:-}" "${3:-}" "${4:-}";; ledger-export) ledger_export_cmd "${2:-}" "${3:-}" "${4:-}";; telegram-capture) telegram_capture_cmd "${2:-}";;
+  feed-owner) feed_owner_cmd "${2:-}";; feed-coholders) feed_coholders_cmd "${2:-}";; pending-migrations) pending_migrations;; trader-bot) trader_bot_cmd "${2:-}" "${3:-}" "${4:-}";; agents) agents_cmd "${2:-}" "${3:-}" "${4:-}";; pipeline) pipeline_cmd "${2:-}" "${3:-}" "${4:-}";; scheduler) scheduler_cmd "${2:-}" "${3:-}" "${4:-}";; web-crawl) web_crawl_cmd "${2:-}" "${3:-}" "${4:-}";; ledger-export) ledger_export_cmd "${2:-}" "${3:-}" "${4:-}";; telegram-capture) telegram_capture_cmd "${2:-}";;
   backup) backup;; restore-check) restore_check "${2:-}";; restore-drop) restore_drop;; destroy) destroy;;
   setup-code) setup_code;; outbox) outbox_cmd "${2:-3}";; pg-tools) pg_tools_cmd;; canary) canary_cmd;;
   *) awk 'NR > 1 && /^#$/ && ++n == 2 { exit } NR > 1 { sub(/^# ?/, ""); print }' "${BASH_SOURCE[0]}"; exit 2;;   # the title and the whole command list (up to the second bare "#")
