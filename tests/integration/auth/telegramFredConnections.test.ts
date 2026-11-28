@@ -168,7 +168,12 @@ describe("Telegram: the public webhook", () => {
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------------------------
 const SID = `TS${randomBytes(4).toString("hex").toUpperCase()}`, SID2 = `TT${randomBytes(4).toString("hex").toUpperCase()}`;
-const isoDay = (daysAgo: number): string => new Date(clock.t - daysAgo * 86_400_000).toISOString().slice(0, 10);
+/** Step 24: the fixture dates are counted from ONE instant (when the file loads), never from the moving service clock. Before, a test that moved the clock 20 minutes past
+ *  midnight UTC re-dated "the latest observation" to the next day, so FRED's revision of it looked like a new observation (inserted 1, expected 0). */
+const DAY0 = clock.t;
+const isoDay = (daysAgo: number): string => new Date(DAY0 - daysAgo * 86_400_000).toISOString().slice(0, 10);
+/** Whole days from an observation date to the service clock: what the freshness check reports (1 on the day the fixtures were made, 2 after a midnight in between). */
+const ageNow = (ymd: string): number => Math.floor((clock.t - Date.parse(`${ymd}T00:00:00Z`)) / 86_400_000);
 const mkFred = async (t = A.token, series = `${SID},${SID2}`) => {
   const r = await call("POST", "/integrations/instances", t, { providerId: "fred-macro", name: `fred-${randomUUID().slice(0, 8)}`, config: { label: "Macro", series, region: "US" } }); expect(r.statusCode, r.body).toBe(201); const id = r.json().instance.id as string;
   expect((await call("POST", `/integrations/instances/${id}/credentials`, t, { secret: { api_key: FRED_KEY }, idempotencyKey: key() })).statusCode).toBe(200); return id;
@@ -191,7 +196,7 @@ describe("FRED: connection, catalogue, observations and evidence", () => {
   it("search and series metadata come from the provider with bounded, validated input; freshness is judged on the observation date and missing values stay missing; live calls are rate limited", async () => {
     const id = await readyFred(); fred.mode = "ok";
     const s = await call("GET", `/fred-connections/${id}/search?q=treasury&limit=5`, A.token); expect(s.json()).toMatchObject({ query: "treasury", total: 1, series: [{ id: "DGS10", frequency: "Daily", units: "Percent" }], tracked: [SID, SID2] }); expect((await call("GET", `/fred-connections/${id}/search?q=a`, A.token)).statusCode).toBe(422); expect((await call("GET", `/fred-connections/${id}/search?q=ok&limit=500`, A.token)).statusCode).toBe(422);
-    const d = (await call("GET", `/fred-connections/${id}/series?series=${SID}`, A.token)).json(); expect(d.series).toMatchObject({ id: SID, frequency: "Daily" }); expect(d.freshness).toMatchObject({ state: "FRESH", ageDays: 1, latestObservation: isoDay(1) }); expect(d.observations.find((o: { date: string }) => o.date === isoDay(2))).toEqual({ date: isoDay(2), value: null, missing: true });
+    const d = (await call("GET", `/fred-connections/${id}/series?series=${SID}`, A.token)).json(); expect(d.series).toMatchObject({ id: SID, frequency: "Daily" }); expect(d.freshness).toMatchObject({ state: "FRESH", ageDays: ageNow(isoDay(1)), latestObservation: isoDay(1) }); expect(ageNow(isoDay(1))).toBeGreaterThanOrEqual(1); expect(d.observations.find((o: { date: string }) => o.date === isoDay(2))).toEqual({ date: isoDay(2), value: null, missing: true });
     const m = (await call("GET", `/fred-connections/${id}/series?series=${SID2}`, A.token)).json(); expect(m.freshness.state).toBe("STALE"); // a monthly series 400 days old
     expect((await call("GET", `/fred-connections/${id}/series?series=nope!`, A.token)).statusCode).toBe(422); expect((await call("GET", `/fred-connections/${id}/series?series=ZZUNKNOWN1`, A.token)).statusCode).toBe(409);
     let limited = 0; for (let i = 0; i < 8; i++) { const r = await call("GET", `/fred-connections/${id}/search?q=treasury`, A.token); if (r.statusCode === 503) { limited++; expect(r.json().reasons).toContain("rate_limited"); } } expect(limited).toBeGreaterThan(0);

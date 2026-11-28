@@ -3,7 +3,7 @@
 **What this is.** `REQUIREMENTS_TRACEABILITY.md` holds the detailed requirement IDs with statuses from 24–31 October 2026: 130 at the time, 149 today (later stages added rows, and SZ-14 is used twice). This pass re-checks every one against the code as it stands, and names its evidence.
 
 **Evidence base:**
-- the repository at the chain tip (`.claude/worktrees/p5-step23`: Phase 5 plus steps 6–23, uncommitted), not the running :3180, which serves the Phase 4 build at f3e3b69;
+- the repository at the chain tip (`.claude/worktrees/p5-step24`: Phase 5 plus steps 6–24, uncommitted), not the running :3180, which serves the Phase 4 build at f3e3b69;
 - every cited file, and every cited phrase inside it, was checked to exist by the generator of this page (`259` citations, 0 missing);
 - a status of VERIFIED means the behaviour exists in code and an automated test asserts it. Most tests run on real PostgreSQL. They use synthetic fixtures, not real market data.
 

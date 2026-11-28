@@ -58,15 +58,21 @@ async function loadSamples(db: Db): Promise<Sample[]> {
   return out.sort((a, b) => a.at.getTime() - b.at.getTime() || (a.scored.key < b.scored.key ? -1 : 1));
 }
 
+/** Rows per statement for the batched writes below (bound parameters stay far under PostgreSQL's limit). */
+const BATCH = 500;
+const chunks = <T>(xs: readonly T[], n: number): T[][] => { const out: T[][] = []; for (let i = 0; i < xs.length; i += n) out.push(xs.slice(i, i + n)); return out; };
+/**
+ * Step 24: one multi-row INSERT per 500 definitions, then one read per 1 000 ids (it was two round trips per definition: 2 158 definitions took 4.4 s on a test database).
+ * The audit chain is unchanged: its BEFORE trigger reads the table's last row, and a row inserted earlier in the same statement is visible to it, so the chain advances row by row
+ * in the sorted order, exactly as before; a conflicting (already registered) row is skipped as before.
+ */
 async function ensureDefinitions(db: Db, keys: Map<string, { level: number; features: Record<string, string> }>, createdBy: string): Promise<Map<string, string>> {
+  const sorted = [...keys.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([keyText, k]) => ({ keyText, patternKey: defKey(keyText), k }));
+  for (const c of chunks(sorted, BATCH)) await db.insert(D).values(c.map((x) => ({ patternKey: x.patternKey, keyText: x.keyText, level: x.k.level, features: x.k.features, definitionVersion: FEATURE_VERSION, createdBy }))).onConflictDoNothing({ target: D.patternKey });
+  const byKey = new Map<string, string>();
+  for (const c of chunks(sorted, 1000)) for (const r of await db.select({ id: D.id, patternKey: D.patternKey }).from(D).where(inArray(D.patternKey, c.map((x) => x.patternKey)))) byKey.set(r.patternKey, r.id);
   const ids = new Map<string, string>();
-  for (const [keyText, k] of [...keys.entries()].sort(([a], [b]) => (a < b ? -1 : 1))) {
-    const patternKey = defKey(keyText);
-    const [ins] = await db.insert(D).values({ patternKey, keyText, level: k.level, features: k.features, definitionVersion: FEATURE_VERSION, createdBy }).onConflictDoNothing({ target: D.patternKey }).returning({ id: D.id });
-    const [row] = ins ? [ins] : await db.select({ id: D.id }).from(D).where(eq(D.patternKey, patternKey));
-    if (!row) throw new InputError("pattern_not_registered");
-    ids.set(keyText, row.id);
-  }
+  for (const x of sorted) { const id = byKey.get(x.patternKey); if (!id) throw new InputError("pattern_not_registered"); ids.set(x.keyText, id); }
   return ids;
 }
 
@@ -119,7 +125,7 @@ export async function rebuildPatternMetrics(db: Db, o: MetricsOptions): Promise<
     if (existing) return { runId: existing.id, created: false, patterns: stats.length, trainingSignals: training.length, sufficient };
     const [run] = await tx.insert(PR).values({ runKey, algorithmVersion: algorithm, config: cfg, configSha256: sha(JSON.stringify(cfg)), asOf: o.asOf, embargoCutoff: cutoff, labelSetSha256, inputSummary, patternCount: stats.length, createdBy: o.createdBy }).returning({ id: PR.id });
     const runId = (run as { id: string }).id;
-    for (const { keyText, g, st } of stats) {
+    const rows = stats.map(({ keyText, g, st }) => {
       const tierMix: Record<string, number> = {}, dqMix: Record<string, number> = {};
       for (const s of g.samples) {
         const t = (tierOf.get(s.channel)?.tier ?? "UNKNOWN") as string;
@@ -127,11 +133,10 @@ export async function rebuildPatternMetrics(db: Db, o: MetricsOptions): Promise<
         const dq = s.scored.dataQuality ?? "UNEVALUATED";
         dqMix[dq] = (dqMix[dq] ?? 0) + 1;
       }
-      await tx.insert(PS).values({
-        runId, patternId: defIds.get(keyText) as string, level: g.level, evidenceStatus: st.status, flags: st.flags, sampleSize: st.sampleSize, metrics: st.metrics,
-        mixes: { sourceTrustTier: tierMix, dataQuality: dqMix }, firstObserved: st.firstObserved, lastObserved: st.lastObserved, createdBy: o.createdBy,
-      });
-    }
+      return { runId, patternId: defIds.get(keyText) as string, level: g.level, evidenceStatus: st.status, flags: st.flags, sampleSize: st.sampleSize, metrics: st.metrics,
+        mixes: { sourceTrustTier: tierMix, dataQuality: dqMix }, firstObserved: st.firstObserved, lastObserved: st.lastObserved, createdBy: o.createdBy };
+    });
+    for (const c of chunks(rows, BATCH)) await tx.insert(PS).values(c); // step 24: one statement per 500 snapshots, in the same sorted order (it was one per snapshot: 2 154 took about 15 s)
     return { runId, created: true, patterns: stats.length, trainingSignals: training.length, sufficient };
   });
 }
