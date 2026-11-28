@@ -96,7 +96,28 @@ def map_message(message):
     forward = _forward(message.get("forward_info"))
     if forward:
         out["forward"] = forward
+    reply = _reply_to(message)
+    if reply:
+        out["replyTo"] = reply
     return out, None
+
+
+def _reply_to(message):
+    """TG-06 (Phase 9 step 19): the message this one replies to, as its SERVER message id, only when it is in the SAME chat (a reply quoting another chat is not a
+    follow-up of this channel's call). TDLib's current shape (reply_to: messageReplyToMessage) and the older one (reply_to_message_id, reply_in_chat_id) are both read.
+    Nothing else of the replied-to message is taken."""
+    chat = message.get("chat_id")
+    reply = message.get("reply_to") if isinstance(message.get("reply_to"), dict) else None
+    if reply is not None:
+        if reply.get("@type") != "messageReplyToMessage":
+            return None
+        in_chat, target = reply.get("chat_id"), reply.get("message_id")
+    else:
+        in_chat, target = message.get("reply_in_chat_id"), message.get("reply_to_message_id")
+    if in_chat not in (None, 0, chat):
+        return None
+    server_id = server_message_id(target)
+    return {"messageId": server_id} if server_id is not None else None
 
 
 def _forward(info):

@@ -51,6 +51,8 @@ export interface UserCaptureMessage {
   authorSignature?: string;
   hasProtectedContent?: boolean;
   forward?: UserCaptureForward;
+  /** TG-06 (step 19): the server id of the message this one replies to, in the same chat. */
+  replyTo?: { messageId: number };
 }
 
 export const USER_CAPTURE_CHANNEL_PREFIX = "tg_chat_";

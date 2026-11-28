@@ -135,3 +135,18 @@ export async function listTelegramCandidates(db: Pick<Db, "execute">, o: { state
   const n = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
   return r.rows.map((q) => { const w = row(q); return { id: w["id"] as string, claimId: w["claim_id"] as string, state: w["state"] as string, underlying: w["underlying"] as string, strike: n(w["strike"]), optionType: (w["option_type"] ?? null) as string | null, expiry: (w["expiry"] ?? null) as string | null, side: w["side"] as string, entryKind: w["entry_kind"] as string, entryLow: n(w["entry_low"]), entryHigh: n(w["entry_high"]), stopLoss: n(w["stop_loss"]), targets: ((w["targets"] ?? []) as unknown[]).map(Number), timeframe: (w["timeframe"] ?? null) as string | null, setup: (w["setup"] ?? null) as string | null, thesis: (w["thesis"] ?? null) as string | null, missingInformation: (w["missing_information"] ?? []) as string[], validationStatus: w["validation_status"] as string, candidateVersion: Number(w["candidate_version"]), dataSource: w["data_source"] as string, createdAt: d(w["created_at"]), expiresAt: d(w["expires_at"]), stateReason: (w["state_reason"] ?? null) as string | null, supersededBy: (w["superseded_by"] ?? null) as string | null, provenance: w["provenance"] }; });
 }
+
+/** TG-06 / SC-01 (Phase 9 step 19): a reply in a channel whose PARENT message's claim still has an ACTIVE Telegram candidate. The reply's own text is returned so the
+ * caller can classify it; the parent is matched within the same channel by its plain server id (`coalesce(origin_message_id, external_message_id)`, so an edited parent still matches). */
+export interface FollowUpReply { replyMessageId: string; sourceId: string; replyExternalId: string; replyText: string; parentExternalId: string; candidateId: string; candidateState: string; replyAt: Date }
+export async function listFollowUpReplies(db: Pick<Db, "execute">, o: { since: Date; limit: number; sourceIds?: readonly string[] }): Promise<FollowUpReply[]> {
+  const scope = o.sourceIds && o.sourceIds.length ? sql`and r.telegram_source_id in (${sql.join(o.sourceIds.map((s) => sql`${s}::uuid`), sql`, `)})` : sql``;
+  const r = await db.execute(sql`select r.id as reply_id, r.telegram_source_id, r.external_message_id as reply_ext, r.raw_text, r.message_timestamp, (r.raw_payload->'message'->'replyTo'->>'messageId') as parent_ext, k.id as candidate_id, k.state
+    from telegram_messages r
+    join telegram_messages pm on pm.telegram_source_id = r.telegram_source_id and coalesce(pm.origin_message_id, pm.external_message_id) = (r.raw_payload->'message'->'replyTo'->>'messageId') and pm.id <> r.id
+    join options_claims c on c.telegram_message_id = pm.id and c.result_kind = 'claim'
+    join opportunity_candidates k on k.claim_id = c.id and k.source = 'TELEGRAM' and k.state in ('NEW', 'IN_RESEARCH', 'READY_FOR_DECISION')
+    where r.message_timestamp >= ${o.since.toISOString()}::timestamptz and (r.raw_payload->'message'->'replyTo'->>'messageId') is not null ${scope}
+    order by r.message_timestamp, r.id limit ${Math.min(Math.max(o.limit, 1), 500)}`);
+  return r.rows.map((q) => { const w = row(q); return { replyMessageId: w["reply_id"] as string, sourceId: w["telegram_source_id"] as string, replyExternalId: w["reply_ext"] as string, replyText: w["raw_text"] as string, parentExternalId: w["parent_ext"] as string, candidateId: w["candidate_id"] as string, candidateState: w["state"] as string, replyAt: new Date(w["message_timestamp"] as string) }; });
+}

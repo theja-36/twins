@@ -133,7 +133,7 @@ function validateMessage(v: unknown, path: string, nowSeconds: number, p: Proble
     p.add(path, "must be an object");
     return undefined;
   }
-  onlyKeys(v, ["id", "date", "editDate", "text", "entities", "media", "views", "forwards", "authorSignature", "hasProtectedContent", "forward"], path, p);
+  onlyKeys(v, ["id", "date", "editDate", "text", "entities", "media", "views", "forwards", "authorSignature", "hasProtectedContent", "forward", "replyTo"], path, p);
   if (!isInt(v["id"]) || v["id"] <= 0) p.add(`${path}.id`, "must be a positive integer");
   const date = v["date"];
   if (!isInt(date) || date < MIN_PLAUSIBLE_UNIX || date > nowSeconds + MAX_FUTURE_SKEW_SECONDS) p.add(`${path}.date`, "must be a plausible unix time in seconds");
@@ -175,6 +175,18 @@ function validateMessage(v: unknown, path: string, nowSeconds: number, p: Proble
   if (v["forward"] !== undefined) {
     const forward = validateForward(v["forward"], `${path}.forward`, nowSeconds, p);
     if (forward !== undefined) message.forward = forward;
+  }
+  // TG-06 (step 19): the server id of the message this one replies to, in the same chat (the capture client never sends another chat's)
+  if (v["replyTo"] !== undefined) {
+    const r = v["replyTo"];
+    if (!isRecord(r)) p.add(`${path}.replyTo`, "must be an object");
+    else {
+      onlyKeys(r, ["messageId"], `${path}.replyTo`, p);
+      const id = r["messageId"];
+      if (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0) p.add(`${path}.replyTo.messageId`, "must be a positive integer");
+      else if (typeof v["id"] === "number" && id >= v["id"]) p.add(`${path}.replyTo.messageId`, "must be an earlier message");
+      else message.replyTo = { messageId: id };
+    }
   }
   return message;
 }

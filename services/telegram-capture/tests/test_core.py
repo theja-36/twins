@@ -78,6 +78,17 @@ class Mapping(unittest.TestCase):
         self.assertEqual(out["entities"][2]["language"], "py")
         self.assertNotIn("editDate", out)
 
+    def test_reply_to_a_message_of_the_same_chat_is_kept_as_its_server_id(self):
+        # TG-06: the current TDLib shape and the older one; another chat, a local id or a story reply is not a follow-up
+        cur = dict(tdmsg(CHAT, 80, "cancel this call"), reply_to={"@type": "messageReplyToMessage", "chat_id": CHAT, "message_id": 77 << 20})
+        self.assertEqual(mapping.map_message(cur)[0]["replyTo"], {"messageId": 77})
+        old = dict(tdmsg(CHAT, 81, "exit now"), reply_to_message_id=77 << 20, reply_in_chat_id=CHAT)
+        self.assertEqual(mapping.map_message(old)[0]["replyTo"], {"messageId": 77})
+        for bad in ({"@type": "messageReplyToMessage", "chat_id": CHAT + 1, "message_id": 77 << 20}, {"@type": "messageReplyToMessage", "chat_id": CHAT, "message_id": 77},
+                    {"@type": "messageReplyToStory", "story_sender_chat_id": CHAT, "story_id": 3}):
+            self.assertNotIn("replyTo", mapping.map_message(dict(tdmsg(CHAT, 82, "x"), reply_to=bad))[0])
+        self.assertNotIn("replyTo", mapping.map_message(tdmsg(CHAT, 83, "no reply"))[0])
+
     def test_caption_is_the_text_and_media_kind_is_named(self):
         out, _ = mapping.map_message(tdmsg(CHAT, 5, "caption text", ctype="messageVideoNote"))
         self.assertEqual((out["text"], out["media"]), ("caption text", {"kind": "video_note"}))

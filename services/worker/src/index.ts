@@ -38,6 +38,7 @@ import { dispatchApprovalNotifications, loadDecisionConfig, retryInboxDeliveries
 import { loadOutcomeLearningConfig, runLearningCycle } from "@twins/outcomes";
 import { liveBarsFromCandles, loadBacktestCycleConfig, loadCodeCommit, loadGateConfig, loadLearningCycleConfig, loadValidationPolicy, opportunityGate, runBacktestCycle, runStrategyLearningCycle } from "@twins/quant";
 import { loadOptionSnapshotConfig, runOptionSnapshotCycle } from "./optionSnapshots";
+import { loadFollowUpConfig, runFollowUpCycle } from "./telegramFollowUps";
 import { advanceOpenOrders, loadExecutionConfig, monitorPositions, paperPortfolioProvider, priceProviderFrom, type AlertEvent } from "@twins/execution";
 import { ohlcRegimeProvider, createDefaultRegistry, createRunObserver, loadObservabilityConfig, logProviderAvailability, observeConfigLoad, createProductionRegistry, historicalDatasetReference, advisoryUntilSourced, loadAgentEngineConfig, loadAgentRulesConfig, resolveCalendarMacroProviders, resolveHistoricalProviders, resolveInstrumentReference, resolveNewsConstituentProviders, resolveOhlcProviders, resolveQuoteProviders, runAgentEngine, runAgentEngineShadow } from "@twins/agents";
 import { createPendingRiskDecisionForOptionsClaim, createPendingRiskDecisionForSignal, recordIntelligenceForOptionsClaim, recordIntelligenceForSignal, RiskDecisionError, sizeLatestRiskDecisionForOptionsClaim, sizeLatestRiskDecisionForSignal, evaluatePortfolioRisk, evaluateMarketRisk, type MarketAlert, type MarketDataProvider } from "@twins/risk";
@@ -1150,6 +1151,13 @@ if (process.env["NODE_ENV"] !== "test" && quantConfig.enabled) {
 // Telegram claim -> candidate cycle (Stage 03, G-19): ONE bounded batch per run turns parsed Telegram claims into NEW candidates (or records why not) for the SHARED research dispatch. It writes only candidates and its append-only
 // candidacy audit; it cannot research, size, decide or approve. Off by default; stops with the intake control / kill switch.
 const telegramCandidateConfig = observeConfigLoad(defaultWorkerLogger, "telegram-candidates", () => loadTelegramCandidateConfig());
+// Phase 9 step 19 (TG-06 / SC-01): a channel's reply that cancels, exits or changes a call withdraws its active candidate (the decision cycle then cancels a pending decision on it). Off by default.
+const followUpConfig = observeConfigLoad(defaultWorkerLogger, "telegram-follow-ups", () => loadFollowUpConfig());
+let followUpTimer: ReturnType<typeof setInterval> | null = null;
+if (process.env["NODE_ENV"] !== "test" && followUpConfig.enabled) {
+  let fuRunning = false;
+  followUpTimer = setInterval(() => { if (fuRunning) return; fuRunning = true; void workerProgress.tick("telegram_follow_ups", followUpConfig.intervalMs, () => runFollowUpCycle({ db: workerDb.db, config: followUpConfig, now: () => new Date() }).then((r) => { if (r.withdrawn > 0) defaultWorkerLogger.info("telegram.follow_up.withdrawn", { examined: r.examined, withdrawn: r.withdrawn }); })).finally(() => { fuRunning = false; }); }, followUpConfig.intervalMs);
+}
 let telegramCandidateTimer: ReturnType<typeof setInterval> | null = null;
 if (process.env["NODE_ENV"] !== "test" && telegramCandidateConfig.enabled) {
   let telegramCandidateRunning = false;
@@ -1263,6 +1271,7 @@ export async function shutdown(signal: string): Promise<void> {
   if (quantTimer) clearInterval(quantTimer);
   if (quantLearningTimer) clearInterval(quantLearningTimer);
   if (optionSnapshotTimer) clearInterval(optionSnapshotTimer);
+  if (followUpTimer) clearInterval(followUpTimer);
   if (telegramCandidateTimer) clearInterval(telegramCandidateTimer);
   if (securityTimer) clearInterval(securityTimer);
   outboxReconciler?.stop();

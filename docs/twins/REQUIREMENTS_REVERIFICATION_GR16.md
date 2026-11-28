@@ -3,8 +3,8 @@
 **What this is.** `REQUIREMENTS_TRACEABILITY.md` holds the detailed requirement IDs with statuses from 24–31 October 2026: 130 at the time, 149 today (later stages added rows, and SZ-14 is used twice). This pass re-checks every one against the code as it stands, and names its evidence.
 
 **Evidence base:**
-- the repository at the chain tip (`.claude/worktrees/p5-step18`: Phase 5 plus steps 6–18, uncommitted), not the running :3180, which serves the Phase 4 build at f3e3b69;
-- every cited file, and every cited phrase inside it, was checked to exist by the generator of this page (`242` citations, 0 missing);
+- the repository at the chain tip (`.claude/worktrees/p5-step19`: Phase 5 plus steps 6–19, uncommitted), not the running :3180, which serves the Phase 4 build at f3e3b69;
+- every cited file, and every cited phrase inside it, was checked to exist by the generator of this page (`244` citations, 0 missing);
 - a status of VERIFIED means the behaviour exists in code and an automated test asserts it. Most tests run on real PostgreSQL. They use synthetic fixtures, not real market data.
 
 **Statuses:**
@@ -18,8 +18,8 @@
 
 | Status | October 2026 | 27 November 2026 |
 |---|---|---|
-| VERIFIED | 10 | 106 |
-| PARTIAL | 66 | 35 |
+| VERIFIED | 10 | 108 |
+| PARTIAL | 66 | 33 |
 | MISSING | 69 | 1 |
 | BLOCKED | 1 | 6 |
 | SUPERSEDED | 0 | 1 |
@@ -44,9 +44,9 @@
 | TG-03 | Raw-message preservation and provenance | VERIFIED | **VERIFIED** | `packages/ingestion/src/telegram.ts`<br>`tests/integration/telegram/captureEndToEnd.test.ts` | — |
 | TG-04 | Edits preserved as revisions | VERIFIED | **VERIFIED** | `packages/ingestion/src/telegramRevisions.ts`<br>`tests/integration/runtime/revisions.test.ts` | — |
 | TG-05 | Deletions observable and recorded (where observable) | PARTIAL | **PARTIAL** | `packages/ingestion/src/captureEvents.ts` | Only deletions Telegram reports while the client is connected are observable (a platform limit, not a missing build) |
-| TG-06 | Replies and forwards captured with linkage | MISSING | **PARTIAL** | `services/telegram-capture/twins_capture/mapping.py`<br>`packages/quant/src/signals.ts` | Forwards are captured live; reply linkage is reconstructed for imported signal histories, but the live capture does not store reply_to as a structure |
+| TG-06 | Replies and forwards captured with linkage | MISSING | **VERIFIED** | `services/telegram-capture/twins_capture/mapping.py`<br>`apps/api/src/internalIngestValidation.ts`<br>`tests/unit/telegram/replyTo.test.ts`<br>`services/telegram-capture/tests/test_core.py` | Was MISSING. Forwards (origin only) and, since step 19, same-chat replies are captured as structure (the replied-to message's server id) |
 | TG-07 | Duplicate handling | VERIFIED | **VERIFIED** | `packages/ingestion/src/captureEvents.ts`<br>`tests/integration/ingestion/telegram.test.ts` | — |
-| TG-08 | Related messages (revision, cancel, exit update, target update, performance claim, commentary) are linked to the correct claim/case; unlinkable messages stay ex… | MISSING | **PARTIAL** | `packages/quant/src/signals.ts`<br>`packages/quant/src/review.ts`<br>`packages/signals/src/telegramCandidate.ts`<br>`tests/integration/quant/r5Intelligence.test.ts` | Follow-ups are linked to their claim in signal histories (with a person's review), and a live revision supersedes its candidate; a live cancel or exit update does not yet act on a decision already made (see SC-01) |
+| TG-08 | Related messages (revision, cancel, exit update, target update, performance claim, commentary) are linked to the correct claim/case; unlinkable messages stay ex… | MISSING | **PARTIAL** | `packages/quant/src/signals.ts`<br>`services/worker/src/telegramFollowUps.ts`<br>`tests/integration/telegram/followUps.test.ts` | Follow-ups are linked to their claim in signal histories (with a person's review). Live (step 19, OFF by default): a reply that cancels, exits or changes the entry, stop or targets ends its call. A live follow-up is not yet stored as a linked revision of the claim, and an unlinked follow-up (not a reply) is not matched by guess |
 | TG-09 | Timestamps and timezone handling | UNVERIFIED | **VERIFIED** | `packages/shared/src/ops/freshness.ts`<br>`packages/shared/src/ops/calendar.ts`<br>`packages/quant/src/types.ts` | Times are timestamptz; IST session dates and the exchange calendar are derived explicitly (the holiday list itself is owner-supplied) |
 | TG-10 | Parser uncertainty and manual-review handling | PARTIAL | **PARTIAL** | `packages/signals/src/options/parse.ts`<br>`packages/quant/src/review.ts`<br>`tests/integration/quant/r5Intelligence.test.ts` | Ambiguous parses are recorded and refused, and imported histories have a person's review queue; live ambiguous messages are not queued for a person |
 | TG-12 | Durable intake: raw event and outbox row persisted in one transaction before acknowledging acceptance; every non-done state has a defined recovery; duplicate re… | PARTIAL | **VERIFIED** | `packages/ingestion/src/intakeOutbox.ts`<br>`tests/integration/outbox/durableIntake.test.ts` | Exactly once, with crash recovery (was PARTIAL in October) |
@@ -217,7 +217,7 @@
 | AP-04 | Approval binds to the exact mandate version. Material, card-invalidating changes are changes to: resolved contract/expiry and side; approved quantity; entry tri… | MISSING | **VERIFIED** | `tests/integration/trading/stage07.test.ts` | Was MISSING; a changed evidence base supersedes the pending decision, so an approval is always of one exact version |
 | AP-05 | Fresh pre-flight before entry: prices, mandate validity, current risk, source changes (revision/cancel/exit/target update since approval), connectivity and dupl… | MISSING | **VERIFIED** | `packages/decision/src/revalidate.ts` | Was MISSING |
 | AP-06 | Approval alone cannot bypass a failed pre-flight | MISSING | **VERIFIED** | `tests/integration/trading/stage07.test.ts` | Was MISSING |
-| SC-01 | Source changes: before entry, a reliably linked cancellation or material revision invalidates the outstanding mandate (a replacement needs a fresh eligible reco… | MISSING | **PARTIAL** | `packages/signals/src/telegramCandidate.ts`<br>`packages/decision/src/cycle.ts`<br>`tests/integration/trading/candidateEnded.test.ts` | A revision supersedes the candidate. Step 18: once a candidate ends (superseded, invalidated, withdrawn, expired), its PENDING decision is cancelled at the next cycle and an APPROVED, unopened one is invalidated; an open position is managed by its own stop. Still open: a SEPARATE cancellation message is acted on only once it is linked to its claim, which needs live reply linkage (TG-06) |
+| SC-01 | Source changes: before entry, a reliably linked cancellation or material revision invalidates the outstanding mandate (a replacement needs a fresh eligible reco… | MISSING | **VERIFIED** | `packages/decision/src/cycle.ts`<br>`services/worker/src/telegramFollowUps.ts`<br>`tests/integration/trading/candidateEnded.test.ts`<br>`tests/integration/telegram/followUps.test.ts` | Was MISSING. A revision supersedes the candidate. A REPLY that cancels or materially revises the call withdraws it (step 19; the cycle is OFF by default, switching it on is the owner's). Once a candidate ends, its PENDING decision is cancelled and an APPROVED, unopened one invalidated (step 18). A follow-up that is not a reply is not linked by guess |
 
 ## Execution
 
