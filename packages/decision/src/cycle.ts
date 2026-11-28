@@ -7,6 +7,8 @@ import { buildApprovalCard, approvalNotification, type ApprovalNotification } fr
 import { revalidateDecision } from "./revalidate";
 
 /** Decision settings. DISABLED by default; strict parsing. */
+/** Step 18: candidate states that end a candidate for good; a pending decision on one is cancelled (TERMINAL_STATES of the opportunity lifecycle). */
+const ENDED_CANDIDATE_STATES: ReadonlySet<string> = new Set(["EXPIRED", "WITHDRAWN", "INVALIDATED", "SUPERSEDED"]);
 export interface DecisionConfig { enabled: boolean; policy: DecisionPolicy; batchLimit: number }
 export const DEFAULT_DECISION_CONFIG: DecisionConfig = { enabled: false, policy: DEFAULT_DECISION_POLICY, batchLimit: 50 };
 export function loadDecisionConfig(env: Record<string, string | undefined> = process.env): DecisionConfig {
@@ -38,7 +40,13 @@ export async function runDecisionCycle(d: EvaluationDeps & { config: DecisionCon
   for (const a of accounts) {
     try {
       // (1) + (2) housekeeping
-      for (const pd of await listDecisions(d.db, a.userId, { accountId: a.accountId, states: ["PENDING"], limit: 100 })) if (pd.validUntil.getTime() <= now.getTime() && (await endDecision(d.db, a.userId, pd.id, "EXPIRED", "decision-cycle", "validity window passed"))) r.expired++;
+      for (const pd of await listDecisions(d.db, a.userId, { accountId: a.accountId, states: ["PENDING"], limit: 100 })) {
+        if (pd.validUntil.getTime() <= now.getTime()) { if (await endDecision(d.db, a.userId, pd.id, "EXPIRED", "decision-cycle", "validity window passed")) r.expired++; continue; }
+        // Step 18 (SC-01): a pending decision whose candidate has ENDED (superseded by a revision, invalidated, withdrawn or expired) can never pass the approval re-check; it is cancelled
+        // now, with the candidate's state recorded, instead of waiting in the trader's queue until its window closes. (An approved, unopened one is invalidated by the revalidation below.)
+        const pc = await getCandidate(d.db, pd.candidateId);
+        if (!pc || ENDED_CANDIDATE_STATES.has(pc.state)) { const res = await invalidateDecision(d.db, a.userId, pd.id, "CANDIDATE_ENDED", { candidateState: pc?.state ?? "MISSING", candidateId: pd.candidateId }, "decision-cycle"); if (res === "CANCELLED" || res === "INVALIDATED") r.invalidated++; }
+      }
       for (const ad of await listDecisions(d.db, a.userId, { accountId: a.accountId, states: ["APPROVED"], limit: 100 })) {
         if (ad.invalidated) continue;
         const rv = await revalidateDecision(d, { decision: ad, requireWindow: false });

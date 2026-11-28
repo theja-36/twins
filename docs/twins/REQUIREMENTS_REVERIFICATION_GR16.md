@@ -3,8 +3,8 @@
 **What this is.** `REQUIREMENTS_TRACEABILITY.md` holds the detailed requirement IDs with statuses from 24–31 October 2026: 130 at the time, 149 today (later stages added rows, and SZ-14 is used twice). This pass re-checks every one against the code as it stands, and names its evidence.
 
 **Evidence base:**
-- the repository at the chain tip (`.claude/worktrees/p5-step17`: Phase 5 plus steps 6–17, uncommitted), not the running :3180, which serves the Phase 4 build at f3e3b69;
-- every cited file, and every cited phrase inside it, was checked to exist by the generator of this page (`240` citations, 0 missing);
+- the repository at the chain tip (`.claude/worktrees/p5-step18`: Phase 5 plus steps 6–18, uncommitted), not the running :3180, which serves the Phase 4 build at f3e3b69;
+- every cited file, and every cited phrase inside it, was checked to exist by the generator of this page (`242` citations, 0 missing);
 - a status of VERIFIED means the behaviour exists in code and an automated test asserts it. Most tests run on real PostgreSQL. They use synthetic fixtures, not real market data.
 
 **Statuses:**
@@ -217,7 +217,7 @@
 | AP-04 | Approval binds to the exact mandate version. Material, card-invalidating changes are changes to: resolved contract/expiry and side; approved quantity; entry tri… | MISSING | **VERIFIED** | `tests/integration/trading/stage07.test.ts` | Was MISSING; a changed evidence base supersedes the pending decision, so an approval is always of one exact version |
 | AP-05 | Fresh pre-flight before entry: prices, mandate validity, current risk, source changes (revision/cancel/exit/target update since approval), connectivity and dupl… | MISSING | **VERIFIED** | `packages/decision/src/revalidate.ts` | Was MISSING |
 | AP-06 | Approval alone cannot bypass a failed pre-flight | MISSING | **VERIFIED** | `tests/integration/trading/stage07.test.ts` | Was MISSING |
-| SC-01 | Source changes: before entry, a reliably linked cancellation or material revision invalidates the outstanding mandate (a replacement needs a fresh eligible reco… | MISSING | **PARTIAL** | `packages/signals/src/telegramCandidate.ts` | Before a decision, a revision supersedes the candidate. After one, a reliably linked live cancellation or revision does not yet invalidate the pending or approved decision |
+| SC-01 | Source changes: before entry, a reliably linked cancellation or material revision invalidates the outstanding mandate (a replacement needs a fresh eligible reco… | MISSING | **PARTIAL** | `packages/signals/src/telegramCandidate.ts`<br>`packages/decision/src/cycle.ts`<br>`tests/integration/trading/candidateEnded.test.ts` | A revision supersedes the candidate. Step 18: once a candidate ends (superseded, invalidated, withdrawn, expired), its PENDING decision is cancelled at the next cycle and an APPROVED, unopened one is invalidated; an open position is managed by its own stop. Still open: a SEPARATE cancellation message is acted on only once it is linked to its claim, which needs live reply linkage (TG-06) |
 
 ## Execution
 
