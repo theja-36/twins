@@ -150,3 +150,41 @@ export async function listFollowUpReplies(db: Pick<Db, "execute">, o: { since: D
     order by r.message_timestamp, r.id limit ${Math.min(Math.max(o.limit, 1), 500)}`);
   return r.rows.map((q) => { const w = row(q); return { replyMessageId: w["reply_id"] as string, sourceId: w["telegram_source_id"] as string, replyExternalId: w["reply_ext"] as string, replyText: w["raw_text"] as string, parentExternalId: w["parent_ext"] as string, candidateId: w["candidate_id"] as string, candidateState: w["state"] as string, replyAt: new Date(w["message_timestamp"] as string) }; });
 }
+
+/**
+ * TG-08 (Phase 9 step 33): every REPLY (since `since`) to a message with a stored CLAIM, whatever its candidate's state, that has no follow-up link for `policyVersion` yet. The claim is the
+ * parent message's newest claim; the candidate is that claim's newest Telegram candidate (null when there is none). The parent is matched in the same channel by its plain server id.
+ */
+export interface ClaimReply { replyMessageId: string; sourceId: string; replyExternalId: string; replyText: string; parentMessageId: string; parentExternalId: string; claimId: string; candidateId: string | null; candidateState: string | null; candidateReason: string | null; replyAt: Date }
+export async function listUnlinkedClaimReplies(db: Pick<Db, "execute">, o: { since: Date; limit: number; policyVersion: string; sourceIds?: readonly string[] }): Promise<ClaimReply[]> {
+  const scope = o.sourceIds && o.sourceIds.length ? sql`and r.telegram_source_id in (${sql.join(o.sourceIds.map((s) => sql`${s}::uuid`), sql`, `)})` : sql``;
+  const r = await db.execute(sql`select r.id as reply_id, r.telegram_source_id, r.external_message_id as reply_ext, r.raw_text, r.message_timestamp, pm.id as parent_id, (r.raw_payload->'message'->'replyTo'->>'messageId') as parent_ext,
+        c.id as claim_id, k.id as candidate_id, k.state, k.state_reason
+      from telegram_messages r
+      join lateral (select p.id from telegram_messages p where p.telegram_source_id = r.telegram_source_id and coalesce(p.origin_message_id, p.external_message_id) = (r.raw_payload->'message'->'replyTo'->>'messageId') and p.id <> r.id
+                    and exists (select 1 from options_claims x where x.telegram_message_id = p.id and x.result_kind = 'claim') order by p.message_timestamp desc, p.id desc limit 1) pm on true
+      join lateral (select x.id from options_claims x where x.telegram_message_id = pm.id and x.result_kind = 'claim' order by x.created_at desc, x.id desc limit 1) c on true
+      left join lateral (select q.id, q.state, q.state_reason from opportunity_candidates q where q.claim_id = c.id and q.source = 'TELEGRAM' order by q.created_at desc, q.id desc limit 1) k on true
+     where r.message_timestamp >= ${o.since.toISOString()}::timestamptz and (r.raw_payload->'message'->'replyTo'->>'messageId') is not null ${scope}
+       and not exists (select 1 from telegram_follow_up_links l where l.reply_message_id = r.id and l.policy_version = ${o.policyVersion})
+     order by r.message_timestamp, r.id limit ${Math.min(Math.max(o.limit, 1), 500)}`);
+  return r.rows.map((q) => { const w = row(q); return { replyMessageId: w["reply_id"] as string, sourceId: w["telegram_source_id"] as string, replyExternalId: w["reply_ext"] as string, replyText: (w["raw_text"] ?? "") as string, parentMessageId: w["parent_id"] as string,
+    parentExternalId: w["parent_ext"] as string, claimId: w["claim_id"] as string, candidateId: (w["candidate_id"] ?? null) as string | null, candidateState: (w["state"] ?? null) as string | null, candidateReason: (w["state_reason"] ?? null) as string | null, replyAt: new Date(w["message_timestamp"] as string) }; });
+}
+/** One link per reply and policy version (a second is a no-op: false). */
+export async function recordFollowUpLink(db: Pick<Db, "execute">, l: { replyMessageId: string; parentMessageId: string; claimId: string; candidateId: string | null; relation: string; value: Record<string, unknown>; effect: "WITHDREW_CANDIDATE" | "NO_CHANGE"; policyVersion: string }): Promise<boolean> {
+  const r = await db.execute(sql`insert into telegram_follow_up_links (reply_message_id, parent_message_id, claim_id, candidate_id, relation, value, effect, policy_version)
+    values (${l.replyMessageId}::uuid, ${l.parentMessageId}::uuid, ${l.claimId}::uuid, ${l.candidateId}::uuid, ${l.relation}, ${JSON.stringify(l.value)}::jsonb, ${l.effect}, ${l.policyVersion})
+    on conflict (reply_message_id, policy_version) do nothing returning id`);
+  return r.rows.length > 0;
+}
+export interface FollowUpLinkRow { id: string; claimId: string; candidateId: string | null; relation: string; value: Record<string, unknown>; effect: string; policyVersion: string; replyExternalId: string; replyAt: string; replyText: string; parentExternalId: string; linkedAt: string }
+/** The follow-ups linked to one claim or one candidate, oldest first (the order they were posted). */
+export async function listFollowUpLinks(db: Pick<Db, "execute">, o: { claimId?: string; candidateId?: string; limit: number }): Promise<FollowUpLinkRow[]> {
+  if (!o.claimId && !o.candidateId) return [];
+  const r = await db.execute(sql`select l.*, rm.external_message_id as reply_ext, rm.message_timestamp as reply_at, left(rm.raw_text, 300) as reply_text, coalesce(pm.origin_message_id, pm.external_message_id) as parent_ext
+      from telegram_follow_up_links l join telegram_messages rm on rm.id = l.reply_message_id join telegram_messages pm on pm.id = l.parent_message_id
+     where ${o.claimId ? sql`l.claim_id = ${o.claimId}::uuid` : sql`l.candidate_id = ${o.candidateId as string}::uuid`} order by rm.message_timestamp, l.id limit ${Math.min(Math.max(o.limit, 1), 200)}`);
+  return r.rows.map((q) => { const w = row(q); return { id: w["id"] as string, claimId: w["claim_id"] as string, candidateId: (w["candidate_id"] ?? null) as string | null, relation: w["relation"] as string, value: (w["value"] ?? {}) as Record<string, unknown>, effect: w["effect"] as string,
+    policyVersion: w["policy_version"] as string, replyExternalId: w["reply_ext"] as string, replyAt: new Date(w["reply_at"] as string).toISOString(), replyText: (w["reply_text"] ?? "") as string, parentExternalId: w["parent_ext"] as string, linkedAt: new Date(w["created_at"] as string).toISOString() }; });
+}

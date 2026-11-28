@@ -680,6 +680,13 @@
       "when": 1797315431288,
       "tag": "0096_message_type_labels",
       "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1797401831288,
+      "tag": "0097_follow_up_links",
+      "breakpoints": true
     }
   ]
 }
