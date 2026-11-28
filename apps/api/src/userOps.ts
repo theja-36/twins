@@ -1,13 +1,13 @@
 import {
   getCandidate, getExecutionRequest, getAccountPortfolioFacts, getApproval, getResearchPackageById, isDecisionWatched, recordDecisionWatch, getAlertReadMarker, recordAlertReadMarker, getDecision, getEffectiveCapitalProfile, getEffectiveRiskPolicy, openPaperAccount, recordOwnCapitalProfile, recordOwnRiskPolicy, latestAttributions, listActiveControls, listCapitalProfileVersions, listDecisionEvents, listDecisions, pageDecisions, pagePaperOrders, pagePaperPositions, listInsights, listPaperFills, listPaperOrders, listPaperPositions, listUserAccounts, listPositionEvents,
-  type Db, type KeysetCursor, type Page, getOwnTraderPolicy, listCounterfactuals, platformDailyBars, type PlatformDailyBars } from "@twins/database";
+  type Db, type KeysetCursor, type Page, getManagementPolicy, getPositionForDecision, latestEmergencyPolicy, latestManagementPolicy, getOwnTraderPolicy, listCounterfactuals, platformDailyBars, type PlatformDailyBars } from "@twins/database";
 import { ApprovalError, approveDecision, cancelDecision, comparablePatterns, probabilityEventOf, rejectDecision, type ComparablePatterns, type ProbabilityEvent } from "@twins/decision";
 import { fileEconomicCalendar, fileLastPriceProvider, fileOptionsQuoteProvider, reloadingLastPriceProvider, reloadingOptionsQuoteProvider } from "@twins/agents";
 import type { EventRecord } from "@twins/planning";
 import { priceLabelForSource } from "./providerRegistry.js";
 import { createInboxOps, type InboxOps } from "./inboxOps.js";
 import { readSource } from "./providerStatus.js";
-import { holdingDeadline, freshPrice, priceQueryFor, loadExecutionConfig, paperPortfolioProvider, unrealizedPnl as openPnl, priceProviderFrom, requestPaperExecution, requestPositionExit, requestStopMove, cancelOpenEntryOrder, type ExecutionOutcome, type ExitResult, type StopResult, type CancelResult, type ManualResult, type PriceProvider } from "@twins/execution";
+import { DEFAULT_RULES_BASE, twinsPlanOf, type TwinsPlan, holdingDeadline, freshPrice, priceQueryFor, loadExecutionConfig, paperPortfolioProvider, unrealizedPnl as openPnl, priceProviderFrom, requestPaperExecution, requestPositionExit, requestStopMove, cancelOpenEntryOrder, type ExecutionOutcome, type ExitResult, type StopResult, type CancelResult, type ManualResult, type PriceProvider } from "@twins/execution";
 import { currentAnalytics, loadOutcomeLearningConfig, type AnalyticsView } from "@twins/outcomes";
 import { checkCapitalChange, checkPolicyChange, databaseSpecProvider, dec, fileSpecProvider, platformRiskCeilingsFromEnv, str, type CapitalChange, type PlatformRiskCeilings, type PolicyChange, type SettingProblem } from "@twins/planning";
 
@@ -43,6 +43,8 @@ export interface UserOps extends InboxOps {
   executionPreview(userId: string, decisionId: string): Promise<ExecutionPreview | null>;
   /** PB-01 (step 36): the precise event any probability about this decision would be about (probability-event-v1); not estimated, never used to decide. null when not found. */
   probabilityEvent(userId: string, decisionId: string): Promise<ProbabilityEvent | null>;
+  /** PL-02 (step 39): the case's TWINS_PLAN (twins-plan-v1), separate from the source's plan; null when the decision or its candidate is not found */
+  twinsPlan(userId: string, decisionId: string): Promise<TwinsPlan | null>;
   watch(userId: string, o: { decisionId: string; action: "WATCH" | "UNWATCH"; idempotencyKey: string; reason: string | null }): Promise<{ status: "RECORDED" | "DUPLICATE" | "NOT_FOUND"; watching: boolean }>;
   watched(userId: string, decisionId: string): Promise<boolean>;
   /** WS-5: the user's own "alerts read up to" marker. Moving it never touches a decision, an order or an alert source. */
@@ -125,6 +127,18 @@ export function buildUserOps(db: Db, env: NodeJS.ProcessEnv = process.env, clock
       const d = await getDecision(db, u, id); if (!d) return null;
       const c = await getCandidate(db, d.candidateId); if (!c) return null;
       return probabilityEventOf({ validFrom: d.validFrom, validUntil: d.validUntil, underlying: c.underlying, exchange: c.exchange, side: c.side, stopLoss: c.stopLoss, targets: c.targets, strike: c.strike, optionType: c.optionType });
+    },
+    twinsPlan: async (u, id) => {
+      const d = await getDecision(db, u, id); if (!d) return null;
+      const c = await getCandidate(db, d.candidateId); if (!c) return null;
+      const pos = await getPositionForDecision(db, u, d.id), isOption = c.strike !== null && c.optionType !== null;
+      const rules = pos ? (pos.rules as unknown as Parameters<typeof twinsPlanOf>[0]["rules"] & { managementPolicyVersion?: number | null }) : { ...DEFAULT_RULES_BASE, ladder: execConfig.ladder, trailAfterR: execConfig.trailAfterR, sessionCloseExitMinutes: execConfig.sessionCloseExitMinutes, instrumentKind: isOption ? "option" as const : "equity" as const };
+      const mv = pos ? (typeof rules.managementPolicyVersion === "number" ? rules.managementPolicyVersion : null) : undefined;
+      const mp = mv === undefined ? await latestManagementPolicy(db) : mv === null ? null : await getManagementPolicy(db, mv), ep = await latestEmergencyPolicy(db);
+      return twinsPlanOf({ candidate: { id: c.id, origin: c.source, side: c.side, entryKind: c.entryKind, entryLow: c.entryLow, entryHigh: c.entryHigh, stopLoss: c.stopLoss, targets: c.targets, invalidation: c.invalidation, expiry: c.expiry },
+        decision: { id: d.id, validFrom: d.validFrom, validUntil: d.validUntil, permittedSize: d.permittedSize, stopLossValidation: d.stopLossValidation }, rules, rulesSource: pos ? "POSITION" : "DEFAULTS",
+        management: mp ? { status: pos ? "BOUND" : "WOULD_BIND", version: mp.version, rules: { onReviewPass: mp.onReviewPass, lockR: mp.lockR, onReviewFail: mp.onReviewFail, onInvalidation: mp.onInvalidation, minMinutesLeft: mp.minMinutesLeft } } : null,
+        emergency: ep ? { version: ep.version, actions: ep.actions } : null });
     },
     executionPreview: async (u, id) => {
       const d = await getDecision(db, u, id); if (!d) return null;

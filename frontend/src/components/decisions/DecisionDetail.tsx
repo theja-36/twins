@@ -103,7 +103,31 @@ function TradeHero({ d }: { d: Decision }) {
   );
 }
 
-function Body({ d, ev, approval, pe, updatedAt }: { d: Decision; ev: DecisionDetailT["events"]; approval: DecisionDetailT["approval"]; pe: NonNullable<DecisionDetailT["probabilityEvent"]> | null; updatedAt: number }) {
+const LEVEL_TEXT: Record<"PARTIAL_EXIT" | "REVIEW_CHECKPOINT" | "HARD_EXIT_OBJECTIVE", string> = { PARTIAL_EXIT: "partial exit", REVIEW_CHECKPOINT: "review checkpoint", HARD_EXIT_OBJECTIVE: "final exit objective" };
+const CONT_TEXT: Record<"BOUND" | "WOULD_BIND" | "ABSENT", string> = { BOUND: "bound to this position", WOULD_BIND: "the version an execution now would bind", ABSENT: "none approved: the fixed rules only" };
+/** PL-02 (Phase 9 step 39): the case's own plan (twins-plan-v1) beside the source's levels, which it never changes; every field is from a stored record or listed as absent. */
+function TwinsPlanView({ plan }: { plan: NonNullable<DecisionDetailT["twinsPlan"]> }) {
+  const s = plan.sourcePlan, c = plan.continuation;
+  return (
+    <div data-testid="twins-plan">
+      <dl className="kv-compact">
+        <dt>Source plan</dt><dd className="xs" data-testid="tp-source">entry {s.entry.kind}{s.entry.low !== null || s.entry.high !== null ? ` ${s.entry.low ?? "?"}${s.entry.high !== null && s.entry.high !== s.entry.low ? `–${s.entry.high}` : ""}` : ""} · stop {s.stop ?? "none"} · targets {s.targets.join(", ") || "none"}</dd>
+        <dt>Entry</dt><dd className="xs">{plan.entry.permittedRange ? `only between ${plan.entry.permittedRange.low ?? "?"} and ${plan.entry.permittedRange.high ?? "?"}` : "at the market"}; {plan.entry.chase}</dd>
+        <dt>Initial stop</dt><dd className="xs">{plan.initialStop.level ?? "none"}{plan.initialStop.validation ? ` (${plan.initialStop.validation.toLowerCase()} by the stop-loss rule)` : ""}</dd>
+        <dt>Partial exits</dt><dd className="xs" data-testid="tp-partials">{plan.partialExits.lotFeasible ? plan.partialExits.rungs.map((r) => `${r.lots} lot(s) at ${r.target}`).join(", ") : `none (${plan.partialExits.reason})`}</dd>
+        <dt>Continuation</dt><dd className="xs" data-testid="tp-continuation">{c.policyVersion !== null ? `management policy v${c.policyVersion}, ${CONT_TEXT[c.status]}` : CONT_TEXT.ABSENT}</dd>
+        <dt>Thesis</dt><dd className="xs">{plan.invalidation ? `invalid ${plan.invalidation.breachWhen === "BELOW" ? "at or below" : "at or above"} ${plan.invalidation.level}: ${plan.invalidation.onBreach === "EXIT_REMAINING" ? "exit what remains" : "alert only"}` : "no invalidation level recorded"}</dd>
+        <dt>Time exit</dt><dd className="xs">{[plan.timeExit.sessionCloseIst ? `square-off ${plan.timeExit.sessionCloseIst}` : null, plan.timeExit.maxHoldMinutes ? `at most ${plan.timeExit.maxHoldMinutes} min` : null, plan.timeExit.expiry ? `expiry ${plan.timeExit.expiry}${plan.timeExit.expiryExitIst ? ` ${plan.timeExit.expiryExitIst}` : ""}` : null].filter(Boolean).join(" · ") || "none in its rules"}</dd>
+        <dt>Emergency</dt><dd className="xs" data-testid="tp-fallback">{plan.fallback ? `emergency policy v${plan.fallback.emergencyPolicyVersion}` : "no emergency policy: an emergency changes nothing"}</dd>
+      </dl>
+      <DataTable caption="Plan levels" rows={plan.levels} rowKey={(l) => String(l.index)} columns={[{ key: "p", header: "Level", align: "right", render: (l) => <span className="num">{l.price}</span> }, { key: "t", header: "Type", render: (l) => (l.types.length ? l.types.map((t) => LEVEL_TEXT[t]).join(" + ") : <span className="muted">no action</span>) }, { key: "n", header: "What happens", wrap: true, render: (l) => <span className="xs">{l.note}{l.review ? `; ${l.review}` : ""}</span> }]} />
+      {plan.absent.length > 0 && <p className="xs muted m-0" data-testid="tp-absent">Absent: {plan.absent.join("; ")}.</p>}
+      <Explain>{plan.version}: TWINS&apos;s own plan for this case, built from the stored candidate, decision, rules and the owner&apos;s policies. The source&apos;s levels are shown as recorded and are never changed.</Explain>
+    </div>
+  );
+}
+
+function Body({ d, ev, approval, pe, plan, updatedAt }: { d: Decision; ev: DecisionDetailT["events"]; approval: DecisionDetailT["approval"]; pe: NonNullable<DecisionDetailT["probabilityEvent"]> | null; plan: NonNullable<DecisionDetailT["twinsPlan"]> | null; updatedAt: number }) {
   const x = d.explanation, p = x.provenance, s = d.stopLossValidation, z = d.permittedSize;
   const rail = (
     <>
@@ -117,6 +141,7 @@ function Body({ d, ev, approval, pe, updatedAt }: { d: Decision; ev: DecisionDet
           <dl className="kv-compact"><dt>Resolved by</dt><dd className="xs">{pe.resolution}</dd><dt>Probability</dt><dd data-testid="probability-value">not estimated. {pe.probabilityReason}</dd></dl>
           <Explain>This defines the one event any probability about this decision would be about ({pe.version}). It is not a probability, and nothing on this page uses it to qualify, size or approve.</Explain></div>
       </Section>}
+      {plan && <Section id="tp-h" title="TWINS plan"><TwinsPlanView plan={plan} /></Section>}
       <Section id="ps-h" title="Permitted size (as recorded)">
         {z ? <><dl className="kv-compact"><dt>Lots</dt><dd className="num">{formatQty(z.lots)}</dd><dt>Quantity</dt><dd className="num">{formatQty(z.quantity)}</dd><dt>Maximum loss at stop</dt><dd className="num">{formatMoney(z.maxLossAtStop)}</dd><dt>Risk per lot</dt><dd className="num">{formatMoney(z.riskPerLot)}</dd><dt>Gross exposure</dt><dd className="num">{formatMoney(z.grossExposure)}</dd><dt>Size multiplier</dt><dd className="num">{formatDecimal(z.sizeMultiplier)}</dd><dt>Binding constraint</dt><dd>{label(z.binding)}</dd></dl>
           <Explain>This screen calculates and changes no size: the size and the loss at the stop were calculated by the server from your capital, your risk policy and the instrument's charges. Approving re-checks them.</Explain></> : <p className="small muted m-0">No permitted size is recorded: this decision cannot be traded.</p>}
@@ -196,7 +221,7 @@ export function DecisionDetail({ id }: { id: string }) {
       <div className="grid">
         {notFound && <p className="muted" role="status">This decision does not exist, or it is not yours.</p>}
         <DataRegion state={st} what="the decision" deniedNote="This decision is not available to you." onRetry={() => void q.refetch()}>
-          {d && q.data ? <Body d={d} ev={q.data.events} approval={q.data.approval} pe={q.data.probabilityEvent ?? null} updatedAt={q.dataUpdatedAt} /> : null}
+          {d && q.data ? <Body d={d} ev={q.data.events} approval={q.data.approval} pe={q.data.probabilityEvent ?? null} plan={q.data.twinsPlan ?? null} updatedAt={q.dataUpdatedAt} /> : null}
         </DataRegion>
       </div>
     </>

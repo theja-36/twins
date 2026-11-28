@@ -164,3 +164,18 @@ describe("Playbook Detail", () => {
     serve({ status: { "/intelligence/playbooks/": 500 } }); wrap(<PlaybookDetail id={ID(701)} />); await waitFor(() => expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy());
   });
 });
+
+describe("Decision Detail: the TWINS plan (PL-02, step 39)", () => {
+  const TP = JSON.parse(readFileSync(join(process.cwd(), "e2e/fixtures/twinsPlan.sample.json"), "utf8")) as { before: Record<string, any>; open: Record<string, any> }; // eslint-disable-line @typescript-eslint/no-explicit-any
+  it("shows the source's levels beside TWINS's typed levels, the partial exits in whole lots, the continuation and the fallback, from the REAL route output; an older service shows nothing", async () => {
+    const plan = TP.open; serve({ detail: { decision: dec(500), events: [], approval: null, watching: false, twinsPlan: plan } }); wrap(<DecisionDetail id={ID(500)} />);
+    const box = await screen.findByTestId("twins-plan"); expect(within(box).getByTestId("tp-source").textContent).toBe(`entry at 100 · stop 98 · targets 104, 108, 112`);
+    const rows = within(within(box).getByRole("table", { name: "Plan levels" })).getAllByRole("row").slice(1).map((r) => r.textContent ?? "");
+    expect(rows).toHaveLength(3); expect(rows[0]).toMatch(/^104partial exit/); expect(rows[1]).toMatch(/^108no action/); expect(rows[2]).toMatch(/^112final exit objective/);
+    expect(within(box).getByTestId("tp-partials").textContent).toBe(`${plan.partialExits.rungs[0].lots} lot(s) at 104`);
+    expect(within(box).getByTestId("tp-continuation").textContent).toBe(plan.continuation.policyVersion === null ? "none approved: the fixed rules only" : `management policy v${plan.continuation.policyVersion}, bound to this position`);
+    expect(within(box).getByTestId("tp-fallback").textContent).toBe(plan.fallback ? `emergency policy v${plan.fallback.emergencyPolicyVersion}` : "no emergency policy: an emergency changes nothing");
+    cleanup(); serve({ detail: { decision: dec(500), events: [], approval: null, watching: false } }); wrap(<DecisionDetail id={ID(500)} />); await screen.findByTestId("paper-note"); expect(screen.queryByTestId("twins-plan")).toBeNull();
+  });
+});
+
