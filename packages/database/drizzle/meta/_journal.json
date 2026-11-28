@@ -673,6 +673,13 @@
       "when": 1797229031288,
       "tag": "0095_exit_intended_price",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1797315431288,
+      "tag": "0096_message_type_labels",
+      "breakpoints": true
     }
   ]
 }

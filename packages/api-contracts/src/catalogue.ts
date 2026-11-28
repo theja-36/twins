@@ -163,6 +163,12 @@ export const ADMIN_ROUTES: readonly RouteEntry[] = [
   r({ id: "admin.operations.canary", method: "GET", path: "/admin/operations/canary", scope: "ADMIN_ROLE", permission: null, query: none, response: "OpsCanaryResponse" }),
   // Phase 9 step 22 (TG-14, TG-15): Telegram capture coverage, delay and message-sequence gaps (7 days, the stored rows only)
   r({ id: "admin.operations.capture", method: "GET", path: "/admin/operations/capture", scope: "ADMIN_ROLE", permission: null, query: none, response: "OpsCaptureResponse" }),
+  // Phase 9 step 32 (TG-10): the human-labelled accuracy check of the message-typing rules (blind labelling of a reproducible sample; the evaluation against the rules)
+  r({ id: "admin.messageLabels.list", method: "GET", path: "/admin/message-labels", scope: "ADMIN_ROLE", permission: null, query: none, response: "MessageLabelsResponse" }),
+  r({ id: "admin.messageLabels.create", method: "POST", path: "/admin/message-labels/samples", scope: "ADMIN_ROLE", permission: null, query: none, body: { required: ["size", "seed", "days"], optional: [] }, response: "MessageLabelSampleResponse" }),
+  r({ id: "admin.messageLabels.next", method: "GET", path: "/admin/message-labels/samples/:id/next", scope: "ADMIN_ROLE", permission: null, query: none, response: "MessageLabelNextResponse" }),
+  r({ id: "admin.messageLabels.label", method: "POST", path: "/admin/message-labels/samples/:id/labels", scope: "ADMIN_ROLE", permission: null, query: none, body: { required: ["messageId", "label"], optional: ["note"] }, response: "MessageLabelRecordedResponse" }),
+  r({ id: "admin.messageLabels.evaluation", method: "GET", path: "/admin/message-labels/samples/:id/evaluation", scope: "ADMIN_ROLE", permission: null, query: none, response: "MessageLabelEvaluationResponse" }),
   r({ id: "admin.operations.audit", method: "GET", path: "/admin/operations/audit", scope: "ADMIN_ROLE", permission: null, query: none, response: "OpsAuditResponse" }),
   r({ id: "admin.operations.reconcile", method: "POST", path: "/admin/operations/reservations/reconcile", scope: "ADMIN_ROLE", permission: null, query: none, body: { required: ["kind", "runId", "decision", "evidenceKind", "evidenceRef", "reason", "idempotencyKey", "confirm"], optional: ["amountUsd"] }, response: "OpsReconcileResponse" }),
 ];

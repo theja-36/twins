@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { RSection } from "@/ui/reference";
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { deriveState, type ApiError } from "@/state/dataState";
@@ -247,6 +248,7 @@ function CaptureFrame() {
           { key: "r", header: "Why", render: (r) => <span className="xs">{REVIEW_TEXT[r.reason ?? ""] ?? "uncertain"}</span> }, { key: "x", header: "Message (first 140 characters)", wrap: true, hideOnMobile: true, render: (r) => <span className="xs">{r.excerpt}</span> },
         ]} />}
         {notes.length > 0 && <ul className="xs muted" data-testid="capture-notes">{notes.map((x) => <li key={`${x.channel}-${x.n}`}><b>{x.channel}:</b> {x.n}</li>)}</ul>}
+        {typed.length > 0 && <p className="small m-0" data-testid="capture-labels-link">How often are these types right? <Link className="a-t" href="/admin/message-labels">Measure them against a person&apos;s blind labels</Link> (Message labels, TG-10).</p>}
       </>}
       {d && <p className="small muted">{d.note}</p>}
     </Frame>

@@ -198,6 +198,10 @@
   "/what-if": {
    "TRADER": true,
    "ADMIN": false
+  },
+  "/admin/message-labels": {
+   "TRADER": false,
+   "ADMIN": true
   }
  }
 }

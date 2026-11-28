@@ -22,4 +22,5 @@ export * as chartIndicators from "./chartIndicators";
 export * from "./signalKnowledge";
 export * from "./knowledgeService";
 export * from "./messageTypes";
+export * from "./labelling";
 export * from "./counterfactual";

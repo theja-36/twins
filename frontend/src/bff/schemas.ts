@@ -33,6 +33,7 @@ import { CAPITAL_RELAY_SCHEMAS } from "./schemas.capital";
 import { ADMIN_RELAY_SCHEMAS } from "./schemas.admin";
 import { OPS_RELAY_SCHEMAS } from "./schemas.ops";
 import { COUNTERFACTUAL_RELAY_SCHEMAS } from "./schemas.counterfactuals";
+import { MESSAGE_LABEL_RELAY_SCHEMAS } from "./schemas.messageLabels";
 
 export const LoginBody = z.strictObject({ email: z.string().min(3).max(254), password: z.string().min(1).max(1024) });
 export type LoginBody = z.infer<typeof LoginBody>;
@@ -84,6 +85,7 @@ export const RELAY_RESPONSE_SCHEMAS: Readonly<Record<string, z.ZodType | undefin
   ...WEB_RELAY_SCHEMAS,
   ...TELEGRAM_RELAY_SCHEMAS,
   ...COUNTERFACTUAL_RELAY_SCHEMAS,
+  ...MESSAGE_LABEL_RELAY_SCHEMAS,
 };
 export const relaySchemaFor = (routeId: string): z.ZodType => RELAY_RESPONSE_SCHEMAS[routeId] ?? AnyJsonObject;
 export const hasVerifiedSchema = (routeId: string): boolean => RELAY_RESPONSE_SCHEMAS[routeId] !== undefined;

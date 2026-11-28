@@ -3,8 +3,8 @@
 **What this is.** `REQUIREMENTS_TRACEABILITY.md` holds the detailed requirement IDs with statuses from 24–31 October 2026: 130 at the time, 149 today (later stages added rows, and SZ-14 is used twice). This pass re-checks every one against the code as it stands, and names its evidence.
 
 **Evidence base:**
-- the repository at the chain tip (`.claude/worktrees/p5-step31`: Phase 5 plus steps 6–31, uncommitted), not the running :3180, which serves the Phase 4 build at f3e3b69;
-- every cited file, and every cited phrase inside it, was checked to exist by the generator of this page (`275` citations, 0 missing);
+- the repository at the chain tip (`.claude/worktrees/p5-step32`: Phase 5 plus steps 6–32, uncommitted), not the running :3180, which serves the Phase 4 build at f3e3b69;
+- every cited file, and every cited phrase inside it, was checked to exist by the generator of this page (`280` citations, 0 missing);
 - a status of VERIFIED means the behaviour exists in code and an automated test asserts it. Most tests run on real PostgreSQL. They use synthetic fixtures, not real market data.
 
 **Statuses:**
@@ -19,9 +19,9 @@
 | Status | October 2026 | 27 November 2026 |
 |---|---|---|
 | VERIFIED | 10 | 115 |
-| PARTIAL | 66 | 25 |
+| PARTIAL | 66 | 24 |
 | MISSING | 69 | 1 |
-| BLOCKED | 1 | 7 |
+| BLOCKED | 1 | 8 |
 | SUPERSEDED | 0 | 1 |
 | UNVERIFIED | 3 | 0 |
 | **Total IDs** | 149 | 149 |
@@ -48,7 +48,7 @@
 | TG-07 | Duplicate handling | VERIFIED | **VERIFIED** | `packages/ingestion/src/captureEvents.ts`<br>`tests/integration/ingestion/telegram.test.ts` | — |
 | TG-08 | Related messages (revision, cancel, exit update, target update, performance claim, commentary) are linked to the correct claim/case; unlinkable messages stay ex… | MISSING | **PARTIAL** | `packages/quant/src/signals.ts`<br>`services/worker/src/telegramFollowUps.ts`<br>`tests/integration/telegram/followUps.test.ts` | Follow-ups are linked to their claim in signal histories (with a person's review). Live (step 19, OFF by default): a reply that cancels, exits or changes the entry, stop or targets ends its call. A live follow-up is not yet stored as a linked revision of the claim, and an unlinked follow-up (not a reply) is not matched by guess |
 | TG-09 | Timestamps and timezone handling | UNVERIFIED | **VERIFIED** | `packages/shared/src/ops/freshness.ts`<br>`packages/shared/src/ops/calendar.ts`<br>`packages/quant/src/types.ts` | Times are timestamptz; IST session dates and the exchange calendar are derived explicitly (the holiday list itself is owner-supplied) |
-| TG-10 | Parser uncertainty and manual-review handling | PARTIAL | **PARTIAL** | `packages/signals/src/options/parse.ts`<br>`packages/quant/src/review.ts`<br>`tests/integration/quant/r5Intelligence.test.ts`<br>`apps/api/src/opsApi.ts` | Ambiguous parses are recorded and refused; imported histories have a person's review queue; step 27 lists each channel's live messages the rules cannot type, with the reason, for a person (read-only). Still missing: a measured accuracy on a HUMAN-labelled sample (the labeller and sample size are the owner's choice, D-039) |
+| TG-10 | Parser uncertainty and manual-review handling | PARTIAL | **BLOCKED** | `packages/signals/src/options/parse.ts`<br>`packages/quant/src/review.ts`<br>`apps/api/src/opsApi.ts`<br>`packages/quant/src/labelling.ts`<br>`packages/database/drizzle/0096_message_type_labels.sql`<br>`apps/api/src/messageLabelsApi.ts`<br>`tests/integration/telegram/messageLabels.test.ts`<br>`frontend/src/components/admin/MessageLabelsScreen.tsx`<br>`docs/twins/PHASE9_STEP32_MESSAGE_LABELS.md` | Ambiguous parses are recorded and refused; imported histories have a person's review queue; step 27 lists the live messages the rules cannot type. Step 32: the human-labelled accuracy workflow is built (a reproducible stratified sample, BLIND labelling by an administrator, agreement / typed accuracy / abstention / per-type / confusion / Cohen's kappa with Wilson intervals; migration 0096 append-only; proved on real PostgreSQL and in the browser). BLOCKED - OWNER DECISION REQUIRED (D-039): the sample (recommended 300 from 30 days; the live capture holds 96) and the labeller(s); then a person labels |
 | TG-12 | Durable intake: raw event and outbox row persisted in one transaction before acknowledging acceptance; every non-done state has a defined recovery; duplicate re… | PARTIAL | **VERIFIED** | `packages/ingestion/src/intakeOutbox.ts`<br>`tests/integration/outbox/durableIntake.test.ts` | Exactly once, with crash recovery (was PARTIAL in October) |
 | TG-11 | Message content treated as untrusted data, never instructions | VERIFIED | **VERIFIED** | `packages/agents/src/sanitize.ts` | — |
 | TG-13 | Source time, observed time and ingestion time recorded separately | VERIFIED | **VERIFIED** | `packages/database/src/schema/telegram.ts` | — |
