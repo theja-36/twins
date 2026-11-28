@@ -205,22 +205,22 @@ Fields per Part 8 §5. "Internal" means code work that is safe without outside h
 | Gap | Module | Expected | Current | Missing work | Pri | Deps | Security / financial risk | Acceptance | Evidence after fix | Final status |
 |---|---|---|---|---|---|---|---|---|---|---|
 | GR-01 | Data quality | provider reconciliation | none | design and build (needs a 2nd provider to verify) | P2 | DI-02, Upstox credential | single source of truth risk | divergence alert | — | open (internal + external) |
-| GR-02 | Options | HV, OI buildup, IV rank, own Greeks, exposure | provider fields only | method-documented calculators in `packages/shared/src/options` | P2 | D9 (risk-free rate) | wrong analytics if undocumented | each metric with method, window, source | — | open (internal) |
-| GR-03 | Opportunity | correlated-candidate detection | exact duplicates only | link and hold correlated candidates | P2 | RK-04 | crowded exposure | test with two correlated candidates | — | open (internal) |
-| GR-04 | Opportunity | admin manual ideas | none | origin MANUAL, same gates and audit | P2 | owner confirmation | gate bypass | a manual idea refused by the same risk rule as any other | — | open (needs owner yes) |
-| GR-05 | Lifecycle | admin approval before distribution | automatic by policy | admin approval gate (design, migration, audit) | P1 | owner decision | unreviewed distribution | no distribution without an approval record | — | open (needs owner decision) |
-| GR-06 | Risk | portfolio stress wired | library only | route + screen | P2 | — | — | stress shown with assumptions | — | open (internal) |
-| GR-07 | Risk | exposure and drawdown governors | `packages/risk/src/exposure/governor.ts` and `drawdown/governor.ts` have no caller | wire or retire (drawdown is enforced in the planning pre-flight) | P3 | — | two definitions of one limit | decision recorded | — | open (internal) |
-| GR-17 | Risk | volatility and drawdown inputs to reduce-only sizing | passed as null | compute from bars and the account | P2 | DI-02 | size not reduced when it should be | fixture test | — | open (internal) |
-| GR-08 | Paper | gap-through on stop exits | simulator only | paper stop fill at the gapped open | P2 | — | optimistic P&L | gapped-stop test | — | open (internal) |
+| GR-02 | Options | HV, OI buildup, IV rank, own Greeks, exposure | provider fields only | method-documented calculators in `packages/shared/src/options` | P2 | D9 (risk-free rate) | wrong analytics if undocumented | each metric with method, window, source | — | built in the repository, step 7 (`packages/shared/src/options/analytics.ts`: HV close-to-close and Parkinson, OI buildup, IV rank and percentile with a 60-observation minimum, spread and liquidity, Greeks aggregation; every value states its method). On the live feed, OI buildup and IV rank are UNAVAILABLE until snapshots accumulate (GR-12). Model Greeks wait on **D9** (risk-free rate) |
+| GR-03 | Opportunity | correlated-candidate detection | exact duplicates only | link and hold correlated candidates | P2 | RK-04 | crowded exposure | test with two correlated candidates | — | built in the repository, step 9 (pearson-log-returns-v1; correlated proposals held; 0.8 threshold OWNER TO CONFIRM); same-bar duplicates merged, step 11 F-1. Not deployed (27 Nov 2026) |
+| GR-04 | Opportunity | admin manual ideas | none | origin MANUAL, same gates and audit | P2 | owner confirmation | gate bypass | a manual idea refused by the same risk rule as any other | — | built in the repository, step 9 (migration 0090, origin ADMIN_IDEA, the same risk rule); not deployed (27 Nov 2026) |
+| GR-05 | Lifecycle | admin approval before distribution | automatic by policy | admin approval gate (design, migration, audit) | P1 | owner decision | unreviewed distribution | no distribution without an approval record | — | built in the repository, step 10 (migration 0091, the final-review door, the gate default `required` OWNER TO CONFIRM O10); not deployed (27 Nov 2026) |
+| GR-06 | Risk | portfolio stress wired | library only | route + screen | P2 | — | — | stress shown with assumptions | — | built in the repository, step 6 (trader-only `GET /risk/stress?accountId` and the Capital & Risk stress section, read-only) |
+| GR-07 | Risk | exposure and drawdown governors | `packages/risk/src/exposure/governor.ts` and `drawdown/governor.ts` have no caller | wire or retire (drawdown is enforced in the planning pre-flight) | P3 | — | two definitions of one limit | decision recorded | — | closed in step 6: ONE definition already (the planning pre-flight and the halt triggers both call `drawdown/governor.ts`); a latent curve bug was fixed. The exposure governor is unused and is not a second definition |
+| GR-17 | Risk | volatility and drawdown inputs to reduce-only sizing | passed as null | compute from bars and the account | P2 | DI-02 | size not reduced when it should be | fixture test | — | partly built (steps 6 and 8): the drawdown input now acts (sizing reduced from 3% and 5% below the realised peak; entries halted from 8% or the trader's own limit). The volatility input feeds the reduce-only SHADOW from fresh bars only. Enforcing that volatility reduction is an **owner decision** (it changes sizes) |
+| GR-08 | Paper | gap-through on stop exits | simulator only | paper stop fill at the gapped open | P2 | — | optimistic P&L | gapped-stop test | — | not a gap (step 6): a paper stop exit is filled at the OBSERVED price with slippage, so a gap through the stop is booked at the gapped price (stage07 asserts it) |
 | GR-09 | Paper | stop-entry orders | none | simulation | P3 | — | — | — | — | open (internal) |
-| GR-10 | Backtesting | code version per run | not recorded | store the commit in runs | P2 | — | irreproducible result | rerun matches | — | open (internal) |
-| GR-11 | Ops | scheduled end-to-end canary | none | synthetic canary on an isolated instance | P1 | — | silent breakage | canary result in Operations | — | open (internal) |
-| GR-12 | Data | scheduled chain and quote snapshots | none | snapshot job (scheduler or worker) | P1 | DI-02; scheduler approval | — | snapshot series stored | — | open (internal + approval) |
+| GR-10 | Backtesting | code version per run | not recorded | store the commit in runs | P2 | — | irreproducible result | rerun matches | — | built in the repository, step 12 (migration 0092, code_commit per run, reruns compared by checksum); not deployed (27 Nov 2026) |
+| GR-11 | Ops | scheduled end-to-end canary | none | synthetic canary on an isolated instance | P1 | — | silent breakage | canary result in Operations | — | built in the repository, step 11 (13-stage canary, result in Operations), alerts in step 13; scheduling it needs the owner's yes; not deployed (27 Nov 2026) |
+| GR-12 | Data | scheduled chain and quote snapshots | none | snapshot job (scheduler or worker) | P1 | DI-02; scheduler approval | — | snapshot series stored | — | built in the repository, step 17 (worktree `p5-step17`): the provider-free worker cycle stores the owner feed's option-quote snapshot once per data time (migration 0094, append-only); OI buildup and IV rank read that history. **Off by default**; switching it on is part of the deploy decision. The feed itself is refreshed by hand until the scheduler is approved (A-4) |
 | GR-13 | Privacy | retention schedule | none | schedule and purge job (never audit or evidence) | P2 | owner policy | over-retention | documented schedule, tested purge | — | open (needs owner policy) |
 | GR-14 | Data | corporate actions | none | only if needed for the instruments traded | P3 | licence | — | — | — | open (needs owner scope) |
-| GR-15 | Data | per-source freshness thresholds | ages only | threshold registry and alerts | P2 | G-13 | — | breach alert | — | open (internal + owner values) |
-| GR-16 | Requirements | re-verify the 130 legacy IDs | October statuses | one-by-one re-check | P2 | — | — | register updated | — | open (internal) |
+| GR-15 | Data | per-source freshness thresholds | ages only | threshold registry and alerts | P2 | G-13 | — | breach alert | — | thresholds since Phase 6 (freshness-policy-v1); breach alerts built in step 13 (ops.data.feed_stale), firing once the scheduler runs (A-4); not deployed (27 Nov 2026) |
+| GR-16 | Requirements | re-verify the 130 legacy IDs | October statuses | one-by-one re-check | P2 | — | — | register updated | — | **done, 27 Nov** (`REQUIREMENTS_REVERIFICATION_GR16.md`, worktree `p5-step17`): all 149 IDs re-checked against the chain tip, every citation verified to exist. At the step 28 tip: VERIFIED 114 (October: 10), PARTIAL 27 (66), MISSING 1 (69), BLOCKED 6 (1), SUPERSEDED 1, UNVERIFIED 0 (3). Steps 18–19 closed SC-01 and TG-06; step 20 XC-06; step 22 TG-14 and TG-15; step 23 SV-07 (OL-06 two of three policies); step 27 CL-01; step 28 OL-02; step 21 moved OL-07 from MISSING to PARTIAL. The gaps it names are listed below ("From GR-16") |
 | EX-01 | Data | fresh market data during market hours | files 19 Nov | Kite plan or daily sign-in; or Upstox | P0 | owner | none (fails closed) | quotes < 60 s | — | BLOCKED_EXTERNAL_DEPENDENCY |
 | EX-02 | Data | official sizing terms and fee schedules | 0 rows | owner supplies official documents | P0 | owner | nothing sizes | rows present | — | BLOCKED_EXTERNAL_DEPENDENCY |
 | EX-03 | Data | licensed historical bars | 0 datasets | licence | P1 | owner | — | dataset imported | — | BLOCKED_EXTERNAL_DEPENDENCY |
@@ -230,3 +230,27 @@ Fields per Part 8 §5. "Internal" means code work that is safe without outside h
 | EX-07 | Data | FRED key, NSE holiday list, index constituents | none | key, official list, licence | P2 | owner | — | agents answer | — | BLOCKED_EXTERNAL_DEPENDENCY |
 | EX-08 | People | a trader Access Code on :3180 | traders cannot sign in | owner issues it in Trader Management | P0 | owner | — | trader signs in | — | BLOCKED_EXTERNAL_DEPENDENCY (owner action) |
 | EX-09 | Decisions | D9, D18, D19 and the scanner regime field | open | owner decisions | P1 | owner | — | recorded | — | open decision |
+
+### From GR-16 (27 Nov 2026): the gaps the re-verification names
+
+**Internal: can be built without the owner:**
+- ~~SC-01~~ and ~~TG-06~~: closed by steps 18–19. A follow-up that is not a reply is not linked by guess; that needs an approved matching rule.
+- ~~TG-14~~ and ~~TG-15~~: closed by step 22 (per-channel sequence gaps, live capture delay and a coverage report per capture method, with two WARNING rules).
+- ~~CL-01~~: closed by step 27 (telegram-message-type-v1; a diagonal confusion table on labelled fixtures; uncertain is UNCLASSIFIED, never NEW_SIGNAL).
+- CS-03: a per-case holding deadline.
+- MD-03: an instrument-master update feed.
+- ~~SV-07~~: closed by step 23 (source plan against TWINS's fixed management on identical cases). OL-06 stays PARTIAL: the adaptive policy (EX-06) is not built.
+- ~~OL-02~~: closed by step 28 (counterfactual-plan-v1, recorded only in the owner-scoped counterfactual_reviews; the actual figures are proven unchanged). A trader screen for them is the next step.
+- OL-07: step 21 separates selection, the entry fills and costs (they add up exactly to each trade's net R). Still PARTIAL: the exit effect stays inside the plan term.
+- PL-02: a separate TWINS plan for channel signals.
+- EX-06 and RE-06: thesis monitoring and management proposals.
+- PB-01: a precisely defined probability event.
+- ~~XC-06~~: closed by step 20 (stated per-stage budgets on every canary run).
+
+**Owner, or outside the repository:**
+- EX-12: an emergency open-position policy (**owner policy decision** before any build).
+- XC-07: terms and regulatory review.
+- XC-09: an independent security review.
+- EV-03, RA-01, RA-03, RE-02, RE-12, RE-13: D18 sources.
+- MD-01 (O5) and MD-02 (O6).
+- XC-03 (O4, GR-13) and XC-04 (O3).
