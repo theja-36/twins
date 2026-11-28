@@ -68,7 +68,7 @@ describe("upgrade 0063 -> 0064 (real migrator, a populated scratch database)", (
     expect((await c.query("select relrowsecurity r, relforcerowsecurity f from pg_class where oid = 'market_data_checks'::regclass")).rows[0]).toEqual({ r: true, f: true });
     expect((await c.query("select count(*)::int n from pg_trigger where tgrelid = 'market_data_checks'::regclass and tgname = 'market_data_checks_no_update_delete'")).rows[0].n).toBe(1);
     const rec = (await c.query("select hash, created_at from drizzle.__drizzle_migrations order by created_at")).rows as Array<{ hash: string; created_at: string }>;
-    expect(rec).toHaveLength(93); /* the head now includes R4.1's 0065, R5's 0066 (ten new, empty tables) and 0067 (nine more) */ expect(describeMigrationMismatch(loadExpectedMigrations(), rec)).toBeNull();
+    expect(rec).toHaveLength(94); /* the head now includes R4.1's 0065, R5's 0066 (ten new, empty tables) and 0067 (nine more) */ expect(describeMigrationMismatch(loadExpectedMigrations(), rec)).toBeNull();
     expect(migrationMs).toBeLessThan(30_000); // one new empty table; reported in R4_TEST_RESULTS
     process.stdout.write(`[r4.1] 0063 -> 0065 upgrade (0064 + 0065) on a populated scratch database: ${migrationMs} ms (migrator run incl. connect)\n`);
   });

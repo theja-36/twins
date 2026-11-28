@@ -14,6 +14,7 @@
 import { legCosts, type Dec, type FeeSchedule, type LegCosts } from "@twins/planning";
 import { viewAt } from "./indicators";
 import { regimeAt, type Regime } from "./regime";
+import { regimeVerdict, type RegimeRule } from "./regimeRules";
 import type { Rule } from "./rules";
 import { IST_MS, QuantError, type ExecutionModel, type InstrumentTerms, type Series, type Sizing } from "./types";
 import { dec } from "@twins/planning";
@@ -25,7 +26,7 @@ export interface SimTrade {
   grossPnl: Dec; costs: { brokerage: Dec; exchange: Dec; sebi: Dec; stampDuty: Dec; stt: Dec; gst: Dec; other: Dec }; totalCosts: Dec; netPnl: Dec; riskAmount: Dec; feeVersion: string; regime: Regime; reasons: string[];
 }
 export interface SimResult { trades: SimTrade[]; bars: number; barsInMarket: number; signals: number; skipped: Record<string, number> }
-export interface SimInput { series: Series; rule: Rule; params: Record<string, number>; execution: ExecutionModel; sizing: Sizing; capital: Dec; terms: InstrumentTerms; fees: readonly FeeSchedule[]; from: number; to: number }
+export interface SimInput { series: Series; rule: Rule; params: Record<string, number>; execution: ExecutionModel; sizing: Sizing; capital: Dec; terms: InstrumentTerms; fees: readonly FeeSchedule[]; from: number; to: number; /** step 15: entries refused by the version's regime rule (the live gate applies the same `regimeVerdict`) */ regimeRule?: Pick<RegimeRule, "exclude"> | null }
 
 const BPS = 1_000_000n; // bps given to 2 decimals -> integer hundredths of a basis point
 const bpsInt = (bps: number): bigint => BigInt(Math.round(bps * 100));
@@ -103,7 +104,9 @@ export function simulate(inp: SimInput): SimResult {
     if (ex.squareOffIntraday && intraday && day(s.t[j + 1] as number) !== day(s.t[j] as number)) { skip("NO_ENTRY_ACROSS_SESSIONS"); continue; }
     const tgt = sig.targets[Math.min(ex.targetIndex, sig.targets.length - 1)];
     if (!Number.isFinite(sig.stop) || sig.stop <= 0 || (tgt !== undefined && (!Number.isFinite(tgt) || tgt <= 0))) { skip("LEVELS_INVALID"); continue; }
-    pending = { side: sig.side, stop: roundToTick(dec(sig.stop.toFixed(8)), tick), target: tgt === undefined ? null : roundToTick(dec(tgt.toFixed(8)), tick), signalIdx: j, reasons: sig.reasons, regime: regimeAt(view).regime };
+    const regime = regimeAt(view).regime;
+    if (inp.regimeRule) { const rv = regimeVerdict(inp.regimeRule, regime); if (rv === "EXCLUDED") { skip("REGIME_EXCLUDED"); continue; } if (rv === "UNKNOWN") { skip("REGIME_UNKNOWN"); continue; } }
+    pending = { side: sig.side, stop: roundToTick(dec(sig.stop.toFixed(8)), tick), target: tgt === undefined ? null : roundToTick(dec(tgt.toFixed(8)), tick), signalIdx: j, reasons: sig.reasons, regime };
   }
   return out;
 }

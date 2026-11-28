@@ -18,7 +18,8 @@
  */
 export const ELIGIBILITY_VERSION = "quant-eligibility-v1";
 export type GateMode = "OFF" | "ANNOTATE" | "ENFORCE";
-export type EligibilityStatus = "ELIGIBLE" | "NO_STRATEGY" | "RESEARCH_ONLY" | "REJECTED" | "SUSPENDED" | "RETIRED" | "VALIDATION_EXPIRED" | "NOT_APPLICABLE";
+/** REGIME_EXCLUDED / REGIME_UNKNOWN (step 15) are decided by the live gate after eligibility: the version is validated, but its regime rule refuses the entry, or the regime could not be read. */
+export type EligibilityStatus = "ELIGIBLE" | "NO_STRATEGY" | "RESEARCH_ONLY" | "REJECTED" | "SUSPENDED" | "RETIRED" | "VALIDATION_EXPIRED" | "NOT_APPLICABLE" | "REGIME_EXCLUDED" | "REGIME_UNKNOWN";
 export interface GateConfig { mode: GateMode; maxValidationAgeDays: number }
 export const DEFAULT_GATE_CONFIG: GateConfig = { mode: "ENFORCE", maxValidationAgeDays: 180 };
 /** `TWINS_QUANT_OPPORTUNITY_GATE` = enforce (default) | annotate | off; `TWINS_QUANT_VALIDATION_MAX_AGE_DAYS` = 1..3650 (default 180). Strict parsing: a typo refuses to start rather than silently disabling the gate. */

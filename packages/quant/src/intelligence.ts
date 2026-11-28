@@ -13,11 +13,12 @@ import { viewAt } from "./indicators";
 import { csvToDatasetDocument, optionContractProblem, prepareFeeSchedules, prepareInstrumentTerms, prepareOptionSnapshots, prepareSizingTerms, providerDatasetDocument, type CandleRequest, type HistoricalCandleSource } from "./intake";
 import { LEARNING_POLICY, LEARNING_POLICY_VERSION, analyseStrategy, compareVersions, rollingOf, type AttributedOutcome, type Baseline, type LearningReport } from "./learning";
 import { transitionProblem, type StrategyState } from "./lifecycle";
-import { regimeAt } from "./regime";
+import { REGIME_VERSION, regimeAt, type Regime } from "./regime";
+import { liveRegime, regimeVerdict, ruleOfDefinition, type LiveBarSource, type LiveRegimeReading, type RegimeRule } from "./regimeRules";
 import { QUANT_LIMITS, buildReplayDefinition, createRun, importDataset, transitionStrategy } from "./service";
 import { REVIEW_VERSION, reviewProblem, type ReviewableMessage } from "./review";
 import { reconstructSignals, type SignalState } from "./signals";
-import { QuantError, canonicalJson, prepareSeries, sha256, type Series } from "./types";
+import { QuantError, canonicalJson, prepareSeries, sha256, type BarInput, type Series } from "./types";
 import { DEFAULT_VALIDATION_POLICY, thresholdSensitivity, type ValidationPolicy } from "./validation";
 import type { RunResult } from "./run";
 
@@ -104,19 +105,52 @@ export async function importOptionSnapshots(db: Tx, userId: string, raw: unknown
 }
 
 // ── strategy validation -> opportunity gate ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-export interface GateRef { mode: "ENFORCE" | "ANNOTATE"; status: Eligibility["status"]; family: string | null; strategyId: string | null; strategyVersionId: string | null; strategyVersion: number | null; validationReportId: string | null; policyVersion: string | null; linkId: string | null; detail: string }
+/** Step 15: what the live gate read and decided about the canonical regime, recorded on the opportunity link and the decision. */
+export interface GateRegime { regimeVersion: string; timeframeSeconds: number; status: LiveRegimeReading["status"] | "NO_SOURCE" | "SOURCE_FAILED" | "RULE_UNREADABLE"; regime: Regime | null; barAt: string | null; verdict: "ALLOWED" | "EXCLUDED" | "UNKNOWN" | null; exclude: string[] | null; detail: string }
+export interface GateRef { mode: "ENFORCE" | "ANNOTATE"; status: Eligibility["status"]; family: string | null; strategyId: string | null; strategyVersionId: string | null; strategyVersion: number | null; validationReportId: string | null; policyVersion: string | null; linkId: string | null; detail: string; regime: GateRegime | null }
+const signalBarOf = (evidence: unknown): Date | null => {
+  if (!Array.isArray(evidence)) return null;
+  for (const e of evidence) { const r = e as Record<string, unknown> | null; if (r && r["kind"] === "setup" && typeof r["signalBarAt"] === "string") { const t = Date.parse(r["signalBarAt"]); if (Number.isFinite(t)) return new Date(t); } }
+  return null;
+};
+/**
+ * The canonical regime for one ELIGIBLE strategy version at decision time, and its rule's verdict. With a rule, anything short of a label refuses (fail closed): no bar source, a failing
+ * source, too few, stale or unusable bars, INSUFFICIENT_DATA. Without a rule, the reading (when a source exists) is recorded for the learning engine and decides nothing.
+ */
+async function regimeAtDecision(db: Db, userId: string, versionId: string, candidate: { exchange?: string; underlying?: string }, evidence: unknown, bars: LiveBarSource | null, now: Date): Promise<{ rule: RegimeRule | null; regime: GateRegime | null }> {
+  const v = await getQuantStrategyVersion(db, userId, versionId), rr = ruleOfDefinition(v?.definition), tfs = Array.isArray(v?.definition["timeframeSeconds"]) ? (v?.definition["timeframeSeconds"] as number[]) : [];
+  const unknown = (tf: number, status: GateRegime["status"], detail: string, exclude: string[] | null): GateRegime => ({ regimeVersion: "quant-regime-v1", timeframeSeconds: tf, status, regime: null, barAt: null, verdict: exclude ? "UNKNOWN" : null, exclude, detail });
+  if (rr === "UNREADABLE") return { rule: null, regime: unknown(tfs[0] ?? 0, "RULE_UNREADABLE", "the version's regime rule could not be read", []) };
+  const tf = rr?.timeframeSeconds ?? tfs[0]; if (!tf) return { rule: rr, regime: null };
+  const ex = rr ? [...rr.exclude] : null;
+  if (!bars || !candidate.exchange || !candidate.underlying) return { rule: rr, regime: rr ? unknown(tf, "NO_SOURCE", "no live bar source is configured for the strategy's regime rule", ex) : null };
+  let got: readonly BarInput[] | null;
+  try { got = await bars({ exchange: candidate.exchange, underlying: candidate.underlying, intervalSeconds: tf, to: now, limit: 400 }); } catch { return { rule: rr, regime: unknown(tf, "SOURCE_FAILED", "the live bar source failed", ex) }; }
+  // freshness: the latest completed bar of the rule's timeframe may open at most one interval before the candidate's signal bar (whatever the signal's own timeframe): with a current feed there is
+  // always such a bar at decision time, and a decision is never taken on a regime older than its signal
+  const sb = signalBarOf(evidence), r = liveRegime(got, { instrument: `${candidate.exchange}:${candidate.underlying}`, timeframeSeconds: tf, now, notBefore: sb ? new Date(sb.getTime() - tf * 1000) : null });
+  return { rule: rr, regime: { regimeVersion: r.regimeVersion, timeframeSeconds: tf, status: r.status, regime: r.regime, barAt: r.barAt, verdict: rr ? (r.status === "OK" && r.regime ? regimeVerdict(rr, r.regime) : "UNKNOWN") : null, exclude: ex, detail: r.detail } };
+}
 /**
  * The gate the decision cycle calls for each (user, candidate): evaluates eligibility from the user's own strategies and RECORDS the finding (exact strategy version and validation report) before
  * any decision is made on it. OFF returns null (no gate). A database error propagates: the cycle then makes no decision for that account (fail closed).
+ * Step 15: an ELIGIBLE version with a regime rule is then held to it on LIVE bars (`o.bars`), with the same `regimeAt` and `regimeVerdict` the backtest used: REGIME_EXCLUDED or REGIME_UNKNOWN.
  */
-export function opportunityGate(db: Db, config: GateConfig = DEFAULT_GATE_CONFIG, now: () => Date = () => new Date()): ((userId: string, candidate: { id: string; source: string }) => Promise<GateRef | null>) | null {
+export function opportunityGate(db: Db, config: GateConfig = DEFAULT_GATE_CONFIG, now: () => Date = () => new Date(), o: { bars?: LiveBarSource | null } = {}): ((userId: string, candidate: { id: string; source: string; exchange?: string; underlying?: string }) => Promise<GateRef | null>) | null {
   if (config.mode === "OFF") return null;
   return async (userId, candidate) => {
-    const family = familyOfCandidate(candidate.source, candidate.source === "INDEPENDENT" ? await getCandidateEvidence(db, candidate.id) : null);
-    const e = evaluateEligibility({ source: candidate.source, family, strategies: family ? await quantStrategyFacts(db, userId, family) : [], now: now(), config });
+    const evidence = candidate.source === "INDEPENDENT" ? await getCandidateEvidence(db, candidate.id) : null, at = now();
+    const family = familyOfCandidate(candidate.source, evidence);
+    let e: Eligibility = evaluateEligibility({ source: candidate.source, family, strategies: family ? await quantStrategyFacts(db, userId, family) : [], now: at, config }), regime: GateRegime | null = null;
+    if (e.status === "ELIGIBLE" && e.strategyVersionId) {
+      const r = await regimeAtDecision(db, userId, e.strategyVersionId, candidate, evidence, o.bars ?? null, at); regime = r.regime;
+      if (regime?.verdict === "EXCLUDED") e = { ...e, status: "REGIME_EXCLUDED", detail: `${e.detail}; its regime rule excludes ${regime.regime} (${regime.timeframeSeconds}s bar ${regime.barAt})` };
+      else if (regime?.verdict === "UNKNOWN") e = { ...e, status: "REGIME_UNKNOWN", detail: `${e.detail}; its regime rule needs the current regime: ${regime.detail}` };
+    }
     const link = await recordQuantOpportunityLink(db, userId, { candidateId: candidate.id, family: family ?? (candidate.source === "INDEPENDENT" ? "UNKNOWN_SETUP" : candidate.source === "ADMIN_IDEA" ? "ADMIN_IDEA" : "CHANNEL_SIGNAL"), mode: config.mode, status: e.status, strategyId: e.strategyId, strategyVersionId: e.status === "NO_STRATEGY" ? null : e.strategyVersionId, validationReportId: e.validationReportId,
-      detail: { detail: e.detail.slice(0, 300), policyVersion: e.policyVersion, strategyVersion: e.strategyVersion, maxValidationAgeDays: config.maxValidationAgeDays, considered: e.considered.slice(0, 5) } });
-    return { mode: config.mode as "ENFORCE" | "ANNOTATE", status: e.status, family: e.family, strategyId: e.strategyId, strategyVersionId: e.strategyVersionId, strategyVersion: e.strategyVersion, validationReportId: e.validationReportId, policyVersion: e.policyVersion, linkId: link.id, detail: e.detail };
+      detail: { detail: e.detail.slice(0, 300), policyVersion: e.policyVersion, strategyVersion: e.strategyVersion, maxValidationAgeDays: config.maxValidationAgeDays, considered: e.considered.slice(0, 5), ...(regime ? { regime } : {}) } });
+    return { mode: config.mode as "ENFORCE" | "ANNOTATE", status: e.status, family: e.family, strategyId: e.strategyId, strategyVersionId: e.strategyVersionId, strategyVersion: e.strategyVersion, validationReportId: e.validationReportId, policyVersion: e.policyVersion, linkId: link.id, detail: e.detail,
+      regime: regime ? { ...regime } : null };
   };
 }
 /** How the verdict of one stored run moves when each gate is made stricter or looser. Read-only. */
@@ -141,7 +175,7 @@ async function baselineFor(db: Tx, userId: string, reportId: string | null): Pro
     regimeExpectancyR: Object.fromEntries(Object.entries(b.regimes).map(([k, m]) => [k, { trades: metricNum(m, "trades") ?? 0, expectancyR: metricNum(m, "expectancyR") }])) } };
 }
 /** The market regime at each outcome's entry, from the bars of the dataset the strategy was VALIDATED on (the same label definition). An outcome the dataset does not cover is NOT_AVAILABLE: never guessed. */
-async function withRegimes(db: Tx, userId: string, rows: readonly QuantAttributedOutcomeRow[], data: { datasetId: string; intervalSeconds: number | null } | null): Promise<AttributedOutcome[]> {
+async function withRegimes(db: Tx, userId: string, rows: readonly QuantAttributedOutcomeRow[], data: { datasetId: string; intervalSeconds: number | null } | null, recorded = true): Promise<AttributedOutcome[]> {
   const cache = new Map<string, Series | null>();
   const seriesOf = async (instrument: string): Promise<Series | null> => {
     if (cache.has(instrument)) return cache.get(instrument) as Series | null; let s: Series | null = null;
@@ -150,8 +184,10 @@ async function withRegimes(db: Tx, userId: string, rows: readonly QuantAttribute
   };
   const out: AttributedOutcome[] = [];
   for (const r of rows) {
-    let regime: string | null = null;
-    if (r.openedAt && r.underlying && r.exchange) { const s = await seriesOf(`${r.exchange}:${r.underlying}`), at = Date.parse(r.openedAt); if (s) { let lo = 0, hi = s.t.length; while (lo < hi) { const mid = (lo + hi) >> 1; if ((s.t[mid] as number) < at) lo = mid + 1; else hi = mid; } const i = lo - 1; if (i >= 0 && at - (s.t[i] as number) <= 5 * 86_400_000) regime = regimeAt(viewAt(s, i)).regime; } }
+    // step 15: the regime the live gate RECORDED at decision time wins: same function, same version, read when the entry was decided. The lookup in the validation dataset's bars
+    // below is the fallback for links recorded before regime readings existed (and for paper trades the dataset happens to cover); NOT_AVAILABLE otherwise, never guessed.
+    let regime: string | null = recorded && r.decisionRegime && r.decisionRegime.regimeVersion === REGIME_VERSION && (!data?.intervalSeconds || r.decisionRegime.timeframeSeconds === data.intervalSeconds) ? r.decisionRegime.regime : null;
+    if (regime === null && r.openedAt && r.underlying && r.exchange) { const s = await seriesOf(`${r.exchange}:${r.underlying}`), at = Date.parse(r.openedAt); if (s) { let lo = 0, hi = s.t.length; while (lo < hi) { const mid = (lo + hi) >> 1; if ((s.t[mid] as number) < at) lo = mid + 1; else hi = mid; } const i = lo - 1; if (i >= 0 && at - (s.t[i] as number) <= 5 * 86_400_000) regime = regimeAt(viewAt(s, i)).regime; } }
     out.push({ id: r.id, closedAt: r.closedAt, openedAt: r.openedAt, instrument: r.instrument, side: r.side, pnl: r.pnl, rMultiple: r.rMultiple, exitReason: r.exitReason, entryPrice: r.entryPrice, exitPrice: r.exitPrice, plannedEntryLow: r.plannedEntryLow, plannedEntryHigh: r.plannedEntryHigh, plannedStop: r.plannedStop, regime });
   }
   return out;
@@ -167,11 +203,11 @@ export async function strategyLearning(db: Tx, userId: string, strategyId: strin
   const cur = d.versions.find((v) => v.version === d.strategy.currentVersion); if (!cur) return null;
   const fact = (await quantStrategyFacts(db, userId, null)).find((f) => f.strategyId === strategyId), base = await baselineFor(db, userId, fact?.pass?.reportId ?? null);
   const rows = await quantAttributedOutcomes(db, userId, { strategyId, limit: 5000 }), sameDefinition = new Set(d.versions.filter((v) => v.definitionSha256 === cur.definitionSha256).map((v) => v.id));
-  const mine = await withRegimes(db, userId, rows.filter((r) => sameDefinition.has(r.strategyVersionId)), o.regimes === false ? null : base);
+  const mine = await withRegimes(db, userId, rows.filter((r) => sameDefinition.has(r.strategyVersionId)), o.regimes === false ? null : base, o.regimes !== false);
   const versions = [];
   for (const v of d.versions.slice(0, 20)) { const vr = rows.filter((r) => r.strategyVersionId === v.id), rep = d.reports.find((r) => r.strategyVersionId === v.id && r.verdict === "PASS"), vb = rep ? await baselineFor(db, userId, rep.id) : null;
     versions.push({ version: v.version, versionId: v.id, attributed: vr.length, live: rollingOf(vr.map((r) => ({ ...r, regime: null }))), validated: vb?.baseline ?? null }); }
-  return { strategyId, name: d.strategy.name, state: d.strategy.state, currentVersion: cur.version, currentVersionId: cur.id, report: analyseStrategy({ outcomes: mine, baseline: base?.baseline ?? null, strategyState: d.strategy.state }), versions, sensitivity: base?.sensitivity ?? null };
+  return { strategyId, name: d.strategy.name, state: d.strategy.state, currentVersion: cur.version, currentVersionId: cur.id, report: analyseStrategy({ outcomes: mine, baseline: base?.baseline ?? null, strategyState: d.strategy.state, regimeTimeframeSeconds: base?.intervalSeconds ?? rows.find((x) => x.decisionRegime)?.decisionRegime?.timeframeSeconds ?? null }), versions, sensitivity: base?.sensitivity ?? null };
 }
 export async function compareStrategyVersions(db: Tx, userId: string, strategyId: string, a: number, b: number): Promise<ReturnType<typeof compareVersions> | null> {
   const l = await strategyLearning(db, userId, strategyId); if (!l) return null; const va = l.versions.find((v) => v.version === a), vb = l.versions.find((v) => v.version === b); if (!va || !vb) return null;

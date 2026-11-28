@@ -9,6 +9,7 @@
 import { dec, str, type Dec } from "@twins/planning";
 import { computeMetrics, type Metrics } from "./metrics";
 import { REGIME_VERSION } from "./regime";
+import type { RegimeRule } from "./regimeRules";
 import { resolveParams, ruleFor, type Rule } from "./rules";
 import { simulate, type SimResult, type SimTrade } from "./simulate";
 import { buildSegments, type Segment } from "./splits";
@@ -21,7 +22,7 @@ export interface TradeRow {
 }
 export interface RunResult {
   engineVersion: string; family: string; ruleVersion: string; trades: TradeRow[]; metrics: Record<string, unknown>;
-  summary: { trades: number; inSampleTrades: number; outOfSampleTrades: number; netProfit: string; outOfSampleNetProfit: string | null; ambiguousTrades: number; signals: number; skipped: Record<string, number>; trials: number; folds: number; split: string; breakdownBasis: "OUT_OF_SAMPLE" | "ALL"; chosen: Array<{ fold: number; parameters: Record<string, number>; selectedOn: string; qualified: boolean }>; bars: number; notModelled: string[]; versions: Record<string, string>;
+  summary: { trades: number; inSampleTrades: number; outOfSampleTrades: number; netProfit: string; outOfSampleNetProfit: string | null; ambiguousTrades: number; signals: number; skipped: Record<string, number>; trials: number; folds: number; split: string; breakdownBasis: "OUT_OF_SAMPLE" | "ALL"; chosen: Array<{ fold: number; parameters: Record<string, number>; selectedOn: string; qualified: boolean }>; bars: number; notModelled: string[]; versions: Record<string, string>; /** step 15: present only when the version has one */ regimeRule?: RegimeRule;
     /** present on a SIGNAL_REPLAY run only: how many signals could be scored at all */ replay?: { originals: number; duplicates: number; verifiable: number; verifiableShare: number | null; outcomes: Record<string, number>; sourceLabel: string } };
   checksum: string;
 }
@@ -29,7 +30,7 @@ export interface RunHooks { progress?: (pct: number) => void | Promise<void>; ca
 const NOT_MODELLED = ["partial fills and partial exits", "market impact and order-book depth", "the order of touches inside one bar (such trades are marked ambiguous and the stop is taken)", "margin requirements and overnight financing", "compounding (capital is constant)"];
 const money4 = (d: Dec): string => str(d, 4);
 
-export async function runBacktest(input: { family: string; baseParameters: Record<string, number>; spec: BacktestSpec; series: readonly Series[] }, hooks: RunHooks = {}): Promise<RunResult> {
+export async function runBacktest(input: { family: string; baseParameters: Record<string, number>; spec: BacktestSpec; series: readonly Series[]; /** step 15: the version's enforced regime rule, or none */ regimeRule?: RegimeRule | null }, hooks: RunHooks = {}): Promise<RunResult> {
   const { spec } = input, rule = ruleFor(input.family) as Rule | undefined;
   if (!rule) throw new QuantError("UNKNOWN_FAMILY");
   const sets = (spec.parameterGrid.length ? spec.parameterGrid : [{}]).map((g) => { const r = resolveParams(rule, { ...input.baseParameters, ...g }); if (!r.ok) throw new QuantError("BAD_PARAMETERS", r.problems.join("; ")); return r.params; });
@@ -43,7 +44,7 @@ export async function runBacktest(input: { family: string; baseParameters: Recor
     const key = `${pi}|${seg.label}|${set}`, hit = cache.get(key); if (hit) return hit;
     if (hooks.cancelled && (await hooks.cancelled())) throw new QuantError("CANCELLED");
     const p = perInstrument[pi] as (typeof perInstrument)[number];
-    const r = simulate({ series: p.s, rule, params: sets[set] as Record<string, number>, execution: spec.execution, sizing: spec.sizing, capital, terms: p.terms, fees: spec.fees, from: seg.from, to: seg.to });
+    const r = simulate({ series: p.s, rule, params: sets[set] as Record<string, number>, execution: spec.execution, sizing: spec.sizing, capital, terms: p.terms, fees: spec.fees, from: seg.from, to: seg.to, regimeRule: input.regimeRule ?? null });
     cache.set(key, r); unitsDone++; if (hooks.progress) await hooks.progress(Math.min(99, Math.floor((unitsDone / unitsTotal) * 100)));
     return r;
   };
@@ -97,9 +98,9 @@ export async function runBacktest(input: { family: string; baseParameters: Recor
     grossPnl: money4(t.grossPnl), totalCosts: money4(t.totalCosts), netPnl: money4(t.netPnl), detail: { stop: money4(t.stop), target: t.target === null ? null : money4(t.target), riskAmount: money4(t.riskAmount), rMultiple: t.riskAmount > 0n ? f6(Number(t.netPnl) / Number(t.riskAmount)) : null, regime: t.regime, feeVersion: t.feeVersion, holdingBars: t.exitIdx - t.entryIdx + 1, reasons: t.reasons, costs: Object.fromEntries(Object.entries(t.costs).map(([k, v]) => [k, money4(v)])), parameters: sets[x.set] as Record<string, number> } }; });
   const oos = metrics["OUT_OF_SAMPLE"] as Metrics | undefined, all = metrics["ALL"] as Metrics;
   const summary: RunResult["summary"] = { trades: trades.length, inSampleTrades: tagged.filter((x) => !isOos(x)).length, outOfSampleTrades: tagged.filter(isOos).length, netProfit: all.netProfit, outOfSampleNetProfit: oos ? oos.netProfit : null, ambiguousTrades: all.ambiguous, signals, skipped,
-    trials: sets.length * Math.max(1, spec.split.kind === "WALK_FORWARD" ? folds : 1), folds, split: spec.split.kind, breakdownBasis: hasOos ? "OUT_OF_SAMPLE" : "ALL", chosen, bars, notModelled: NOT_MODELLED, versions: { engine: ENGINE_VERSION, rule: `${rule.family}@${rule.version}`, regime: REGIME_VERSION } };
+    trials: sets.length * Math.max(1, spec.split.kind === "WALK_FORWARD" ? folds : 1), folds, split: spec.split.kind, breakdownBasis: hasOos ? "OUT_OF_SAMPLE" : "ALL", chosen, bars, notModelled: NOT_MODELLED, versions: { engine: ENGINE_VERSION, rule: `${rule.family}@${rule.version}`, regime: REGIME_VERSION }, ...(input.regimeRule ? { regimeRule: input.regimeRule } : {}) };
   void trainMetrics;
-  const checksum = sha256(canonicalJson({ engine: ENGINE_VERSION, family: rule.family, ruleVersion: rule.version, spec, baseParameters: input.baseParameters, trades, metrics }));
+  const checksum = sha256(canonicalJson({ engine: ENGINE_VERSION, family: rule.family, ruleVersion: rule.version, spec, baseParameters: input.baseParameters, ...(input.regimeRule ? { regimeRule: input.regimeRule } : {}), trades, metrics }));
   if (hooks.progress) await hooks.progress(100);
   return { engineVersion: ENGINE_VERSION, family: rule.family, ruleVersion: rule.version, trades, metrics, summary, checksum };
 }

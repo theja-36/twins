@@ -36,7 +36,7 @@ import { loadOpportunityConfig, runOpportunityCycle } from "@twins/opportunity";
 import { databaseSpecProvider, loadEvaluationConfig, fileSpecProvider, runEvaluationCycle, loadDistributionDefault, loadAdminApprovalMode, type SpecProvider } from "@twins/planning";
 import { dispatchApprovalNotifications, loadDecisionConfig, retryInboxDeliveries, runDecisionCycle } from "@twins/decision";
 import { loadOutcomeLearningConfig, runLearningCycle } from "@twins/outcomes";
-import { loadBacktestCycleConfig, loadCodeCommit, loadGateConfig, loadLearningCycleConfig, loadValidationPolicy, opportunityGate, runBacktestCycle, runStrategyLearningCycle } from "@twins/quant";
+import { liveBarsFromCandles, loadBacktestCycleConfig, loadCodeCommit, loadGateConfig, loadLearningCycleConfig, loadValidationPolicy, opportunityGate, runBacktestCycle, runStrategyLearningCycle } from "@twins/quant";
 import { advanceOpenOrders, loadExecutionConfig, monitorPositions, paperPortfolioProvider, priceProviderFrom, type AlertEvent } from "@twins/execution";
 import { ohlcRegimeProvider, createDefaultRegistry, createRunObserver, loadObservabilityConfig, logProviderAvailability, observeConfigLoad, createProductionRegistry, historicalDatasetReference, advisoryUntilSourced, loadAgentEngineConfig, loadAgentRulesConfig, resolveCalendarMacroProviders, resolveHistoricalProviders, resolveInstrumentReference, resolveNewsConstituentProviders, resolveOhlcProviders, resolveQuoteProviders, runAgentEngine, runAgentEngineShadow } from "@twins/agents";
 import { createPendingRiskDecisionForOptionsClaim, createPendingRiskDecisionForSignal, recordIntelligenceForOptionsClaim, recordIntelligenceForSignal, RiskDecisionError, sizeLatestRiskDecisionForOptionsClaim, sizeLatestRiskDecisionForSignal, evaluatePortfolioRisk, evaluateMarketRisk, type MarketAlert, type MarketDataProvider } from "@twins/risk";
@@ -410,7 +410,6 @@ const adminApprovalMode = observeConfigLoad(defaultWorkerLogger, "distribution_a
 const decisionConfig = observeConfigLoad(defaultWorkerLogger, "decisions", () => loadDecisionConfig());
 // R5: the strategy-validation gate for opportunities (TWINS_QUANT_OPPORTUNITY_GATE = enforce | annotate | off; enforce when unset). Strictly parsed: a typo refuses to start instead of silently disabling the gate.
 const quantGateConfig = observeConfigLoad(defaultWorkerLogger, "quant-opportunity-gate", () => loadGateConfig());
-const quantStrategyGate = opportunityGate(workerDb.db, quantGateConfig);
 const executionConfig = observeConfigLoad(defaultWorkerLogger, "execution", () => loadExecutionConfig());
 const specProvider: SpecProvider | null = evaluationConfig.enabled || decisionConfig.enabled || executionConfig.enabled || executionConfig.managementEnabled ? observeConfigLoad(defaultWorkerLogger, "specs", () => (process.env["TWINS_SPECS_FILE"] ? fileSpecProvider(process.env["TWINS_SPECS_FILE"]) : databaseSpecProvider(workerDb.db))) : null;
 const agentRules = agentEngineConfig.enabled || agentEngineConfig.shadow ? observeConfigLoad(defaultWorkerLogger, "agent-rules", () => loadAgentRulesConfig()) : null;
@@ -424,6 +423,10 @@ if (unsourced.advisory.length) defaultWorkerLogger.info("agent_engine.advisory_u
 if (agentRules) logProviderAvailability(defaultWorkerLogger, observabilityConfig, { ...(agentProviders ?? {}), instrumentReference: agentReference }, { enabled: agentEngineConfig.enabled, shadow: agentEngineConfig.shadow });
 // Stage 05: provider settings for the opportunity engine (file snapshots only; nothing live exists). Independent of the agent engine's own gating.
 const opportunityProviders = opportunityConfig.enabled ? (agentProviders ?? observeConfigLoad(defaultWorkerLogger, "opportunity-providers", () => resolveOhlcProviders(loadAgentRulesConfig()))) : null;
+// Step 15: the strategy gate reads the canonical regime (`quant-regime-v1`) from the SAME OHLC snapshot the scanner reads, at the strategy rule's own timeframe, to enforce a version's regime rule.
+// No snapshot configured: a version WITH a rule is refused (REGIME_UNKNOWN, fail closed); versions without one are unaffected.
+const gateOhlc = opportunityProviders?.ohlcProvider ?? agentProviders?.ohlcProvider ?? null;
+const quantStrategyGate = opportunityGate(workerDb.db, quantGateConfig, undefined, { bars: gateOhlc ? liveBarsFromCandles(gateOhlc) : null });
 const agentRegistryFor = (db: Db): ReturnType<typeof createDefaultRegistry> => {
   if (!agentRules) return createDefaultRegistry();
   let r = agentRegistries.get(db);

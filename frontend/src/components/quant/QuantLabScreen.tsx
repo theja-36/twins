@@ -18,6 +18,7 @@ import { LoadedAt, label } from "@/components/desk/parts";
 import { BacktestStudio } from "./BacktestStudio";
 import { ErrorNote, ProvenanceBadge, StateBadge, TIMEFRAME, timeframe } from "./parts";
 import { QuantNav } from "./QuantNav";
+import { EXCLUDABLE_REGIMES, REGIME_TEXT, REGIME_VERSION, regimeRuleText, type ExcludableRegime } from "@/lib/regimeRule";
 import { Explain } from "@/ui/primitives";
 
 const UNIVERSE_TEXT: Record<string, string> = { SINGLE_SERIES: "one instrument", POINT_IN_TIME: "point-in-time members", CURRENT_CONSTITUENTS: "today's members (survivor-biased)", UNSTATED: "not stated" };
@@ -58,7 +59,7 @@ function DataCentre({ datasets, loading, error, updatedAt, retry }: { datasets: 
 
 function StrategyDetail({ id, overview }: { id: string; overview: QuantOverviewT | undefined }) {
   const d = useQuantStrategy(id), add = useAddVersion(), move = useTransitionStrategy();
-  const [family, setFamily] = useState(""), [params, setParams] = useState<Record<string, string>>({}), [universe, setUniverse] = useState(""), [tf, setTf] = useState("300"), [to, setTo] = useState(""), [reason, setReason] = useState(""), [msg, setMsg] = useState<string | null>(null);
+  const [family, setFamily] = useState(""), [params, setParams] = useState<Record<string, string>>({}), [universe, setUniverse] = useState(""), [tf, setTf] = useState("300"), [to, setTo] = useState(""), [reason, setReason] = useState(""), [msg, setMsg] = useState<string | null>(null), [exclude, setExclude] = useState<ExcludableRegime[]>([]);
   const fam = overview?.families.find((f) => f.family === family), s = d.data?.strategy, next = s ? NEXT[s.state] ?? [] : [];
   const universeList = universe.split(",").map((x) => x.trim()).filter(Boolean);
   return (
@@ -74,16 +75,21 @@ function StrategyDetail({ id, overview }: { id: string; overview: QuantOverviewT
             { key: "p", header: "Parameters", wrap: true, render: (v) => <span className="xs">{Object.entries(v.definition.parameters).map(([k, x]) => `${k} ${x}`).join(" · ")}</span> },
             { key: "u", header: "Universe · timeframe", wrap: true, hideOnMobile: true, render: (v) => <span className="xs">{v.definition.universe.join(", ")} · {v.definition.timeframeSeconds.map(timeframe).join(", ")}</span> },
             { key: "e", header: "Entry and exits", wrap: true, hideOnMobile: true, render: (v) => <span className="xs">{v.definition.entry} {v.definition.exits}</span> },
+            { key: "r", header: "Regime rule", wrap: true, render: (v) => (v.definition.regimeRule ? <span className="xs" data-testid="version-regime-rule">{regimeRuleText(v.definition.regimeRule)}</span> : <span className="xs muted">none</span>) },
             { key: "h", header: "Definition hash", hideOnMobile: true, render: (v) => <code className="xs" title={v.definitionSha256}>{v.definitionSha256.slice(0, 12)}</code> },
           ]} />
           {d.data.versions.length === 0 && <p className="small muted">No version yet. A version fixes the rule family and its parameters; every change is a new version, and results stay tied to the exact version that produced them.</p>}
           {s.state !== "RETIRED" && (
-            <form className="grid" onSubmit={(e) => { e.preventDefault(); if (!fam || universeList.length === 0) return; setMsg(null); add.mutate({ id, definition: { family, parameters: Object.fromEntries(Object.entries(params).filter(([, v]) => v !== "").map(([k, v]) => [k, Number(v)])), universe: universeList, timeframeSeconds: [Number(tf)] } }, { onSuccess: (r) => setMsg(r.created ? `Version ${r.version.version} recorded. The strategy is back in research: earlier evidence does not apply to a new version.` : "That definition is identical to the current version: nothing was added.") }); }}>
+            <form className="grid" onSubmit={(e) => { e.preventDefault(); if (!fam || universeList.length === 0) return; setMsg(null); add.mutate({ id, definition: { family, parameters: Object.fromEntries(Object.entries(params).filter(([, v]) => v !== "").map(([k, v]) => [k, Number(v)])), universe: universeList, timeframeSeconds: [Number(tf)], ...(exclude.length > 0 ? { regimeRule: { regimeVersion: REGIME_VERSION, timeframeSeconds: Number(tf), exclude: EXCLUDABLE_REGIMES.filter((x) => exclude.includes(x)) } } : {}) } }, { onSuccess: (r) => setMsg(r.created ? `Version ${r.version.version} recorded. The strategy is back in research: earlier evidence does not apply to a new version.` : "That definition is identical to the current version: nothing was added.") }); }}>
               <h3 className="small">Add a version</h3>
               <div className="field"><label htmlFor="sv-family">Rule family</label><select id="sv-family" className="input" value={family} onChange={(e) => { setFamily(e.target.value); setParams({}); }}><option value="">Choose…</option>{(overview?.families ?? []).map((f) => <option key={f.family} value={f.family}>{label(f.family)} ({label(f.category).toLowerCase()})</option>)}</select>{fam && <div className="xs muted">{fam.description}</div>}</div>
               {fam && Object.entries(fam.params).map(([k, p]) => <Field key={k} id={`sv-p-${k}`} label={`${k} (default ${p.default}, ${p.min} to ${p.max})`} inputMode="decimal" value={params[k] ?? ""} hint={p.help} onChange={(e) => setParams((x) => ({ ...x, [k]: e.target.value }))} />)}
               <Field id="sv-universe" label="Instrument universe (comma separated, for example NSE:NIFTY 50)" value={universe} maxLength={400} onChange={(e) => setUniverse(e.target.value)} />
               <div className="field"><label htmlFor="sv-tf">Timeframe</label><select id="sv-tf" className="input" value={tf} onChange={(e) => setTf(e.target.value)}>{Object.keys(TIMEFRAME).map((k) => <option key={k} value={k}>{timeframe(Number(k))}</option>)}</select></div>
+              <fieldset className="field" data-testid="sv-regime-rule"><legend>Regime rule (optional, enforced)</legend>
+                <p className="xs muted m-0">Do not enter in these market regimes, read on the timeframe above. The same rule is applied by the backtest and, at decision time, to live bars; without a readable regime the version does not enter.</p>
+                {EXCLUDABLE_REGIMES.map((r) => <label key={r} className="xs"><input type="checkbox" checked={exclude.includes(r)} disabled={!exclude.includes(r) && exclude.length >= 5} onChange={(e) => setExclude((x) => (e.target.checked ? [...x, r] : x.filter((y) => y !== r)))} /> {REGIME_TEXT[r]}</label>)}
+              </fieldset>
               <div><Button type="submit" variant="primary" disabled={add.isPending || !fam || universeList.length === 0}>Record version</Button></div>
             </form>
           )}

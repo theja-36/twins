@@ -146,6 +146,9 @@ describe("the Opportunity Engine's worker wiring", () => {
     const call = src.slice(src.indexOf("config: opportunityConfig"), src.indexOf("config: opportunityConfig") + 400);
     expect(call).toMatch(/ohlc: opportunityProviders\?\.ohlcProvider \?\? null, lastPrice: opportunityProviders\?\.lastPriceProvider \?\? null/);
     expect(call).not.toMatch(/news|sentiment|entit|ledger/i);
-    expect([...src.matchAll(/opportunityProviders\??\.(\w+)/g)].map((m) => m[1]).sort()).toEqual(["lastPriceProvider", "ohlcProvider"]);
+    expect([...new Set([...src.matchAll(/opportunityProviders\??\.(\w+)/g)].map((m) => m[1]))].sort()).toEqual(["lastPriceProvider", "ohlcProvider"]);
+    // step 15: the strategy gate reads the same OHLC price snapshot for the canonical regime, and nothing else
+    expect(src).toMatch(/const gateOhlc = opportunityProviders\?\.ohlcProvider \?\? agentProviders\?\.ohlcProvider \?\? null;/);
+    expect(src).toMatch(/opportunityGate\(workerDb\.db, quantGateConfig, undefined, \{ bars: gateOhlc \? liveBarsFromCandles\(gateOhlc\) : null \}\)/);
   });
 });

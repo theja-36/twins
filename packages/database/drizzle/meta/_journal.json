@@ -652,6 +652,13 @@
       "when": 1796969831288,
       "tag": "0092_run_code_commit",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1797056231288,
+      "tag": "0093_strategy_regime_rules",
+      "breakpoints": true
     }
   ]
 }

@@ -16,7 +16,7 @@ const VERDICT = z.enum(["PASS", "FAIL", "INSUFFICIENT_EVIDENCE"]);
 export const OUTCOMES = ["TARGET_1_HIT", "TARGET_2_HIT", "TARGET_3_HIT", "STOPLOSS_HIT", "PARTIAL_PROFIT", "BREAKEVEN", "TIME_EXIT", "EXPIRED", "CANCELLED", "UNVERIFIABLE", "AMBIGUOUS"] as const;
 export const RELATIONS = ["ORIGINAL", "ENTRY_UPDATE", "STOP_UPDATE", "TARGET_UPDATE", "PARTIAL_BOOKING", "EXIT", "CANCELLATION", "OUTCOME_CLAIM", "NONE"] as const;
 export const SIGNAL_STATES = ["PARSED", "PARTIALLY_PARSED", "NEEDS_REVIEW", "INVALID", "DUPLICATE", "CANCELLED", "RECONSTRUCTED", "NOT_A_SIGNAL"] as const;
-export const LINK_STATUSES = ["ELIGIBLE", "NO_STRATEGY", "RESEARCH_ONLY", "REJECTED", "SUSPENDED", "RETIRED", "VALIDATION_EXPIRED", "NOT_APPLICABLE"] as const;
+export const LINK_STATUSES = ["ELIGIBLE", "NO_STRATEGY", "RESEARCH_ONLY", "REJECTED", "SUSPENDED", "RETIRED", "VALIDATION_EXPIRED", "NOT_APPLICABLE", "REGIME_EXCLUDED", "REGIME_UNKNOWN"] as const; // the last two: step 15 (migration 0093)
 
 const ParamSpec = z.object({ min: z.number(), max: z.number(), default: z.number(), integer: z.boolean(), help: txt(200) });
 const SignalSet = z.object({ id, name: txt(80), sourceKind: z.enum(["TELEGRAM_EXPORT", "STRUCTURED"]), sourceLabel: txt(120), provenance: z.enum(["REAL", "FIXTURE", "SIMULATED"]), permissionNote: txt(400), contentSha256: sha, algorithmVersion: txt(80), messageCount: int.nonnegative(), stats: JsonObject, createdAt: ts });

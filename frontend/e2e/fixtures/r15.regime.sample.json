@@ -1,0 +1,2140 @@
+{
+ "opportunityLinks": {
+  "gate": {
+   "mode": "ENFORCE",
+   "maxValidationAgeDays": 3650,
+   "version": "quant-eligibility-v1",
+   "appliesTo": "INDEPENDENT"
+  },
+  "links": [
+   {
+    "id": "768ceffd-28ff-45c9-87f0-d4bcaab1a8ba",
+    "candidateId": "9c5522bf-033a-49ab-b634-3587e9bd71b4",
+    "family": "SETUP_BREAKOUT_LONG",
+    "mode": "ENFORCE",
+    "status": "REGIME_UNKNOWN",
+    "strategyId": "48c7aeb5-8127-4069-afda-8f2981ad83fd",
+    "strategyVersionId": "12102122-c60c-4e40-a52c-142d092965d3",
+    "validationReportId": "b1c4784a-dbb1-4ded-b356-3307dff44ed5",
+    "detail": {
+     "detail": "Breakout wf7 4742e8 v2 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old; its regime rule needs the current regime: no live bar source is configured for the strategy's regime rule",
+     "regime": {
+      "barAt": null,
+      "detail": "no live bar source is configured for the strategy's regime rule",
+      "regime": null,
+      "status": "NO_SOURCE",
+      "exclude": [
+       "STRONG_UPTREND"
+      ],
+      "verdict": "UNKNOWN",
+      "regimeVersion": "quant-regime-v1",
+      "timeframeSeconds": 300
+     },
+     "considered": [
+      {
+       "pass": true,
+       "state": "APPROVED_FOR_PAPER",
+       "ageDays": 1500,
+       "version": 2,
+       "strategy": "Breakout wf7 4742e8",
+       "latestVerdict": "PASS"
+      }
+     ],
+     "policyVersion": "test-fixture-pass",
+     "strategyVersion": 2,
+     "maxValidationAgeDays": 3650
+    },
+    "createdAt": "2026-11-27T19:43:21.340Z",
+    "candidate": {
+     "underlying": "WS4742E8",
+     "side": "BUY",
+     "setup": "BREAKOUT",
+     "state": "READY_FOR_DECISION",
+     "source": "INDEPENDENT"
+    },
+    "strategyName": "Breakout wf7 4742e8",
+    "strategyVersion": 2
+   },
+   {
+    "id": "9efe46b8-eb34-47b1-8e9c-a5c0cc7333e8",
+    "candidateId": "fae4dc47-bcf2-45bc-b8ba-7f48a8e022f8",
+    "family": "SETUP_BREAKOUT_LONG",
+    "mode": "ENFORCE",
+    "status": "REGIME_UNKNOWN",
+    "strategyId": "48c7aeb5-8127-4069-afda-8f2981ad83fd",
+    "strategyVersionId": "12102122-c60c-4e40-a52c-142d092965d3",
+    "validationReportId": "b1c4784a-dbb1-4ded-b356-3307dff44ed5",
+    "detail": {
+     "detail": "Breakout wf7 4742e8 v2 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old; its regime rule needs the current regime: no completed 300s bar for NSE:WS4742E8 at 2031-01-06T05:00:00.000Z",
+     "regime": {
+      "barAt": null,
+      "detail": "no completed 300s bar for NSE:WS4742E8 at 2031-01-06T05:00:00.000Z",
+      "regime": null,
+      "status": "NO_BARS",
+      "exclude": [
+       "STRONG_UPTREND"
+      ],
+      "verdict": "UNKNOWN",
+      "regimeVersion": "quant-regime-v1",
+      "timeframeSeconds": 300
+     },
+     "considered": [
+      {
+       "pass": true,
+       "state": "APPROVED_FOR_PAPER",
+       "ageDays": 1500,
+       "version": 2,
+       "strategy": "Breakout wf7 4742e8",
+       "latestVerdict": "PASS"
+      }
+     ],
+     "policyVersion": "test-fixture-pass",
+     "strategyVersion": 2,
+     "maxValidationAgeDays": 3650
+    },
+    "createdAt": "2026-11-27T19:43:21.080Z",
+    "candidate": {
+     "underlying": "WS4742E8",
+     "side": "BUY",
+     "setup": "BREAKOUT",
+     "state": "READY_FOR_DECISION",
+     "source": "INDEPENDENT"
+    },
+    "strategyName": "Breakout wf7 4742e8",
+    "strategyVersion": 2
+   },
+   {
+    "id": "fff6578d-ddc9-4781-b530-1de14c0409f7",
+    "candidateId": "81353bb5-f36d-4442-9a2a-1103ca843893",
+    "family": "SETUP_BREAKOUT_LONG",
+    "mode": "ENFORCE",
+    "status": "REGIME_EXCLUDED",
+    "strategyId": "48c7aeb5-8127-4069-afda-8f2981ad83fd",
+    "strategyVersionId": "12102122-c60c-4e40-a52c-142d092965d3",
+    "validationReportId": "b1c4784a-dbb1-4ded-b356-3307dff44ed5",
+    "detail": {
+     "detail": "Breakout wf7 4742e8 v2 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old; its regime rule excludes STRONG_UPTREND (300s bar 2031-01-06T04:55:00.000Z)",
+     "regime": {
+      "barAt": "2031-01-06T04:55:00.000Z",
+      "detail": "STRONG_UPTREND at 2031-01-06T04:55:00.000Z",
+      "regime": "STRONG_UPTREND",
+      "status": "OK",
+      "exclude": [
+       "STRONG_UPTREND"
+      ],
+      "verdict": "EXCLUDED",
+      "regimeVersion": "quant-regime-v1",
+      "timeframeSeconds": 300
+     },
+     "considered": [
+      {
+       "pass": true,
+       "state": "APPROVED_FOR_PAPER",
+       "ageDays": 1500,
+       "version": 2,
+       "strategy": "Breakout wf7 4742e8",
+       "latestVerdict": "PASS"
+      }
+     ],
+     "policyVersion": "test-fixture-pass",
+     "strategyVersion": 2,
+     "maxValidationAgeDays": 3650
+    },
+    "createdAt": "2026-11-27T19:43:20.568Z",
+    "candidate": {
+     "underlying": "WS4742E8",
+     "side": "BUY",
+     "setup": "BREAKOUT",
+     "state": "READY_FOR_DECISION",
+     "source": "INDEPENDENT"
+    },
+    "strategyName": "Breakout wf7 4742e8",
+    "strategyVersion": 2
+   },
+   {
+    "id": "d656bb7f-a2bb-4a71-a594-c20075267286",
+    "candidateId": "ce0ed118-76be-4a67-bd33-fb937c865808",
+    "family": "SETUP_BREAKOUT_LONG",
+    "mode": "ENFORCE",
+    "status": "REGIME_EXCLUDED",
+    "strategyId": "48c7aeb5-8127-4069-afda-8f2981ad83fd",
+    "strategyVersionId": "12102122-c60c-4e40-a52c-142d092965d3",
+    "validationReportId": "b1c4784a-dbb1-4ded-b356-3307dff44ed5",
+    "detail": {
+     "detail": "Breakout wf7 4742e8 v2 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old; its regime rule excludes STRONG_UPTREND (300s bar 2031-01-06T04:55:00.000Z)",
+     "regime": {
+      "barAt": "2031-01-06T04:55:00.000Z",
+      "detail": "STRONG_UPTREND at 2031-01-06T04:55:00.000Z",
+      "regime": "STRONG_UPTREND",
+      "status": "OK",
+      "exclude": [
+       "STRONG_UPTREND"
+      ],
+      "verdict": "EXCLUDED",
+      "regimeVersion": "quant-regime-v1",
+      "timeframeSeconds": 300
+     },
+     "considered": [
+      {
+       "pass": true,
+       "state": "APPROVED_FOR_PAPER",
+       "ageDays": 1500,
+       "version": 2,
+       "strategy": "Breakout wf7 4742e8",
+       "latestVerdict": "PASS"
+      }
+     ],
+     "policyVersion": "test-fixture-pass",
+     "strategyVersion": 2,
+     "maxValidationAgeDays": 3650
+    },
+    "createdAt": "2026-11-27T19:43:20.132Z",
+    "candidate": {
+     "underlying": "WS4742E8",
+     "side": "BUY",
+     "setup": "BREAKOUT",
+     "state": "READY_FOR_DECISION",
+     "source": "INDEPENDENT"
+    },
+    "strategyName": "Breakout wf7 4742e8",
+    "strategyVersion": 2
+   },
+   {
+    "id": "8d9068e4-868f-4974-9229-530541370754",
+    "candidateId": "7aec966f-8562-45ce-be25-3e3e6bf04719",
+    "family": "SETUP_BREAKOUT_LONG",
+    "mode": "ENFORCE",
+    "status": "RESEARCH_ONLY",
+    "strategyId": "48c7aeb5-8127-4069-afda-8f2981ad83fd",
+    "strategyVersionId": "12102122-c60c-4e40-a52c-142d092965d3",
+    "validationReportId": null,
+    "detail": {
+     "detail": "Breakout wf7 4742e8 v2 is RESEARCH (never validated)",
+     "considered": [
+      {
+       "pass": false,
+       "state": "RESEARCH",
+       "ageDays": null,
+       "version": 2,
+       "strategy": "Breakout wf7 4742e8",
+       "latestVerdict": null
+      }
+     ],
+     "policyVersion": null,
+     "strategyVersion": 2,
+     "maxValidationAgeDays": 3650
+    },
+    "createdAt": "2026-11-27T19:43:19.489Z",
+    "candidate": {
+     "underlying": "WS4742E8",
+     "side": "BUY",
+     "setup": "BREAKOUT",
+     "state": "READY_FOR_DECISION",
+     "source": "INDEPENDENT"
+    },
+    "strategyName": "Breakout wf7 4742e8",
+    "strategyVersion": 2
+   },
+   {
+    "id": "8885d4d0-192e-41d9-9779-ccddafb4bd37",
+    "candidateId": "0ceb6d01-d61c-45b9-87a1-f2141b562f2b",
+    "family": "SETUP_BREAKOUT_LONG",
+    "mode": "ENFORCE",
+    "status": "SUSPENDED",
+    "strategyId": "48c7aeb5-8127-4069-afda-8f2981ad83fd",
+    "strategyVersionId": "725dc262-ca0c-4b6a-8d4f-2f50969fdc44",
+    "validationReportId": "7513e439-f109-4802-9830-cea0b6e9cc54",
+    "detail": {
+     "detail": "Breakout wf7 4742e8 v1 is SUSPENDED",
+     "considered": [
+      {
+       "pass": true,
+       "state": "SUSPENDED",
+       "ageDays": 1500,
+       "version": 1,
+       "strategy": "Breakout wf7 4742e8",
+       "latestVerdict": "PASS"
+      }
+     ],
+     "policyVersion": "test-fixture-pass",
+     "strategyVersion": 1,
+     "maxValidationAgeDays": 3650
+    },
+    "createdAt": "2026-11-27T19:43:19.227Z",
+    "candidate": {
+     "underlying": "WS4742E8",
+     "side": "BUY",
+     "setup": "BREAKOUT",
+     "state": "READY_FOR_DECISION",
+     "source": "INDEPENDENT"
+    },
+    "strategyName": "Breakout wf7 4742e8",
+    "strategyVersion": 1
+   },
+   {
+    "id": "ef504d5b-a607-4f46-bece-47bfdb7c8cec",
+    "candidateId": "d5f2f80f-c80e-41ad-93f0-015381eee8f5",
+    "family": "SETUP_BREAKOUT_LONG",
+    "mode": "ENFORCE",
+    "status": "ELIGIBLE",
+    "strategyId": "48c7aeb5-8127-4069-afda-8f2981ad83fd",
+    "strategyVersionId": "725dc262-ca0c-4b6a-8d4f-2f50969fdc44",
+    "validationReportId": "7513e439-f109-4802-9830-cea0b6e9cc54",
+    "detail": {
+     "detail": "Breakout wf7 4742e8 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
+     "regime": {
+      "barAt": "2031-01-06T04:55:00.000Z",
+      "detail": "STRONG_UPTREND at 2031-01-06T04:55:00.000Z",
+      "regime": "STRONG_UPTREND",
+      "status": "OK",
+      "exclude": null,
+      "verdict": null,
+      "regimeVersion": "quant-regime-v1",
+      "timeframeSeconds": 300
+     },
+     "considered": [
+      {
+       "pass": true,
+       "state": "APPROVED_FOR_PAPER",
+       "ageDays": 1500,
+       "version": 1,
+       "strategy": "Breakout wf7 4742e8",
+       "latestVerdict": "PASS"
+      }
+     ],
+     "policyVersion": "test-fixture-pass",
+     "strategyVersion": 1,
+     "maxValidationAgeDays": 3650
+    },
+    "createdAt": "2026-11-27T19:43:18.900Z",
+    "candidate": {
+     "underlying": "WS4742E8",
+     "side": "BUY",
+     "setup": "BREAKOUT",
+     "state": "READY_FOR_DECISION",
+     "source": "INDEPENDENT"
+    },
+    "strategyName": "Breakout wf7 4742e8",
+    "strategyVersion": 1
+   },
+   {
+    "id": "aa8db18e-c798-4207-9625-2cf38d3a004f",
+    "candidateId": "c9fdceb0-39f7-4690-ba46-59f497d0d184",
+    "family": "SETUP_BREAKOUT_LONG",
+    "mode": "ENFORCE",
+    "status": "ELIGIBLE",
+    "strategyId": "48c7aeb5-8127-4069-afda-8f2981ad83fd",
+    "strategyVersionId": "725dc262-ca0c-4b6a-8d4f-2f50969fdc44",
+    "validationReportId": "7513e439-f109-4802-9830-cea0b6e9cc54",
+    "detail": {
+     "detail": "Breakout wf7 4742e8 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
+     "regime": {
+      "barAt": "2031-01-06T04:55:00.000Z",
+      "detail": "STRONG_UPTREND at 2031-01-06T04:55:00.000Z",
+      "regime": "STRONG_UPTREND",
+      "status": "OK",
+      "exclude": null,
+      "verdict": null,
+      "regimeVersion": "quant-regime-v1",
+      "timeframeSeconds": 300
+     },
+     "considered": [
+      {
+       "pass": true,
+       "state": "APPROVED_FOR_PAPER",
+       "ageDays": 1500,
+       "version": 1,
+       "strategy": "Breakout wf7 4742e8",
+       "latestVerdict": "PASS"
+      }
+     ],
+     "policyVersion": "test-fixture-pass",
+     "strategyVersion": 1,
+     "maxValidationAgeDays": 3650
+    },
+    "createdAt": "2026-11-27T19:43:18.624Z",
+    "candidate": {
+     "underlying": "WS4742E8",
+     "side": "BUY",
+     "setup": "BREAKOUT",
+     "state": "READY_FOR_DECISION",
+     "source": "INDEPENDENT"
+    },
+    "strategyName": "Breakout wf7 4742e8",
+    "strategyVersion": 1
+   },
+   {
+    "id": "179fdd45-bb1c-4282-ad27-3d6c8ba21758",
+    "candidateId": "d6c5ed6c-d7f8-473b-a5ad-d8edb989f146",
+    "family": "SETUP_BREAKOUT_LONG",
+    "mode": "ENFORCE",
+    "status": "ELIGIBLE",
+    "strategyId": "48c7aeb5-8127-4069-afda-8f2981ad83fd",
+    "strategyVersionId": "725dc262-ca0c-4b6a-8d4f-2f50969fdc44",
+    "validationReportId": "7513e439-f109-4802-9830-cea0b6e9cc54",
+    "detail": {
+     "detail": "Breakout wf7 4742e8 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
+     "regime": {
+      "barAt": "2031-01-06T04:55:00.000Z",
+      "detail": "STRONG_UPTREND at 2031-01-06T04:55:00.000Z",
+      "regime": "STRONG_UPTREND",
+      "status": "OK",
+      "exclude": null,
+      "verdict": null,
+      "regimeVersion": "quant-regime-v1",
+      "timeframeSeconds": 300
+     },
+     "considered": [
+      {
+       "pass": true,
+       "state": "APPROVED_FOR_PAPER",
+       "ageDays": 1500,
+       "version": 1,
+       "strategy": "Breakout wf7 4742e8",
+       "latestVerdict": "PASS"
+      }
+     ],
+     "policyVersion": "test-fixture-pass",
+     "strategyVersion": 1,
+     "maxValidationAgeDays": 3650
+    },
+    "createdAt": "2026-11-27T19:43:18.357Z",
+    "candidate": {
+     "underlying": "WS4742E8",
+     "side": "BUY",
+     "setup": "BREAKOUT",
+     "state": "READY_FOR_DECISION",
+     "source": "INDEPENDENT"
+    },
+    "strategyName": "Breakout wf7 4742e8",
+    "strategyVersion": 1
+   },
+   {
+    "id": "e50e2207-8ad7-42c2-b126-da40a15d1074",
+    "candidateId": "e945e327-bb6b-4f03-a8be-eb996c2d4a16",
+    "family": "SETUP_BREAKOUT_LONG",
+    "mode": "ENFORCE",
+    "status": "ELIGIBLE",
+    "strategyId": "48c7aeb5-8127-4069-afda-8f2981ad83fd",
+    "strategyVersionId": "725dc262-ca0c-4b6a-8d4f-2f50969fdc44",
+    "validationReportId": "7513e439-f109-4802-9830-cea0b6e9cc54",
+    "detail": {
+     "detail": "Breakout wf7 4742e8 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
+     "regime": {
+      "barAt": "2031-01-06T04:55:00.000Z",
+      "detail": "STRONG_UPTREND at 2031-01-06T04:55:00.000Z",
+      "regime": "STRONG_UPTREND",
+      "status": "OK",
+      "exclude": null,
+      "verdict": null,
+      "regimeVersion": "quant-regime-v1",
+      "timeframeSeconds": 300
+     },
+     "considered": [
+      {
+       "pass": true,
+       "state": "APPROVED_FOR_PAPER",
+       "ageDays": 1500,
+       "version": 1,
+       "strategy": "Breakout wf7 4742e8",
+       "latestVerdict": "PASS"
+      }
+     ],
+     "policyVersion": "test-fixture-pass",
+     "strategyVersion": 1,
+     "maxValidationAgeDays": 3650
+    },
+    "createdAt": "2026-11-27T19:43:18.082Z",
+    "candidate": {
+     "underlying": "WS4742E8",
+     "side": "BUY",
+     "setup": "BREAKOUT",
+     "state": "READY_FOR_DECISION",
+     "source": "INDEPENDENT"
+    },
+    "strategyName": "Breakout wf7 4742e8",
+    "strategyVersion": 1
+   },
+   {
+    "id": "777686ff-bd24-4d02-b717-b763c9f13d0f",
+    "candidateId": "bc03e805-22f6-468c-acfe-aa54fe539175",
+    "family": "SETUP_BREAKOUT_LONG",
+    "mode": "ENFORCE",
+    "status": "ELIGIBLE",
+    "strategyId": "48c7aeb5-8127-4069-afda-8f2981ad83fd",
+    "strategyVersionId": "725dc262-ca0c-4b6a-8d4f-2f50969fdc44",
+    "validationReportId": "7513e439-f109-4802-9830-cea0b6e9cc54",
+    "detail": {
+     "detail": "Breakout wf7 4742e8 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
+     "regime": {
+      "barAt": "2031-01-06T04:55:00.000Z",
+      "detail": "STRONG_UPTREND at 2031-01-06T04:55:00.000Z",
+      "regime": "STRONG_UPTREND",
+      "status": "OK",
+      "exclude": null,
+      "verdict": null,
+      "regimeVersion": "quant-regime-v1",
+      "timeframeSeconds": 300
+     },
+     "considered": [
+      {
+       "pass": true,
+       "state": "APPROVED_FOR_PAPER",
+       "ageDays": 1500,
+       "version": 1,
+       "strategy": "Breakout wf7 4742e8",
+       "latestVerdict": "PASS"
+      }
+     ],
+     "policyVersion": "test-fixture-pass",
+     "strategyVersion": 1,
+     "maxValidationAgeDays": 3650
+    },
+    "createdAt": "2026-11-27T19:43:17.828Z",
+    "candidate": {
+     "underlying": "WS4742E8",
+     "side": "BUY",
+     "setup": "BREAKOUT",
+     "state": "READY_FOR_DECISION",
+     "source": "INDEPENDENT"
+    },
+    "strategyName": "Breakout wf7 4742e8",
+    "strategyVersion": 1
+   },
+   {
+    "id": "7bf5ed39-2d94-4073-92b8-25f3b72911a8",
+    "candidateId": "2cece85d-6c3e-412e-946f-81da05c4669a",
+    "family": "SETUP_BREAKOUT_LONG",
+    "mode": "ENFORCE",
+    "status": "ELIGIBLE",
+    "strategyId": "48c7aeb5-8127-4069-afda-8f2981ad83fd",
+    "strategyVersionId": "725dc262-ca0c-4b6a-8d4f-2f50969fdc44",
+    "validationReportId": "7513e439-f109-4802-9830-cea0b6e9cc54",
+    "detail": {
+     "detail": "Breakout wf7 4742e8 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
+     "regime": {
+      "barAt": "2031-01-06T04:55:00.000Z",
+      "detail": "STRONG_UPTREND at 2031-01-06T04:55:00.000Z",
+      "regime": "STRONG_UPTREND",
+      "status": "OK",
+      "exclude": null,
+      "verdict": null,
+      "regimeVersion": "quant-regime-v1",
+      "timeframeSeconds": 300
+     },
+     "considered": [
+      {
+       "pass": true,
+       "state": "APPROVED_FOR_PAPER",
+       "ageDays": 1500,
+       "version": 1,
+       "strategy": "Breakout wf7 4742e8",
+       "latestVerdict": "PASS"
+      }
+     ],
+     "policyVersion": "test-fixture-pass",
+     "strategyVersion": 1,
+     "maxValidationAgeDays": 3650
+    },
+    "createdAt": "2026-11-27T19:43:17.580Z",
+    "candidate": {
+     "underlying": "WS4742E8",
+     "side": "BUY",
+     "setup": "BREAKOUT",
+     "state": "READY_FOR_DECISION",
+     "source": "INDEPENDENT"
+    },
+    "strategyName": "Breakout wf7 4742e8",
+    "strategyVersion": 1
+   },
+   {
+    "id": "eaa98510-7dd6-449e-bfff-6a606ff8d3d5",
+    "candidateId": "97499773-1d2e-460c-a98a-5a81c1c5e22d",
+    "family": "SETUP_BREAKOUT_LONG",
+    "mode": "ENFORCE",
+    "status": "ELIGIBLE",
+    "strategyId": "48c7aeb5-8127-4069-afda-8f2981ad83fd",
+    "strategyVersionId": "725dc262-ca0c-4b6a-8d4f-2f50969fdc44",
+    "validationReportId": "7513e439-f109-4802-9830-cea0b6e9cc54",
+    "detail": {
+     "detail": "Breakout wf7 4742e8 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
+     "regime": {
+      "barAt": "2031-01-06T04:55:00.000Z",
+      "detail": "STRONG_UPTREND at 2031-01-06T04:55:00.000Z",
+      "regime": "STRONG_UPTREND",
+      "status": "OK",
+      "exclude": null,
+      "verdict": null,
+      "regimeVersion": "quant-regime-v1",
+      "timeframeSeconds": 300
+     },
+     "considered": [
+      {
+       "pass": true,
+       "state": "APPROVED_FOR_PAPER",
+       "ageDays": 1500,
+       "version": 1,
+       "strategy": "Breakout wf7 4742e8",
+       "latestVerdict": "PASS"
+      }
+     ],
+     "policyVersion": "test-fixture-pass",
+     "strategyVersion": 1,
+     "maxValidationAgeDays": 3650
+    },
+    "createdAt": "2026-11-27T19:43:17.378Z",
+    "candidate": {
+     "underlying": "WS4742E8",
+     "side": "BUY",
+     "setup": "BREAKOUT",
+     "state": "READY_FOR_DECISION",
+     "source": "INDEPENDENT"
+    },
+    "strategyName": "Breakout wf7 4742e8",
+    "strategyVersion": 1
+   },
+   {
+    "id": "84f0f4d3-687b-417d-9f28-75e9c1c7a9c6",
+    "candidateId": "57d2475c-e11e-4b24-9d74-0d11756607d9",
+    "family": "SETUP_BREAKOUT_LONG",
+    "mode": "ENFORCE",
+    "status": "ELIGIBLE",
+    "strategyId": "48c7aeb5-8127-4069-afda-8f2981ad83fd",
+    "strategyVersionId": "725dc262-ca0c-4b6a-8d4f-2f50969fdc44",
+    "validationReportId": "7513e439-f109-4802-9830-cea0b6e9cc54",
+    "detail": {
+     "detail": "Breakout wf7 4742e8 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
+     "regime": {
+      "barAt": "2031-01-06T04:55:00.000Z",
+      "detail": "STRONG_UPTREND at 2031-01-06T04:55:00.000Z",
+      "regime": "STRONG_UPTREND",
+      "status": "OK",
+      "exclude": null,
+      "verdict": null,
+      "regimeVersion": "quant-regime-v1",
+      "timeframeSeconds": 300
+     },
+     "considered": [
+      {
+       "pass": true,
+       "state": "APPROVED_FOR_PAPER",
+       "ageDays": 1500,
+       "version": 1,
+       "strategy": "Breakout wf7 4742e8",
+       "latestVerdict": "PASS"
+      }
+     ],
+     "policyVersion": "test-fixture-pass",
+     "strategyVersion": 1,
+     "maxValidationAgeDays": 3650
+    },
+    "createdAt": "2026-11-27T19:43:16.992Z",
+    "candidate": {
+     "underlying": "WS4742E8",
+     "side": "BUY",
+     "setup": "BREAKOUT",
+     "state": "READY_FOR_DECISION",
+     "source": "INDEPENDENT"
+    },
+    "strategyName": "Breakout wf7 4742e8",
+    "strategyVersion": 1
+   },
+   {
+    "id": "21732196-b6ff-44c4-9deb-aa0d9745872e",
+    "candidateId": "78548234-2190-4256-a684-c5821adf5d47",
+    "family": "SETUP_BREAKOUT_LONG",
+    "mode": "ENFORCE",
+    "status": "ELIGIBLE",
+    "strategyId": "48c7aeb5-8127-4069-afda-8f2981ad83fd",
+    "strategyVersionId": "725dc262-ca0c-4b6a-8d4f-2f50969fdc44",
+    "validationReportId": "7513e439-f109-4802-9830-cea0b6e9cc54",
+    "detail": {
+     "detail": "Breakout wf7 4742e8 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
+     "regime": {
+      "barAt": "2031-01-06T04:55:00.000Z",
+      "detail": "STRONG_UPTREND at 2031-01-06T04:55:00.000Z",
+      "regime": "STRONG_UPTREND",
+      "status": "OK",
+      "exclude": null,
+      "verdict": null,
+      "regimeVersion": "quant-regime-v1",
+      "timeframeSeconds": 300
+     },
+     "considered": [
+      {
+       "pass": true,
+       "state": "APPROVED_FOR_PAPER",
+       "ageDays": 1500,
+       "version": 1,
+       "strategy": "Breakout wf7 4742e8",
+       "latestVerdict": "PASS"
+      }
+     ],
+     "policyVersion": "test-fixture-pass",
+     "strategyVersion": 1,
+     "maxValidationAgeDays": 3650
+    },
+    "createdAt": "2026-11-27T19:43:16.708Z",
+    "candidate": {
+     "underlying": "WS4742E8",
+     "side": "BUY",
+     "setup": "BREAKOUT",
+     "state": "READY_FOR_DECISION",
+     "source": "INDEPENDENT"
+    },
+    "strategyName": "Breakout wf7 4742e8",
+    "strategyVersion": 1
+   },
+   {
+    "id": "8c08e2af-34a4-4b55-acc8-a5dadee8b1ea",
+    "candidateId": "f55ac965-210a-4f00-8ec5-32ccded82d31",
+    "family": "SETUP_BREAKOUT_LONG",
+    "mode": "ENFORCE",
+    "status": "ELIGIBLE",
+    "strategyId": "48c7aeb5-8127-4069-afda-8f2981ad83fd",
+    "strategyVersionId": "725dc262-ca0c-4b6a-8d4f-2f50969fdc44",
+    "validationReportId": "7513e439-f109-4802-9830-cea0b6e9cc54",
+    "detail": {
+     "detail": "Breakout wf7 4742e8 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
+     "regime": {
+      "barAt": "2031-01-06T04:55:00.000Z",
+      "detail": "STRONG_UPTREND at 2031-01-06T04:55:00.000Z",
+      "regime": "STRONG_UPTREND",
+      "status": "OK",
+      "exclude": null,
+      "verdict": null,
+      "regimeVersion": "quant-regime-v1",
+      "timeframeSeconds": 300
+     },
+     "considered": [
+      {
+       "pass": true,
+       "state": "APPROVED_FOR_PAPER",
+       "ageDays": 1500,
+       "version": 1,
+       "strategy": "Breakout wf7 4742e8",
+       "latestVerdict": "PASS"
+      }
+     ],
+     "policyVersion": "test-fixture-pass",
+     "strategyVersion": 1,
+     "maxValidationAgeDays": 3650
+    },
+    "createdAt": "2026-11-27T19:43:16.500Z",
+    "candidate": {
+     "underlying": "WS4742E8",
+     "side": "BUY",
+     "setup": "BREAKOUT",
+     "state": "READY_FOR_DECISION",
+     "source": "INDEPENDENT"
+    },
+    "strategyName": "Breakout wf7 4742e8",
+    "strategyVersion": 1
+   },
+   {
+    "id": "b0937f59-a5b4-4309-b211-00cbe74d6ade",
+    "candidateId": "0c73a3b0-a61d-4fe3-8f90-62fdad926574",
+    "family": "SETUP_BREAKOUT_LONG",
+    "mode": "ENFORCE",
+    "status": "ELIGIBLE",
+    "strategyId": "48c7aeb5-8127-4069-afda-8f2981ad83fd",
+    "strategyVersionId": "725dc262-ca0c-4b6a-8d4f-2f50969fdc44",
+    "validationReportId": "7513e439-f109-4802-9830-cea0b6e9cc54",
+    "detail": {
+     "detail": "Breakout wf7 4742e8 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
+     "regime": {
+      "barAt": "2031-01-06T04:55:00.000Z",
+      "detail": "STRONG_UPTREND at 2031-01-06T04:55:00.000Z",
+      "regime": "STRONG_UPTREND",
+      "status": "OK",
+      "exclude": null,
+      "verdict": null,
+      "regimeVersion": "quant-regime-v1",
+      "timeframeSeconds": 300
+     },
+     "considered": [
+      {
+       "pass": true,
+       "state": "APPROVED_FOR_PAPER",
+       "ageDays": 1500,
+       "version": 1,
+       "strategy": "Breakout wf7 4742e8",
+       "latestVerdict": "PASS"
+      }
+     ],
+     "policyVersion": "test-fixture-pass",
+     "strategyVersion": 1,
+     "maxValidationAgeDays": 3650
+    },
+    "createdAt": "2026-11-27T19:43:16.210Z",
+    "candidate": {
+     "underlying": "WS4742E8",
+     "side": "BUY",
+     "setup": "BREAKOUT",
+     "state": "READY_FOR_DECISION",
+     "source": "INDEPENDENT"
+    },
+    "strategyName": "Breakout wf7 4742e8",
+    "strategyVersion": 1
+   },
+   {
+    "id": "356c6ba6-e83e-4bff-a6df-62c7752c03f7",
+    "candidateId": "80048b3f-9e3b-45e3-a2f0-c604da6056e8",
+    "family": "SETUP_BREAKOUT_LONG",
+    "mode": "ENFORCE",
+    "status": "ELIGIBLE",
+    "strategyId": "48c7aeb5-8127-4069-afda-8f2981ad83fd",
+    "strategyVersionId": "725dc262-ca0c-4b6a-8d4f-2f50969fdc44",
+    "validationReportId": "7513e439-f109-4802-9830-cea0b6e9cc54",
+    "detail": {
+     "detail": "Breakout wf7 4742e8 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
+     "regime": {
+      "barAt": "2031-01-06T04:55:00.000Z",
+      "detail": "STRONG_UPTREND at 2031-01-06T04:55:00.000Z",
+      "regime": "STRONG_UPTREND",
+      "status": "OK",
+      "exclude": null,
+      "verdict": null,
+      "regimeVersion": "quant-regime-v1",
+      "timeframeSeconds": 300
+     },
+     "considered": [
+      {
+       "pass": true,
+       "state": "APPROVED_FOR_PAPER",
+       "ageDays": 1500,
+       "version": 1,
+       "strategy": "Breakout wf7 4742e8",
+       "latestVerdict": "PASS"
+      }
+     ],
+     "policyVersion": "test-fixture-pass",
+     "strategyVersion": 1,
+     "maxValidationAgeDays": 3650
+    },
+    "createdAt": "2026-11-27T19:43:16.041Z",
+    "candidate": {
+     "underlying": "WS4742E8",
+     "side": "BUY",
+     "setup": "BREAKOUT",
+     "state": "READY_FOR_DECISION",
+     "source": "INDEPENDENT"
+    },
+    "strategyName": "Breakout wf7 4742e8",
+    "strategyVersion": 1
+   },
+   {
+    "id": "aa82f888-f8f9-4330-9d76-3d85bfc7218e",
+    "candidateId": "f448ca9a-aee8-40f4-8c1f-2950660d8d2c",
+    "family": "SETUP_BREAKOUT_LONG",
+    "mode": "ENFORCE",
+    "status": "ELIGIBLE",
+    "strategyId": "48c7aeb5-8127-4069-afda-8f2981ad83fd",
+    "strategyVersionId": "725dc262-ca0c-4b6a-8d4f-2f50969fdc44",
+    "validationReportId": "7513e439-f109-4802-9830-cea0b6e9cc54",
+    "detail": {
+     "detail": "Breakout wf7 4742e8 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
+     "regime": {
+      "barAt": "2031-01-06T04:55:00.000Z",
+      "detail": "STRONG_UPTREND at 2031-01-06T04:55:00.000Z",
+      "regime": "STRONG_UPTREND",
+      "status": "OK",
+      "exclude": null,
+      "verdict": null,
+      "regimeVersion": "quant-regime-v1",
+      "timeframeSeconds": 300
+     },
+     "considered": [
+      {
+       "pass": true,
+       "state": "APPROVED_FOR_PAPER",
+       "ageDays": 1500,
+       "version": 1,
+       "strategy": "Breakout wf7 4742e8",
+       "latestVerdict": "PASS"
+      }
+     ],
+     "policyVersion": "test-fixture-pass",
+     "strategyVersion": 1,
+     "maxValidationAgeDays": 3650
+    },
+    "createdAt": "2026-11-27T19:43:15.821Z",
+    "candidate": {
+     "underlying": "WS4742E8",
+     "side": "BUY",
+     "setup": "BREAKOUT",
+     "state": "READY_FOR_DECISION",
+     "source": "INDEPENDENT"
+    },
+    "strategyName": "Breakout wf7 4742e8",
+    "strategyVersion": 1
+   },
+   {
+    "id": "1c0b7b9b-0a84-41c4-8b8b-b2a043fbe5ea",
+    "candidateId": "085c69b4-4fca-4715-a191-4948d4031485",
+    "family": "SETUP_BREAKOUT_LONG",
+    "mode": "ENFORCE",
+    "status": "ELIGIBLE",
+    "strategyId": "48c7aeb5-8127-4069-afda-8f2981ad83fd",
+    "strategyVersionId": "725dc262-ca0c-4b6a-8d4f-2f50969fdc44",
+    "validationReportId": "7513e439-f109-4802-9830-cea0b6e9cc54",
+    "detail": {
+     "detail": "Breakout wf7 4742e8 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
+     "regime": {
+      "barAt": "2031-01-06T04:55:00.000Z",
+      "detail": "STRONG_UPTREND at 2031-01-06T04:55:00.000Z",
+      "regime": "STRONG_UPTREND",
+      "status": "OK",
+      "exclude": null,
+      "verdict": null,
+      "regimeVersion": "quant-regime-v1",
+      "timeframeSeconds": 300
+     },
+     "considered": [
+      {
+       "pass": true,
+       "state": "APPROVED_FOR_PAPER",
+       "ageDays": 1500,
+       "version": 1,
+       "strategy": "Breakout wf7 4742e8",
+       "latestVerdict": "PASS"
+      }
+     ],
+     "policyVersion": "test-fixture-pass",
+     "strategyVersion": 1,
+     "maxValidationAgeDays": 3650
+    },
+    "createdAt": "2026-11-27T19:43:15.630Z",
+    "candidate": {
+     "underlying": "WS4742E8",
+     "side": "BUY",
+     "setup": "BREAKOUT",
+     "state": "READY_FOR_DECISION",
+     "source": "INDEPENDENT"
+    },
+    "strategyName": "Breakout wf7 4742e8",
+    "strategyVersion": 1
+   },
+   {
+    "id": "08a109a0-4cf6-4d4d-8a29-b2a299e6175b",
+    "candidateId": "5b265fa5-dc49-41ce-a728-a1641a1019ad",
+    "family": "SETUP_BREAKOUT_LONG",
+    "mode": "ENFORCE",
+    "status": "ELIGIBLE",
+    "strategyId": "48c7aeb5-8127-4069-afda-8f2981ad83fd",
+    "strategyVersionId": "725dc262-ca0c-4b6a-8d4f-2f50969fdc44",
+    "validationReportId": "7513e439-f109-4802-9830-cea0b6e9cc54",
+    "detail": {
+     "detail": "Breakout wf7 4742e8 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
+     "regime": {
+      "barAt": "2031-01-06T04:55:00.000Z",
+      "detail": "STRONG_UPTREND at 2031-01-06T04:55:00.000Z",
+      "regime": "STRONG_UPTREND",
+      "status": "OK",
+      "exclude": null,
+      "verdict": null,
+      "regimeVersion": "quant-regime-v1",
+      "timeframeSeconds": 300
+     },
+     "considered": [
+      {
+       "pass": true,
+       "state": "APPROVED_FOR_PAPER",
+       "ageDays": 1500,
+       "version": 1,
+       "strategy": "Breakout wf7 4742e8",
+       "latestVerdict": "PASS"
+      }
+     ],
+     "policyVersion": "test-fixture-pass",
+     "strategyVersion": 1,
+     "maxValidationAgeDays": 3650
+    },
+    "createdAt": "2026-11-27T19:43:15.485Z",
+    "candidate": {
+     "underlying": "WS4742E8",
+     "side": "BUY",
+     "setup": "BREAKOUT",
+     "state": "READY_FOR_DECISION",
+     "source": "INDEPENDENT"
+    },
+    "strategyName": "Breakout wf7 4742e8",
+    "strategyVersion": 1
+   },
+   {
+    "id": "6c2b5b39-7293-4f8d-ba3c-967f1f29194b",
+    "candidateId": "69a1eb14-4512-45bc-ad6f-de6940001fe2",
+    "family": "SETUP_BREAKOUT_LONG",
+    "mode": "ENFORCE",
+    "status": "ELIGIBLE",
+    "strategyId": "48c7aeb5-8127-4069-afda-8f2981ad83fd",
+    "strategyVersionId": "725dc262-ca0c-4b6a-8d4f-2f50969fdc44",
+    "validationReportId": "7513e439-f109-4802-9830-cea0b6e9cc54",
+    "detail": {
+     "detail": "Breakout wf7 4742e8 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
+     "regime": {
+      "barAt": "2031-01-06T04:55:00.000Z",
+      "detail": "STRONG_UPTREND at 2031-01-06T04:55:00.000Z",
+      "regime": "STRONG_UPTREND",
+      "status": "OK",
+      "exclude": null,
+      "verdict": null,
+      "regimeVersion": "quant-regime-v1",
+      "timeframeSeconds": 300
+     },
+     "considered": [
+      {
+       "pass": true,
+       "state": "APPROVED_FOR_PAPER",
+       "ageDays": 1500,
+       "version": 1,
+       "strategy": "Breakout wf7 4742e8",
+       "latestVerdict": "PASS"
+      }
+     ],
+     "policyVersion": "test-fixture-pass",
+     "strategyVersion": 1,
+     "maxValidationAgeDays": 3650
+    },
+    "createdAt": "2026-11-27T19:43:15.342Z",
+    "candidate": {
+     "underlying": "WS4742E8",
+     "side": "BUY",
+     "setup": "BREAKOUT",
+     "state": "READY_FOR_DECISION",
+     "source": "INDEPENDENT"
+    },
+    "strategyName": "Breakout wf7 4742e8",
+    "strategyVersion": 1
+   },
+   {
+    "id": "5e24e7ce-bae4-4a6d-b97a-ab222950c7cd",
+    "candidateId": "582f33fd-9ef6-4de6-b9a9-0b6cd9e0051b",
+    "family": "SETUP_BREAKOUT_LONG",
+    "mode": "ENFORCE",
+    "status": "ELIGIBLE",
+    "strategyId": "48c7aeb5-8127-4069-afda-8f2981ad83fd",
+    "strategyVersionId": "725dc262-ca0c-4b6a-8d4f-2f50969fdc44",
+    "validationReportId": "7513e439-f109-4802-9830-cea0b6e9cc54",
+    "detail": {
+     "detail": "Breakout wf7 4742e8 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
+     "regime": {
+      "barAt": "2031-01-06T04:55:00.000Z",
+      "detail": "STRONG_UPTREND at 2031-01-06T04:55:00.000Z",
+      "regime": "STRONG_UPTREND",
+      "status": "OK",
+      "exclude": null,
+      "verdict": null,
+      "regimeVersion": "quant-regime-v1",
+      "timeframeSeconds": 300
+     },
+     "considered": [
+      {
+       "pass": true,
+       "state": "APPROVED_FOR_PAPER",
+       "ageDays": 1500,
+       "version": 1,
+       "strategy": "Breakout wf7 4742e8",
+       "latestVerdict": "PASS"
+      }
+     ],
+     "policyVersion": "test-fixture-pass",
+     "strategyVersion": 1,
+     "maxValidationAgeDays": 3650
+    },
+    "createdAt": "2026-11-27T19:43:15.151Z",
+    "candidate": {
+     "underlying": "WS4742E8",
+     "side": "BUY",
+     "setup": "BREAKOUT",
+     "state": "READY_FOR_DECISION",
+     "source": "INDEPENDENT"
+    },
+    "strategyName": "Breakout wf7 4742e8",
+    "strategyVersion": 1
+   },
+   {
+    "id": "f4696cb0-aa51-4464-a4d4-2d88a74789f6",
+    "candidateId": "badcf494-141a-4114-b9f6-843d0064f031",
+    "family": "SETUP_BREAKOUT_LONG",
+    "mode": "ENFORCE",
+    "status": "ELIGIBLE",
+    "strategyId": "48c7aeb5-8127-4069-afda-8f2981ad83fd",
+    "strategyVersionId": "725dc262-ca0c-4b6a-8d4f-2f50969fdc44",
+    "validationReportId": "7513e439-f109-4802-9830-cea0b6e9cc54",
+    "detail": {
+     "detail": "Breakout wf7 4742e8 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
+     "regime": {
+      "barAt": "2031-01-06T04:55:00.000Z",
+      "detail": "STRONG_UPTREND at 2031-01-06T04:55:00.000Z",
+      "regime": "STRONG_UPTREND",
+      "status": "OK",
+      "exclude": null,
+      "verdict": null,
+      "regimeVersion": "quant-regime-v1",
+      "timeframeSeconds": 300
+     },
+     "considered": [
+      {
+       "pass": true,
+       "state": "APPROVED_FOR_PAPER",
+       "ageDays": 1500,
+       "version": 1,
+       "strategy": "Breakout wf7 4742e8",
+       "latestVerdict": "PASS"
+      }
+     ],
+     "policyVersion": "test-fixture-pass",
+     "strategyVersion": 1,
+     "maxValidationAgeDays": 3650
+    },
+    "createdAt": "2026-11-27T19:43:15.029Z",
+    "candidate": {
+     "underlying": "WS4742E8",
+     "side": "BUY",
+     "setup": "BREAKOUT",
+     "state": "READY_FOR_DECISION",
+     "source": "INDEPENDENT"
+    },
+    "strategyName": "Breakout wf7 4742e8",
+    "strategyVersion": 1
+   },
+   {
+    "id": "4ecc25d3-7802-445b-a18a-c207bdb9a39c",
+    "candidateId": "5c912d7d-2ebb-4389-b1e9-88496ee2c69d",
+    "family": "SETUP_BREAKOUT_LONG",
+    "mode": "ENFORCE",
+    "status": "ELIGIBLE",
+    "strategyId": "48c7aeb5-8127-4069-afda-8f2981ad83fd",
+    "strategyVersionId": "725dc262-ca0c-4b6a-8d4f-2f50969fdc44",
+    "validationReportId": "7513e439-f109-4802-9830-cea0b6e9cc54",
+    "detail": {
+     "detail": "Breakout wf7 4742e8 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
+     "regime": {
+      "barAt": "2031-01-06T04:55:00.000Z",
+      "detail": "STRONG_UPTREND at 2031-01-06T04:55:00.000Z",
+      "regime": "STRONG_UPTREND",
+      "status": "OK",
+      "exclude": null,
+      "verdict": null,
+      "regimeVersion": "quant-regime-v1",
+      "timeframeSeconds": 300
+     },
+     "considered": [
+      {
+       "pass": true,
+       "state": "APPROVED_FOR_PAPER",
+       "ageDays": 1500,
+       "version": 1,
+       "strategy": "Breakout wf7 4742e8",
+       "latestVerdict": "PASS"
+      }
+     ],
+     "policyVersion": "test-fixture-pass",
+     "strategyVersion": 1,
+     "maxValidationAgeDays": 3650
+    },
+    "createdAt": "2026-11-27T19:43:14.912Z",
+    "candidate": {
+     "underlying": "WS4742E8",
+     "side": "BUY",
+     "setup": "BREAKOUT",
+     "state": "READY_FOR_DECISION",
+     "source": "INDEPENDENT"
+    },
+    "strategyName": "Breakout wf7 4742e8",
+    "strategyVersion": 1
+   },
+   {
+    "id": "3de85b08-c047-4357-a201-9de7c0273294",
+    "candidateId": "35499525-5662-4468-8094-d061bacf7f46",
+    "family": "SETUP_BREAKOUT_LONG",
+    "mode": "ENFORCE",
+    "status": "ELIGIBLE",
+    "strategyId": "48c7aeb5-8127-4069-afda-8f2981ad83fd",
+    "strategyVersionId": "725dc262-ca0c-4b6a-8d4f-2f50969fdc44",
+    "validationReportId": "7513e439-f109-4802-9830-cea0b6e9cc54",
+    "detail": {
+     "detail": "Breakout wf7 4742e8 v1 is APPROVED_FOR_PAPER with a PASS report 1500 day(s) old",
+     "regime": {
+      "barAt": "2031-01-06T04:55:00.000Z",
+      "detail": "STRONG_UPTREND at 2031-01-06T04:55:00.000Z",
+      "regime": "STRONG_UPTREND",
+      "status": "OK",
+      "exclude": null,
+      "verdict": null,
+      "regimeVersion": "quant-regime-v1",
+      "timeframeSeconds": 300
+     },
+     "considered": [
+      {
+       "pass": true,
+       "state": "APPROVED_FOR_PAPER",
+       "ageDays": 1500,
+       "version": 1,
+       "strategy": "Breakout wf7 4742e8",
+       "latestVerdict": "PASS"
+      }
+     ],
+     "policyVersion": "test-fixture-pass",
+     "strategyVersion": 1,
+     "maxValidationAgeDays": 3650
+    },
+    "createdAt": "2026-11-27T19:43:14.781Z",
+    "candidate": {
+     "underlying": "WS4742E8",
+     "side": "BUY",
+     "setup": "BREAKOUT",
+     "state": "READY_FOR_DECISION",
+     "source": "INDEPENDENT"
+    },
+    "strategyName": "Breakout wf7 4742e8",
+    "strategyVersion": 1
+   }
+  ],
+  "strategies": [
+   {
+    "strategyId": "48c7aeb5-8127-4069-afda-8f2981ad83fd",
+    "strategyName": "Breakout wf7 4742e8",
+    "state": "APPROVED_FOR_PAPER",
+    "strategyVersionId": "12102122-c60c-4e40-a52c-142d092965d3",
+    "version": 2,
+    "family": "SETUP_BREAKOUT_LONG",
+    "latestVerdict": "PASS",
+    "pass": {
+     "reportId": "b1c4784a-dbb1-4ded-b356-3307dff44ed5",
+     "createdAt": "2026-11-27T19:43:19.895Z",
+     "policyVersion": "test-fixture-pass",
+     "fromVersion": 2
+    }
+   }
+  ],
+  "validation": {
+   "policyVersion": "quant-validation-v1",
+   "thresholds": {
+    "minOutOfSampleTrades": 100,
+    "minProfitFactor": 1.2,
+    "maxDrawdownPct": 25,
+    "minOosToIsExpectancy": 0.5,
+    "minFolds": 3,
+    "minProfitableFoldShare": 0.6,
+    "maxAmbiguousShare": 0.1,
+    "maxSingleRegimeProfitShare": 0.8,
+    "alpha": 0.05,
+    "minVerifiableShare": 0.8
+   },
+   "isDefault": true
+  }
+ },
+ "strategy": {
+  "strategy": {
+   "id": "48c7aeb5-8127-4069-afda-8f2981ad83fd",
+   "name": "Breakout wf7 4742e8",
+   "category": "BREAKOUT",
+   "hypothesis": "Breakouts continue (a synthetic test strategy, not a claim).",
+   "state": "APPROVED_FOR_PAPER",
+   "currentVersion": 2,
+   "createdAt": "2026-11-27T19:43:14.310Z",
+   "updatedAt": "2026-11-27T19:43:19.901Z"
+  },
+  "versions": [
+   {
+    "id": "12102122-c60c-4e40-a52c-142d092965d3",
+    "strategyId": "48c7aeb5-8127-4069-afda-8f2981ad83fd",
+    "version": 2,
+    "family": "SETUP_BREAKOUT_LONG",
+    "definition": {
+     "entry": "The opportunity engine's breakout long detector, as it runs live. The order is filled at the open of the bar after the signal bar.",
+     "exits": "A protective stop and a target fixed at the signal; time, session and end-of-data exits per the backtest's execution model.",
+     "notes": "",
+     "family": "SETUP_BREAKOUT_LONG",
+     "category": "BREAKOUT",
+     "universe": [
+      "NSE:WS4742E8"
+     ],
+     "parameters": {
+      "lookback": 120,
+      "stopAtrMultiple": 1.5
+     },
+     "regimeRule": {
+      "exclude": [
+       "STRONG_UPTREND"
+      ],
+      "regimeVersion": "quant-regime-v1",
+      "timeframeSeconds": 300
+     },
+     "description": "The opportunity engine's breakout long detector, as it runs live.",
+     "ruleVersion": "opportunity-setups-v1",
+     "requiredData": [
+      "OHLCV bars at the stated timeframe"
+     ],
+     "riskConstraints": "One position per instrument; every trade has a stop.",
+     "timeframeSeconds": [
+      300
+     ],
+     "invalidConditions": [],
+     "sizingAssumptions": "Set per backtest."
+    },
+    "definitionSha256": "42a74c9c089160e7ee13eae4a00d2b833bf07d83c8317415a1f9837c6bf010d0",
+    "createdAt": "2026-11-27T19:43:19.298Z"
+   },
+   {
+    "id": "725dc262-ca0c-4b6a-8d4f-2f50969fdc44",
+    "strategyId": "48c7aeb5-8127-4069-afda-8f2981ad83fd",
+    "version": 1,
+    "family": "SETUP_BREAKOUT_LONG",
+    "definition": {
+     "entry": "The opportunity engine's breakout long detector, as it runs live. The order is filled at the open of the bar after the signal bar.",
+     "exits": "A protective stop and a target fixed at the signal; time, session and end-of-data exits per the backtest's execution model.",
+     "notes": "",
+     "family": "SETUP_BREAKOUT_LONG",
+     "category": "BREAKOUT",
+     "universe": [
+      "NSE:WS4742E8"
+     ],
+     "parameters": {
+      "lookback": 120,
+      "stopAtrMultiple": 1.5
+     },
+     "description": "The opportunity engine's breakout long detector, as it runs live.",
+     "ruleVersion": "opportunity-setups-v1",
+     "requiredData": [
+      "OHLCV bars at the stated timeframe"
+     ],
+     "riskConstraints": "One position per instrument; every trade has a stop.",
+     "timeframeSeconds": [
+      300
+     ],
+     "invalidConditions": [],
+     "sizingAssumptions": "Set per backtest."
+    },
+    "definitionSha256": "6ec830b071db7a14194f696bd33bff752192ebb71b36e1de1b404c0cddd128cc",
+    "createdAt": "2026-11-27T19:43:14.313Z"
+   }
+  ],
+  "events": [
+   {
+    "at": "2026-11-27T19:43:19.901Z",
+    "from": "VALIDATED",
+    "to": "APPROVED_FOR_PAPER",
+    "reason": "version 2 reviewed against the learning proposal and released to paper",
+    "actor": "user:e1867a0a",
+    "validationReportId": null
+   },
+   {
+    "at": "2026-11-27T19:43:19.899Z",
+    "from": "VALIDATION_PENDING",
+    "to": "VALIDATED",
+    "reason": "validation PASS (test-fixture-pass)",
+    "actor": "system:validation",
+    "validationReportId": "b1c4784a-dbb1-4ded-b356-3307dff44ed5"
+   },
+   {
+    "at": "2026-11-27T19:43:19.897Z",
+    "from": "CANDIDATE",
+    "to": "VALIDATION_PENDING",
+    "reason": "validation requested again",
+    "actor": "user:e1867a0a",
+    "validationReportId": null
+   },
+   {
+    "at": "2026-11-27T19:43:19.881Z",
+    "from": "VALIDATION_PENDING",
+    "to": "CANDIDATE",
+    "reason": "validation INSUFFICIENT_EVIDENCE (quant-validation-v1)",
+    "actor": "system:validation",
+    "validationReportId": "d633755a-d103-4189-95bf-88d99772cbc6"
+   },
+   {
+    "at": "2026-11-27T19:43:19.533Z",
+    "from": "CANDIDATE",
+    "to": "VALIDATION_PENDING",
+    "reason": "validation requested",
+    "actor": "user:e1867a0a",
+    "validationReportId": null
+   },
+   {
+    "at": "2026-11-27T19:43:19.531Z",
+    "from": "RESEARCH",
+    "to": "CANDIDATE",
+    "reason": "version 2 is ready for a validation run",
+    "actor": "user:e1867a0a",
+    "validationReportId": null
+   },
+   {
+    "at": "2026-11-27T19:43:19.298Z",
+    "from": "SUSPENDED",
+    "to": "RESEARCH",
+    "reason": "version 2 created: earlier evidence does not apply to it",
+    "actor": "system:versioning",
+    "validationReportId": null
+   },
+   {
+    "at": "2026-11-27T19:43:19.066Z",
+    "from": "APPROVED_FOR_PAPER",
+    "to": "SUSPENDED",
+    "reason": "accepted degradation proposal: fifteen stops in twenty: suspend version 1",
+    "actor": "user:e1867a0a",
+    "validationReportId": null
+   },
+   {
+    "at": "2026-11-27T19:43:14.736Z",
+    "from": "VALIDATED",
+    "to": "APPROVED_FOR_PAPER",
+    "reason": "version 1 reviewed and released to paper",
+    "actor": "user:e1867a0a",
+    "validationReportId": null
+   },
+   {
+    "at": "2026-11-27T19:43:14.734Z",
+    "from": "VALIDATION_PENDING",
+    "to": "VALIDATED",
+    "reason": "validation PASS (test-fixture-pass)",
+    "actor": "system:validation",
+    "validationReportId": "7513e439-f109-4802-9830-cea0b6e9cc54"
+   },
+   {
+    "at": "2026-11-27T19:43:14.732Z",
+    "from": "CANDIDATE",
+    "to": "VALIDATION_PENDING",
+    "reason": "validation requested again",
+    "actor": "user:e1867a0a",
+    "validationReportId": null
+   },
+   {
+    "at": "2026-11-27T19:43:14.717Z",
+    "from": "VALIDATION_PENDING",
+    "to": "CANDIDATE",
+    "reason": "validation INSUFFICIENT_EVIDENCE (quant-validation-v1)",
+    "actor": "system:validation",
+    "validationReportId": "2fa81b81-b6c2-4e5d-8f4e-085e7ee625e3"
+   },
+   {
+    "at": "2026-11-27T19:43:14.319Z",
+    "from": "CANDIDATE",
+    "to": "VALIDATION_PENDING",
+    "reason": "validation requested",
+    "actor": "user:e1867a0a",
+    "validationReportId": null
+   },
+   {
+    "at": "2026-11-27T19:43:14.316Z",
+    "from": "RESEARCH",
+    "to": "CANDIDATE",
+    "reason": "ready for a validation run",
+    "actor": "user:e1867a0a",
+    "validationReportId": null
+   },
+   {
+    "at": "2026-11-27T19:43:14.310Z",
+    "from": null,
+    "to": "RESEARCH",
+    "reason": "hypothesis recorded",
+    "actor": "user:e1867a0a",
+    "validationReportId": null
+   }
+  ],
+  "reports": [
+   {
+    "id": "b1c4784a-dbb1-4ded-b356-3307dff44ed5",
+    "strategyVersionId": "12102122-c60c-4e40-a52c-142d092965d3",
+    "strategyVersion": 2,
+    "runId": "f39241de-ad2a-40cf-869d-f785a194ad24",
+    "policyVersion": "test-fixture-pass",
+    "verdict": "PASS",
+    "criteria": [],
+    "createdAt": "2026-11-27T19:43:19.895Z"
+   },
+   {
+    "id": "d633755a-d103-4189-95bf-88d99772cbc6",
+    "strategyVersionId": "12102122-c60c-4e40-a52c-142d092965d3",
+    "strategyVersion": 2,
+    "runId": "f39241de-ad2a-40cf-869d-f785a194ad24",
+    "policyVersion": "quant-validation-v1",
+    "verdict": "INSUFFICIENT_EVIDENCE",
+    "criteria": [
+     {
+      "id": "DATA_REAL",
+      "pass": false,
+      "title": "The dataset is real market data",
+      "observed": "FIXTURE",
+      "required": "REAL or DELAYED (a fixture or simulated dataset can never validate a strategy)",
+      "mandatory": true
+     },
+     {
+      "id": "DATA_QUALITY",
+      "pass": true,
+      "title": "The dataset passed its quality checks without warnings",
+      "observed": "OK",
+      "required": "OK",
+      "mandatory": true
+     },
+     {
+      "id": "OUT_OF_SAMPLE",
+      "pass": true,
+      "title": "There is an out-of-sample result",
+      "observed": "2 out-of-sample trades (WALK_FORWARD)",
+      "required": "a chronological holdout or walk-forward test with trades",
+      "mandatory": true
+     },
+     {
+      "id": "SAMPLE_SIZE",
+      "pass": false,
+      "title": "Enough out-of-sample trades",
+      "observed": "2",
+      "required": "at least 100",
+      "mandatory": true
+     },
+     {
+      "id": "EXPECTANCY",
+      "pass": false,
+      "title": "Positive expectancy after all costs, out of sample",
+      "observed": "-2379.06",
+      "required": "greater than 0 per trade, net of costs",
+      "mandatory": true
+     },
+     {
+      "id": "PROFIT_FACTOR",
+      "pass": false,
+      "title": "Profit factor out of sample",
+      "observed": "0",
+      "required": "at least 1.2",
+      "mandatory": true
+     },
+     {
+      "id": "SIGNIFICANCE",
+      "pass": false,
+      "title": "The out-of-sample mean is distinguishable from zero, allowing for the parameter sets tried",
+      "observed": "t = -1.329879 with 4 trial(s)",
+      "required": "t at least 2.241403 (one-sided 0.05, Bonferroni over 4)",
+      "mandatory": true
+     },
+     {
+      "id": "DRAWDOWN",
+      "pass": true,
+      "title": "Maximum drawdown out of sample",
+      "observed": "0.475812%",
+      "required": "at most 25% of peak equity",
+      "mandatory": true
+     },
+     {
+      "id": "DEGRADATION",
+      "pass": false,
+      "title": "Out-of-sample result holds up against in-sample",
+      "observed": "in-sample mean R -0.087778, out-of-sample mean R -0.353682",
+      "required": "out-of-sample mean R at least 0.5 x a positive in-sample mean R",
+      "mandatory": true
+     },
+     {
+      "id": "WALK_FORWARD",
+      "pass": false,
+      "title": "Consistent across walk-forward folds",
+      "observed": "0 of 4 folds profitable",
+      "required": "walk-forward with at least 3 folds, at least 60% of them profitable",
+      "mandatory": true
+     },
+     {
+      "id": "AMBIGUITY",
+      "pass": false,
+      "title": "The result does not depend on trades whose stop/target order is unknown",
+      "observed": "0% ambiguous; net profit without them -4758.12",
+      "required": "at most 10% ambiguous and still profitable without them",
+      "mandatory": true
+     },
+     {
+      "id": "COSTS",
+      "pass": true,
+      "title": "Charges were applied to every trade",
+      "observed": "total charges 7368.02; fee schedule source: FIXTURE",
+      "required": "charges greater than 0 from a dated fee schedule",
+      "mandatory": true
+     },
+     {
+      "id": "REGIME_DEPENDENCE",
+      "pass": null,
+      "title": "Profit is not concentrated in one market regime",
+      "observed": "not measurable",
+      "required": "at most 80% from a single regime",
+      "mandatory": false
+     },
+     {
+      "id": "SURVIVORSHIP",
+      "pass": true,
+      "title": "The instrument universe is free of survivorship bias",
+      "observed": "one instrument's own history",
+      "required": "one instrument, or a point-in-time universe",
+      "mandatory": false
+     },
+     {
+      "id": "COST_SOURCE",
+      "pass": false,
+      "title": "The fee schedule is from an official source",
+      "observed": "FIXTURE",
+      "required": "OFFICIAL",
+      "mandatory": false
+     }
+    ],
+    "createdAt": "2026-11-27T19:43:19.880Z"
+   },
+   {
+    "id": "7513e439-f109-4802-9830-cea0b6e9cc54",
+    "strategyVersionId": "725dc262-ca0c-4b6a-8d4f-2f50969fdc44",
+    "strategyVersion": 1,
+    "runId": "aea53dc5-1a01-4feb-bcab-e07d846b9cc5",
+    "policyVersion": "test-fixture-pass",
+    "verdict": "PASS",
+    "criteria": [],
+    "createdAt": "2026-11-27T19:43:14.730Z"
+   },
+   {
+    "id": "2fa81b81-b6c2-4e5d-8f4e-085e7ee625e3",
+    "strategyVersionId": "725dc262-ca0c-4b6a-8d4f-2f50969fdc44",
+    "strategyVersion": 1,
+    "runId": "aea53dc5-1a01-4feb-bcab-e07d846b9cc5",
+    "policyVersion": "quant-validation-v1",
+    "verdict": "INSUFFICIENT_EVIDENCE",
+    "criteria": [
+     {
+      "id": "DATA_REAL",
+      "pass": false,
+      "title": "The dataset is real market data",
+      "observed": "FIXTURE",
+      "required": "REAL or DELAYED (a fixture or simulated dataset can never validate a strategy)",
+      "mandatory": true
+     },
+     {
+      "id": "DATA_QUALITY",
+      "pass": true,
+      "title": "The dataset passed its quality checks without warnings",
+      "observed": "OK",
+      "required": "OK",
+      "mandatory": true
+     },
+     {
+      "id": "OUT_OF_SAMPLE",
+      "pass": true,
+      "title": "There is an out-of-sample result",
+      "observed": "48 out-of-sample trades (WALK_FORWARD)",
+      "required": "a chronological holdout or walk-forward test with trades",
+      "mandatory": true
+     },
+     {
+      "id": "SAMPLE_SIZE",
+      "pass": false,
+      "title": "Enough out-of-sample trades",
+      "observed": "48",
+      "required": "at least 100",
+      "mandatory": true
+     },
+     {
+      "id": "EXPECTANCY",
+      "pass": false,
+      "title": "Positive expectancy after all costs, out of sample",
+      "observed": "-1229.71",
+      "required": "greater than 0 per trade, net of costs",
+      "mandatory": true
+     },
+     {
+      "id": "PROFIT_FACTOR",
+      "pass": false,
+      "title": "Profit factor out of sample",
+      "observed": "0.309608",
+      "required": "at least 1.2",
+      "mandatory": true
+     },
+     {
+      "id": "SIGNIFICANCE",
+      "pass": false,
+      "title": "The out-of-sample mean is distinguishable from zero, allowing for the parameter sets tried",
+      "observed": "t = -3.524826 with 4 trial(s)",
+      "required": "t at least 2.241403 (one-sided 0.05, Bonferroni over 4)",
+      "mandatory": true
+     },
+     {
+      "id": "DRAWDOWN",
+      "pass": true,
+      "title": "Maximum drawdown out of sample",
+      "observed": "6.040166%",
+      "required": "at most 25% of peak equity",
+      "mandatory": true
+     },
+     {
+      "id": "DEGRADATION",
+      "pass": false,
+      "title": "Out-of-sample result holds up against in-sample",
+      "observed": "in-sample mean R -0.177068, out-of-sample mean R -0.182144",
+      "required": "out-of-sample mean R at least 0.5 x a positive in-sample mean R",
+      "mandatory": true
+     },
+     {
+      "id": "WALK_FORWARD",
+      "pass": false,
+      "title": "Consistent across walk-forward folds",
+      "observed": "0 of 4 folds profitable",
+      "required": "walk-forward with at least 3 folds, at least 60% of them profitable",
+      "mandatory": true
+     },
+     {
+      "id": "AMBIGUITY",
+      "pass": false,
+      "title": "The result does not depend on trades whose stop/target order is unknown",
+      "observed": "0% ambiguous; net profit without them -59026.18",
+      "required": "at most 10% ambiguous and still profitable without them",
+      "mandatory": true
+     },
+     {
+      "id": "COSTS",
+      "pass": true,
+      "title": "Charges were applied to every trade",
+      "observed": "total charges 177788.38; fee schedule source: FIXTURE",
+      "required": "charges greater than 0 from a dated fee schedule",
+      "mandatory": true
+     },
+     {
+      "id": "REGIME_DEPENDENCE",
+      "pass": null,
+      "title": "Profit is not concentrated in one market regime",
+      "observed": "not measurable",
+      "required": "at most 80% from a single regime",
+      "mandatory": false
+     },
+     {
+      "id": "SURVIVORSHIP",
+      "pass": true,
+      "title": "The instrument universe is free of survivorship bias",
+      "observed": "one instrument's own history",
+      "required": "one instrument, or a point-in-time universe",
+      "mandatory": false
+     },
+     {
+      "id": "COST_SOURCE",
+      "pass": false,
+      "title": "The fee schedule is from an official source",
+      "observed": "FIXTURE",
+      "required": "OFFICIAL",
+      "mandatory": false
+     }
+    ],
+    "createdAt": "2026-11-27T19:43:14.715Z"
+   }
+  ]
+ },
+ "learning": {
+  "policy": {
+   "version": "quant-learning-v1",
+   "minTrades": 20,
+   "window": 20,
+   "tCritical": 1.645,
+   "runProbability": 0.01,
+   "cusumSlackSd": 0.5,
+   "cusumLimitSd": 4,
+   "minRegimeTrades": 10,
+   "entrySlipOfRisk": 0.25,
+   "stopGapOfRisk": 0.25
+  },
+  "strategies": [
+   {
+    "strategyId": "48c7aeb5-8127-4069-afda-8f2981ad83fd",
+    "name": "Breakout wf7 4742e8",
+    "state": "APPROVED_FOR_PAPER",
+    "currentVersion": 2,
+    "status": "INSUFFICIENT_DATA",
+    "severity": "INFO",
+    "attributed": 0,
+    "verifiable": 0,
+    "unverifiable": 0,
+    "signals": [],
+    "rolling": {
+     "trades": 0,
+     "wins": 0,
+     "losses": 0,
+     "winRate": null,
+     "winRateCi95": null,
+     "meanR": null,
+     "sdR": null,
+     "profitFactor": null,
+     "netPnl": 0,
+     "maxDrawdown": 0,
+     "maxLosingRun": 0,
+     "from": null,
+     "to": null
+    },
+    "notes": [
+     "0 verifiable outcome(s): at least 20 are needed before any conclusion is drawn. Individual wins and losses change nothing."
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "id": "d352166a-1ddd-403c-9304-64a0c58f57ea",
+    "strategyId": "48c7aeb5-8127-4069-afda-8f2981ad83fd",
+    "strategyVersionId": "725dc262-ca0c-4b6a-8d4f-2f50969fdc44",
+    "strategyName": "Breakout wf7 4742e8",
+    "strategyVersion": 1,
+    "kind": "IMPROVEMENT_PROPOSAL",
+    "severity": "WATCH",
+    "policyVersion": "quant-learning-v1",
+    "summary": "Research a new version that does not trade in STRONG_UPTREND (regime rule: exclude STRONG_UPTREND on 300s bars): 20 attributed trades there have mean R -1.009351. It would be a new version in RESEARCH and would need its own validation.",
+    "evidence": {
+     "live": {
+      "to": "2031-01-06T05:00:00.000Z",
+      "sdR": 0.994211,
+      "from": "2031-01-06T05:00:00.000Z",
+      "wins": 5,
+      "meanR": -1.009351,
+      "losses": 15,
+      "netPnl": -186225.25,
+      "trades": 20,
+      "winRate": 0.25,
+      "maxDrawdown": 192397.43,
+      "winRateCi95": [
+       0.111862,
+       0.468701
+      ],
+      "maxLosingRun": 6,
+      "profitFactor": 0.14216
+     },
+     "regime": "STRONG_UPTREND",
+     "validated": {
+      "trades": 47,
+      "expectancyR": -0.172837
+     },
+     "sensitivity": null,
+     "suggestedRegimeRule": {
+      "exclude": [
+       "STRONG_UPTREND"
+      ],
+      "regimeVersion": "quant-regime-v1",
+      "timeframeSeconds": 300
+     }
+    },
+    "createdAt": "2026-11-27T19:43:19.042Z",
+    "review": {
+     "decision": "ACCEPTED",
+     "reason": "research a version whose rule excludes STRONG_UPTREND",
+     "actor": "user:e1867a0a",
+     "at": "2026-11-27T19:43:19.059Z"
+    }
+   },
+   {
+    "id": "4515cbc9-1dec-4f1d-b1d0-47a0515a4c27",
+    "strategyId": "48c7aeb5-8127-4069-afda-8f2981ad83fd",
+    "strategyVersionId": "725dc262-ca0c-4b6a-8d4f-2f50969fdc44",
+    "strategyName": "Breakout wf7 4742e8",
+    "strategyVersion": 1,
+    "kind": "SUSPENSION_PROPOSAL",
+    "severity": "ALERT",
+    "policyVersion": "quant-learning-v1",
+    "summary": "Suspend: EXPECTANCY_BELOW_VALIDATED, NEGATIVE_EXPECTANCY, DRIFT over 20 attributed paper trades. A person decides.",
+    "evidence": {
+     "overall": {
+      "to": "2031-01-06T05:00:00.000Z",
+      "sdR": 0.994211,
+      "from": "2031-01-06T05:00:00.000Z",
+      "wins": 5,
+      "meanR": -1.009351,
+      "losses": 15,
+      "netPnl": -186225.25,
+      "trades": 20,
+      "winRate": 0.25,
+      "maxDrawdown": 192397.43,
+      "winRateCi95": [
+       0.111862,
+       0.468701
+      ],
+      "maxLosingRun": 6,
+      "profitFactor": 0.14216
+     },
+     "rolling": {
+      "to": "2031-01-06T05:00:00.000Z",
+      "sdR": 0.994211,
+      "from": "2031-01-06T05:00:00.000Z",
+      "wins": 5,
+      "meanR": -1.009351,
+      "losses": 15,
+      "netPnl": -186225.25,
+      "trades": 20,
+      "winRate": 0.25,
+      "maxDrawdown": 192397.43,
+      "winRateCi95": [
+       0.111862,
+       0.468701
+      ],
+      "maxLosingRun": 6,
+      "profitFactor": 0.14216
+     },
+     "signals": [
+      {
+       "code": "EXPECTANCY_BELOW_VALIDATED",
+       "expected": "validated mean R -0.182144",
+       "observed": "live mean R -1.009351 over 20 trades",
+       "statistic": -3.720921
+      },
+      {
+       "code": "NEGATIVE_EXPECTANCY",
+       "expected": "a mean R that is not below zero",
+       "observed": "live mean R -1.009351 over 20 trades",
+       "statistic": -4.540236
+      },
+      {
+       "code": "DRIFT",
+       "expected": "no sustained shift from the validated mean R",
+       "observed": "the cumulative shortfall against the validated mean R passed 4 standard deviations at trade 5 of 20",
+       "statistic": 5
+      }
+     ],
+     "baselineReportId": "7513e439-f109-4802-9830-cea0b6e9cc54"
+    },
+    "createdAt": "2026-11-27T19:43:19.041Z",
+    "review": {
+     "decision": "ACCEPTED",
+     "reason": "fifteen stops in twenty: suspend version 1",
+     "actor": "user:e1867a0a",
+     "at": "2026-11-27T19:43:19.062Z"
+    }
+   },
+   {
+    "id": "1fe40e16-c6ba-4f01-a758-1645b37ae42c",
+    "strategyId": "48c7aeb5-8127-4069-afda-8f2981ad83fd",
+    "strategyVersionId": "725dc262-ca0c-4b6a-8d4f-2f50969fdc44",
+    "strategyName": "Breakout wf7 4742e8",
+    "strategyVersion": 1,
+    "kind": "DEGRADATION",
+    "severity": "ALERT",
+    "policyVersion": "quant-learning-v1",
+    "summary": "EXPECTANCY_BELOW_VALIDATED, NEGATIVE_EXPECTANCY, DRIFT over 20 attributed paper trades",
+    "evidence": {
+     "overall": {
+      "to": "2031-01-06T05:00:00.000Z",
+      "sdR": 0.994211,
+      "from": "2031-01-06T05:00:00.000Z",
+      "wins": 5,
+      "meanR": -1.009351,
+      "losses": 15,
+      "netPnl": -186225.25,
+      "trades": 20,
+      "winRate": 0.25,
+      "maxDrawdown": 192397.43,
+      "winRateCi95": [
+       0.111862,
+       0.468701
+      ],
+      "maxLosingRun": 6,
+      "profitFactor": 0.14216
+     },
+     "rolling": {
+      "to": "2031-01-06T05:00:00.000Z",
+      "sdR": 0.994211,
+      "from": "2031-01-06T05:00:00.000Z",
+      "wins": 5,
+      "meanR": -1.009351,
+      "losses": 15,
+      "netPnl": -186225.25,
+      "trades": 20,
+      "winRate": 0.25,
+      "maxDrawdown": 192397.43,
+      "winRateCi95": [
+       0.111862,
+       0.468701
+      ],
+      "maxLosingRun": 6,
+      "profitFactor": 0.14216
+     },
+     "signals": [
+      {
+       "code": "EXPECTANCY_BELOW_VALIDATED",
+       "expected": "validated mean R -0.182144",
+       "observed": "live mean R -1.009351 over 20 trades",
+       "statistic": -3.720921
+      },
+      {
+       "code": "NEGATIVE_EXPECTANCY",
+       "expected": "a mean R that is not below zero",
+       "observed": "live mean R -1.009351 over 20 trades",
+       "statistic": -4.540236
+      },
+      {
+       "code": "DRIFT",
+       "expected": "no sustained shift from the validated mean R",
+       "observed": "the cumulative shortfall against the validated mean R passed 4 standard deviations at trade 5 of 20",
+       "statistic": 5
+      }
+     ],
+     "baseline": {
+      "runId": "aea53dc5-1a01-4feb-bcab-e07d846b9cc5",
+      "trades": 48,
+      "winRate": 0.416667,
+      "reportId": "7513e439-f109-4802-9830-cea0b6e9cc54",
+      "expectancyR": -0.182144,
+      "profitFactor": 0.309608,
+      "maxDrawdownPct": 6.040166,
+      "regimeExpectancyR": {
+       "STRONG_UPTREND": {
+        "trades": 47,
+        "expectancyR": -0.172837
+       },
+       "HIGH_VOLATILITY": {
+        "trades": 1,
+        "expectancyR": -0.619587
+       }
+      }
+     },
+     "minTrades": 20
+    },
+    "createdAt": "2026-11-27T19:43:19.038Z",
+    "review": null
+   }
+  ]
+ },
+ "strategyLearning": {
+  "strategyId": "48c7aeb5-8127-4069-afda-8f2981ad83fd",
+  "name": "Breakout wf7 4742e8",
+  "state": "APPROVED_FOR_PAPER",
+  "currentVersion": 2,
+  "currentVersionId": "12102122-c60c-4e40-a52c-142d092965d3",
+  "report": {
+   "policyVersion": "quant-learning-v1",
+   "attributed": 0,
+   "verifiable": 0,
+   "unverifiable": 0,
+   "rolling": {
+    "trades": 0,
+    "wins": 0,
+    "losses": 0,
+    "winRate": null,
+    "winRateCi95": null,
+    "meanR": null,
+    "sdR": null,
+    "profitFactor": null,
+    "netPnl": 0,
+    "maxDrawdown": 0,
+    "maxLosingRun": 0,
+    "from": null,
+    "to": null
+   },
+   "overall": {
+    "trades": 0,
+    "wins": 0,
+    "losses": 0,
+    "winRate": null,
+    "winRateCi95": null,
+    "meanR": null,
+    "sdR": null,
+    "profitFactor": null,
+    "netPnl": 0,
+    "maxDrawdown": 0,
+    "maxLosingRun": 0,
+    "from": null,
+    "to": null
+   },
+   "byRegime": {},
+   "baseline": {
+    "trades": 2,
+    "winRate": 0,
+    "expectancyR": -0.353682,
+    "profitFactor": 0,
+    "maxDrawdownPct": 0.475812,
+    "reportId": "b1c4784a-dbb1-4ded-b356-3307dff44ed5",
+    "runId": "f39241de-ad2a-40cf-869d-f785a194ad24",
+    "regimeExpectancyR": {
+     "HIGH_VOLATILITY": {
+      "trades": 2,
+      "expectancyR": -0.353682
+     }
+    }
+   },
+   "trades": [],
+   "setups": {
+    "successful": {},
+    "failed": {}
+   },
+   "notes": [
+    "0 verifiable outcome(s): at least 20 are needed before any conclusion is drawn. Individual wins and losses change nothing."
+   ],
+   "status": "INSUFFICIENT_DATA",
+   "signals": [],
+   "severity": "INFO",
+   "proposals": []
+  },
+  "versions": [
+   {
+    "version": 2,
+    "versionId": "12102122-c60c-4e40-a52c-142d092965d3",
+    "attributed": 0,
+    "live": {
+     "trades": 0,
+     "wins": 0,
+     "losses": 0,
+     "winRate": null,
+     "winRateCi95": null,
+     "meanR": null,
+     "sdR": null,
+     "profitFactor": null,
+     "netPnl": 0,
+     "maxDrawdown": 0,
+     "maxLosingRun": 0,
+     "from": null,
+     "to": null
+    },
+    "validated": {
+     "trades": 2,
+     "winRate": 0,
+     "expectancyR": -0.353682,
+     "profitFactor": 0,
+     "maxDrawdownPct": 0.475812,
+     "reportId": "b1c4784a-dbb1-4ded-b356-3307dff44ed5",
+     "runId": "f39241de-ad2a-40cf-869d-f785a194ad24",
+     "regimeExpectancyR": {
+      "HIGH_VOLATILITY": {
+       "trades": 2,
+       "expectancyR": -0.353682
+      }
+     }
+    }
+   },
+   {
+    "version": 1,
+    "versionId": "725dc262-ca0c-4b6a-8d4f-2f50969fdc44",
+    "attributed": 20,
+    "live": {
+     "trades": 20,
+     "wins": 5,
+     "losses": 15,
+     "winRate": 0.25,
+     "winRateCi95": [
+      0.111862,
+      0.468701
+     ],
+     "meanR": -1.009351,
+     "sdR": 0.994211,
+     "profitFactor": 0.14216,
+     "netPnl": -186225.25,
+     "maxDrawdown": 192397.43,
+     "maxLosingRun": 6,
+     "from": "2031-01-06T05:00:00.000Z",
+     "to": "2031-01-06T05:00:00.000Z"
+    },
+    "validated": {
+     "trades": 48,
+     "winRate": 0.416667,
+     "expectancyR": -0.182144,
+     "profitFactor": 0.309608,
+     "maxDrawdownPct": 6.040166,
+     "reportId": "7513e439-f109-4802-9830-cea0b6e9cc54",
+     "runId": "aea53dc5-1a01-4feb-bcab-e07d846b9cc5",
+     "regimeExpectancyR": {
+      "HIGH_VOLATILITY": {
+       "trades": 1,
+       "expectancyR": -0.619587
+      },
+      "STRONG_UPTREND": {
+       "trades": 47,
+       "expectancyR": -0.172837
+      }
+     }
+    }
+   }
+  ],
+  "sensitivity": null
+ }
+}

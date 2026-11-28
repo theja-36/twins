@@ -19,6 +19,9 @@ import { DataRegion } from "@/ui/state";
 import { LoadedAt, label } from "@/components/desk/parts";
 import { ErrorNote, StateBadge } from "./parts";
 import { Code, Hash, QuantNav, ResearchOnly, fixed, pct } from "./QuantNav";
+import { regimeRuleText, type RegimeRuleView } from "@/lib/regimeRule";
+
+const isRule = (x: unknown): x is RegimeRuleView => !!x && typeof x === "object" && Array.isArray((x as Record<string, unknown>)["exclude"]) && typeof (x as Record<string, unknown>)["timeframeSeconds"] === "number";
 import { Explain } from "@/ui/primitives";
 
 const SIGNAL_TEXT: Record<string, string> = { WIN_RATE_BELOW_VALIDATED: "The win rate is below what was validated", EXPECTANCY_BELOW_VALIDATED: "The average result per unit of risk is below what was validated", NEGATIVE_EXPECTANCY: "The average result per unit of risk is below zero", LOSING_RUN_IMPLAUSIBLE: "A losing run this long would be very unlikely if the validated win rate still held", DRIFT: "A sustained shift away from the validated result" };
@@ -128,7 +131,7 @@ export function DegradationAlertsScreen() {
               <RecordCard kind={f.kind === "SUSPENSION_PROPOSAL" ? "Suspension proposal" : "Improvement proposal"} label={`${label(f.kind)} for ${f.strategyName ?? "a strategy"}`} status={<Code value={f.severity} />}
                 title={<span className="rcard-h3">{f.kind === "SUSPENSION_PROPOSAL" ? "Proposal to suspend" : "Proposal to research a change"}: {f.strategyName} v{f.strategyVersion ?? "?"}</span>} tag={f.review ? "Decided" : "Waiting"} tagTone={f.review ? "neutral" : "info"}
                 chips={<><Chip icon="clock">Raised {formatIst(f.createdAt)}</Chip><Chip icon="doc">Policy {f.policyVersion}</Chip></>}
-                visual={<div className="grid"><p className="small m-0">{f.summary}</p>{signalsOf(f).length > 0 && <ul className="xs m-0">{signalsOf(f).map((s2) => <li key={s2.code}><b>{SIGNAL_TEXT[s2.code] ?? s2.code}.</b> {s2.observed}; against {s2.expected}.</li>)}</ul>}</div>}
+                visual={<div className="grid"><p className="small m-0">{f.summary}</p>{isRule(f.evidence["suggestedRegimeRule"]) && <p className="xs m-0" data-testid="suggested-regime-rule"><b>Suggested rule for a new version.</b> {regimeRuleText(f.evidence["suggestedRegimeRule"])} Accepting records your decision; the new version is yours to write, backtest and validate.</p>}{signalsOf(f).length > 0 && <ul className="xs m-0">{signalsOf(f).map((s2) => <li key={s2.code}><b>{SIGNAL_TEXT[s2.code] ?? s2.code}.</b> {s2.observed}; against {s2.expected}.</li>)}</ul>}</div>}
                 actions={<div className="w-full"><Review f={f} /></div>} />
             </div>)}</div>
           </DataRegion>

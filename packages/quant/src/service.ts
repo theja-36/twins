@@ -14,6 +14,7 @@ import { applyReviews, type ReviewSummary } from "./review";
 import type { FollowUpRecord, OriginalRecord, SignalState } from "./signals";
 import { STRATEGY_STATES, stateAfterVerdict, transitionProblem, type StrategyState } from "./lifecycle";
 import { RULES, resolveParams, ruleFor } from "./rules";
+import { parseRegimeRule, ruleOfDefinition, type RegimeRule } from "./regimeRules";
 import { runBacktest } from "./run";
 import { ENGINE_VERSION, INTERVALS, QuantError, canonicalJson, prepareSeries, sha256, type BacktestSpec, type ExecutionModel, type InstrumentTerms, type Sizing, type SplitSpec } from "./types";
 import { DEFAULT_VALIDATION_POLICY, validateRun, type ValidationPolicy } from "./validation";
@@ -58,12 +59,12 @@ export function parseBacktestSpec(raw: unknown): BacktestSpec {
   return { instruments, intervalSeconds, from, to, capital, sizing, execution, terms, fees, split, parameterGrid, seed };
 }
 
-export interface StrategyDefinition { /** SIGNAL_REPLAY only: the signal history this version replays, pinned by id AND content hash */ signalSetId?: string; signalSetSha256?: string; sourceLabel?: string; family: string; ruleVersion: string; category: string; description: string; parameters: Record<string, number>; universe: string[]; timeframeSeconds: number[]; entry: string; exits: string; sizingAssumptions: string; riskConstraints: string; requiredData: string[]; invalidConditions: string[]; notes: string }
+export interface StrategyDefinition { /** SIGNAL_REPLAY only: the signal history this version replays, pinned by id AND content hash */ signalSetId?: string; signalSetSha256?: string; sourceLabel?: string; family: string; ruleVersion: string; category: string; description: string; parameters: Record<string, number>; universe: string[]; timeframeSeconds: number[]; entry: string; exits: string; sizingAssumptions: string; riskConstraints: string; requiredData: string[]; invalidConditions: string[]; /** step 15: an ENFORCED regime rule (absent when the version has none, so earlier definitions keep their hash) */ regimeRule?: RegimeRule; notes: string }
 const text = (v: unknown, max: number, where: string, min = 0): string => (typeof v === "string" && v.length >= min && v.length <= max && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(v) ? v : (() => { throw new QuantError("VALIDATION", where); })());
 /** Builds the canonical definition of a strategy version from a rule family and the author's statements. Parameters are resolved against the family (defaults filled, ranges enforced). */
 export function buildStrategyDefinition(raw: unknown): StrategyDefinition {
   const r = rec(raw); if (!r) throw new QuantError("VALIDATION", "definition");
-  for (const k of Object.keys(r)) if (!["family", "parameters", "universe", "timeframeSeconds", "sizingAssumptions", "riskConstraints", "invalidConditions", "notes"].includes(k)) throw new QuantError("VALIDATION", `unknown field: ${k}`);
+  for (const k of Object.keys(r)) if (!["family", "parameters", "universe", "timeframeSeconds", "sizingAssumptions", "riskConstraints", "invalidConditions", "regimeRule", "notes"].includes(k)) throw new QuantError("VALIDATION", `unknown field: ${k}`);
   if (r["family"] === REPLAY_FAMILY) throw new QuantError("VALIDATION", "a signal replay is created from its signal history, not from a rule family");
   const rule = ruleFor(text(r["family"], 41, "family", 2)); if (!rule) throw new QuantError("UNKNOWN_FAMILY");
   const pr = rec(r["parameters"] ?? {}); if (!pr || !Object.values(pr).every((v) => typeof v === "number")) throw new QuantError("VALIDATION", "parameters");
@@ -72,7 +73,8 @@ export function buildStrategyDefinition(raw: unknown): StrategyDefinition {
   const tfs = Array.isArray(r["timeframeSeconds"]) && r["timeframeSeconds"].length >= 1 && r["timeframeSeconds"].every((x) => (INTERVALS as readonly number[]).includes(x as number)) ? (r["timeframeSeconds"] as number[]) : (() => { throw new QuantError("VALIDATION", "timeframeSeconds"); })();
   const inv = r["invalidConditions"] === undefined ? [] : Array.isArray(r["invalidConditions"]) && r["invalidConditions"].length <= 10 ? r["invalidConditions"].map((x, i) => text(x, 200, `invalidConditions.${i}`, 1)) : (() => { throw new QuantError("VALIDATION", "invalidConditions"); })();
   return { family: rule.family, ruleVersion: rule.version, category: rule.category, description: rule.description, parameters: p.params, universe, timeframeSeconds: tfs, entry: `${rule.description} The order is filled at the open of the bar after the signal bar.`, exits: "A protective stop and a target fixed at the signal; time, session and end-of-data exits per the backtest's execution model.",
-    sizingAssumptions: text(r["sizingAssumptions"] ?? "Set per backtest.", 400, "sizingAssumptions"), riskConstraints: text(r["riskConstraints"] ?? "One position per instrument; every trade has a stop.", 400, "riskConstraints"), requiredData: ["OHLCV bars at the stated timeframe"], invalidConditions: inv, notes: text(r["notes"] ?? "", 1000, "notes") };
+    sizingAssumptions: text(r["sizingAssumptions"] ?? "Set per backtest.", 400, "sizingAssumptions"), riskConstraints: text(r["riskConstraints"] ?? "One position per instrument; every trade has a stop.", 400, "riskConstraints"), requiredData: ["OHLCV bars at the stated timeframe"], invalidConditions: inv, notes: text(r["notes"] ?? "", 1000, "notes"),
+    ...(r["regimeRule"] === undefined || r["regimeRule"] === null ? {} : { regimeRule: parseRegimeRule(r["regimeRule"], tfs) }) };
 }
 
 /** The definition of a SIGNAL_REPLAY strategy version: it replays ONE stored signal history (pinned by id and content hash), fits nothing, and its only settings are how long an entry stays valid and the least reconstruction confidence scored. */
@@ -141,6 +143,8 @@ export async function createRun(db: Tx, userId: string, o: { strategyVersionId: 
   if (v.family === REPLAY_FAMILY) { if (spec.parameterGrid.length > 0 || spec.split.kind !== "NONE") throw new QuantError("BAD_SPEC", "a signal replay fits nothing: use no parameter grid and no split (the result is reported by consecutive period)"); }
   else { const rule = ruleFor(v.family); if (!rule) throw new QuantError("UNKNOWN_FAMILY");
     for (const g of spec.parameterGrid) { const p = resolveParams(rule, { ...((v.definition["parameters"] ?? {}) as Record<string, number>), ...g }); if (!p.ok) throw new QuantError("BAD_PARAMETERS", p.problems.join("; ")); } }
+  const rr = ruleOfDefinition(v.definition); if (rr === "UNREADABLE") throw new QuantError("REGIME_RULE_UNREADABLE");
+  if (rr && rr.timeframeSeconds !== spec.intervalSeconds) throw new QuantError("REGIME_TIMEFRAME_MISMATCH", `the version's regime rule reads ${rr.timeframeSeconds}s bars; this run uses ${spec.intervalSeconds}s bars`);
   const ds = await getQuantDataset(db, userId, o.datasetId); if (!ds) throw new QuantError("NOT_FOUND", "dataset");
   let bars = 0; for (const i of spec.instruments) { const s = (ds.series as Array<{ instrument: string; intervalSeconds: number; bars: number }>).find((x) => x.instrument === i && x.intervalSeconds === spec.intervalSeconds); if (!s) throw new QuantError("SERIES_NOT_IN_DATASET", `${i} @ ${spec.intervalSeconds}s`); bars += s.bars; }
   if (bars * Math.max(1, spec.parameterGrid.length) > QUANT_LIMITS.maxWork) throw new QuantError("QUOTA", "run too large: reduce the range, the instruments or the parameter grid");
@@ -179,7 +183,8 @@ export async function executeRun(db: Tx, userId: string, claimed: { run: QuantRu
         const applied = applyReviews({ originals: signals, followUps: open, reviews: reviews.map((x) => ({ sourceRef: x.sourceRef, resolution: x.resolution, linkToRef: x.linkToRef })) }); scored = applied.signals; review = applied.summary;
       }
       const r = await replaySignals({ signals: scored, parameters, spec, series, sourceLabel: set.sourceLabel, ...(review ? { review } : {}) }, hooks); result = r.result; signalOutcomes = r.outcomes; signalProvenance = set.provenance;
-    } else result = await runBacktest({ family: v.family, baseParameters: parameters, spec, series }, hooks);
+    } else { const rr = ruleOfDefinition(v.definition); if (rr === "UNREADABLE") throw new QuantError("REGIME_RULE_UNREADABLE"); if (rr && rr.timeframeSeconds !== spec.intervalSeconds) throw new QuantError("REGIME_TIMEFRAME_MISMATCH");
+      result = await runBacktest({ family: v.family, baseParameters: parameters, spec, series, regimeRule: rr }, hooks); }
     const stored = await completeQuantRun(db, userId, run.id, { engineVersion: result.engineVersion, checksum: result.checksum, summary: result.summary as unknown as Record<string, unknown>, metrics: result.metrics, trades: result.trades as never, ...(signalOutcomes ? { signalOutcomes } : {}) }, o.now());
     if (!stored) return { status: "CANCELLED", report: null, errorCode: null };
     const vr = validateRun(result, { provenance: ds.provenance, datasetQuality: ds.quality, feeSources: [...new Set(spec.fees.map((f) => f.sourceKind))], universe: { instruments: spec.instruments.length, basis: ds.universeBasis === "SINGLE_SERIES" ? "UNSTATED" : ds.universeBasis }, ...(signalProvenance ? { signalProvenance } : {}) }, policy);

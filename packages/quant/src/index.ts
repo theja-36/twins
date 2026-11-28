@@ -2,6 +2,7 @@ export * from "./types";
 export * from "./indicators";
 export * from "./rules";
 export * from "./regime";
+export * from "./regimeRules";
 export * from "./simulate";
 export * from "./metrics";
 export * from "./splits";

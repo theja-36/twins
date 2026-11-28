@@ -16,6 +16,8 @@
  *                         a NEW version. Both wait for a person; accepting an improvement proposal changes nothing by itself.
  */
 import { wilson95 } from "./metrics";
+import { REGIME_VERSION } from "./regime";
+import { EXCLUDABLE_REGIMES } from "./regimeRules";
 import { f6 } from "./types";
 
 export const LEARNING_POLICY_VERSION = "quant-learning-v1";
@@ -56,7 +58,7 @@ export function analyseTrade(o: AttributedOutcome, baseline: Baseline | null): T
   }
   return { id: o.id, result, rMultiple: o.rMultiple, regime, entryQuality, exitQuality, causes };
 }
-export function analyseStrategy(i: { outcomes: readonly AttributedOutcome[]; baseline: Baseline | null; strategyState: string }): LearningReport {
+export function analyseStrategy(i: { outcomes: readonly AttributedOutcome[]; baseline: Baseline | null; strategyState: string; /** step 15: the timeframe the regimes were read on, for the rule an improvement proposal suggests */ regimeTimeframeSeconds?: number | null }): LearningReport {
   const P = LEARNING_POLICY, all = [...i.outcomes].sort((a, b) => a.closedAt.localeCompare(b.closedAt) || a.id.localeCompare(b.id)), v = all.filter((o) => o.pnl !== null), b = i.baseline, notes: string[] = [];
   const overall = rollingOf(v), rolling = rollingOf(v.slice(-P.window)), byRegime: Record<string, Rolling> = {};
   for (const reg of [...new Set(v.map((o) => o.regime ?? "NOT_AVAILABLE"))].sort()) byRegime[reg] = rollingOf(v.filter((o) => (o.regime ?? "NOT_AVAILABLE") === reg));
@@ -75,7 +77,8 @@ export function analyseStrategy(i: { outcomes: readonly AttributedOutcome[]; bas
   const severity = signals.some((x) => x.code === "NEGATIVE_EXPECTANCY") || signals.length >= 2 ? "ALERT" as const : signals.length === 1 ? "WATCH" as const : "INFO" as const, proposals: LearningReport["proposals"] = [];
   if (severity === "ALERT" && (i.strategyState === "APPROVED_FOR_PAPER" || i.strategyState === "VALIDATED")) proposals.push({ kind: "SUSPENSION_PROPOSAL", summary: `Suspend: ${signals.map((x) => x.code).join(", ")} over ${overall.trades} attributed paper trades. A person decides.`, evidence: { signals, overall, rolling, baselineReportId: b?.reportId ?? null } });
   const weak = Object.entries(byRegime).filter(([reg, r]) => reg !== "NOT_AVAILABLE" && r.trades >= P.minRegimeTrades && r.meanR !== null && r.meanR < 0 && r.sdR !== null && r.sdR > 0 && r.meanR / (r.sdR / Math.sqrt(r.trades)) <= -P.tCritical);
-  for (const [reg, r] of weak) proposals.push({ kind: "IMPROVEMENT_PROPOSAL", summary: `Research a new version that does not trade in ${reg}: ${r.trades} attributed trades there have mean R ${r.meanR}. It would be a new version in RESEARCH and would need its own validation.`, evidence: { regime: reg, live: r, validated: b?.regimeExpectancyR[reg] ?? null } });
+  for (const [reg, r] of weak) { const tf = i.regimeTimeframeSeconds ?? null, rule = tf && (EXCLUDABLE_REGIMES as readonly string[]).includes(reg) ? { regimeVersion: REGIME_VERSION, timeframeSeconds: tf, exclude: [reg] } : null;
+    proposals.push({ kind: "IMPROVEMENT_PROPOSAL", summary: `Research a new version that does not trade in ${reg}${rule ? ` (regime rule: exclude ${reg} on ${tf}s bars)` : ""}: ${r.trades} attributed trades there have mean R ${r.meanR}. It would be a new version in RESEARCH and would need its own validation.`, evidence: { regime: reg, live: r, validated: b?.regimeExpectancyR[reg] ?? null, suggestedRegimeRule: rule } }); }
   return { ...base, status: "ASSESSED", signals, severity, proposals };
 }
 /** Side-by-side of two versions of one strategy: what each was validated at, and what each has done on paper. No winner is declared: the figures are shown with their sample sizes. */
