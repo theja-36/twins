@@ -11,7 +11,8 @@ export const useAiRoutes = (admin = false) => useQuery({ queryKey: ["ai-routes",
 export const useAiUsage = () => useQuery({ queryKey: ["ai-usage"], queryFn: () => getSessionRoute<AiUsageT>("/ai/usage"), ...Q });
 export const useAdminAiUsage = () => useQuery({ queryKey: ["admin-ai-usage"], queryFn: () => getSessionRoute<AdminAiUsageT>("/admin/ai/usage"), ...Q });
 export const useAiRuns = () => useQuery({ queryKey: ["ai-runs"], queryFn: () => getSessionRoute<{ runs: AiRunT[] }>("/ai/runs"), ...Q });
-function useRefresh() { const qc = useQueryClient(); return () => { for (const k of ["ai-models", "ai-routes", "ai-usage", "admin-ai-usage", "ai-runs", "ai-overview", "ai-policy", "ai-health", "ai-recs", "ai-analytics", "ai-requests", "ai-admin-runs", "ai-agent-budgets", "ai-history"]) void qc.invalidateQueries({ queryKey: [k] }); }; }
+/** Step 25: the refresh is AWAITED (TanStack Query awaits a mutation's own onSettled before it reports success), so "saved" is shown, and the form unlocks, only once the screens hold the server's new state. Before, a form keyed by the policy version was re-created by a refetch that could land AFTER the person had typed their next change, and that change was silently lost. */
+function useRefresh() { const qc = useQueryClient(); return (): Promise<unknown> => Promise.all((["ai-models", "ai-routes", "ai-usage", "admin-ai-usage", "ai-runs", "ai-overview", "ai-policy", "ai-health", "ai-recs", "ai-analytics", "ai-requests", "ai-admin-runs", "ai-agent-budgets", "ai-history"] as const).map((k) => qc.invalidateQueries({ queryKey: [k] }))); }
 // ---- D49: THE OpenRouter gateway (administrators read; the platform owner changes) ----
 export const useAiOverview = () => useQuery({ queryKey: ["ai-overview"], queryFn: () => getSessionRoute<AiOverviewT>("/admin/ai/overview"), ...Q });
 export const useAiHealth = () => useQuery({ queryKey: ["ai-health"], queryFn: () => getSessionRoute<AiHealthT>("/admin/ai/health"), ...Q });
