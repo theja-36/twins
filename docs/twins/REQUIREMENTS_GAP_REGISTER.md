@@ -220,7 +220,7 @@ Fields per Part 8 §5. "Internal" means code work that is safe without outside h
 | GR-13 | Privacy | retention schedule | none | schedule and purge job (never audit or evidence) | P2 | owner policy | over-retention | documented schedule, tested purge | — | open (needs owner policy) |
 | GR-14 | Data | corporate actions | none | only if needed for the instruments traded | P3 | licence | — | — | — | open (needs owner scope) |
 | GR-15 | Data | per-source freshness thresholds | ages only | threshold registry and alerts | P2 | G-13 | — | breach alert | — | thresholds since Phase 6 (freshness-policy-v1); breach alerts built in step 13 (ops.data.feed_stale), firing once the scheduler runs (A-4); not deployed (27 Nov 2026) |
-| GR-16 | Requirements | re-verify the 130 legacy IDs | October statuses | one-by-one re-check | P2 | — | — | register updated | — | **done, 27 Nov** (`REQUIREMENTS_REVERIFICATION_GR16.md`, worktree `p5-step17`): all 149 IDs re-checked against the chain tip, every citation verified to exist. At the step 28 tip: VERIFIED 114 (October: 10), PARTIAL 27 (66), MISSING 1 (69), BLOCKED 6 (1), SUPERSEDED 1, UNVERIFIED 0 (3). Steps 18–19 closed SC-01 and TG-06; step 20 XC-06; step 22 TG-14 and TG-15; step 23 SV-07 (OL-06 two of three policies); step 27 CL-01; step 28 OL-02; step 21 moved OL-07 from MISSING to PARTIAL. The gaps it names are listed below ("From GR-16") |
+| GR-16 | Requirements | re-verify the 130 legacy IDs | October statuses | one-by-one re-check | P2 | — | — | register updated | — | **done, 27 Nov** (`REQUIREMENTS_REVERIFICATION_GR16.md`, worktree `p5-step17`): all 149 IDs re-checked against the chain tip, every citation verified to exist. At the step 34 tip (28 Nov): VERIFIED 117 (October: 10), PARTIAL 22 (66), MISSING 1 (69), BLOCKED 8 (1), SUPERSEDED 1, UNVERIFIED 0 (3). Steps 29-34 closed OL-07, TG-08 and CS-03, built the OL-02 trader screen, and moved RA-07 (owner data) and TG-10 (owner decision D-039) to BLOCKED with the exact dependency. Steps 18–19 closed SC-01 and TG-06; step 20 XC-06; step 22 TG-14 and TG-15; step 23 SV-07 (OL-06 two of three policies); step 27 CL-01; step 28 OL-02; step 21 moved OL-07 from MISSING to PARTIAL. The gaps it names are listed below ("From GR-16") |
 | EX-01 | Data | fresh market data during market hours | files 19 Nov | Kite plan or daily sign-in; or Upstox | P0 | owner | none (fails closed) | quotes < 60 s | — | BLOCKED_EXTERNAL_DEPENDENCY |
 | EX-02 | Data | official sizing terms and fee schedules | 0 rows | owner supplies official documents | P0 | owner | nothing sizes | rows present | — | BLOCKED_EXTERNAL_DEPENDENCY |
 | EX-03 | Data | licensed historical bars | 0 datasets | licence | P1 | owner | — | dataset imported | — | BLOCKED_EXTERNAL_DEPENDENCY |
@@ -235,15 +235,18 @@ Fields per Part 8 §5. "Internal" means code work that is safe without outside h
 
 **Internal: can be built without the owner:**
 - ~~SC-01~~ and ~~TG-06~~: closed by steps 18–19. A follow-up that is not a reply is not linked by guess; that needs an approved matching rule.
+- ~~TG-08~~: closed by step 33 (every reply to a stored claim is linked once, append-only, 0097; a message that is not a reply is never linked).
 - ~~TG-14~~ and ~~TG-15~~: closed by step 22 (per-channel sequence gaps, live capture delay and a coverage report per capture method, with two WARNING rules).
 - ~~CL-01~~: closed by step 27 (telegram-message-type-v1; a diagonal confusion table on labelled fixtures; uncertain is UNCLASSIFIED, never NEW_SIGNAL).
-- CS-03: a per-case holding deadline.
+- ~~CS-03~~: closed by step 34 (every position carries its holding deadline from its own rules; it agrees with the monitor).
 - MD-03: an instrument-master update feed.
 - ~~SV-07~~: closed by step 23 (source plan against TWINS's fixed management on identical cases). OL-06 stays PARTIAL: the adaptive policy (EX-06) is not built.
-- ~~OL-02~~: closed by step 28 (counterfactual-plan-v1, recorded only in the owner-scoped counterfactual_reviews; the actual figures are proven unchanged). A trader screen for them is the next step.
-- OL-07: step 21 separates selection, the entry fills and costs (they add up exactly to each trade's net R). Still PARTIAL: the exit effect stays inside the plan term.
+- ~~OL-02~~: closed by step 28 (counterfactual-plan-v1, recorded only in the owner-scoped counterfactual_reviews; the actual figures are proven unchanged); step 30 adds the trader's What if screen (HYPOTHETICAL route, relay and screen; isolation proven).
+- ~~OL-07~~: closed by step 29 (each exit order records the level it was meant for, 0095; netR = planR + entryR + exitR − costsR exactly, hand-calculated and on the real pipeline).
 - PL-02: a separate TWINS plan for channel signals.
-- EX-06 and RE-06: thesis monitoring and management proposals.
+- EX-06 and RE-06: thesis monitoring and management proposals. NOT DONE in this programme: watching each open position's recorded invalidation level (alert only) is internal work still to do; adaptive management itself is an owner policy.
+- RA-07: step 31 built event scenarios measured from history; **BLOCKED — OWNER DATA REQUIRED** (a twins-economic-calendar-v1 history and a daily NSE:NIFTY platform dataset; the live system has neither).
+- TG-10: step 32 built the human-labelled accuracy workflow; **BLOCKED — OWNER DECISION REQUIRED** (D-039: the sample and the labeller; the live capture holds 96 messages).
 - PB-01: a precisely defined probability event.
 - ~~XC-06~~: closed by step 20 (stated per-stage budgets on every canary run).
 

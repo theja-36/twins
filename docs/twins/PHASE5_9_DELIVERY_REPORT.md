@@ -1,193 +1,217 @@
-# TWINS Phases 5–9: delivery report (28 November 2026, 02:15 UTC)
+# TWINS Phases 5–9: consolidated delivery report (28 November 2026, 08:50 UTC)
 
-The final report the owner's "Complete Phase 5–9 execution mandate" asks for.
+This is the one consolidated report the owner asked for on 28 November 2026 ("run the complete Phase 5–9 regression and produce one consolidated delivery report"). It replaces the earlier version of this file.
 
 | | |
 |---|---|
-| The living tracker | `PHASE5_9_EXECUTION_TRACKER.md` |
-| Per-item evidence | `COMPLETION_MATRIX.md` §0r |
-| Every legacy requirement ID | `REQUIREMENTS_REVERIFICATION_GR16.md` (in the final tip) |
+| Living tracker | `PHASE5_9_EXECUTION_TRACKER.md` |
+| Per-item evidence | `COMPLETION_MATRIX.md` §0r (rows 9.1–9.24) |
+| Every legacy requirement ID | `REQUIREMENTS_REVERIFICATION_GR16.md` |
+| One document per step | `PHASE9_STEP*.md` |
 
-**Nothing here is deployed or committed.** The live Phase 4 system at `http://localhost:3180` and its 90-migration database are unchanged.
+**State:**
+- **Committed locally, nothing pushed, merged or deployed.** The chain is 32 commits from `f3e3b69` to `the documentation commit` (§11).
+- The live Phase 4 system at `http://localhost:3180` and its 90-migration database are **unchanged**.
+- The scheduler, option snapshots, Telegram follow-ups and counterfactuals are OFF. Live trading is disabled. Kite is read-only.
+
+**Not claimed:**
+- Full completion, or production readiness.
+- 22 legacy requirements are PARTIAL and 8 are BLOCKED on you or an outside party (§4, §5). One is MISSING (EX-12, which waits on your policy).
+- Three internal items were not built in this programme (§4.2).
 
 ## 1. Phase by phase
 
 | Phase | Status | What remains |
 |---|---|---|
-| **5 Stabilisation & acceptance** | **Implemented and tested** (repository) | External only: <ul><li>an alert destination (O3);</li><li>an off-host backup target (O4) and a retention policy;</li><li>hosted CI (needs a push);</li><li>an independent security review (XC-09);</li><li>provider terms (XC-07).</li></ul> |
-| **6 Intelligence & data engine** | **Implemented and tested**, with documented blockers | <ul><li>Internal: CL-01 live message types; TG-10 live review queue; RA-07 event scenarios.</li><li>Blocked: Kite entitlements (O5); D18 news, macro, constituent and holiday sources; licensed expired-option history; model routes OFF.</li></ul> |
-| **7 Independent opportunity engine** | **Implemented and tested** | Owner to confirm: <ul><li>V-2 (the first target);</li><li>the 0.8 correlation threshold (GR-03).</li></ul> |
-| **8 Decision to paper trade** | **Implemented and tested** | <ul><li>EX-12 emergency policy: owner decision, NOT built.</li><li>Policy items: SZ-01, PL-02, CS-03, PB-01.</li><li>O10: the default of the admin gate.</li></ul> |
-| **9 Learning, backtesting & performance** | **Implemented and tested** | <ul><li>Internal: OL-02 live counterfactuals; OL-06 the adaptive third policy (needs EX-06); OL-07 the exit term.</li><li>RE-05 and SZ-14 need real outcomes.</li><li>D9.</li></ul> |
+| **5 Stabilisation & acceptance** | **Implemented and tested** | External only: <ul><li>an alert destination (O3);</li><li>an off-host backup target (O4) and a retention policy;</li><li>hosted CI (needs a push);</li><li>an independent security review (XC-09);</li><li>provider terms (XC-07).</li></ul> |
+| **6 Intelligence & data engine** | **Implemented and tested**, with documented blockers | <ul><li>Done this session: TG-08 (every reply linked to its claim); the TG-10 workflow; the RA-07 engine.</li><li>Blocked: TG-10 (your sample and labeller); RA-07 (your calendar and daily history); Kite entitlements (O5); D18 sources; licensed expired-option history; model routes OFF.</li></ul> |
+| **7 Independent opportunity engine** | **Implemented and tested** | You to confirm: V-2 (the first target) and the 0.8 correlation threshold (GR-03). |
+| **8 Decision to paper trade** | **Implemented and tested** | <ul><li>Done this session: CS-03 (a holding deadline on every position).</li><li>EX-12: your policy; NOT built.</li><li>Policy items: SZ-01, PL-02, PB-01.</li><li>O10: the default of the admin gate.</li></ul> |
+| **9 Learning, backtesting & performance** | **Implemented and tested** | <ul><li>Done this session: OL-07 (the exit term); the OL-02 What if screen.</li><li>OL-06 needs the adaptive policy (EX-06).</li><li>RE-05 and SZ-14 need real outcomes.</li><li>D9.</li></ul> |
 
-**Not claimed:** full production readiness. The external dependencies and owner decisions in §4 and §5 are open, and nothing has been deployed.
+## 2. What this session added (on top of the 23 committed steps)
 
-**Legacy requirement IDs (149), at the final tip:**
+| Step | Commit | Delivered | Migration |
+|---|---|---|---|
+| 29 | `66b3ac4` | **OL-07: the exit effect as its own term.** Each exit order records the level it was meant for. Each trade splits exactly into plan, entry fills, exit fills and costs. | **0095** |
+| — | `4d77bf4` | Fix: the order contract names `intendedPrice` (found by the step 31 run). | — |
+| 30 | `033d424` | **What if** (`/what-if`): the trader's HYPOTHETICAL results of decisions not taken, on their own route, relay and screen. | — |
+| 31 | `0689167` | **RA-07: event scenarios measured from history**, refusing synthetic bars, beside the standard stress. | — |
+| — | `db531bc` | Fix: the 0058 upgrade test knows 0095's column (found by the step 32 run). | — |
+| 32 | `faac9f9` | **TG-10: the human-labelled accuracy check.** Blind labelling of a reproducible stratified sample, and the evaluation against the rules (Message labels screen). | **0096** |
+| 33 | `3d925f4` | **TG-08:** every channel reply linked once to its claim. | **0097** |
+| 34 | `132ecfd` | **CS-03:** a holding deadline on every position. | — |
+| docs | this commit | This report and the trackers. | — |
 
-| Status | Count | October |
-|---|---|---|
-| VERIFIED | 112 | 10 |
-| PARTIAL | 29 | 66 |
-| BLOCKED | 6 | 1 |
-| MISSING | 1 (EX-12) | 69 |
-| SUPERSEDED | 1 | — |
+The earlier programme (steps 1–28, committed on 28 Nov at your "Yes, commit locally"):
+- Phase 5 stabilisation.
+- Paper realism, options analytics, and feed freshness and lineage.
+- The independent opportunity engine, three origins (0090), and the administrator's approval (0091).
+- The end-to-end canary.
+- Backtest run lineage (0092), and regime rules in backtest and live (0093).
+- One paper clock, option snapshot history (0094), and ended-candidate decisions.
+- Channel follow-ups, latency budgets, and outcome effects.
+- Capture coverage and gaps, and policy comparison.
+- Two real defects found and fixed: a performance defect and a UI race.
+- Live message types, and counterfactuals.
 
-## 2. What was built this programme
+Each step's document is `PHASE9_STEP*.md`. The tracker lists them all.
 
-Uncommitted; one branch per step; base `f3e3b69`.
+## 3. Test evidence: the complete Phase 5–9 regression
 
-| Step | Delivered | Migration |
-|---|---|---|
-| Phase 5, steps 1–5 | <ul><li>graceful shutdown, replaced-instance view;</li><li>secret-scan gate;</li><li>provider-free scheduler;</li><li>playbook gate;</li><li>legacy decision expiry;</li><li>pinned backend (R-1);</li><li>cycle scoping;</li><li>flaky-test root causes.</li></ul> | — |
-| 6–8 | Paper realism (gap-through stops, equity curve, drawdown governor, stress); options analytics; feed freshness, quality and lineage | — |
-| 9 | Independent opportunity engine (families, multi-timeframe, evidence balance, justified levels), duplicate and correlated exposure, tick alignment | — |
-| 9 (continued) | Three origins, including the administrator's own idea | 0090 |
-| 10 | The administrator's approval before distribution | 0091 |
-| 11 | End-to-end canary; same-bar proposal merge | — |
-| 12 | The code commit of every backtest run | 0092 |
-| 13 | Canary and stale-feed alerts | — |
-| 14 | Acceptance workflows 1–9, each proven by a test | — |
-| 15 | Enforceable regime rules, one regime definition for backtest and live | 0093 |
-| 16 | One clock per paper trade (deterministic test time) | — |
-| 17 | Option-quote snapshot history (**OFF by default**) | 0094 |
-| 18 | A pending decision is cancelled when its candidate ends | — |
-| 19 | Channel replies that end a call (**OFF by default**) | — |
-| 20 | Stated latency budgets on every canary run | — |
-| 21 | Where a paper result came from (plan, entry fills, costs, selection) | — |
-| 22 | Telegram capture coverage, delay and gap detection | — |
-| 23 | The source's plan against TWINS's own management on the same cases; a fix to step 22's listing | — |
-| 24 | The pattern rebuilds batched (a real performance defect: 19.8 s to 2.2 s); a midnight-UTC test defect; an alert test's stated time budget | — |
-| 25 + 26 | An AI budget edit or its confirmation could be lost to a late refresh (a real UI race, found by the browser suite) | — |
-
-## 3. Test evidence
-
-Fresh throwaway databases; the final tip is `p5-step26`.
+Run on the final commit `132ecfd` (all 34 steps), on a **fresh throwaway database** with all 98 migrations, plus the opt-in crash suites and the full browser suite.
 
 | Suite | Result |
 |---|---|
-| Migrations | 95 applied on a fresh database (the live database has 90) |
-| Root type-check | 0 errors |
-| Root lint | 0 errors (1 903 warnings; the 15 new since step 20 are all in test files) |
-| Root unit | **5 557 / 5 557** |
-| Integration | **2 004 passed, 0 failed**, 57 skipped (`reg24`; the backend is identical to step 26) |
-| Skipped: crash recovery (opt-in), run separately | **21 / 21** |
-| Skipped: Docker module runner (34) | NOT RUN: the pinned runtime image is not on this machine; pulling it needs your OK |
+| Migrations | **98** applied on a fresh database (the live database has 90) |
+| Root type-check | **0 errors** |
+| Root lint | **0 errors**. 1 943 warnings, 32 more than step 28. All are new files' non-null assertions and the like: 29 in test files, and 3 in `packages/quant/src/labelling.ts` on a list already checked to be non-empty. |
+| Root unit | **5 593 / 5 593** (402 files) |
+| Integration (real PostgreSQL) | **2 020 passed, 0 failed**, 57 skipped (190 files passed, 8 skipped) |
+| Skipped: crash recovery (opt-in), run separately | **21 / 21** (the crash-test Redis started, then stopped again) |
+| Skipped: Docker module runner (34 tests) | **NOT RUN**: the pinned runtime image is not on this machine, and downloading it needs your OK |
 | Skipped: rehearsal guard (3) | rehearsal environment only |
-| Frontend type-check, lint, build | pass |
-| Frontend unit | **856 / 856** |
-| Browser (full suite: 6 widths, both themes, axe) | **1 273 / 1 273, 0 failed, 0 flaky** (36.2 min) |
-| The previously failing AI-governance spec, 5 more runs | 30 / 30 |
-| Secret scan | 3 148 files (127 new), no findings |
-| Dependency manifests changed since `f3e3b69` | 0 |
+| Frontend type-check, lint, build | **pass** |
+| Frontend unit | **869 / 869** |
+| Browser (full suite: 6 widths, both themes, axe, no horizontal scroll) | **1 277 / 1 277, 0 failed, 0 flaky** (37.6 min) |
+| Secret scan | 3 193 tracked files (539 changed and 172 new since `f3e3b69`), **no findings** |
+| Dependency manifests changed since `f3e3b69` | **0** |
 
-**Earlier tips:**
-- Step 19: browser 1 273 / 0 failed; integration 1 999 / 0 failed.
-- Step 20: browser 1 273 / 0 failed; integration 1 998 / 1 failed (a test-scaling defect, fixed in step 22).
+**Targeted runs on real PostgreSQL, step by step (beside the full run):**
+- **Step 29:** workflow 7 7/7, with the 15 stop trades matching the hand figures; the exit-level test 3/3.
+- **Step 30:** the What if API 2/2.
+- **Step 31:** event inputs 2/2; stress shapes 40/40.
+- **Step 32:** labelling 2/2.
+- **Step 33:** follow-ups 11/11.
+- **Step 34:** shapes 40/40.
 
-Every failure found on the way was root-caused, and none was hidden or retried away:
-- 2 real product defects: the step 24 performance defect, and the step 25–26 UI race.
-- 1 real listing defect (step 23).
-- 4 test defects: the unscoped monitor, the midnight UTC dates, the alert test's budget, and the axe fade.
+**Failures on the way:** each was root-caused and fixed in its own commit, and none was retried away:
+- `4d77bf4`: the step 29 contract key list.
+- `db531bc`: the step 29 upgrade hash.
+- Two test-design defects fixed before their commit: a random test window that could collide, and a weak refusal check made discriminating.
 
-## 4. Blockers and external dependencies
+## 4. Requirement status (149 legacy IDs, `REQUIREMENTS_REVERIFICATION_GR16.md`)
 
-| | Needed from |
+| Status | October 2026 | Step 28 | **Now (step 34)** |
+|---|---|---|---|
+| VERIFIED | 10 | 114 | **117** |
+| PARTIAL | 66 | 27 | **22** |
+| BLOCKED | 1 | 6 | **8** |
+| MISSING | 69 | 1 | **1** (EX-12) |
+| SUPERSEDED | — | 1 | 1 |
+
+### 4.1 The 22 PARTIAL rows, and why each is still partial
+
+| Waits on | Rows |
 |---|---|
-| A-4: the scheduler (alerts, canary, cycles) | owner's yes |
-| O3: an alert destination | owner |
-| O4: an off-host backup destination | owner |
-| O5: Kite Connect plan or daily sign-in | owner |
-| O6, XC-07: provider terms and regulatory review | owner and legal |
-| D18: news, macro, constituent and NSE holiday sources | owner |
-| Licensed expired-option history | licence |
-| XC-09: an independent security review | a third party |
-| The Docker module-runner tests: the pinned runtime image | owner's OK to download |
+| Your policy or decision | <ul><li>SZ-01 (validated quality tiers);</li><li>PL-02 (a separate TWINS plan for channel signals);</li><li>EX-06, RE-06 and OL-06 (adaptive management);</li><li>MD-06 (the scheduler, A-4);</li><li>TG-02 (backfill depth and rate);</li><li>CL-03 and MA-01 (model routes OFF).</li></ul> |
+| Sources or data you choose | <ul><li>RA-03, RE-02, RE-13 (D18);</li><li>MD-03 (an instrument-master feed);</li><li>MD-05 (licensed expired-option history);</li><li>RE-05, SZ-14 and PB-01 (real outcomes to calibrate);</li><li>SZ-02 (margin needs exchange margin data).</li></ul> |
+| Outside the repository | <ul><li>XC-03 (O4, retention);</li><li>XC-04 (O3);</li><li>XC-08 (hosted CI).</li></ul> |
+| A platform limit | TG-05: only the deletions Telegram reports while connected are observable. |
 
-## 5. Decisions that are yours
+### 4.2 Internal work not done in this programme (stated, not hidden)
 
-| # | Decision |
-|---|---|
-| 1 | **Commits:** type "yes" in this session to commit the chain as `commit-plan-p5-p9.md` sets out (local commits only; nothing pushed). |
-| 2 | **Deploy** 0090–0094 and the new code to :3180, with a verified backup. |
-| 3 | At deploy: switch on **option snapshots** and **Telegram follow-ups**, or leave them OFF. |
-| 4 | **EX-12:** the emergency position policy (not built until you decide). |
-| 5 | **O10**: the default of the administrator gate. **V-2**: the first target. **GR-03**: the correlation threshold. **D9**. **GR-17**: volatility enforcement. |
-| 6 | **A-4:** turn the scheduler on. |
+- **EX-06, in part: watching each open position's recorded invalidation level, alert only.** It needs a per-position candidate read and de-duplication in the monitor. The requirement stays PARTIAL in any case, because adaptive management is your policy.
+- **PB-01: writing the probability event's definition on each decision.** The probability itself needs real outcomes to estimate.
+- **PL-02: a separate TWINS plan for a channel signal.** This needs a product rule for how TWINS writes its own levels, which is your choice.
+
+## 5. Genuine blockers that need your decision
+
+| # | Decision | What exactly is needed |
+|---|---|---|
+| 1 | **EX-12** emergency open-position policy | Your policy. Nothing is built until you decide. |
+| 2 | **TG-10** accuracy sample and labeller (D-039) | <ul><li>**Sample.** Recommended: 300 messages from the last 30 days, all channels, seed `tg10-<date>`. The capture holds **96** today, so either wait about four weeks or label all 96 now as a pilot, which is shown but not read as evidence.</li><li>**Labeller.** Recommended: you, or one named administrator. A second administrator labels the first 50, for agreement (kappa).</li><li>**Taxonomy.** Confirm the seven types and UNSURE.</li></ul> |
+| 3 | **RA-07** event history | <ul><li>A `twins-economic-calendar-v1` file of past events, with snake_case categories and at least 10 occurrences per kind (`TWINS_AGENT_ECONOMIC_CALENDAR=file:<path>`).</li><li>A daily NSE:NIFTY platform dataset, REAL or DELAYED, covering those dates.</li></ul> Your choice of sources. |
+| 4 | **Deploy** | 0090–0097 and the new code to `:3180`, with a verified backup (§10). |
+| 5 | At deploy: OFF-by-default cycles | Option snapshots, Telegram follow-ups and counterfactuals: switch on, or leave OFF. |
+| 6 | **A-4** | The scheduler (alerts, canary, cycles). |
+| 7 | Confirmations | O10 (the admin gate default), V-2 (the first target), GR-03 (the correlation threshold), D9, GR-17 (volatility enforcement). |
+| 8 | External | O3 alert destination, O4 off-host backups, O5 Kite plan, O6 and XC-07 terms, D18 sources, XC-09 review, the Docker runner image download (34 tests not run). |
 
 ## 6. Database migration status
 
-- **Live (:3180):** 90 migrations, unchanged, read-only check at 02:10 UTC.
-- **Repository (the final tip):** 95. The five new ones (applied on throwaway test databases only) are:
-  - `0090_admin_idea_origin`;
-  - `0091_candidate_admin_review`;
-  - `0092_run_code_commit`;
-  - `0093_strategy_regime_rules`;
-  - `0094_option_quote_snapshots`.
+- **Live (`:3180`):** 90 migrations, unchanged. Checked read-only at 08:46 UTC.
+- **Repository:** 98 migrations. The eight new ones were applied **only on throwaway test databases**:
 
-## 7. Security and safety verification
+| Migration | What it adds | Step |
+|---|---|---|
+| `0090_admin_idea_origin` | three origins | 9 |
+| `0091_candidate_admin_review` | the administrator's approval | 10 |
+| `0092_run_code_commit` | backtest run lineage | 12 |
+| `0093_strategy_regime_rules` | regime rules | 15 |
+| `0094_option_quote_snapshots` | snapshot history | 17 |
+| `0095_exit_intended_price` | the exit level | 29 |
+| `0096_message_type_labels` | human labels | 32 |
+| `0097_follow_up_links` | reply links | 33 |
 
-All checked at 02:10 UTC on 28 November 2026.
+All eight are additive and forward-only. Not one rewrites a row.
+
+## 7. Security and safety verification (08:46 UTC)
 
 | Check | Result |
 |---|---|
-| Live trading | disabled |
-| Paper trading | paper only |
-| Kite | read-only |
-| Real broker orders | none placed, changed or cancelled |
+| Live trading | disabled: paper only; the live database holds 0 orders that are not PAPER |
+| Kite | read-only: no order placed, changed or cancelled |
 | Provider calls, paid Actors | none |
 | Crawling, ledger export | OFF |
-| Option snapshots, Telegram follow-ups | OFF by default in code; not deployed |
 | Scheduler | no scheduler process running |
-| Runtime checkout `~/.twins-local/backend-f3e3b69` | at `f3e3b69`, no tracked changes |
-| Main checkout | HEAD `f3e3b69`; no commits on any of the 18 step branches |
-| Push or merge | none |
-| Database reset or destructive SQL on the live database | none |
-| Backups | none deleted |
-| Protected test containers | untouched; the crash-test Redis was started for the crash suites and stopped again |
-| Secrets | none requested, printed or stored |
-| Credentials in reports | the test credentials live in `frontend/e2e/fixtures.ts` and are not repeated in any report |
+| Option snapshots, Telegram follow-ups, counterfactuals | OFF by default in code; not deployed |
+| Live database | 90 migrations; nothing written (every check was a read-only transaction) |
+| `:3180` | answers 200, the Phase 4 build unchanged |
+| Runtime checkout `~/.twins-local/backend-f3e3b69` | at `f3e3b69`, 0 tracked changes |
+| Main checkout | HEAD `f3e3b69` (`feat/master-build`), unchanged |
+| Push or merge | none; no p5 branch exists on the remote |
+| Database reset or destructive SQL | none |
+| Backups | 128 present; none deleted |
+| Protected containers | `twins-fpa-*` untouched; `twins-redis-crash` started for the crash suites and stopped again |
+| Secrets | none requested, printed or stored; the secret scan is clean |
 
-## 8. Admin and Trader acceptance
+## 8. Admin and trader acceptance
 
-- **Acceptance workflows 1–9** (`ACCEPTANCE_WORKFLOWS.md`): every one PROVEN by a test, from Telegram or market data through to the learning engine and a controlled release.
-- **Workflow 9:** two traders with separate accounts, positions, decisions and performance; no leakage across tenants (`r2TenancySweep`).
-- **Permissions:**
-  - every route against every role (`routeAccess`);
-  - administrator-only Operations routes (a trader gets 403);
-  - owner-only AI changes;
-  - the hostile-API corpus.
-  These are all in the suites above.
-- **Browser acceptance:**
-  - all trader and administrator screens at 6 widths and in both themes, with axe accessibility checks and no horizontal scroll (1 273 tests);
-  - the new Operations capture frame in the axe and scroll test at every width.
+**Acceptance workflows 1–9:** each proven by a test.
 
-## 9. Local preview
+**Trader:**
+- Their own decisions, paper positions (now with **Hold until**), portfolio and stress.
+- **Event scenarios**: they say which inputs are missing and show no figure.
+- Performance (actual).
+- **What if** (hypothetical, on its own page; another trader's rows never appear; the actual figures are proven unchanged).
+
+**Administrator:**
+- Operations, intelligence, Quant and learning (the learning row now shows the exit fills).
+- **Message labels** (blind labelling; a trader is refused).
+- An administrator never reaches a trader's private screens; What if is NOT_FOUND to them.
+
+**Browser:** every screen at 6 widths and in both themes, with axe accessibility checks and no horizontal scroll (§3).
+
+## 9. Local preview (synthetic stub data, never live)
 
 | What | Where |
 |---|---|
 | **Live (Phase 4, unchanged)** | `http://localhost:3180` |
-| **The final tip (synthetic stub data)** | <ul><li>Not started: on 26 Nov you kept :3180 as the only preview.</li><li>To look at it, run the two commands below in two terminals, then open `http://127.0.0.1:3190`.</li><li>Sign in with the test administrator or trader in `frontend/e2e/fixtures.ts`.</li><li>Everything shown is FIXTURE data from the stub, not live data.</li></ul> |
+| **The final commit** | Not started; :3180 stays the only preview. Run the two commands below in two terminals, open `http://127.0.0.1:3190`, and sign in with the test administrator or trader in `frontend/e2e/fixtures.ts`. Everything shown is FIXTURE data. |
 
-```
-cd /Users/sara/twins/.claude/worktrees/p5-step26/frontend && STUB_PORT=4090 node e2e/stubBackend.mjs
+```bash
+cd /Users/sara/twins/.claude/worktrees/p5-step33/frontend && STUB_PORT=4090 node e2e/stubBackend.mjs
 ```
 
-```
-cd /Users/sara/twins/.claude/worktrees/p5-step26/frontend && PORT=3190 HOSTNAME=127.0.0.1 NODE_ENV=production TWINS_PUBLIC_ORIGIN=http://127.0.0.1:3190 TWINS_API_BASE_URL=http://127.0.0.1:4090 TWINS_COOKIE_MODE=dev TWINS_ALLOW_INSECURE_COOKIES=true node .next/standalone/frontend/server.js
+```bash
+cd /Users/sara/twins/.claude/worktrees/p5-step33/frontend && PORT=3190 HOSTNAME=127.0.0.1 NODE_ENV=production TWINS_PUBLIC_ORIGIN=http://127.0.0.1:3190 TWINS_API_BASE_URL=http://127.0.0.1:4090 TWINS_COOKIE_MODE=dev TWINS_ALLOW_INSECURE_COOKIES=true node .next/standalone/frontend/server.js
 ```
 
 ## 10. Owner acceptance, then a separately authorised deployment
 
-1. **Accept:**
-   - read this report, `PHASE5_9_EXECUTION_TRACKER.md` and the step documents (`docs/twins/PHASE9_STEP*.md` in the final tip);
-   - optionally, start the preview above.
-2. **Commit** (your typed yes, in this session): the chain is committed locally, one commit per step, in the order `commit-plan-p5-p9.md` gives. Nothing is pushed.
-3. **Deploy** (a separate, explicit yes; from the committed tip; none of this has been run):
+1. **Accept:** read this report, the tracker and the step documents; optionally, start the preview above.
+2. **Deploy** (your explicit yes, from the committed tip; none of this has been run):
    1. `bash tools/local-persistent/twins-local.sh backup`, then `restore-check <file.dump>`: a verified backup.
-   2. `bash tools/local-persistent/twins-local.sh build-backend`: pins the committed state (it refuses uncommitted code). The previous copy is kept as `backend.prev`. Today the live API and worker run from the pinned `~/.twins-local/backend-f3e3b69` copy and its launcher (the 27 Nov restore); the deploy moves them to the new pin.
-   3. `bash tools/local-persistent/twins-local.sh pending-migrations`: expect exactly 0090–0094.
-   4. Copy the current web build aside (`cp -c -R ~/.twins-local/frontend ~/.twins-local/frontend.before-<UTC time>`, as at the earlier deploys), then `build-frontend`, then `up`.
-   5. `bash tools/local-persistent/twins-local.sh verify-db` and `status`.
-   6. A smoke test of :3180 as administrator and trader.
-   7. Option snapshots (`TWINS_OPTION_SNAPSHOTS_ENABLED`), Telegram follow-ups (`TWINS_TELEGRAM_FOLLOWUPS_ENABLED`) and the scheduler stay OFF unless you say otherwise.
-   8. **Rollback:** the backup from step 1, `backend.prev`, and the `frontend.before-<UTC time>` copy.
+   2. `bash tools/local-persistent/twins-local.sh build-backend`: pins the committed state, and keeps `backend.prev`.
+   3. `bash tools/local-persistent/twins-local.sh pending-migrations`: expect exactly **0090–0097**.
+   4. Copy the web build aside (`cp -c -R ~/.twins-local/frontend ~/.twins-local/frontend.before-<UTC time>`), then `build-frontend`, then `up`.
+   5. `verify-db` and `status`; then a smoke test of `:3180` as administrator and trader.
+   6. Option snapshots, Telegram follow-ups, counterfactuals and the scheduler stay OFF unless you say otherwise.
+   7. **Rollback:** the backup from step 1, `backend.prev`, and the `frontend.before-<UTC time>` copy.
+
+## 11. The commit chain (local; nothing pushed)
+
+`f3e3b69` (base) → 23 commits of steps 1–28 (`69a5bf5` … `e48c9ea`) → `66b3ac4` (29) → `033d424` (30) → `4d77bf4` (fix) → `0689167` (31) → `db531bc` (fix) → `faac9f9` (32) → `3d925f4` (33) → `132ecfd` (34) → this commit (this report).
+
+32 commits in all. Each step has its own branch (the tracker §4). The tip branch is `feat/p5-step33-follow-up-links`. Every commit message ends with the attribution line.
