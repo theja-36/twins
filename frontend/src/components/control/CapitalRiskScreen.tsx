@@ -15,6 +15,7 @@ import { Facts, Meter } from "@/ui/workstation";
 import { MetricStrip, WorkArea } from "@/ui/trading";
 import { CapitalForm, RiskPolicyForm } from "./CapitalRiskForms";
 import { StressSection } from "./StressSection";
+import { AutoExecutionCard } from "./AutoExecutionCard";
 
 const NOT_SET = <span className="muted">not set</span>;
 const money = (v: string | null, cur = "INR") => (v === null ? NOT_SET : <span className="num">{formatMoney(v, cur)}</span>);
@@ -145,6 +146,7 @@ export function CapitalRiskScreen() {
                   {pol.data ? <details className="more" data-testid="policy-change"><summary>Risk policy</summary><RiskPolicyForm key={`p-${policy?.version ?? 0}`} accountId={sel.account.id} current={policy} ceilings={pol.data.ceilings} onSaved={(v) => setSaved(`Risk policy saved as version ${v}.`)} /></details>
                     : <p className="small muted m-0">The risk policy form appears once the current policy has loaded.</p>}
                 </Section>
+                <Section id="cr-a" title="Automatic paper trading"><AutoExecutionCard /></Section>
               </>} />
             </div>
           )}

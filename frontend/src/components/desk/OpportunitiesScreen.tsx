@@ -13,6 +13,7 @@ import { DataTable } from "@/ui/table";
 import { ScanNowPanel } from "./ScanNowPanel";
 import { AdminIdeaForm } from "./AdminIdeaForm";
 import { AdminReviewQueue } from "./AdminReviewQueue";
+import { AutoReleaseRule } from "./AutoReleaseRule";
 import { CandidateLink, CandidateStateBadge, DataSourceBadge, LoadedAt, Section, SOURCE_LABEL, SourceBadge, entryText, label, num, targetsText } from "./parts";
 import { Explain } from "@/ui/primitives";
 
@@ -37,6 +38,7 @@ export function OpportunitiesScreen() {
         {lastScan && lastScan.dataSource === "FIXTURE" && <Banner label="FIXTURE">The latest scan ran on synthetic fixture data, not a market. Candidates from it are not live opportunities.</Banner>}
         {scans.data && <details className="more" data-testid="scanner-fold"><summary>Scanner: run a scan, and why instruments were passed over</summary><ScanNowPanel lastScan={lastScan} /></details>}
         {scans.data && <AdminReviewQueue />}
+        {scans.data && <AutoReleaseRule />}
         {scans.data && <details className="more" data-testid="idea-fold"><summary>Submit an idea of your own</summary><AdminIdeaForm /></details>}
         <MetricStrip label="Candidates on this page" items={[
           { label: "On this page", value: q.data ? <span className="num">{all.length}</span> : <span className="muted">—</span>, sub: `page ${page}` },

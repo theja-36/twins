@@ -10,6 +10,7 @@ import { useSelectedAccount } from "@/api/controlHooks";
 import { useIntegrationInstances } from "@/api/integrationHooks";
 import { formatDecimal, formatMoney } from "@/lib/format";
 import { OpenPaperAccount } from "@/components/control/CapitalRiskScreen";
+import { AutoExecutionSummary } from "@/components/control/AutoExecutionCard";
 import { PageHead } from "@/ui/primitives";
 import { Figures, KV2, Note, RSection, StatusPill } from "@/ui/reference";
 import { Icon } from "@/ui/icons";
@@ -54,6 +55,9 @@ export function SettingsScreen({ user }: { user: PublicUser }) {
               <KV2 label="Connections" cols={1} items={[["Connected", <span className="num">{live} of {list.length}</span>], ["Need attention", <span className="num">{warn.length}</span>]]} />
               {warn.length > 0 ? <ul className="plain small m-0">{warn.slice(0, 3).map((i) => <li key={i.id}>{i.providerName}: {i.summary.toLowerCase().replaceAll("_", " ")}</li>)}</ul> : <Note tone="ok">Every connection is working.</Note>}
             </>}
+          </RSection>
+          <RSection n={5} icon="gauge" title="Automatic paper trading" testId="set-auto-exec" className="page-block" aside={<Link href="/capital-risk#cr-a" className="linkarrow">Change<Icon name="arrow" /></Link>}>
+            <AutoExecutionSummary />
           </RSection>
         </div>
       </div>

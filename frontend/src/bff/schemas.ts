@@ -36,6 +36,7 @@ import { COUNTERFACTUAL_RELAY_SCHEMAS } from "./schemas.counterfactuals";
 import { MESSAGE_LABEL_RELAY_SCHEMAS } from "./schemas.messageLabels";
 import { EMERGENCY_POLICY_RELAY_SCHEMAS } from "./schemas.emergencyPolicy";
 import { MANAGEMENT_POLICY_RELAY_SCHEMAS } from "./schemas.managementPolicy";
+import { AUTO_RULES_RELAY_SCHEMAS } from "./schemas.autoRules";
 
 export const LoginBody = z.strictObject({ email: z.string().min(3).max(254), password: z.string().min(1).max(1024) });
 export type LoginBody = z.infer<typeof LoginBody>;
@@ -90,6 +91,7 @@ export const RELAY_RESPONSE_SCHEMAS: Readonly<Record<string, z.ZodType | undefin
   ...MESSAGE_LABEL_RELAY_SCHEMAS,
   ...EMERGENCY_POLICY_RELAY_SCHEMAS, // Phase 9 step 37 (EX-12)
   ...MANAGEMENT_POLICY_RELAY_SCHEMAS, // Phase 9 step 38 (EX-06, RE-06)
+  ...AUTO_RULES_RELAY_SCHEMAS, // Phase 10 step 42 (0100): the auto-release and auto-execution rules
 };
 export const relaySchemaFor = (routeId: string): z.ZodType => RELAY_RESPONSE_SCHEMAS[routeId] ?? AnyJsonObject;
 export const hasVerifiedSchema = (routeId: string): boolean => RELAY_RESPONSE_SCHEMAS[routeId] !== undefined;

@@ -127,7 +127,7 @@ function TwinsPlanView({ plan }: { plan: NonNullable<DecisionDetailT["twinsPlan"
   );
 }
 
-function Body({ d, ev, approval, pe, plan, updatedAt }: { d: Decision; ev: DecisionDetailT["events"]; approval: DecisionDetailT["approval"]; pe: NonNullable<DecisionDetailT["probabilityEvent"]> | null; plan: NonNullable<DecisionDetailT["twinsPlan"]> | null; updatedAt: number }) {
+function Body({ d, ev, approval, pe, plan, strength, updatedAt }: { d: Decision; ev: DecisionDetailT["events"]; approval: DecisionDetailT["approval"]; pe: NonNullable<DecisionDetailT["probabilityEvent"]> | null; plan: NonNullable<DecisionDetailT["twinsPlan"]> | null; strength: NonNullable<DecisionDetailT["strength"]> | null; updatedAt: number }) {
   const x = d.explanation, p = x.provenance, s = d.stopLossValidation, z = d.permittedSize;
   const rail = (
     <>
@@ -141,6 +141,7 @@ function Body({ d, ev, approval, pe, plan, updatedAt }: { d: Decision; ev: Decis
           <dl className="kv-compact"><dt>Resolved by</dt><dd className="xs">{pe.resolution}</dd><dt>Probability</dt><dd data-testid="probability-value">not estimated. {pe.probabilityReason}</dd></dl>
           <Explain>This defines the one event any probability about this decision would be about ({pe.version}). It is not a probability, and nothing on this page uses it to qualify, size or approve.</Explain></div>
       </Section>}
+      {strength && <Section id="st-h" title="Signal strength"><div data-testid="signal-strength"><p className="small m-0"><span className="num"><b>{strength.score}</b></span> of 100 <span className="badge b-neutral">{strength.calibrationStatus === "CALIBRATED" ? "calibrated" : "not calibrated"}</span></p><Explain>The strength the automatic rules compare with their minimum ({strength.model}). It is a strength, not a probability of profit: a strong signal can still lose.</Explain></div></Section>}
       {plan && <Section id="tp-h" title="TWINS plan"><TwinsPlanView plan={plan} /></Section>}
       <Section id="ps-h" title="Permitted size (as recorded)">
         {z ? <><dl className="kv-compact"><dt>Lots</dt><dd className="num">{formatQty(z.lots)}</dd><dt>Quantity</dt><dd className="num">{formatQty(z.quantity)}</dd><dt>Maximum loss at stop</dt><dd className="num">{formatMoney(z.maxLossAtStop)}</dd><dt>Risk per lot</dt><dd className="num">{formatMoney(z.riskPerLot)}</dd><dt>Gross exposure</dt><dd className="num">{formatMoney(z.grossExposure)}</dd><dt>Size multiplier</dt><dd className="num">{formatDecimal(z.sizeMultiplier)}</dd><dt>Binding constraint</dt><dd>{label(z.binding)}</dd></dl>
@@ -221,7 +222,7 @@ export function DecisionDetail({ id }: { id: string }) {
       <div className="grid">
         {notFound && <p className="muted" role="status">This decision does not exist, or it is not yours.</p>}
         <DataRegion state={st} what="the decision" deniedNote="This decision is not available to you." onRetry={() => void q.refetch()}>
-          {d && q.data ? <Body d={d} ev={q.data.events} approval={q.data.approval} pe={q.data.probabilityEvent ?? null} plan={q.data.twinsPlan ?? null} updatedAt={q.dataUpdatedAt} /> : null}
+          {d && q.data ? <Body d={d} ev={q.data.events} approval={q.data.approval} pe={q.data.probabilityEvent ?? null} plan={q.data.twinsPlan ?? null} strength={q.data.strength ?? null} updatedAt={q.dataUpdatedAt} /> : null}
         </DataRegion>
       </div>
     </>

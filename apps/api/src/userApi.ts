@@ -192,13 +192,27 @@ export function registerUserRoutes(app: FastifyInstance, deps: { auth: AuthServi
     query(req, []); const id = uuid(req.params.id, "id"), d = await ops.getDecision(u, id);
     if (!d) throw new PlatformError("NOT_FOUND", "not found");
     const approval = await ops.approvalOf(u, id);
-    return { decision: decisionView(d), events: (await ops.decisionEvents(u, id)).map((e) => ({ ...e, at: e.at.toISOString() })), approval: approval ? { action: approval.action, at: approval.createdAt.toISOString() } : null, watching: await ops.watched(u, id), probabilityEvent: await ops.probabilityEvent(u, id), twinsPlan: await ops.twinsPlan(u, id) }; // PB-01 (step 36): a definition, never a probability; PL-02 (step 39): the case's own plan, separate from the source's
+    return { decision: decisionView(d), events: (await ops.decisionEvents(u, id)).map((e) => ({ ...e, at: e.at.toISOString() })), approval: approval ? { action: approval.action, at: approval.createdAt.toISOString() } : null, watching: await ops.watched(u, id), probabilityEvent: await ops.probabilityEvent(u, id), twinsPlan: await ops.twinsPlan(u, id), strength: await ops.strength(u, id) }; // PB-01 (step 36): a definition, never a probability; PL-02 (step 39): the case's own plan, separate from the source's
   });
   get("/approvals", "decisions:read", async (u, req) => {
     query(req, []); const t = now().getTime(), pendingAll = await ops.listDecisions(u, { states: ["PENDING"], limit: 100 });
     const pending = pendingAll.filter((d) => isQualifiedOutcome(d.outcome)).map((d) => ({ ...decisionView(d), expired: d.validUntil.getTime() <= t, action: { available: d.validUntil.getTime() > t } }));
     const history = (await ops.listDecisions(u, { states: ["APPROVED", "REJECTED", "EXPIRED", "CANCELLED", "SUPERSEDED"], limit: 50 })).map(decisionView);
     return { pending, history };
+  });
+  // Phase 10 step 42: the trader's OWN auto-execution rule (PAPER only): read it, and set a new version against the one they saw
+  get("/auto-execution", "decisions:read", async (u, req) => {
+    query(req, []); const r = await ops.autoExecution(u, now());
+    return { version: "auto-execution-v1", mode: "PAPER", current: r.current && { version: r.current.version, enabled: r.current.enabled, minStrength: r.current.minStrength, maxTradesPerDay: r.current.maxTradesPerDay, createdAt: r.current.createdAt }, usedToday: r.usedToday,
+      notes: ["When it is on, every signal at or above your minimum strength is approved and paper-traded for you, up to your daily limit; below it, you approve by hand as now.", "Every check of a manual approval still applies: your risk policy, the daily loss limit, the kill switch and the emergency policy. Paper only: no real money is ever traded.", "The strength (0-100) is a strength, not a probability of profit, and is not yet calibrated on real outcomes."] };
+  });
+  post("/auto-execution", "decisions:approve", async (u, req, reply) => {
+    const b = body(req, ["enabled", "minStrength", "maxTradesPerDay", "expectedVersion"], ["enabled", "minStrength", "maxTradesPerDay", "expectedVersion"]);
+    if (typeof b["enabled"] !== "boolean") throw new PlatformError("VALIDATION", "invalid field", ["enabled: true or false"]);
+    const int = (k: string, lo: number, hi: number): number => { const v = b[k]; if (typeof v !== "number" || !Number.isInteger(v) || v < lo || v > hi) throw new PlatformError("VALIDATION", "invalid field", [`${k}: a whole number ${lo}-${hi}`]); return v; };
+    const o = { enabled: b["enabled"], minStrength: int("minStrength", 1, 100), maxTradesPerDay: int("maxTradesPerDay", 1, 20), expectedLatest: int("expectedVersion", 0, 1_000_000) };
+    try { const r = await ops.setAutoExecution(u, o); return reply.code(200).header("cache-control", "no-store").send({ rule: { version: r.version, enabled: r.enabled, minStrength: r.minStrength, maxTradesPerDay: r.maxTradesPerDay, createdAt: r.createdAt }, mode: "PAPER" }); }
+    catch (e) { if ((e as { code?: string }).code === "CONCURRENT_CHANGE") throw new PlatformError("CONFLICT", "your rule changed since you read it: nothing was written", ["concurrent_change"]); throw e; }
   });
   const act = (verb: "approve" | "reject") => post<{ id: string }>(`/decisions/:id/${verb}`, "decisions:approve", async (u, req, reply) => {
     const b = body(req as never, ["idempotencyKey", "reason"], ["idempotencyKey"]), id = uuid(req.params.id, "id"), r = reason(b["reason"], verb === "reject"); // a rejection always carries the owner's reason

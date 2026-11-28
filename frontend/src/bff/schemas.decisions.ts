@@ -44,6 +44,8 @@ export const DecisionDetailRelay = z.object({
     side: z.enum(["BUY", "SELL"]), stop: z.number().finite().nullable(), firstTarget: z.number().finite().nullable(), window: z.object({ from: ts, until: ts }), deadline: txt(300), resolution: txt(300), statement: txt(600), probability: z.null(), probabilityReason: txt(300) }).nullable().optional(),
   /** PL-02 (Phase 9 step 39): the case's TWINS_PLAN (twins-plan-v1), separate from the source's plan; absent from a service before step 39. */
   twinsPlan: TwinsPlanRelay.nullable().optional(),
+  /** Phase 10 step 42: the candidate's confidence STRENGTH (0-100; not a probability, uncalibrated) the automatic rules compare with their minimum; absent from a service before step 42. */
+  strength: z.object({ score: z.number().finite().min(0).max(100), model: txt(60), calibrationStatus: z.enum(["UNCALIBRATED", "CALIBRATING", "CALIBRATED"]) }).nullable().optional(),
 });
 export const ComparablesRelay = z.object({ decisionId: id, comparables: Comparables });
 export const ExecutionPreviewRelay = z.object({ decisionId: id, mode: z.literal("PAPER"), simulated: z.literal(true), approved: z.boolean(), invalidated: z.boolean(), expired: z.boolean(), executionEnabled: z.boolean(), instrument: txt(120), exchange: txt(20), side: z.enum(["BUY", "SELL"]), quantity: txt(40).nullable(), lots: z.number().int().nullable(), orderType: z.literal("MARKET"), maxLossAtStop: txt(40).nullable(), slippageBps: z.number(), maxPriceAgeSeconds: z.number(), fillFraction: z.number(), priceSource: z.object({ name: txt(80), dataSource: z.enum(["FIXTURE", "LIVE", "HISTORICAL"]) }).nullable(), requestState: txt(40).nullable() });

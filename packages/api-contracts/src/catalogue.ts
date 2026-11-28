@@ -175,6 +175,9 @@ export const ADMIN_ROUTES: readonly RouteEntry[] = [
   // Phase 9 step 38 (EX-06, RE-06): the owner's management policy (checkpoint continuation reviews and the actions they permit; none = the fixed rules only)
   r({ id: "admin.managementPolicy.get", method: "GET", path: "/admin/management-policy", scope: "ADMIN_ROLE", permission: null, query: none, response: "ManagementPolicyResponse" }),
   r({ id: "admin.managementPolicy.approve", method: "POST", path: "/admin/management-policy", scope: "ADMIN_ROLE", permission: null, query: none, body: { required: ["rules", "note", "expectedVersion"], optional: [] }, response: "ManagementPolicyApprovedResponse" }),
+  // Phase 10 step 42: the administrator's auto-release rule at the review gate (a signal at or above the minimum strength reaches traders without a manual review)
+  r({ id: "admin.autoRelease.get", method: "GET", path: "/admin/auto-release", scope: "ADMIN_ROLE", permission: null, query: none, response: "AutoReleaseResponse" }),
+  r({ id: "admin.autoRelease.approve", method: "POST", path: "/admin/auto-release", scope: "ADMIN_ROLE", permission: null, query: none, body: { required: ["enabled", "minStrength", "note", "expectedVersion"], optional: [] }, response: "AutoReleaseApprovedResponse" }),
   r({ id: "admin.operations.audit", method: "GET", path: "/admin/operations/audit", scope: "ADMIN_ROLE", permission: null, query: none, response: "OpsAuditResponse" }),
   r({ id: "admin.operations.reconcile", method: "POST", path: "/admin/operations/reservations/reconcile", scope: "ADMIN_ROLE", permission: null, query: none, body: { required: ["kind", "runId", "decision", "evidenceKind", "evidenceRef", "reason", "idempotencyKey", "confirm"], optional: ["amountUsd"] }, response: "OpsReconcileResponse" }),
 ];
@@ -197,6 +200,9 @@ export const PRIVATE_ROUTES: readonly RouteEntry[] = [
   r({ id: "decisions.list", method: "GET", path: "/decisions", scope: "PRIVATE", permission: "decisions:read", query: q([], ["state", "accountId", "limit", "cursor"]), response: "DecisionsResponse" }),
   r({ id: "decisions.get", method: "GET", path: "/decisions/:id", scope: "PRIVATE", permission: "decisions:read", query: none, response: "DecisionDetailResponse" }),
   r({ id: "approvals.list", method: "GET", path: "/approvals", scope: "PRIVATE", permission: "decisions:read", query: none, response: "ApprovalsResponse" }),
+  // Phase 10 step 42: the trader's own auto-execution rule (PAPER only)
+  r({ id: "trader.autoExecution.get", method: "GET", path: "/auto-execution", scope: "PRIVATE", permission: "decisions:read", query: none, response: "AutoExecutionResponse" }),
+  r({ id: "trader.autoExecution.set", method: "POST", path: "/auto-execution", scope: "PRIVATE", permission: "decisions:approve", query: none, body: { required: ["enabled", "minStrength", "maxTradesPerDay", "expectedVersion"], optional: [] }, response: "AutoExecutionSetResponse" }),
   r({ id: "decisions.approve", method: "POST", path: "/decisions/:id/approve", scope: "PRIVATE", permission: "decisions:approve", query: none, body: { required: ["idempotencyKey"], optional: ["reason"] }, response: "ApprovalActionResponse" }),
   r({ id: "decisions.reject", method: "POST", path: "/decisions/:id/reject", scope: "PRIVATE", permission: "decisions:approve", query: none, body: { required: ["idempotencyKey", "reason"], optional: [] }, response: "ApprovalActionResponse" }),
   r({ id: "decisions.cancel", method: "POST", path: "/decisions/:id/cancel", scope: "PRIVATE", permission: "decisions:approve", query: none, body: { required: ["reason"], optional: [] }, response: "CancelResponse" }),

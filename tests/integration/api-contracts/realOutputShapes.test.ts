@@ -66,7 +66,7 @@ describe("research package: real orchestrator output through the real route", ()
 describe("decision record: real engine output through the real route", () => {
   it("decision view, explanation (including reasons and provenance), size, events and approval", async () => {
     const p = await pipeline(), token = await tokenFor(p.userId); await researchOf(p);
-    const r = await get(`/decisions/${p.decisionId}`, token); expect(r.status).toBe(200); exactKeys(r.body, ["decision", "events", "approval", "watching", "probabilityEvent", "twinsPlan"], [], "detail"); expect(r.body["probabilityEvent"]).toMatchObject({ version: "probability-event-v1", probability: null }); // PB-01 (step 36): a definition, never a probability
+    const r = await get(`/decisions/${p.decisionId}`, token); expect(r.status).toBe(200); exactKeys(r.body, ["decision", "events", "approval", "watching", "probabilityEvent", "twinsPlan", "strength"], [], "detail"); expect(r.body["probabilityEvent"]).toMatchObject({ version: "probability-event-v1", probability: null }); // PB-01 (step 36): a definition, never a probability
     expect(r.body["twinsPlan"]).toMatchObject({ version: "twins-plan-v1", caseRef: { decisionId: p.decisionId }, sourcePlan: { stop: 98, targets: [104, 108, 112] } }); // PL-02 (step 39): the case's own plan, separate from the source's
     const d = r.body["decision"] as Record<string, unknown>; exactKeys(d, C.DECISION_VIEW_KEYS, [], "decision");
     expect(typeof d["outcome"]).toBe("string"); expect(typeof d["workflowState"]).toBe("string"); expect(C.DECISION_STATES).toContain(d["workflowState"]);

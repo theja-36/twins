@@ -1,0 +1,211 @@
+{
+ "_note": "Captured from the REAL routes /admin/auto-release and /auto-execution by tests/integration/auth/autoRulesApi.test.ts (R5_CAPTURE=1). TEST data on a throwaway database: synthetic administrators and traders, no real rule. 'releaseNone' is the route over an empty rule table.",
+ "releaseApproved": {
+  "rule": {
+   "version": 13,
+   "enabled": true,
+   "minStrength": 85,
+   "approvedAt": "2026-11-28T17:40:11.853Z",
+   "approvedByMe": true,
+   "note": "release at 85 and above"
+  },
+  "version": "auto-release-v1"
+ },
+ "releaseOn": {
+  "version": "auto-release-v1",
+  "strengthModel": "confidence-strength-v1",
+  "status": "ON",
+  "current": {
+   "version": 13,
+   "enabled": true,
+   "minStrength": 85,
+   "approvedAt": "2026-11-28T17:40:11.853Z",
+   "approvedByMe": true,
+   "note": "release at 85 and above"
+  },
+  "history": [
+   {
+    "version": 13,
+    "enabled": true,
+    "minStrength": 85,
+    "approvedAt": "2026-11-28T17:40:11.853Z",
+    "approvedByMe": true,
+    "note": "release at 85 and above"
+   },
+   {
+    "version": 12,
+    "enabled": false,
+    "minStrength": 85,
+    "approvedAt": "2026-11-28T17:22:48.562Z",
+    "approvedByMe": false,
+    "note": "test teardown: auto-release off"
+   },
+   {
+    "version": 11,
+    "enabled": true,
+    "minStrength": 85,
+    "approvedAt": "2026-11-28T17:22:48.551Z",
+    "approvedByMe": false,
+    "note": "release at 85 and above"
+   },
+   {
+    "version": 10,
+    "enabled": true,
+    "minStrength": 1,
+    "approvedAt": "2026-11-28T17:22:48.522Z",
+    "approvedByMe": false,
+    "note": "test rule on at 1"
+   },
+   {
+    "version": 9,
+    "enabled": true,
+    "minStrength": 76,
+    "approvedAt": "2026-11-28T17:22:48.509Z",
+    "approvedByMe": false,
+    "note": "test rule on at 76"
+   },
+   {
+    "version": 8,
+    "enabled": true,
+    "minStrength": 75,
+    "approvedAt": "2026-11-28T17:22:48.443Z",
+    "approvedByMe": false,
+    "note": "test rule on at 75"
+   },
+   {
+    "version": 7,
+    "enabled": false,
+    "minStrength": 50,
+    "approvedAt": "2026-11-28T17:22:48.418Z",
+    "approvedByMe": false,
+    "note": "test rule off at 50"
+   },
+   {
+    "version": 6,
+    "enabled": false,
+    "minStrength": 85,
+    "approvedAt": "2026-11-28T17:18:21.673Z",
+    "approvedByMe": false,
+    "note": "test teardown: auto-release off"
+   },
+   {
+    "version": 5,
+    "enabled": true,
+    "minStrength": 85,
+    "approvedAt": "2026-11-28T17:18:21.661Z",
+    "approvedByMe": false,
+    "note": "release at 85 and above"
+   },
+   {
+    "version": 4,
+    "enabled": true,
+    "minStrength": 1,
+    "approvedAt": "2026-11-28T17:18:21.632Z",
+    "approvedByMe": false,
+    "note": "test rule on at 1"
+   },
+   {
+    "version": 3,
+    "enabled": true,
+    "minStrength": 76,
+    "approvedAt": "2026-11-28T17:18:21.618Z",
+    "approvedByMe": false,
+    "note": "test rule on at 76"
+   },
+   {
+    "version": 2,
+    "enabled": true,
+    "minStrength": 75,
+    "approvedAt": "2026-11-28T17:18:21.551Z",
+    "approvedByMe": false,
+    "note": "test rule on at 75"
+   },
+   {
+    "version": 1,
+    "enabled": false,
+    "minStrength": 50,
+    "approvedAt": "2026-11-28T17:18:21.522Z",
+    "approvedByMe": false,
+    "note": "test rule off at 50"
+   }
+  ],
+  "recent": [
+   {
+    "candidateId": "3394a5e5-bbea-4a93-bfb7-fe936b8b37a5",
+    "underlying": "ARF9BD97E",
+    "source": "INDEPENDENT",
+    "side": "BUY",
+    "strength": 75,
+    "minStrength": 75,
+    "ruleVersion": 8,
+    "releasedAt": "2026-11-28T17:22:48.451Z"
+   },
+   {
+    "candidateId": "df411c71-33e1-46ef-8414-d38c64ffd38e",
+    "underlying": "AR402E1C3",
+    "source": "INDEPENDENT",
+    "side": "BUY",
+    "strength": 75,
+    "minStrength": 75,
+    "ruleVersion": 2,
+    "releasedAt": "2026-11-28T17:18:21.559Z"
+   }
+  ],
+  "notes": [
+   "A signal at or above the minimum strength reaches traders without your manual review; below it, it waits for you as now.",
+   "A signal whose research is not supportive or neutral, or was halted, always waits for you; your review always wins.",
+   "The strength (0-100) is a strength, not a probability of profit, and is not yet calibrated on real outcomes."
+  ]
+ },
+ "releaseNone": {
+  "version": "auto-release-v1",
+  "strengthModel": "confidence-strength-v1",
+  "status": "OFF",
+  "current": null,
+  "history": [],
+  "recent": [],
+  "notes": [
+   "A signal at or above the minimum strength reaches traders without your manual review; below it, it waits for you as now.",
+   "A signal whose research is not supportive or neutral, or was halted, always waits for you; your review always wins.",
+   "The strength (0-100) is a strength, not a probability of profit, and is not yet calibrated on real outcomes."
+  ]
+ },
+ "execNone": {
+  "version": "auto-execution-v1",
+  "mode": "PAPER",
+  "current": null,
+  "usedToday": 0,
+  "notes": [
+   "When it is on, every signal at or above your minimum strength is approved and paper-traded for you, up to your daily limit; below it, you approve by hand as now.",
+   "Every check of a manual approval still applies: your risk policy, the daily loss limit, the kill switch and the emergency policy. Paper only: no real money is ever traded.",
+   "The strength (0-100) is a strength, not a probability of profit, and is not yet calibrated on real outcomes."
+  ]
+ },
+ "execSet": {
+  "rule": {
+   "version": 1,
+   "enabled": true,
+   "minStrength": 85,
+   "maxTradesPerDay": 3,
+   "createdAt": "2026-11-28T17:40:11.901Z"
+  },
+  "mode": "PAPER"
+ },
+ "execOn": {
+  "version": "auto-execution-v1",
+  "mode": "PAPER",
+  "current": {
+   "version": 1,
+   "enabled": true,
+   "minStrength": 85,
+   "maxTradesPerDay": 3,
+   "createdAt": "2026-11-28T17:40:11.901Z"
+  },
+  "usedToday": 0,
+  "notes": [
+   "When it is on, every signal at or above your minimum strength is approved and paper-traded for you, up to your daily limit; below it, you approve by hand as now.",
+   "Every check of a manual approval still applies: your risk policy, the daily loss limit, the kill switch and the emergency policy. Paper only: no real money is ever traded.",
+   "The strength (0-100) is a strength, not a probability of profit, and is not yet calibrated on real outcomes."
+  ]
+ }
+}

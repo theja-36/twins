@@ -15,6 +15,7 @@
     "@twins/audit-chain": "*",
     "@twins/auth": "*",
     "@twins/config": "*",
+    "@twins/confidence": "*",
     "@twins/database": "*",
     "@twins/decision": "*",
     "@twins/decision-intelligence": "*",

@@ -4,7 +4,7 @@
     "outDir": "dist",
     "rootDir": "src"
   },
-  "references": [{ "path": "../../packages/webintel" }, { "path": "../../packages/entities" }, { "path": "../../packages/opportunity" }, 
+  "references": [{ "path": "../../packages/confidence" }, { "path": "../../packages/webintel" }, { "path": "../../packages/entities" }, { "path": "../../packages/opportunity" }, 
     {
       "path": "../../packages/kite"
     },

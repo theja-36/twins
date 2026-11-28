@@ -1,6 +1,7 @@
 import {
   getCandidate, getExecutionRequest, getAccountPortfolioFacts, getApproval, getResearchPackageById, isDecisionWatched, recordDecisionWatch, getAlertReadMarker, recordAlertReadMarker, getDecision, getEffectiveCapitalProfile, getEffectiveRiskPolicy, openPaperAccount, recordOwnCapitalProfile, recordOwnRiskPolicy, latestAttributions, listActiveControls, listCapitalProfileVersions, listDecisionEvents, listDecisions, pageDecisions, pagePaperOrders, pagePaperPositions, listInsights, listPaperFills, listPaperOrders, listPaperPositions, listUserAccounts, listPositionEvents,
-  type Db, type KeysetCursor, type Page, getManagementPolicy, getPositionForDecision, latestEmergencyPolicy, latestManagementPolicy, getOwnTraderPolicy, listCounterfactuals, platformDailyBars, type PlatformDailyBars } from "@twins/database";
+  type Db, type KeysetCursor, type Page, autoApprovalsSince, getConfidenceAssessment, latestAutoExecutionRule, setAutoExecutionRule, getManagementPolicy, getPositionForDecision, latestEmergencyPolicy, latestManagementPolicy, getOwnTraderPolicy, listCounterfactuals, platformDailyBars, type PlatformDailyBars } from "@twins/database";
+import { CONFIDENCE_MODEL_VERSION } from "@twins/confidence";
 import { ApprovalError, approveDecision, cancelDecision, comparablePatterns, probabilityEventOf, rejectDecision, type ComparablePatterns, type ProbabilityEvent } from "@twins/decision";
 import { fileEconomicCalendar, fileLastPriceProvider, fileOptionsQuoteProvider, reloadingLastPriceProvider, reloadingOptionsQuoteProvider } from "@twins/agents";
 import type { EventRecord } from "@twins/planning";
@@ -44,6 +45,11 @@ export interface UserOps extends InboxOps {
   /** PB-01 (step 36): the precise event any probability about this decision would be about (probability-event-v1); not estimated, never used to decide. null when not found. */
   probabilityEvent(userId: string, decisionId: string): Promise<ProbabilityEvent | null>;
   /** PL-02 (step 39): the case's TWINS_PLAN (twins-plan-v1), separate from the source's plan; null when the decision or its candidate is not found */
+  /** Phase 10 step 42: the candidate's strength (confidence strength, 0-100) for a decision; null when none is recorded */
+  strength(userId: string, decisionId: string): Promise<{ score: number; model: string; calibrationStatus: string } | null>;
+  /** Phase 10 step 42: the trader's own auto-execution rule (PAPER only) and how many automatic approvals today (IST) */
+  autoExecution(userId: string, now: Date): Promise<{ current: Awaited<ReturnType<typeof latestAutoExecutionRule>>; usedToday: number }>;
+  setAutoExecution(userId: string, o: { enabled: boolean; minStrength: number; maxTradesPerDay: number; expectedLatest: number }): Promise<Awaited<ReturnType<typeof setAutoExecutionRule>>>;
   twinsPlan(userId: string, decisionId: string): Promise<TwinsPlan | null>;
   watch(userId: string, o: { decisionId: string; action: "WATCH" | "UNWATCH"; idempotencyKey: string; reason: string | null }): Promise<{ status: "RECORDED" | "DUPLICATE" | "NOT_FOUND"; watching: boolean }>;
   watched(userId: string, decisionId: string): Promise<boolean>;
@@ -128,6 +134,16 @@ export function buildUserOps(db: Db, env: NodeJS.ProcessEnv = process.env, clock
       const c = await getCandidate(db, d.candidateId); if (!c) return null;
       return probabilityEventOf({ validFrom: d.validFrom, validUntil: d.validUntil, underlying: c.underlying, exchange: c.exchange, side: c.side, stopLoss: c.stopLoss, targets: c.targets, strike: c.strike, optionType: c.optionType });
     },
+    strength: async (u, id) => {
+      const d = await getDecision(db, u, id); if (!d) return null;
+      const c = await getConfidenceAssessment(db, d.candidateId, CONFIDENCE_MODEL_VERSION);
+      return c ? { score: c.score, model: CONFIDENCE_MODEL_VERSION, calibrationStatus: c.calibrationStatus } : null;
+    },
+    autoExecution: async (u, now) => {
+      const ist = new Date(now.getTime() + 330 * 60_000), dayStart = new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()) - 330 * 60_000);
+      return { current: await latestAutoExecutionRule(db, u), usedToday: await autoApprovalsSince(db, u, dayStart) };
+    },
+    setAutoExecution: (u, o) => setAutoExecutionRule(db, u, o),
     twinsPlan: async (u, id) => {
       const d = await getDecision(db, u, id); if (!d) return null;
       const c = await getCandidate(db, d.candidateId); if (!c) return null;

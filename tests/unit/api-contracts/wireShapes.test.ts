@@ -30,7 +30,7 @@ describe("typed wire contracts match the real routes", () => {
     expect(sorted(ap.pending[0]?.permittedSize)).toEqual(exp<PermittedSize>(["lots", "quantity", "maxLossAtStop", "riskPerLot", "grossExposure", "sizeMultiplier", "binding"]));
     const ps = ap.pending[0]?.permittedSize as PermittedSize; expect([typeof ps.lots, typeof ps.quantity, typeof ps.sizeMultiplier]).toEqual(["number", "number", "number"]); expect([typeof ps.maxLossAtStop, typeof ps.riskPerLot, typeof ps.grossExposure]).toEqual(["string", "string", "string"]);
     const d = (await h.call("GET", `/decisions/${DECISION}`, t.token)).json() as DecisionDetailResponse;
-    expect(sorted(d)).toEqual(exp<DecisionDetailResponse>(["decision", "events", "approval", "watching", "probabilityEvent", "twinsPlan"])); expect(sorted(d.decision)).toEqual(DECISION_KEYS);
+    expect(sorted(d)).toEqual(exp<DecisionDetailResponse>(["decision", "events", "approval", "watching", "probabilityEvent", "twinsPlan", "strength"])); expect(sorted(d.decision)).toEqual(DECISION_KEYS);
     expect(sorted(d.events[0])).toEqual(exp<DecisionEventView>(["fromState", "toState", "actor", "reason", "at"])); expect(typeof d.events[0]?.at).toBe("string");
   });
   it("action responses: approve / reject, cancel, watch / unwatch", async () => {
