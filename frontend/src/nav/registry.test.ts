@@ -6,7 +6,7 @@ import { SCREENS, WORKSPACES, breadcrumbFor, canView, canViewDetail, findScreen,
 describe("screen registry", () => {
   it("has the documented screens with unique ids and paths, each with a purpose, and permissions that exist", () => {
     expect(new Set(SCREENS.map((s) => s.id)).size).toBe(SCREENS.length); expect(new Set(SCREENS.map((s) => s.path)).size).toBe(SCREENS.length);
-    expect(SCREENS.map((s) => s.id).sort((a, b) => a - b)).toEqual([1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44]); // 44 Learn (Phase 2, trading education); 39 Signals, 40 Trader Management, 41 Distribution (D27), 42 Historical Signal Intelligence (D32), 43 Telegram Channels
+    expect(SCREENS.map((s) => s.id).sort((a, b) => a - b)).toEqual([1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45]); // 45 What if (Phase 9 step 30: hypothetical results of decisions not taken, hidden, reached from Performance); 44 Learn (Phase 2, trading education); 39 Signals, 40 Trader Management, 41 Distribution (D27), 42 Historical Signal Intelligence (D32), 43 Telegram Channels
     for (const s of SCREENS) { expect(s.purpose.length).toBeGreaterThan(20); if (s.permission) expect(ALL_PERMISSIONS).toContain(s.permission); }
   });
   it("ADMIN sees the platform: intelligence, quant and learning, traders, integrations and monitoring; never a private TRADING screen", () => {
@@ -36,7 +36,7 @@ describe("screen registry", () => {
     expect(a.find((g) => g.workspace === "PLATFORM")!.items.map((s) => s.title)).toEqual(expect.arrayContaining(["Integration Hub", "Data Providers"]));
   });
   it("hidden screens keep their routes and gates but are not in the trader's rail (reached from Settings, Signals or a link)", () => {
-    for (const path of ["/capital-risk", "/account", "/alerts", "/approvals", "/decisions", "/integrations"]) { const s = findScreen(path)!; expect(s.hidden, path).toBe(true); expect(canView("TRADER", s), path).toBe(true); expect(navFor("TRADER").flatMap((g) => g.items).some((x) => x.path === path), path).toBe(false); }
+    for (const path of ["/capital-risk", "/account", "/alerts", "/approvals", "/decisions", "/integrations", "/what-if"]) { const s = findScreen(path)!; expect(s.hidden, path).toBe(true); expect(canView("TRADER", s), path).toBe(true); expect(navFor("TRADER").flatMap((g) => g.items).some((x) => x.path === path), path).toBe(false); }
   });
   it("mobile bottom navigation: five items for a TRADER, four for an ADMIN, none leading to a screen the role cannot view", () => {
     const t = mobileNavFor("TRADER"), a = mobileNavFor("ADMIN"); expect(t.map((m) => m.label)).toEqual(["Home", "Signals", "Trading", "Portfolio", "Results"]); expect(a.map((m) => m.label)).toEqual(["Platform", "Intelligence", "Quant", "Traders"]);

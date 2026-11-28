@@ -32,6 +32,7 @@ import { OptionsCoverageScreen } from "@/components/quant/OptionsCoverageScreen"
 import { AdminPlatformDataScreen } from "@/components/admin/AdminPlatformDataScreen";
 import { SettingsScreen } from "@/components/settings/SettingsScreen";
 import { PerformanceScreen } from "@/components/performance/PerformanceScreen";
+import { WhatIfScreen } from "@/components/performance/WhatIfScreen";
 import { PlaybooksScreen } from "@/components/strategies/PlaybooksScreen";
 import { InsightsScreen } from "@/components/insights/InsightsScreen";
 import { MarketScreen } from "@/components/desk/MarketScreen";
@@ -93,6 +94,7 @@ export default async function ScreenPage({ params }: { params: Promise<{ slug?: 
   if (screen.path === "/alerts") return <AlertsScreen userId={s.user.id} />;
   if (screen.path === "/paper") return <PaperTradingScreen />;
   if (screen.path === "/performance") return <PerformanceScreen />;
+  if (screen.path === "/what-if") return <WhatIfScreen />; // Phase 9 step 30: hypothetical results, a screen of their own
   if (screen.path === "/decisions") return <DecisionsScreen />;
   if (screen.path === "/approvals") return <ApprovalCenterScreen />;
   if (screen.path === "/strategies") return <PlaybooksScreen role={role} />;

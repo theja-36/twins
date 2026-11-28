@@ -32,6 +32,7 @@ import { CONTROL_RELAY_SCHEMAS } from "./schemas.control";
 import { CAPITAL_RELAY_SCHEMAS } from "./schemas.capital";
 import { ADMIN_RELAY_SCHEMAS } from "./schemas.admin";
 import { OPS_RELAY_SCHEMAS } from "./schemas.ops";
+import { COUNTERFACTUAL_RELAY_SCHEMAS } from "./schemas.counterfactuals";
 
 export const LoginBody = z.strictObject({ email: z.string().min(3).max(254), password: z.string().min(1).max(1024) });
 export type LoginBody = z.infer<typeof LoginBody>;
@@ -82,6 +83,7 @@ export const RELAY_RESPONSE_SCHEMAS: Readonly<Record<string, z.ZodType | undefin
   ...ANALYTICS_RELAY_SCHEMAS, ...RESEARCH_RELAY_SCHEMAS, ...CONTRACT_RELAY_SCHEMAS, ...TRADER_RELAY_SCHEMAS, "admin.reassignments": ReassignmentsRelay, ...ADMIN_REVIEW_RELAY_SCHEMAS, ...INBOX_RELAY_SCHEMAS, ...QUANT_CHART_RELAY_SCHEMAS, ...DECISION_RELAY_SCHEMAS, ...STRATEGY_RELAY_SCHEMAS, ...CONTROL_RELAY_SCHEMAS, ...CAPITAL_RELAY_SCHEMAS, ...ADMIN_RELAY_SCHEMAS, ...OPS_RELAY_SCHEMAS, ...NEWS_RELAY_SCHEMAS, ...PANEL_RELAY_SCHEMAS, ...AI_RELAY_SCHEMAS, ...EXPERT_RELAY_SCHEMAS, ...MARKETPLACE_RELAY_SCHEMAS, ...PROVIDER_RELAY_SCHEMAS, ...INTEGRATION_RELAY_SCHEMAS, ...QUANT_RELAY_SCHEMAS, ...QUANT_INTEL_RELAY_SCHEMAS,
   ...WEB_RELAY_SCHEMAS,
   ...TELEGRAM_RELAY_SCHEMAS,
+  ...COUNTERFACTUAL_RELAY_SCHEMAS,
 };
 export const relaySchemaFor = (routeId: string): z.ZodType => RELAY_RESPONSE_SCHEMAS[routeId] ?? AnyJsonObject;
 export const hasVerifiedSchema = (routeId: string): boolean => RELAY_RESPONSE_SCHEMAS[routeId] !== undefined;

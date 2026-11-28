@@ -2,7 +2,7 @@
  * PHASE 9 STEP 28 (OL-02): what a decision's plan would have done had it been taken (`counterfactual-plan-v1`), on hand-made FIXTURE bars. Gross R, before costs.
  */
 import { describe, expect, it } from "vitest";
-import { COUNTERFACTUAL_VERSION, counterfactualOfPlan, type Bar, type CounterfactualPlan } from "../../../packages/quant/src/index";
+import { COUNTERFACTUAL_MIN_SAMPLE, COUNTERFACTUAL_VERSION, counterfactualOfPlan, summariseCounterfactuals, type Bar, type CounterfactualPlan } from "../../../packages/quant/src/index";
 
 const T0 = Date.parse("2031-01-06T04:00:00.000Z"), at = (k: number): string => new Date(T0 + k * 900_000).toISOString();
 const bar = (k: number, o: number, h: number, l: number, c: number): Bar => ({ t: at(k), open: o, high: h, low: l, close: c });
@@ -42,5 +42,19 @@ describe("counterfactual-plan-v1", () => {
     expect(run([], plan({ entryLow: null, entryHigh: null }))).toMatchObject({ status: "NOT_MEASURABLE", reason: "NO_ENTRY_LEVEL" });
     expect(counterfactualOfPlan(plan(), null, 10)).toMatchObject({ status: "NO_MARKET_DATA", reason: "NO_BARS" });
     expect(run([bar(0, 97.5, 98, 97, 97.5)])).toMatchObject({ status: "NOT_MEASURABLE", reason: "FILL_BEYOND_STOP" });
+  });
+});
+
+describe("step 30: the trader's summary of decisions not taken (HYPOTHETICAL)", () => {
+  it("only concluded plans enter the mean and the target share; not entered, not measurable and no data are counted apart", () => {
+    const xs = [{ status: "TARGET_1", rGross: 2 }, { status: "STOPPED", rGross: -1 }, { status: "AMBIGUOUS", rGross: -1 }, { status: "OPEN_AT_HORIZON", rGross: 0.5 }, { status: "NOT_ENTERED", rGross: null }, { status: "NOT_MEASURABLE", rGross: null }, { status: "NO_MARKET_DATA", rGross: null }];
+    // concluded 4: mean (2 - 1 - 1 + 0.5)/4 = 0.125; target share 1/4 = 0.25; four concluded is below the minimum of 20, so it is not read as evidence
+    expect(summariseCounterfactuals(xs)).toEqual({ total: 7, byStatus: { TARGET_1: 1, STOPPED: 1, AMBIGUOUS: 1, OPEN_AT_HORIZON: 1, NOT_ENTERED: 1, NOT_MEASURABLE: 1, NO_MARKET_DATA: 1 }, concluded: 4, notEntered: 1, notMeasurable: 2, meanRGross: 0.125, targetShare: 0.25, enoughToRead: false });
+  });
+  it("nothing concluded: no mean, no share; twenty concluded is enough to read", () => {
+    expect(summariseCounterfactuals([{ status: "NOT_ENTERED", rGross: null }])).toMatchObject({ total: 1, concluded: 0, meanRGross: null, targetShare: null, enoughToRead: false });
+    expect(summariseCounterfactuals([])).toEqual({ total: 0, byStatus: {}, concluded: 0, notEntered: 0, notMeasurable: 0, meanRGross: null, targetShare: null, enoughToRead: false });
+    const twenty = Array.from({ length: COUNTERFACTUAL_MIN_SAMPLE }, (_, i) => ({ status: i < 8 ? "TARGET_1" : "STOPPED", rGross: i < 8 ? 2 : -1 })); // (8 x 2 - 12)/20 = 0.2; 8/20 = 0.4
+    expect(summariseCounterfactuals(twenty)).toMatchObject({ concluded: 20, meanRGross: 0.2, targetShare: 0.4, enoughToRead: true });
   });
 });

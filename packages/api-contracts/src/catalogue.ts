@@ -171,6 +171,8 @@ export const PRIVATE_ROUTES: readonly RouteEntry[] = [
   // D27: the trader's own view of distribution (apps/api/src/traderApi.ts)
   r({ id: "trader.policy", method: "GET", path: "/trader/policy", scope: "PRIVATE", permission: "risk-policy:read", query: none, response: "TraderPolicyResponse" }),
   r({ id: "trader.signals", method: "GET", path: "/signals", scope: "PRIVATE", permission: "decisions:read", query: q([], ["limit"]), response: "TraderSignalsResponse" }),
+  // Phase 9 step 30 (OL-02): the HYPOTHETICAL results of the trader's own decisions not taken; a route of its own, never part of analytics or performance
+  r({ id: "counterfactuals.list", method: "GET", path: "/counterfactuals", scope: "PRIVATE", permission: "analytics:read", query: q([], ["limit"]), response: "CounterfactualsResponse" }),
   r({ id: "accounts.list", method: "GET", path: "/accounts", scope: "PRIVATE", permission: "capital:read", query: none, response: "AccountsResponse" }),
   r({ id: "capital.profile", method: "GET", path: "/capital/profile", scope: "PRIVATE", permission: "capital:read", query: q(["accountId"]), response: "CapitalProfileResponse" }),
   r({ id: "risk.policy", method: "GET", path: "/risk/policy", scope: "PRIVATE", permission: "risk:read", query: q(["accountId"]), response: "RiskPolicyResponse" }),

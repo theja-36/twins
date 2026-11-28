@@ -194,6 +194,10 @@
   "/strategies/[id]": {
    "TRADER": false,
    "ADMIN": true
+  },
+  "/what-if": {
+   "TRADER": true,
+   "ADMIN": false
   }
  }
 }

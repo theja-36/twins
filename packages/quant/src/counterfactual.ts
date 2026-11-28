@@ -52,3 +52,21 @@ export function counterfactualOfPlan(plan: CounterfactualPlan, series: { interva
   }
   return { ...base, status: "PENDING", reason: "BARS_END_BEFORE_OUTCOME", entry };
 }
+
+/**
+ * Phase 9 step 30 (OL-02, the trader's screen): a summary of a trader's counterfactuals. HYPOTHETICAL: it is never added to, averaged with or compared as a result against actual performance.
+ *   concluded      the plans that reached an outcome: TARGET_1, STOPPED, AMBIGUOUS (taken at the stop) and OPEN_AT_HORIZON (marked at the horizon's close)
+ *   meanRGross     the mean gross R over the concluded ones (before costs, slippage and sizing); null with none
+ *   targetShare    TARGET_1 / concluded; null with none
+ *   enoughToRead   concluded >= 20 (the same minimum the learning policy requires before any conclusion); below it the figures are shown, never read as evidence
+ * NOT_ENTERED, NOT_MEASURABLE and NO_MARKET_DATA are counted apart and add nothing to the means.
+ */
+export const COUNTERFACTUAL_MIN_SAMPLE = 20;
+export interface CounterfactualSummary { total: number; byStatus: Partial<Record<CounterfactualStatus, number>>; concluded: number; notEntered: number; notMeasurable: number; meanRGross: number | null; targetShare: number | null; enoughToRead: boolean }
+const CONCLUDED: ReadonlySet<string> = new Set(["TARGET_1", "STOPPED", "AMBIGUOUS", "OPEN_AT_HORIZON"]);
+export function summariseCounterfactuals(xs: ReadonlyArray<{ status: string; rGross: number | null }>): CounterfactualSummary {
+  const byStatus: Partial<Record<CounterfactualStatus, number>> = {}; for (const x of xs) byStatus[x.status as CounterfactualStatus] = (byStatus[x.status as CounterfactualStatus] ?? 0) + 1;
+  const done = xs.filter((x) => CONCLUDED.has(x.status) && typeof x.rGross === "number" && Number.isFinite(x.rGross)), n = done.length;
+  return { total: xs.length, byStatus, concluded: n, notEntered: byStatus.NOT_ENTERED ?? 0, notMeasurable: (byStatus.NOT_MEASURABLE ?? 0) + (byStatus.NO_MARKET_DATA ?? 0),
+    meanRGross: n ? r4(done.reduce((a, x) => a + (x.rGross as number), 0) / n) : null, targetShare: n ? r4((byStatus.TARGET_1 ?? 0) / n) : null, enoughToRead: n >= COUNTERFACTUAL_MIN_SAMPLE };
+}

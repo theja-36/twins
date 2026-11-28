@@ -40,8 +40,14 @@ export async function recordCounterfactual(db: Pick<Db, "transaction">, userId: 
     return (r[0]?.["id"] ?? "") as string; // "" when another run recorded it first
   });
 }
-export interface CounterfactualRow { id: string; decisionId: string | null; candidateId: string | null; question: string; result: Record<string, unknown>; createdAt: string }
+/** step 30: `plan` is what the trader was shown (the candidate's instrument and levels, and when the decision was made); null when the candidate row is not readable. */
+export interface CounterfactualRow { id: string; decisionId: string | null; candidateId: string | null; question: string; result: Record<string, unknown>; createdAt: string;
+  plan: { underlying: string; exchange: string; side: "BUY" | "SELL"; setup: string | null; entryLow: number | null; entryHigh: number | null; stopLoss: number | null; targets: number[]; decidedAt: string | null } | null }
 export async function listCounterfactuals(db: Pick<Db, "transaction">, userId: string, limit: number): Promise<CounterfactualRow[]> {
-  return withUser(db, userId, async (tx) => rowsOf(await x(tx).execute(sql`select id, decision_id, candidate_id, question, result, created_at from counterfactual_reviews where user_id = ${userId}::uuid order by created_at desc, id limit ${limit}`))
-    .map((r) => ({ id: r["id"] as string, decisionId: (r["decision_id"] ?? null) as string | null, candidateId: (r["candidate_id"] ?? null) as string | null, question: String(r["question"]), result: (r["result"] ?? {}) as Record<string, unknown>, createdAt: iso(r["created_at"]) ?? "" })));
+  return withUser(db, userId, async (tx) => rowsOf(await x(tx).execute(sql`select r.id, r.decision_id, r.candidate_id, r.question, r.result, r.created_at, c.underlying, c.exchange, c.side, c.setup, c.entry_low, c.entry_high, c.stop_loss, c.targets, d.valid_from
+      from counterfactual_reviews r left join opportunity_candidates c on c.id = r.candidate_id left join user_decisions d on d.id = r.decision_id and d.user_id = r.user_id
+     where r.user_id = ${userId}::uuid order by r.created_at desc, r.id limit ${limit}`))
+    .map((r) => ({ id: r["id"] as string, decisionId: (r["decision_id"] ?? null) as string | null, candidateId: (r["candidate_id"] ?? null) as string | null, question: String(r["question"]), result: (r["result"] ?? {}) as Record<string, unknown>, createdAt: iso(r["created_at"]) ?? "",
+      plan: r["underlying"] === null || r["underlying"] === undefined ? null : { underlying: String(r["underlying"]), exchange: String(r["exchange"]), side: r["side"] === "SELL" ? "SELL" as const : "BUY" as const, setup: (r["setup"] ?? null) as string | null,
+        entryLow: num(r["entry_low"]), entryHigh: num(r["entry_high"]), stopLoss: num(r["stop_loss"]), targets: (Array.isArray(r["targets"]) ? (r["targets"] as unknown[]) : []).map(Number).filter((n) => Number.isFinite(n)), decidedAt: iso(r["valid_from"]) } })));
 }

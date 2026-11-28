@@ -35,6 +35,7 @@ export function PerformanceScreen() {
           <ul className="alist small">
             <li><span><Link className="a-t" href="/insights">Learning Insights</Link><span className="a-s block">channels, agents, drift, data quality, calibration</span></span></li>
             <li><span><Link className="a-t" href="/paper">Paper Trading</Link><span className="a-s block">positions and orders</span></span></li>
+            <li><span><Link className="a-t" href="/what-if">What if: decisions not taken</Link><span className="a-s block">hypothetical, on a page of its own: never part of these results</span></span></li>
           </ul>
         </Card>
       </>} main={<>

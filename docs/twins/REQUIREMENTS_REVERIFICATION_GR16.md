@@ -3,8 +3,8 @@
 **What this is.** `REQUIREMENTS_TRACEABILITY.md` holds the detailed requirement IDs with statuses from 24–31 October 2026: 130 at the time, 149 today (later stages added rows, and SZ-14 is used twice). This pass re-checks every one against the code as it stands, and names its evidence.
 
 **Evidence base:**
-- the repository at the chain tip (`.claude/worktrees/p5-step29`: Phase 5 plus steps 6–29, uncommitted), not the running :3180, which serves the Phase 4 build at f3e3b69;
-- every cited file, and every cited phrase inside it, was checked to exist by the generator of this page (`267` citations, 0 missing);
+- the repository at the chain tip (`.claude/worktrees/p5-step30`: Phase 5 plus steps 6–30, uncommitted), not the running :3180, which serves the Phase 4 build at f3e3b69;
+- every cited file, and every cited phrase inside it, was checked to exist by the generator of this page (`271` citations, 0 missing);
 - a status of VERIFIED means the behaviour exists in code and an automated test asserts it. Most tests run on real PostgreSQL. They use synthetic fixtures, not real market data.
 
 **Statuses:**
@@ -241,7 +241,7 @@
 | ID | Requirement | October | Now | Evidence | Gap or note |
 |---|---|---|---|---|---|
 | OL-01 | Store all decisions including WAIT and REJECT | PARTIAL | **VERIFIED** | `packages/decision/src/engine.ts` | Every outcome, including WAIT and NOT_QUALIFIED, is stored |
-| OL-02 | Actual outcomes separate from counterfactuals | MISSING | **VERIFIED** | `packages/database/src/schema/learning.ts`<br>`packages/quant/src/counterfactual.ts`<br>`services/worker/src/counterfactuals.ts`<br>`tests/integration/trading/counterfactuals.test.ts`<br>`docs/twins/PHASE9_STEP28_COUNTERFACTUALS.md` | Step 28: decisions that ended without a trade get a counterfactual (counterfactual-plan-v1, gross R on stored bars; options NO_MARKET_DATA) recorded ONLY in the owner-scoped, append-only counterfactual_reviews; on real PostgreSQL the trade outcomes, attributions and realised equity are identical before and after, and each trader sees only their own. The cycle is OFF by default; no trader screen reads it yet |
+| OL-02 | Actual outcomes separate from counterfactuals | MISSING | **VERIFIED** | `packages/database/src/schema/learning.ts`<br>`packages/quant/src/counterfactual.ts`<br>`services/worker/src/counterfactuals.ts`<br>`tests/integration/trading/counterfactuals.test.ts`<br>`apps/api/src/userApi.ts`<br>`tests/integration/auth/counterfactualsApi.test.ts`<br>`frontend/src/components/performance/WhatIfScreen.tsx`<br>`frontend/e2e/whatIf.spec.ts`<br>`docs/twins/PHASE9_STEP30_WHAT_IF_SCREEN.md` | Steps 28 and 30: decisions that ended without a trade get a counterfactual (counterfactual-plan-v1, gross R on stored bars; options NO_MARKET_DATA) recorded ONLY in the owner-scoped, append-only counterfactual_reviews. Step 30: the trader reads them on a screen of their own (What if, /what-if) through a route of their own (GET /counterfactuals, kind HYPOTHETICAL, strict relay schema); each trader sees only their own, an administrator gets NOT_FOUND, and the trader's actual analytics and portfolio figures are byte-identical before and after (real PostgreSQL). The cycle stays OFF by default |
 | OL-03 | Attribution to strategy, model, prompt, data and policy versions | PARTIAL | **VERIFIED** | `packages/database/src/stores/quantIntelStore.ts`<br>`tests/integration/outcomes/stage08.test.ts` | Was PARTIAL |
 | OL-04 | Calibration, drift and operational-incident monitoring; reviewed strategy changes | MISSING | **VERIFIED** | `packages/outcomes/src/calibration.ts`<br>`packages/outcomes/src/drift.ts`<br>`packages/quant/src/learning.ts` | Was MISSING; mechanism verified, with no real outcomes yet |
 | OL-05 | Learning cannot change live risk policy or promote a strategy | MISSING | **VERIFIED** | `packages/quant/src/learning.ts`<br>`tests/integration/acceptance/workflow7.test.ts` | Was MISSING |

@@ -1,6 +1,6 @@
 import {
   getCandidate, getExecutionRequest, getAccountPortfolioFacts, getApproval, getResearchPackageById, isDecisionWatched, recordDecisionWatch, getAlertReadMarker, recordAlertReadMarker, getDecision, getEffectiveCapitalProfile, getEffectiveRiskPolicy, openPaperAccount, recordOwnCapitalProfile, recordOwnRiskPolicy, latestAttributions, listActiveControls, listCapitalProfileVersions, listDecisionEvents, listDecisions, pageDecisions, pagePaperOrders, pagePaperPositions, listInsights, listPaperFills, listPaperOrders, listPaperPositions, listUserAccounts, listPositionEvents,
-  type Db, type KeysetCursor, type Page, getOwnTraderPolicy } from "@twins/database";
+  type Db, type KeysetCursor, type Page, getOwnTraderPolicy, listCounterfactuals } from "@twins/database";
 import { ApprovalError, approveDecision, cancelDecision, comparablePatterns, rejectDecision, type ComparablePatterns } from "@twins/decision";
 import { fileLastPriceProvider, fileOptionsQuoteProvider, reloadingLastPriceProvider, reloadingOptionsQuoteProvider } from "@twins/agents";
 import { priceLabelForSource } from "./providerRegistry.js";
@@ -67,6 +67,8 @@ export interface UserOps extends InboxOps {
   /** The user's attribution history (latest version of each position), newest first. */
   outcomes(userId: string, o: { finality?: "FINAL" | "PARTIAL"; limit: number }): Promise<Awaited<ReturnType<typeof latestAttributions>>>;
   insights(userId: string, o: { kind?: string; limit: number }): Promise<Awaited<ReturnType<typeof listInsights>>>;
+  /** step 30 (OL-02): the HYPOTHETICAL results of the user's own decisions not taken (counterfactual_reviews), newest first. Never part of analytics or performance. */
+  counterfactuals(userId: string, limit: number): Promise<Awaited<ReturnType<typeof listCounterfactuals>>>;
 }
 
 /**
@@ -163,6 +165,7 @@ export function buildUserOps(db: Db, env: NodeJS.ProcessEnv = process.env, clock
     analytics: (u, now) => currentAnalytics({ db, config: learning, now: () => now }, u, "API"),
     outcomes: (u, o) => latestAttributions(db, u, { mode: "PAPER", ...(o.finality ? { finality: o.finality } : {}), limit: o.limit }),
     insights: (u, o) => listInsights(db, u, o),
+    counterfactuals: (u, limit) => listCounterfactuals(db, u, limit),
     ...createInboxOps(db, (u, o) => approveDecision(evalDeps, { userId: u, ...o }), (u, o) => rejectDecision(evalDeps, { userId: u, ...o }), clock),
   };
 }

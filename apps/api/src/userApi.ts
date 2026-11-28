@@ -5,6 +5,7 @@ import { ANALYTICS_ENDPOINTS, envelope, parseListQuery, sectionOf, type Analytic
 import { bearerSessionToken } from "./authApi.js";
 import type { UserOps } from "./userOps.js";
 import { dec, portfolioStress, str, type OpenPositionForStress } from "@twins/planning";
+import { COUNTERFACTUAL_MIN_SAMPLE, COUNTERFACTUAL_VERSION, summariseCounterfactuals } from "@twins/quant";
 import { decodeCursor, encodeCursor, InvalidCursorError, type CursorKind, type KeysetCursor } from "@twins/database";
 
 /**
@@ -358,5 +359,20 @@ export function registerUserRoutes(app: FastifyInstance, deps: { auth: AuthServi
     if (!p.ok) throw new PlatformError("VALIDATION", p.error);
     const view = await ops.analytics(u, now()), { report } = view, rows = await ops.insights(u, { ...(p.kind ? { kind: p.kind } : {}), limit: p.limit });
     return { ...envelope(report, rows), ...meta(view), state: rows.length === 0 ? "EMPTY" : "OK" };
+  });
+  // Phase 9 step 30 (OL-02): what the plans of the trader's OWN decisions NOT taken would have done. HYPOTHETICAL: a separate route, never under /analytics or /performance, never read by
+  // any analytics or performance figure, and nothing here is added to one. Only the fields below are relayed (no raw stored JSON).
+  get("/counterfactuals", "analytics:read", async (u, req) => {
+    const q = query(req, ["limit"]), limit = q["limit"] === undefined ? 100 : Number(q["limit"]);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 200) throw new PlatformError("VALIDATION", "invalid parameter", ["invalid: limit (1-200)"]);
+    const rows = (await ops.counterfactuals(u, limit)).filter((r) => r.result["kind"] === "COUNTERFACTUAL" && r.result["version"] === COUNTERFACTUAL_VERSION);
+    const pt = (v: unknown): { at: string; price: number } | null => { const o = rec(v); return typeof o["at"] === "string" && typeof o["price"] === "number" ? { at: o["at"], price: o["price"] } : null; };
+    const items = rows.map((r) => { const x = r.result, ex = rec(x["exit"]), d = rec(x["decision"]), e = pt(x["entry"]), xo = pt(x["exit"]);
+      return { id: r.id, decisionId: r.decisionId, evaluatedAt: r.createdAt, plan: r.plan, status: String(x["status"]), reason: typeof x["reason"] === "string" ? x["reason"] : null, entry: e,
+        exit: xo ? { ...xo, reason: String(ex["reason"]) } : null, rGross: typeof x["rGross"] === "number" ? x["rGross"] : null, barsHeld: typeof x["barsHeld"] === "number" ? x["barsHeld"] : null,
+        ambiguous: x["ambiguous"] === true, intervalSeconds: typeof x["intervalSeconds"] === "number" ? x["intervalSeconds"] : null, horizonBars: typeof x["horizonBars"] === "number" ? x["horizonBars"] : null,
+        decisionState: typeof d["workflowState"] === "string" ? d["workflowState"] : null, source: typeof x["source"] === "string" ? x["source"] : null }; });
+    return { kind: "HYPOTHETICAL", version: COUNTERFACTUAL_VERSION, summary: summariseCounterfactuals(items), counterfactuals: items,
+      notes: ["Hypothetical: what each plan WOULD have done had you taken it, on the bars that followed. It is not your performance and is never added to it.", "R is gross, in units of the plan's risk from the would-be fill to its stop: before costs, slippage and sizing. Partial bookings are not modelled; the first target closes the whole plan.", `With fewer than ${COUNTERFACTUAL_MIN_SAMPLE} concluded plans the figures are shown, not read as evidence.`] };
   });
 }

@@ -307,7 +307,9 @@ const scanMinutes = new Set(); // "scan now": the UTC minutes already requested
 const send = (res, status, body) => { res.writeHead(status, { "content-type": "application/json" }); res.end(status === 204 ? undefined : JSON.stringify(body)); };
 const err = (res, status, error, message) => send(res, status, { error, message, reasons: [] });
 const token = () => `tws_${randomBytes(32).toString("base64url")}`;
-const PRIVATE = [/^\/accounts$/, /^\/approvals$/, /^\/decisions/, /^\/portfolio$/, /^\/capital\//, /^\/risk\//, /^\/execution\//, /^\/analytics\//];
+const PRIVATE = [/^\/accounts$/, /^\/approvals$/, /^\/decisions/, /^\/portfolio$/, /^\/capital\//, /^\/risk\//, /^\/execution\//, /^\/analytics\//, /^\/counterfactuals$/];
+// Phase 9 step 30 (OL-02): the REAL GET /counterfactuals output (e2e/fixtures/counterfactuals.sample.json, captured by tests/integration/auth/counterfactualsApi.test.ts with R5_CAPTURE=1). HYPOTHETICAL.
+const CF = JSON.parse(readFileSync(new URL("./fixtures/counterfactuals.sample.json", import.meta.url), "utf8"));
 const SHARED = [/^\/opportunities\//, /^\/research\//, /^\/intelligence\//];
 
 http.createServer((req, res) => {
@@ -1494,6 +1496,7 @@ http.createServer((req, res) => {
     if (PRIVATE.some((p) => p.test(url.pathname))) {
       if (user.role !== "TRADER") return err(res, 404, "NOT_FOUND", "not found"); // an ADMIN holds no private permission
       if (url.pathname === "/accounts") return send(res, 200, { accounts: ACCOUNTS });
+      if (url.pathname === "/counterfactuals") return send(res, 200, CF.traderA); // every stub trader sees the captured trader A response
       if (url.pathname === "/approvals") return send(res, 200, { pending: [{ ...DECISION, expired: false, action: { available: true } }], history: [] });
       if (url.pathname === "/decisions") {
         const sc = SCENARIO[user.email], k = `${user.email}/decisions`;
