@@ -3,8 +3,8 @@
 **What this is.** `REQUIREMENTS_TRACEABILITY.md` holds the detailed requirement IDs with statuses from 24–31 October 2026: 130 at the time, 149 today (later stages added rows, and SZ-14 is used twice). This pass re-checks every one against the code as it stands, and names its evidence.
 
 **Evidence base:**
-- the repository at the chain tip (`.claude/worktrees/p5-step22`: Phase 5 plus steps 6–22, uncommitted), not the running :3180, which serves the Phase 4 build at f3e3b69;
-- every cited file, and every cited phrase inside it, was checked to exist by the generator of this page (`255` citations, 0 missing);
+- the repository at the chain tip (`.claude/worktrees/p5-step23`: Phase 5 plus steps 6–23, uncommitted), not the running :3180, which serves the Phase 4 build at f3e3b69;
+- every cited file, and every cited phrase inside it, was checked to exist by the generator of this page (`259` citations, 0 missing);
 - a status of VERIFIED means the behaviour exists in code and an automated test asserts it. Most tests run on real PostgreSQL. They use synthetic fixtures, not real market data.
 
 **Statuses:**
@@ -18,8 +18,8 @@
 
 | Status | October 2026 | 27 November 2026 |
 |---|---|---|
-| VERIFIED | 10 | 111 |
-| PARTIAL | 66 | 30 |
+| VERIFIED | 10 | 112 |
+| PARTIAL | 66 | 29 |
 | MISSING | 69 | 1 |
 | BLOCKED | 1 | 6 |
 | SUPERSEDED | 0 | 1 |
@@ -125,7 +125,7 @@
 | SV-04 | Regime coverage, sample sufficiency, uncertainty, cost sensitivity | MISSING | **VERIFIED** | `packages/quant/src/validation.ts`<br>`packages/quant/src/intelligence.ts` | Regime breakdowns, minimum samples, confidence intervals and cost sensitivity |
 | SV-05 | Versioned strategy states, explicit eligibility, no automatic promotion | MISSING | **VERIFIED** | `packages/quant/src/lifecycle.ts`<br>`tests/integration/acceptance/workflow7.test.ts` | No automatic promotion: VALIDATED is system-only, APPROVED_FOR_PAPER is a person's |
 | SV-06 | Validation artifacts are versioned; expensive runs are offline; live cases look up the applicable artifact | MISSING | **VERIFIED** | `packages/quant/src/eligibility.ts`<br>`packages/database/drizzle/0092_run_code_commit.sql` | Reports and runs are versioned (with the code commit); runs execute in the worker; the live gate only looks up |
-| SV-07 | Source-plan versus TWINS-policy evaluation with costs, fills, latency and ambiguous-path handling on chronological unseen data | MISSING | **PARTIAL** | `packages/quant/src/replay.ts` | The source's own plan is replayed with costs, fills and ambiguous paths; a side-by-side TWINS-policy evaluation on the same cases is not built |
+| SV-07 | Source-plan versus TWINS-policy evaluation with costs, fills, latency and ambiguous-path handling on chronological unseen data | MISSING | **VERIFIED** | `packages/quant/src/replay.ts`<br>`tests/unit/quant/policyComparison.test.ts`<br>`tests/integration/quant/r5Intelligence.test.ts`<br>`docs/twins/PHASE9_STEP23_POLICY_COMPARISON.md` | Step 23: every signal replay also scores TWINS's own paper management (position-rules-v1) on the identical cases, bars, costs, fills, sizing and horizon; ambiguous paths are counted apart per policy; what either cannot score is excluded with its reason; no winner is declared |
 
 ## Probability
 
@@ -245,7 +245,7 @@
 | OL-03 | Attribution to strategy, model, prompt, data and policy versions | PARTIAL | **VERIFIED** | `packages/database/src/stores/quantIntelStore.ts`<br>`tests/integration/outcomes/stage08.test.ts` | Was PARTIAL |
 | OL-04 | Calibration, drift and operational-incident monitoring; reviewed strategy changes | MISSING | **VERIFIED** | `packages/outcomes/src/calibration.ts`<br>`packages/outcomes/src/drift.ts`<br>`packages/quant/src/learning.ts` | Was MISSING; mechanism verified, with no real outcomes yet |
 | OL-05 | Learning cannot change live risk policy or promote a strategy | MISSING | **VERIFIED** | `packages/quant/src/learning.ts`<br>`tests/integration/acceptance/workflow7.test.ts` | Was MISSING |
-| OL-06 | Compare source, fixed-TWINS and adaptive policies on the same cases | MISSING | **PARTIAL** | `packages/quant/src/learning.ts` | Versions of one strategy are compared; source vs fixed-TWINS vs adaptive policies on the same cases is not built |
+| OL-06 | Compare source, fixed-TWINS and adaptive policies on the same cases | MISSING | **PARTIAL** | `packages/quant/src/learning.ts`<br>`packages/quant/src/replay.ts` | Versions of one strategy are compared; step 23 compares the source and fixed-TWINS policies on identical cases, costs and horizon. The adaptive policy is not built: TWINS has no adaptive management (EX-06) |
 | OL-07 | Attribute outcome differences to selection, entry, exit and execution effects | MISSING | **PARTIAL** | `packages/quant/src/learning.ts`<br>`tests/unit/quant/outcomeEffects.test.ts`<br>`tests/integration/acceptance/workflow7.test.ts`<br>`docs/twins/PHASE9_STEP21_OUTCOME_EFFECTS.md` | Step 21: each trade's net R splits exactly into plan, entry fills and costs, and selection is measured against the validated mean R (proved on fixtures and the real paper pipeline). The exit effect is not a separate term: it stays inside the plan term |
 | OL-08 | Promotion pipeline: learn -> test -> unseen evaluation -> paper/shadow -> independent review -> explicit promotion -> monitoring; no automatic live promotion or… | MISSING | **VERIFIED** | `tests/integration/acceptance/workflow7.test.ts`<br>`tests/integration/quant/r5EndToEnd.test.ts` | Was MISSING; learn, backtest, system validation, a person's release, monitoring, suspension and rollback |
 

@@ -89,3 +89,13 @@ describe("coverage and silence (TG-15)", () => {
     expect(alertsOf(undefined)).toEqual([]);
   });
 });
+
+describe("the Operations listing order (problems first)", () => {
+  it("warnings first, then silence, then what cannot be checked, then the rest; within a state the store's recency order; capped", async () => {
+    const { problemsFirst } = await import("../../../packages/shared/src/ops/index");
+    const mk = (id: string, msgs: StoredMessage[], extra: Partial<Parameters<typeof captureCoverage>[0]> = {}) => captureCoverage({ ...base, sourceId: id, messages: msgs, ...extra });
+    const ok1 = mk("ok-newest", [live(1, 0), live(2, 60)]), gap = mk("gap", [live(1, 0), live(40, 60)]), quiet = mk("quiet", []), bot = mk("bot", [], { uncheckedInWindow: 2 }), late = mk("late", [live(1, 0, 900)]), ok2 = mk("ok-older", [live(5, 0)]), both = mk("both", [live(1, 0), live(40, 60, 900)]);
+    expect(problemsFirst([ok1, gap, quiet, bot, late, ok2, both], 10).map((c) => c.sourceId)).toEqual(["both", "gap", "late", "quiet", "bot", "ok-newest", "ok-older"]);
+    expect(problemsFirst([ok1, gap, quiet], 2).map((c) => c.sourceId)).toEqual(["gap", "quiet"]);
+  });
+});

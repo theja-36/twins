@@ -1478,11 +1478,11 @@
    "note": "A synthetic run of the whole pipeline (scanner to a closed paper trade's outcome) on an ISOLATED database: no market, provider, broker or network. It proves the stages still connect; it says nothing about markets."
   },
   "capture": {
-   "asOf": "2026-11-27T22:43:44.473Z",
+   "asOf": "2026-11-27T23:26:58.129Z",
    "policyVersion": "telegram-capture-coverage-v1",
    "window": {
-    "from": "2026-11-20T22:43:44.460Z",
-    "to": "2026-11-27T22:43:44.460Z",
+    "from": "2026-11-20T23:26:58.109Z",
+    "to": "2026-11-27T23:26:58.109Z",
     "days": 7
    },
    "policy": {
@@ -1491,22 +1491,22 @@
    },
    "channels": [
     {
-     "sourceId": "eb2b1e10-3f25-4c1f-9efc-10be0be5c2fd",
-     "channel": "tg_chat_r3c_aa9f71",
+     "sourceId": "e39a3746-4cec-470d-8a8e-cca61724caee",
+     "channel": "tg_chat_r3c_e9fff9",
      "policyVersion": "telegram-capture-coverage-v1",
      "window": {
-      "from": "2026-11-20T22:43:44.460Z",
-      "to": "2026-11-27T22:43:44.460Z"
+      "from": "2026-11-20T23:26:58.109Z",
+      "to": "2026-11-27T23:26:58.109Z"
      },
      "state": "GAPS_AND_DELAYED",
      "spans": [
       {
        "method": "api_live",
-       "messages": 8,
-       "firstAt": "2026-11-27T21:43:43.298Z",
-       "lastAt": "2026-11-27T22:11:43.314Z",
+       "messages": 9,
+       "firstAt": "2026-11-27T22:26:57.498Z",
+       "lastAt": "2026-11-27T23:26:52.508Z",
        "lowestId": 7000,
-       "highestId": 7032,
+       "highestId": 7033,
        "firstSeenEdited": 0,
        "blindSpots": [
         "only while the capture client is connected",
@@ -1516,9 +1516,9 @@
       }
      ],
      "sequence": {
-      "stored": 8,
+      "stored": 9,
       "lowestId": 7000,
-      "highestId": 7032,
+      "highestId": 7033,
       "missing": 25,
       "deletedObserved": 0,
       "unexplained": 25,
@@ -1531,13 +1531,13 @@
         "missing": 25,
         "deletedObserved": 0,
         "unexplained": 25,
-        "afterAt": "2026-11-27T22:03:43.311Z",
-        "beforeAt": "2026-11-27T22:07:43.313Z"
+        "afterAt": "2026-11-27T22:46:57.506Z",
+        "beforeAt": "2026-11-27T22:50:57.507Z"
        }
       ]
      },
      "delay": {
-      "measured": 8,
+      "measured": 9,
       "p50Seconds": 1,
       "p95Seconds": 900,
       "maxSeconds": 900,
@@ -1548,7 +1548,7 @@
       "worst": [
        {
         "id": 7032,
-        "at": "2026-11-27T22:11:43.314Z",
+        "at": "2026-11-27T22:54:57.507Z",
         "delaySeconds": 900
        }
       ]

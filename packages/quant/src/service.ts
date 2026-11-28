@@ -9,7 +9,7 @@ import { getQuantSignalSet, listQuantInstruments, loadQuantOriginalSignals, quan
 import { feeProblem, isDec, dec, type FeeSchedule } from "@twins/planning";
 import { DATASET_LIMITS, prepareDataset } from "./dataset";
 import { masterCheck } from "./intake";
-import { REPLAY_FAMILY, REPLAY_PARAMS, REPLAY_VERSION, replaySignals, resolveReplayParams, type ReplaySignal } from "./replay";
+import { REPLAY_FAMILY, REPLAY_PARAMS, REPLAY_VERSION, comparePolicies, replaySignals, resolveReplayParams, type ReplaySignal } from "./replay";
 import { applyReviews, type ReviewSummary } from "./review";
 import type { FollowUpRecord, OriginalRecord, SignalState } from "./signals";
 import { STRATEGY_STATES, stateAfterVerdict, transitionProblem, type StrategyState } from "./lifecycle";
@@ -183,6 +183,8 @@ export async function executeRun(db: Tx, userId: string, claimed: { run: QuantRu
         const applied = applyReviews({ originals: signals, followUps: open, reviews: reviews.map((x) => ({ sourceRef: x.sourceRef, resolution: x.resolution, linkToRef: x.linkToRef })) }); scored = applied.signals; review = applied.summary;
       }
       const r = await replaySignals({ signals: scored, parameters, spec, series, sourceLabel: set.sourceLabel, ...(review ? { review } : {}) }, hooks); result = r.result; signalOutcomes = r.outcomes; signalProvenance = set.provenance;
+      // Step 23 (SV-07): the same cases under TWINS's own paper management, beside the source's plan. Stored in the summary only: the run's result and checksum are the source plan's, unchanged.
+      (result.summary as unknown as Record<string, unknown>)["policyComparison"] = await comparePolicies({ signals: scored, parameters, spec, series, sourceLabel: set.sourceLabel, ...(review ? { review } : {}) }, { ...(hooks.cancelled ? { cancelled: hooks.cancelled } : {}) });
     } else { const rr = ruleOfDefinition(v.definition); if (rr === "UNREADABLE") throw new QuantError("REGIME_RULE_UNREADABLE"); if (rr && rr.timeframeSeconds !== spec.intervalSeconds) throw new QuantError("REGIME_TIMEFRAME_MISMATCH");
       result = await runBacktest({ family: v.family, baseParameters: parameters, spec, series, regimeRule: rr }, hooks); }
     const stored = await completeQuantRun(db, userId, run.id, { engineVersion: result.engineVersion, checksum: result.checksum, summary: result.summary as unknown as Record<string, unknown>, metrics: result.metrics, trades: result.trades as never, ...(signalOutcomes ? { signalOutcomes } : {}) }, o.now());

@@ -2,8 +2,8 @@
  "signalSets": {
   "sets": [
    {
-    "id": "22778cf3-707c-4dc6-a73d-dfda4b48ba26",
-    "name": "Fixture channel 92fc7f",
+    "id": "694ad16d-0971-418c-ad09-26123187c2a4",
+    "name": "Fixture channel e4951b",
     "sourceKind": "STRUCTURED",
     "sourceLabel": "Fixture channel",
     "provenance": "FIXTURE",
@@ -41,7 +41,7 @@
      "unlinkedFollowUps": 0,
      "meanOriginalConfidence": 0.881053
     },
-    "createdAt": "2026-11-19T10:58:09.459Z"
+    "createdAt": "2026-11-27T23:22:55.655Z"
    }
   ],
   "usage": {
@@ -104,8 +104,8 @@
  },
  "signalSet": {
   "set": {
-   "id": "22778cf3-707c-4dc6-a73d-dfda4b48ba26",
-   "name": "Fixture channel 92fc7f",
+   "id": "694ad16d-0971-418c-ad09-26123187c2a4",
+   "name": "Fixture channel e4951b",
    "sourceKind": "STRUCTURED",
    "sourceLabel": "Fixture channel",
    "provenance": "FIXTURE",
@@ -143,14 +143,14 @@
     "unlinkedFollowUps": 0,
     "meanOriginalConfidence": 0.881053
    },
-   "createdAt": "2026-11-19T10:58:09.459Z"
+   "createdAt": "2026-11-27T23:22:55.655Z"
   },
   "runs": [
    {
-    "runId": "f80e3b66-d707-475e-b578-3d696a5da94d",
+    "runId": "1e013b8e-d363-492e-a374-ac0c7dff3df7",
     "status": "COMPLETED",
-    "strategyId": "6ae98315-9c20-44de-ab68-ca2087cd8796",
-    "strategyName": "Replay: Fixture channel 92fc7f",
+    "strategyId": "b9dd3299-3dd2-4f96-b515-9a3ece4b7342",
+    "strategyName": "Replay: Fixture channel e4951b",
     "strategyVersion": 1,
     "completedAt": "2026-11-16T05:00:00.000Z",
     "summary": {
@@ -195,6 +195,68 @@
      "breakdownBasis": "OUT_OF_SAMPLE",
      "inSampleTrades": 0,
      "ambiguousTrades": 0,
+     "policyComparison": {
+      "note": "The same cases, bars, costs, fills, sizing and horizon for both. A sample, not a verdict: no policy is declared better.",
+      "cases": 18,
+      "rules": {
+       "twins": "position-rules-v1: ladder 0.5 at the first target, breakeven after it, a 1R trail at bar closes",
+       "source": "the source's stated plan, its linked follow-ups applied"
+      },
+      "twins": {
+       "wins": 0,
+       "cases": 18,
+       "meanR": -0.804228,
+       "netPnl": "-43303.9500",
+       "policy": "TWINS_FIXED",
+       "trades": 18,
+       "winRate": 0,
+       "outcomes": {
+        "TIME_EXIT": 2,
+        "STOPLOSS_HIT": 7,
+        "TARGET_2_HIT": 9
+       },
+       "ambiguous": 0
+      },
+      "replay": "signal-replay-v1",
+      "source": {
+       "wins": 0,
+       "cases": 18,
+       "meanR": -0.804228,
+       "netPnl": "-43303.9500",
+       "policy": "SOURCE",
+       "trades": 18,
+       "winRate": 0,
+       "outcomes": {
+        "TIME_EXIT": 2,
+        "STOPLOSS_HIT": 7,
+        "TARGET_2_HIT": 9
+       },
+       "ambiguous": 0
+      },
+      "version": "replay-policy-v1",
+      "excluded": {
+       "count": 1,
+       "reasons": {
+        "LOW_RECONSTRUCTION_CONFIDENCE": 1
+       }
+      },
+      "differing": [],
+      "notModelled": [
+       "market impact and order-book depth",
+       "the order of touches inside one bar (the stop is taken and the outcome is AMBIGUOUS)",
+       "margin requirements and overnight financing",
+       "interaction between overlapping signals (each is replayed alone on constant capital)",
+       "adding to a position (averaging)",
+       "TWINS_FIXED: the stop-loss validator's refusal of a move",
+       "TWINS_FIXED: the monitor's per-observation timing (bars stand in for price observations)",
+       "an adaptive policy (not built)"
+      ],
+      "transitions": {
+       "TIME_EXIT->TIME_EXIT": 2,
+       "STOPLOSS_HIT->STOPLOSS_HIT": 7,
+       "TARGET_2_HIT->TARGET_2_HIT": 9
+      }
+     },
      "outOfSampleTrades": 18,
      "outOfSampleNetProfit": "-43303.95"
     },
@@ -204,7 +266,7 @@
  },
  "signals": [
   {
-   "id": "56a23ab5-824d-45a6-85e1-b04859c3b2c1",
+   "id": "e63b8f10-1ede-4231-881e-628196d48d0a",
    "seq": 0,
    "sourceRef": "s0",
    "messageAt": "2026-01-05T04:36:00.000Z",
@@ -250,7 +312,7 @@
     ],
     "stopLoss": 20032,
     "versions": {
-     "parser": "telegram-regex-v3",
+     "parser": "telegram-regex-v4",
      "normalizer": "historical-normalizer-v1",
      "reconstruction": "signal-reconstruction-v1"
     },
@@ -270,7 +332,7 @@
    "textSha256": "ac7a9bef7723ab537e4ce87914afb9bc7b9a253ca880b08af7b5d4ff8c5161a5"
   },
   {
-   "id": "faa8b551-2769-422d-8261-a88dd2069115",
+   "id": "b9ca6307-41b8-462d-8a73-64a0637361ce",
    "seq": 1,
    "sourceRef": "dup",
    "messageAt": "2026-01-05T04:37:00.000Z",
@@ -296,7 +358,7 @@
     "updates": [],
     "stopLoss": 20032,
     "versions": {
-     "parser": "telegram-regex-v3",
+     "parser": "telegram-regex-v4",
      "normalizer": "historical-normalizer-v1",
      "reconstruction": "signal-reconstruction-v1"
     },
@@ -316,7 +378,7 @@
    "textSha256": "ac7a9bef7723ab537e4ce87914afb9bc7b9a253ca880b08af7b5d4ff8c5161a5"
   },
   {
-   "id": "017ff046-c78a-4055-8b59-691f0d29e916",
+   "id": "5ed1fdf8-69a4-43ea-99ec-4b6310f38cd1",
    "seq": 2,
    "sourceRef": "trail",
    "messageAt": "2026-01-05T04:55:30.000Z",
@@ -341,7 +403,7 @@
    "textSha256": "9df636a1c81415c1f9c203a39c69b58d575e32268312b6261944ac100d031654"
   },
   {
-   "id": "9efc5cd0-cbde-4ef8-807c-f48abf34c744",
+   "id": "6bb5f47b-1d4b-42dc-9fb9-a549451b89bf",
    "seq": 3,
    "sourceRef": "claim",
    "messageAt": "2026-01-05T08:45:00.000Z",
@@ -367,7 +429,7 @@
    "textSha256": "2453d1db0de5969049069ec8eb2dbe8eb01a3acd23c4a0b4fe26a487bf46c6fe"
   },
   {
-   "id": "60fc5eda-9ae6-4779-a908-8f95abad4413",
+   "id": "90202075-dbfc-442f-aa69-e45a4255b061",
    "seq": 4,
    "sourceRef": "s1",
    "messageAt": "2026-01-06T05:26:00.000Z",
@@ -393,7 +455,7 @@
     "updates": [],
     "stopLoss": 21096,
     "versions": {
-     "parser": "telegram-regex-v3",
+     "parser": "telegram-regex-v4",
      "normalizer": "historical-normalizer-v1",
      "reconstruction": "signal-reconstruction-v1"
     },
@@ -413,7 +475,7 @@
    "textSha256": "7ff6119eb8398a26be68dc17e6a5ec56ce9412a5367a039a888b3d75f8fa9d8a"
   },
   {
-   "id": "83e44fcb-d65b-4eb2-b928-a1ddb6297aba",
+   "id": "fbaf180f-859a-40a8-bdb5-43f6cde18faf",
    "seq": 5,
    "sourceRef": "s2",
    "messageAt": "2026-01-07T05:26:00.000Z",
@@ -439,7 +501,7 @@
     "updates": [],
     "stopLoss": 20735,
     "versions": {
-     "parser": "telegram-regex-v3",
+     "parser": "telegram-regex-v4",
      "normalizer": "historical-normalizer-v1",
      "reconstruction": "signal-reconstruction-v1"
     },
@@ -459,7 +521,7 @@
    "textSha256": "9f5b8be3487abf0e59d68599140880d11d79bbb424ee22e53d96270f93314f2d"
   },
   {
-   "id": "29e998fa-7865-4c71-a4ba-050bce3b84ae",
+   "id": "c0864742-cbd5-4aa1-8246-9b3482a96963",
    "seq": 6,
    "sourceRef": "chat",
    "messageAt": "2026-01-07T07:55:00.000Z",
@@ -477,7 +539,7 @@
    "textSha256": "940d4369c28b4f4c59a2456d14e3c642f074b46dfdf4813b280cdf6cde72057d"
   },
   {
-   "id": "f130080d-b954-4bef-a248-fa683051eee7",
+   "id": "8a3d48ef-af1f-4f77-804f-f60c05cbdd25",
    "seq": 7,
    "sourceRef": "s3",
    "messageAt": "2026-01-08T06:41:00.000Z",
@@ -503,7 +565,7 @@
     "updates": [],
     "stopLoss": 20292,
     "versions": {
-     "parser": "telegram-regex-v3",
+     "parser": "telegram-regex-v4",
      "normalizer": "historical-normalizer-v1",
      "reconstruction": "signal-reconstruction-v1"
     },
@@ -523,7 +585,7 @@
    "textSha256": "5328dff1ec8acd40721812fda09c56eae5953f4072672fddf6fb6d9223cdc0f3"
   },
   {
-   "id": "1dc016d0-814b-4218-9c27-4a0d9ac8d822",
+   "id": "4d212766-3473-4d1e-b2bf-9c07164289eb",
    "seq": 8,
    "sourceRef": "s4",
    "messageAt": "2026-01-09T07:06:00.000Z",
@@ -549,7 +611,7 @@
     "updates": [],
     "stopLoss": 21004,
     "versions": {
-     "parser": "telegram-regex-v3",
+     "parser": "telegram-regex-v4",
      "normalizer": "historical-normalizer-v1",
      "reconstruction": "signal-reconstruction-v1"
     },
@@ -569,7 +631,7 @@
    "textSha256": "c72f5a39bbda1a662301730d1870f8969b0d64f1fc9a3ed3a98b8be546fc9357"
   },
   {
-   "id": "5664a6eb-29ef-491e-ae9d-6a0405abac24",
+   "id": "d4d61d99-0f96-4d9c-808e-4d93356df50b",
    "seq": 9,
    "sourceRef": "s5",
    "messageAt": "2026-01-12T07:31:00.000Z",
@@ -595,7 +657,7 @@
     "updates": [],
     "stopLoss": 20339,
     "versions": {
-     "parser": "telegram-regex-v3",
+     "parser": "telegram-regex-v4",
      "normalizer": "historical-normalizer-v1",
      "reconstruction": "signal-reconstruction-v1"
     },
@@ -615,7 +677,7 @@
    "textSha256": "f97e61e011d5494a49714ffa48b194023614e860228e22933a046c5eb17163ae"
   },
   {
-   "id": "c1ab79b5-0488-471b-9dc8-c403f8da187c",
+   "id": "c07135f6-8c80-4720-a9b6-5b952815b92c",
    "seq": 10,
    "sourceRef": "s6",
    "messageAt": "2026-01-13T08:21:00.000Z",
@@ -641,7 +703,7 @@
     "updates": [],
     "stopLoss": 20427,
     "versions": {
-     "parser": "telegram-regex-v3",
+     "parser": "telegram-regex-v4",
      "normalizer": "historical-normalizer-v1",
      "reconstruction": "signal-reconstruction-v1"
     },
@@ -661,7 +723,7 @@
    "textSha256": "d01f42447bb5947d599081fcf56ecbff92e7c36569e3e30a15c95e57f21e4842"
   },
   {
-   "id": "930648d6-e66b-4eeb-ba94-5cc730c474a8",
+   "id": "53c363f8-c104-4c8b-bcd3-d8c30c0c067f",
    "seq": 11,
    "sourceRef": "s7",
    "messageAt": "2026-01-14T09:11:00.000Z",
@@ -687,7 +749,7 @@
     "updates": [],
     "stopLoss": 21315,
     "versions": {
-     "parser": "telegram-regex-v3",
+     "parser": "telegram-regex-v4",
      "normalizer": "historical-normalizer-v1",
      "reconstruction": "signal-reconstruction-v1"
     },
@@ -707,7 +769,7 @@
    "textSha256": "8bcb3a1556d74f6bba1f55ed197898ac4ac5f729a7d433d5ea63d245cce6776a"
   },
   {
-   "id": "5b3729f4-8e99-46e3-9746-ec8f9e3ccc8f",
+   "id": "ba95c6ad-f420-4e7a-8cfb-0ebd03bbc12d",
    "seq": 12,
    "sourceRef": "vague",
    "messageAt": "2026-01-15T03:46:00.000Z",
@@ -731,7 +793,7 @@
     "updates": [],
     "stopLoss": null,
     "versions": {
-     "parser": "telegram-regex-v3",
+     "parser": "telegram-regex-v4",
      "normalizer": "historical-normalizer-v1",
      "reconstruction": "signal-reconstruction-v1"
     },
@@ -751,7 +813,7 @@
    "textSha256": "8bc43d02427fdaa36dc23e525bbb366e6d394ee7a6d553571fb319f111e701c2"
   },
   {
-   "id": "d4e15560-ec5a-416f-93aa-54d4929293df",
+   "id": "7fbc5bba-d86d-4b1f-9e3e-beaa08ca8365",
    "seq": 13,
    "sourceRef": "s8",
    "messageAt": "2026-01-16T04:11:00.000Z",
@@ -777,7 +839,7 @@
     "updates": [],
     "stopLoss": 20084,
     "versions": {
-     "parser": "telegram-regex-v3",
+     "parser": "telegram-regex-v4",
      "normalizer": "historical-normalizer-v1",
      "reconstruction": "signal-reconstruction-v1"
     },
@@ -797,7 +859,7 @@
    "textSha256": "d90191f64e389b9db7a69ac818ad673cd9a249b6af5e63f92ece9867a0b0d8de"
   },
   {
-   "id": "6c8381e1-ed49-4947-8996-1b23cc3c442a",
+   "id": "7d7e6b48-7c93-43ea-885b-2844fda74875",
    "seq": 14,
    "sourceRef": "s9",
    "messageAt": "2026-01-19T04:36:00.000Z",
@@ -823,7 +885,7 @@
     "updates": [],
     "stopLoss": 20597,
     "versions": {
-     "parser": "telegram-regex-v3",
+     "parser": "telegram-regex-v4",
      "normalizer": "historical-normalizer-v1",
      "reconstruction": "signal-reconstruction-v1"
     },
@@ -843,7 +905,7 @@
    "textSha256": "eddf840c35043122cc4c8cc653672af64b54a9d86443235bdff640489c9157b3"
   },
   {
-   "id": "2cf5ae2c-d38c-4bd9-8924-b9d0dcb85a0e",
+   "id": "1abb06fc-ab11-4090-aee4-196f8555371a",
    "seq": 15,
    "sourceRef": "s10",
    "messageAt": "2026-01-20T05:51:00.000Z",
@@ -869,7 +931,7 @@
     "updates": [],
     "stopLoss": 20978,
     "versions": {
-     "parser": "telegram-regex-v3",
+     "parser": "telegram-regex-v4",
      "normalizer": "historical-normalizer-v1",
      "reconstruction": "signal-reconstruction-v1"
     },
@@ -889,7 +951,7 @@
    "textSha256": "52bfcd282c2af5a221978ca1c6939a8427d55efe079357bcdc8363c3ed8b0413"
   },
   {
-   "id": "9d0afa0f-db0e-4ee7-a0e0-483e0ea71142",
+   "id": "6c5029cf-4e1e-4395-a445-a73719754538",
    "seq": 16,
    "sourceRef": "s11",
    "messageAt": "2026-01-21T06:16:00.000Z",
@@ -915,7 +977,7 @@
     "updates": [],
     "stopLoss": 20337,
     "versions": {
-     "parser": "telegram-regex-v3",
+     "parser": "telegram-regex-v4",
      "normalizer": "historical-normalizer-v1",
      "reconstruction": "signal-reconstruction-v1"
     },
@@ -935,7 +997,7 @@
    "textSha256": "f1df66c7bd9953413246ab1d9c998c1d3d674a3741e2e9b3b10173668a805ba0"
   },
   {
-   "id": "e15986cf-8d17-4deb-9b03-f117d746bbe0",
+   "id": "9690e3ad-99a4-4ea0-ad30-118243ec50e6",
    "seq": 17,
    "sourceRef": "s12",
    "messageAt": "2026-01-22T06:41:00.000Z",
@@ -961,7 +1023,7 @@
     "updates": [],
     "stopLoss": 20993,
     "versions": {
-     "parser": "telegram-regex-v3",
+     "parser": "telegram-regex-v4",
      "normalizer": "historical-normalizer-v1",
      "reconstruction": "signal-reconstruction-v1"
     },
@@ -981,7 +1043,7 @@
    "textSha256": "0f92c73eda6c5e67fbd68b23436ad87c2362a47c4d896b9955d1abfa50339a8d"
   },
   {
-   "id": "fe1a3bf7-e0af-40bc-a28b-c9aeae02e074",
+   "id": "3d3cd922-222e-445c-92c9-b565af42be83",
    "seq": 18,
    "sourceRef": "s13",
    "messageAt": "2026-01-23T07:06:00.000Z",
@@ -1007,7 +1069,7 @@
     "updates": [],
     "stopLoss": 20802,
     "versions": {
-     "parser": "telegram-regex-v3",
+     "parser": "telegram-regex-v4",
      "normalizer": "historical-normalizer-v1",
      "reconstruction": "signal-reconstruction-v1"
     },
@@ -1027,7 +1089,7 @@
    "textSha256": "8d9daaed606b07e6278cbcafd44c7cc5fdc4be851f677f94e523445fc578f994"
   },
   {
-   "id": "79c43480-a1b9-456f-b5e6-2032a83d773b",
+   "id": "0ba0ca31-3655-4d00-b76a-b9ace0ca7347",
    "seq": 19,
    "sourceRef": "s14",
    "messageAt": "2026-01-26T08:21:00.000Z",
@@ -1053,7 +1115,7 @@
     "updates": [],
     "stopLoss": 20132,
     "versions": {
-     "parser": "telegram-regex-v3",
+     "parser": "telegram-regex-v4",
      "normalizer": "historical-normalizer-v1",
      "reconstruction": "signal-reconstruction-v1"
     },
@@ -1073,7 +1135,7 @@
    "textSha256": "977838ba768d0405a6a077154a647c0bf6b6a2cf8f1a9e30305e158b7b9254ae"
   },
   {
-   "id": "3fca3060-36a4-439f-8530-cd96a3dd4e63",
+   "id": "36b6f310-d8a5-4f1e-ba1b-d9bfddc4a5de",
    "seq": 20,
    "sourceRef": "s15",
    "messageAt": "2026-01-27T09:36:00.000Z",
@@ -1099,7 +1161,7 @@
     "updates": [],
     "stopLoss": 21378,
     "versions": {
-     "parser": "telegram-regex-v3",
+     "parser": "telegram-regex-v4",
      "normalizer": "historical-normalizer-v1",
      "reconstruction": "signal-reconstruction-v1"
     },
@@ -1119,7 +1181,7 @@
    "textSha256": "c8f869fb28a5dcb33ee501f304bbbf3880c9597bc588c7ed2b054fcdea765406"
   },
   {
-   "id": "af1095fe-70ba-4788-912a-117efdb2e078",
+   "id": "9b2853ea-de1a-4502-bd32-fd8a9b53b0ee",
    "seq": 21,
    "sourceRef": "s16",
    "messageAt": "2026-01-29T03:46:00.000Z",
@@ -1145,7 +1207,7 @@
     "updates": [],
     "stopLoss": 20572,
     "versions": {
-     "parser": "telegram-regex-v3",
+     "parser": "telegram-regex-v4",
      "normalizer": "historical-normalizer-v1",
      "reconstruction": "signal-reconstruction-v1"
     },
@@ -1165,7 +1227,7 @@
    "textSha256": "deb36fb81c3416b46702e07f2b9c252b839365f82e9496631ce4e3e01d876e82"
   },
   {
-   "id": "18402ed4-6373-4d18-8c7a-d929fdbb4a24",
+   "id": "f797d8b7-7757-4d7e-990b-6231469434fe",
    "seq": 22,
    "sourceRef": "s17",
    "messageAt": "2026-01-29T09:36:00.000Z",
@@ -1191,7 +1253,7 @@
     "updates": [],
     "stopLoss": 20362,
     "versions": {
-     "parser": "telegram-regex-v3",
+     "parser": "telegram-regex-v4",
      "normalizer": "historical-normalizer-v1",
      "reconstruction": "signal-reconstruction-v1"
     },
@@ -1213,7 +1275,7 @@
  ],
  "outcomes": [
   {
-   "signalId": "56a23ab5-824d-45a6-85e1-b04859c3b2c1",
+   "signalId": "e63b8f10-1ede-4231-881e-628196d48d0a",
    "sourceRef": "s0",
    "outcome": "TARGET_2_HIT",
    "reason": null,
@@ -1266,6 +1328,10 @@
     "grossPnl": "1885.0000",
     "quantity": 50,
     "ambiguous": false,
+    "excursion": {
+     "maeR": 0.1003,
+     "mfeR": 0.9607
+    },
     "finalStop": "20032.0000",
     "sourceRef": "s0",
     "confidence": 0.9,
@@ -1280,7 +1346,7 @@
    }
   },
   {
-   "signalId": "60fc5eda-9ae6-4779-a908-8f95abad4413",
+   "signalId": "90202075-dbfc-442f-aa69-e45a4255b061",
    "sourceRef": "s1",
    "outcome": "TARGET_2_HIT",
    "reason": null,
@@ -1327,6 +1393,10 @@
     "grossPnl": "1875.0000",
     "quantity": 50,
     "ambiguous": false,
+    "excursion": {
+     "maeR": 0.0958,
+     "mfeR": 0.8642
+    },
     "finalStop": "21096.0000",
     "sourceRef": "s1",
     "confidence": 0.9,
@@ -1341,7 +1411,7 @@
    }
   },
   {
-   "signalId": "2cf5ae2c-d38c-4bd9-8924-b9d0dcb85a0e",
+   "signalId": "1abb06fc-ab11-4090-aee4-196f8555371a",
    "sourceRef": "s10",
    "outcome": "STOPLOSS_HIT",
    "reason": null,
@@ -1382,6 +1452,10 @@
     "grossPnl": "-3407.5000",
     "quantity": 50,
     "ambiguous": false,
+    "excursion": {
+     "maeR": 1.0117,
+     "mfeR": 0.1004
+    },
     "finalStop": "20978.0000",
     "sourceRef": "s10",
     "confidence": 0.9,
@@ -1396,7 +1470,7 @@
    }
   },
   {
-   "signalId": "9d0afa0f-db0e-4ee7-a0e0-483e0ea71142",
+   "signalId": "6c5029cf-4e1e-4395-a445-a73719754538",
    "sourceRef": "s11",
    "outcome": "TARGET_2_HIT",
    "reason": null,
@@ -1443,6 +1517,10 @@
     "grossPnl": "1895.0000",
     "quantity": 50,
     "ambiguous": false,
+    "excursion": {
+     "maeR": 0.1451,
+     "mfeR": 0.8498
+    },
     "finalStop": "20337.0000",
     "sourceRef": "s11",
     "confidence": 0.9,
@@ -1457,7 +1535,7 @@
    }
   },
   {
-   "signalId": "e15986cf-8d17-4deb-9b03-f117d746bbe0",
+   "signalId": "9690e3ad-99a4-4ea0-ad30-118243ec50e6",
    "sourceRef": "s12",
    "outcome": "TARGET_2_HIT",
    "reason": null,
@@ -1504,6 +1582,10 @@
     "grossPnl": "1875.0000",
     "quantity": 50,
     "ambiguous": false,
+    "excursion": {
+     "maeR": 0.0967,
+     "mfeR": 0.8425
+    },
     "finalStop": "20993.0000",
     "sourceRef": "s12",
     "confidence": 0.9,
@@ -1518,7 +1600,7 @@
    }
   },
   {
-   "signalId": "fe1a3bf7-e0af-40bc-a28b-c9aeae02e074",
+   "signalId": "3d3cd922-222e-445c-92c9-b565af42be83",
    "sourceRef": "s13",
    "outcome": "STOPLOSS_HIT",
    "reason": null,
@@ -1559,6 +1641,10 @@
     "grossPnl": "-3412.5000",
     "quantity": 50,
     "ambiguous": false,
+    "excursion": {
+     "maeR": 1.1686,
+     "mfeR": 0.1002
+    },
     "finalStop": "20802.0000",
     "sourceRef": "s13",
     "confidence": 0.9,
@@ -1573,7 +1659,7 @@
    }
   },
   {
-   "signalId": "79c43480-a1b9-456f-b5e6-2032a83d773b",
+   "signalId": "0ba0ca31-3655-4d00-b76a-b9ace0ca7347",
    "sourceRef": "s14",
    "outcome": "TARGET_2_HIT",
    "reason": null,
@@ -1620,6 +1706,10 @@
     "grossPnl": "1875.0000",
     "quantity": 50,
     "ambiguous": false,
+    "excursion": {
+     "maeR": 0.0925,
+     "mfeR": 1.0383
+    },
     "finalStop": "20132.0000",
     "sourceRef": "s14",
     "confidence": 0.9,
@@ -1634,7 +1724,7 @@
    }
   },
   {
-   "signalId": "3fca3060-36a4-439f-8530-cd96a3dd4e63",
+   "signalId": "36b6f310-d8a5-4f1e-ba1b-d9bfddc4a5de",
    "sourceRef": "s15",
    "outcome": "TIME_EXIT",
    "reason": "SESSION_END",
@@ -1675,6 +1765,10 @@
     "grossPnl": "-1270.0000",
     "quantity": 50,
     "ambiguous": false,
+    "excursion": {
+     "maeR": 0.3831,
+     "mfeR": 0.1006
+    },
     "finalStop": "21378.0000",
     "sourceRef": "s15",
     "confidence": 0.9,
@@ -1689,7 +1783,7 @@
    }
   },
   {
-   "signalId": "af1095fe-70ba-4788-912a-117efdb2e078",
+   "signalId": "9b2853ea-de1a-4502-bd32-fd8a9b53b0ee",
    "sourceRef": "s16",
    "outcome": "STOPLOSS_HIT",
    "reason": null,
@@ -1730,6 +1824,10 @@
     "grossPnl": "-3407.5000",
     "quantity": 50,
     "ambiguous": false,
+    "excursion": {
+     "maeR": 1.0476,
+     "mfeR": 0.1002
+    },
     "finalStop": "20572.0000",
     "sourceRef": "s16",
     "confidence": 0.9,
@@ -1744,7 +1842,7 @@
    }
   },
   {
-   "signalId": "18402ed4-6373-4d18-8c7a-d929fdbb4a24",
+   "signalId": "f797d8b7-7757-4d7e-990b-6231469434fe",
    "sourceRef": "s17",
    "outcome": "TIME_EXIT",
    "reason": "SESSION_END",
@@ -1785,6 +1883,10 @@
     "grossPnl": "105.0000",
     "quantity": 50,
     "ambiguous": false,
+    "excursion": {
+     "maeR": 0.1006,
+     "mfeR": 0.2733
+    },
     "finalStop": "20362.0000",
     "sourceRef": "s17",
     "confidence": 0.9,
@@ -1799,7 +1901,7 @@
    }
   },
   {
-   "signalId": "83e44fcb-d65b-4eb2-b928-a1ddb6297aba",
+   "signalId": "fbaf180f-859a-40a8-bdb5-43f6cde18faf",
    "sourceRef": "s2",
    "outcome": "STOPLOSS_HIT",
    "reason": null,
@@ -1840,6 +1942,10 @@
     "grossPnl": "-3415.0000",
     "quantity": 50,
     "ambiguous": false,
+    "excursion": {
+     "maeR": 1.2167,
+     "mfeR": 0.1008
+    },
     "finalStop": "20735.0000",
     "sourceRef": "s2",
     "confidence": 0.9,
@@ -1854,7 +1960,7 @@
    }
   },
   {
-   "signalId": "f130080d-b954-4bef-a248-fa683051eee7",
+   "signalId": "8a3d48ef-af1f-4f77-804f-f60c05cbdd25",
    "sourceRef": "s3",
    "outcome": "STOPLOSS_HIT",
    "reason": null,
@@ -1895,6 +2001,10 @@
     "grossPnl": "-3407.5000",
     "quantity": 50,
     "ambiguous": false,
+    "excursion": {
+     "maeR": 1.0083,
+     "mfeR": 0.1008
+    },
     "finalStop": "20292.0000",
     "sourceRef": "s3",
     "confidence": 0.9,
@@ -1909,7 +2019,7 @@
    }
   },
   {
-   "signalId": "1dc016d0-814b-4218-9c27-4a0d9ac8d822",
+   "signalId": "4d212766-3473-4d1e-b2bf-9c07164289eb",
    "sourceRef": "s4",
    "outcome": "TARGET_2_HIT",
    "reason": null,
@@ -1956,6 +2066,10 @@
     "grossPnl": "1875.0000",
     "quantity": 50,
     "ambiguous": false,
+    "excursion": {
+     "maeR": 0.0933,
+     "mfeR": 0.8367
+    },
     "finalStop": "21004.0000",
     "sourceRef": "s4",
     "confidence": 0.9,
@@ -1970,7 +2084,7 @@
    }
   },
   {
-   "signalId": "5664a6eb-29ef-491e-ae9d-6a0405abac24",
+   "signalId": "d4d61d99-0f96-4d9c-808e-4d93356df50b",
    "sourceRef": "s5",
    "outcome": "STOPLOSS_HIT",
    "reason": null,
@@ -2011,6 +2125,10 @@
     "grossPnl": "-3400.0000",
     "quantity": 50,
     "ambiguous": false,
+    "excursion": {
+     "maeR": 1.0217,
+     "mfeR": 0.1003
+    },
     "finalStop": "20339.0000",
     "sourceRef": "s5",
     "confidence": 0.9,
@@ -2025,7 +2143,7 @@
    }
   },
   {
-   "signalId": "c1ab79b5-0488-471b-9dc8-c403f8da187c",
+   "signalId": "c07135f6-8c80-4720-a9b6-5b952815b92c",
    "sourceRef": "s6",
    "outcome": "TARGET_2_HIT",
    "reason": null,
@@ -2072,6 +2190,10 @@
     "grossPnl": "1895.0000",
     "quantity": 50,
     "ambiguous": false,
+    "excursion": {
+     "maeR": 0.1007,
+     "mfeR": 1.021
+    },
     "finalStop": "20427.0000",
     "sourceRef": "s6",
     "confidence": 0.9,
@@ -2086,7 +2208,7 @@
    }
   },
   {
-   "signalId": "930648d6-e66b-4eeb-ba94-5cc730c474a8",
+   "signalId": "53c363f8-c104-4c8b-bcd3-d8c30c0c067f",
    "sourceRef": "s7",
    "outcome": "TARGET_2_HIT",
    "reason": null,
@@ -2133,6 +2255,10 @@
     "grossPnl": "1875.0000",
     "quantity": 50,
     "ambiguous": false,
+    "excursion": {
+     "maeR": 0.0975,
+     "mfeR": 0.845
+    },
     "finalStop": "21315.0000",
     "sourceRef": "s7",
     "confidence": 0.9,
@@ -2147,7 +2273,7 @@
    }
   },
   {
-   "signalId": "d4e15560-ec5a-416f-93aa-54d4929293df",
+   "signalId": "7fbc5bba-d86d-4b1f-9e3e-beaa08ca8365",
    "sourceRef": "s8",
    "outcome": "STOPLOSS_HIT",
    "reason": null,
@@ -2188,6 +2314,10 @@
     "grossPnl": "-3380.0000",
     "quantity": 50,
     "ambiguous": false,
+    "excursion": {
+     "maeR": 1.047,
+     "mfeR": 0.1008
+    },
     "finalStop": "20084.0000",
     "sourceRef": "s8",
     "confidence": 0.9,
@@ -2202,7 +2332,7 @@
    }
   },
   {
-   "signalId": "6c8381e1-ed49-4947-8996-1b23cc3c442a",
+   "signalId": "7d7e6b48-7c93-43ea-885b-2844fda74875",
    "sourceRef": "s9",
    "outcome": "TARGET_2_HIT",
    "reason": null,
@@ -2249,6 +2379,10 @@
     "grossPnl": "1877.5000",
     "quantity": 50,
     "ambiguous": false,
+    "excursion": {
+     "maeR": 0.1001,
+     "mfeR": 0.9475
+    },
     "finalStop": "20597.0000",
     "sourceRef": "s9",
     "confidence": 0.9,
@@ -2263,7 +2397,7 @@
    }
   },
   {
-   "signalId": "5b3729f4-8e99-46e3-9746-ec8f9e3ccc8f",
+   "signalId": "ba95c6ad-f420-4e7a-8cfb-0ebd03bbc12d",
    "sourceRef": "vague",
    "outcome": "UNVERIFIABLE",
    "reason": "LOW_RECONSTRUCTION_CONFIDENCE",
@@ -2388,15 +2522,16 @@
  },
  "run": {
   "run": {
-   "id": "f80e3b66-d707-475e-b578-3d696a5da94d",
-   "configId": "2c9535df-dbff-4fcc-be0c-449a06ad5b0e",
+   "id": "1e013b8e-d363-492e-a374-ac0c7dff3df7",
+   "configId": "81a6ef77-a499-4e05-b2d6-dd2be29cc86c",
    "status": "COMPLETED",
    "cancelRequested": false,
    "progress": 100,
    "attempts": 1,
    "engineVersion": "quant-backtest-v1",
+   "codeCommit": null,
    "errorCode": null,
-   "resultChecksum": "441e349dd9bccb8ef2f6fa625c3af293b7af86ce417f2d1216738ee15faf727c",
+   "resultChecksum": "a28ac8b44bb36ef1ee7506f23143406c15cb25dbdd10e015f5aca53952eb03f7",
    "summary": {
     "bars": 1414,
     "folds": 4,
@@ -2439,17 +2574,79 @@
     "breakdownBasis": "OUT_OF_SAMPLE",
     "inSampleTrades": 0,
     "ambiguousTrades": 0,
+    "policyComparison": {
+     "note": "The same cases, bars, costs, fills, sizing and horizon for both. A sample, not a verdict: no policy is declared better.",
+     "cases": 18,
+     "rules": {
+      "twins": "position-rules-v1: ladder 0.5 at the first target, breakeven after it, a 1R trail at bar closes",
+      "source": "the source's stated plan, its linked follow-ups applied"
+     },
+     "twins": {
+      "wins": 0,
+      "cases": 18,
+      "meanR": -0.804228,
+      "netPnl": "-43303.9500",
+      "policy": "TWINS_FIXED",
+      "trades": 18,
+      "winRate": 0,
+      "outcomes": {
+       "TIME_EXIT": 2,
+       "STOPLOSS_HIT": 7,
+       "TARGET_2_HIT": 9
+      },
+      "ambiguous": 0
+     },
+     "replay": "signal-replay-v1",
+     "source": {
+      "wins": 0,
+      "cases": 18,
+      "meanR": -0.804228,
+      "netPnl": "-43303.9500",
+      "policy": "SOURCE",
+      "trades": 18,
+      "winRate": 0,
+      "outcomes": {
+       "TIME_EXIT": 2,
+       "STOPLOSS_HIT": 7,
+       "TARGET_2_HIT": 9
+      },
+      "ambiguous": 0
+     },
+     "version": "replay-policy-v1",
+     "excluded": {
+      "count": 1,
+      "reasons": {
+       "LOW_RECONSTRUCTION_CONFIDENCE": 1
+      }
+     },
+     "differing": [],
+     "notModelled": [
+      "market impact and order-book depth",
+      "the order of touches inside one bar (the stop is taken and the outcome is AMBIGUOUS)",
+      "margin requirements and overnight financing",
+      "interaction between overlapping signals (each is replayed alone on constant capital)",
+      "adding to a position (averaging)",
+      "TWINS_FIXED: the stop-loss validator's refusal of a move",
+      "TWINS_FIXED: the monitor's per-observation timing (bars stand in for price observations)",
+      "an adaptive policy (not built)"
+     ],
+     "transitions": {
+      "TIME_EXIT->TIME_EXIT": 2,
+      "STOPLOSS_HIT->STOPLOSS_HIT": 7,
+      "TARGET_2_HIT->TARGET_2_HIT": 9
+     }
+    },
     "outOfSampleTrades": 18,
     "outOfSampleNetProfit": "-43303.95"
    },
-   "queuedAt": "2026-11-19T10:58:09.676Z",
+   "queuedAt": "2026-11-27T23:22:55.831Z",
    "startedAt": "2026-11-16T05:00:00.000Z",
    "completedAt": "2026-11-16T05:00:00.000Z"
   },
   "config": {
-   "id": "2c9535df-dbff-4fcc-be0c-449a06ad5b0e",
-   "strategyVersionId": "9c7df443-2ffc-42ec-ad60-a476d083249e",
-   "datasetId": "25c30bac-f615-47b7-975c-11e92b02ed13",
+   "id": "81a6ef77-a499-4e05-b2d6-dd2be29cc86c",
+   "strategyVersionId": "ab586954-9349-4809-a472-3b20fa840883",
+   "datasetId": "ab297c3f-7b3c-4446-a873-dcf72f9154c6",
    "name": "fixture replay",
    "spec": {
     "to": "2026-12-31",
@@ -2508,7 +2705,7 @@
     "intervalSeconds": 300
    },
    "specSha256": "0b8ce4fbcfa5d2d18c75f28fd4791ada1d370aa73df2da602b2956f55038e51e",
-   "createdAt": "2026-11-19T10:58:09.672Z"
+   "createdAt": "2026-11-27T23:22:55.826Z"
   },
   "metrics": {
    "ALL": {
@@ -3534,10 +3731,10 @@
    }
   },
   "report": {
-   "id": "e55c40ff-ea8e-4f4d-bdc8-28ee33ad0b00",
-   "strategyVersionId": "9c7df443-2ffc-42ec-ad60-a476d083249e",
+   "id": "530ebd87-3091-4c2e-92bb-af223d6ff541",
+   "strategyVersionId": "ab586954-9349-4809-a472-3b20fa840883",
    "strategyVersion": 1,
-   "runId": "f80e3b66-d707-475e-b578-3d696a5da94d",
+   "runId": "1e013b8e-d363-492e-a374-ac0c7dff3df7",
    "policyVersion": "quant-validation-v1",
    "verdict": "INSUFFICIENT_EVIDENCE",
    "criteria": [
@@ -3662,6 +3859,14 @@
      "mandatory": false
     },
     {
+     "id": "SURVIVORSHIP",
+     "pass": true,
+     "title": "The instrument universe is free of survivorship bias",
+     "observed": "one instrument's own history",
+     "required": "one instrument, or a point-in-time universe",
+     "mandatory": false
+    },
+    {
      "id": "COST_SOURCE",
      "pass": false,
      "title": "The fee schedule is from an official source",
@@ -3670,22 +3875,23 @@
      "mandatory": false
     }
    ],
-   "createdAt": "2026-11-19T10:58:09.803Z"
-  }
+   "createdAt": "2026-11-27T23:22:56.001Z"
+  },
+  "reruns": []
  },
  "replay": {
   "strategy": {
-   "id": "6ae98315-9c20-44de-ab68-ca2087cd8796",
-   "name": "Replay: Fixture channel 92fc7f",
+   "id": "b9dd3299-3dd2-4f96-b515-9a3ece4b7342",
+   "name": "Replay: Fixture channel e4951b",
    "category": "SIGNAL_REPLAY",
    "hypothesis": "The signals published by \"Fixture channel\" were profitable after costs when followed exactly as written. Tested by replaying the reconstructed history; nothing is fitted.",
    "state": "RESEARCH",
    "currentVersion": 0,
-   "createdAt": "2026-11-19T10:58:09.651Z",
-   "updatedAt": "2026-11-19T10:58:09.651Z"
+   "createdAt": "2026-11-27T23:22:55.802Z",
+   "updatedAt": "2026-11-27T23:22:55.802Z"
   },
-  "strategyVersionId": "9c7df443-2ffc-42ec-ad60-a476d083249e",
-  "runId": "f80e3b66-d707-475e-b578-3d696a5da94d",
-  "configId": "2c9535df-dbff-4fcc-be0c-449a06ad5b0e"
+  "strategyVersionId": "ab586954-9349-4809-a472-3b20fa840883",
+  "runId": "1e013b8e-d363-492e-a374-ac0c7dff3df7",
+  "configId": "81a6ef77-a499-4e05-b2d6-dd2be29cc86c"
  }
 }

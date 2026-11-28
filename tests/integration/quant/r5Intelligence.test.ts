@@ -15,7 +15,7 @@ import { dbAs, dropRoles, roleFromScripts } from "../support/rolePools";
 import { runWithSessionCredential } from "../../../packages/database/src/withUser";
 import { beginScan, createDb, getQuantRun, getQuantStrategy, insertScanCandidates, listQuantDatasets, listQuantInstruments, listQuantOpportunityLinks, listQuantSignalSets, listQuantSignals, listQuantStrategies, loadQuantOriginalSignals, quantOptionCoverage } from "../../../packages/database/src/index";
 import { quantApiFromDb } from "../../../apps/api/src/quantApi";
-import { DATASET_FORMAT, DEFAULT_CYCLE_CONFIG, QuantError, adapterCandleSource, addStrategyVersion, createRun, createStrategy, importDataset, opportunityGate, parseBacktestSpec, prepareSeries, replaySignals, runBacktestCycle, saveFeeSchedules, saveInstrumentTerms,
+import { DATASET_FORMAT, DEFAULT_CYCLE_CONFIG, QuantError, adapterCandleSource, addStrategyVersion, createRun, createStrategy, importDataset, opportunityGate, parseBacktestSpec, prepareSeries, comparePolicies, replaySignals, runBacktestCycle, saveFeeSchedules, saveInstrumentTerms,
   type OriginalRecord, type ReplaySignal, type SignalState } from "../../../packages/quant/src/index";
 
 const sfx = randomBytes(3).toString("hex"), R = { app: `r5i_app_${sfx}`, sys: `r5i_sys_${sfx}`, auth: `r5i_auth_${sfx}` };
@@ -139,7 +139,11 @@ describe("replay: a signal history scored through the existing run queue and wor
     // the same inputs through the PURE engine give the same checksum, trades and outcomes as the rows the worker stored
     const signals: ReplaySignal[] = (await as("a", () => loadQuantOriginalSignals(app.db, U.a as string, ids["set"] as string, 1000))).map((m) => ({ id: m.id, sourceRef: m.sourceRef, messageAt: Date.parse(m.messageAt), state: m.state as SignalState, confidence: m.confidence, record: m.record as unknown as OriginalRecord }));
     const pure = await replaySignals({ signals, parameters: { entryValidBars: 6, minConfidence: 0.6 }, spec: parseBacktestSpec(spec()), series: [prepareSeries("NSE:SYNTH", 300, B)], sourceLabel: "Fixture channel" });
-    expect(got?.run.resultChecksum).toBe(pure.result.checksum);
+    expect(got?.run.resultChecksum).toBe(pure.result.checksum); // step 23: the stored checksum is still the source plan's own (the comparison sits in the summary only)
+    // step 23 (SV-07): the stored comparison is the pure engine's, on the same signals, bars, costs and horizon
+    const cmp = await comparePolicies({ signals, parameters: { entryValidBars: 6, minConfidence: 0.6 }, spec: parseBacktestSpec(spec()), series: [prepareSeries("NSE:SYNTH", 300, B)], sourceLabel: "Fixture channel" });
+    expect((got?.run.summary as Record<string, unknown>)["policyComparison"]).toEqual(JSON.parse(JSON.stringify(cmp)));
+    expect(cmp.cases + cmp.excluded.count).toBe(pure.outcomes.length); expect(cmp.cases).toBeGreaterThan(5); expect(cmp.source.cases).toBe(cmp.twins.cases);
     const stored = await as("a", () => api().outcomes(U.a as string, q.runId, { limit: 200, outcome: null })) as Array<{ sourceRef: string; outcome: string; reason: string | null; netPnl: string | null }>;
     const norm = (p: string | null): string | null => (p === null ? null : Number(p).toFixed(4));
     expect(stored.map((x) => [x.sourceRef, x.outcome, x.reason, norm(x.netPnl)]).sort()).toEqual(pure.outcomes.map((x) => [x.sourceRef, x.outcome, x.reason, norm(x.netPnl)]).sort());

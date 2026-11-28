@@ -36,6 +36,23 @@ export const REPLAY_VERSION = "signal-replay-v1";
 export const REPLAY_FAMILY = "SIGNAL_REPLAY";
 export const REPLAY_PARAMS = { entryValidBars: { min: 1, max: 500, default: 12, integer: true, help: "Bars after the message within which the entry must be reached; otherwise the signal expires." }, minConfidence: { min: 0, max: 1, default: 0.6, integer: false, help: "Signals reconstructed with less confidence than this are not scored (UNVERIFIABLE)." } } as const;
 export const REPLAY_FOLDS = 4;
+/**
+ * SV-07 / OL-06 (Phase 9 step 23): the management POLICY a replay applies to each signal's entry, stop and targets. The entry, levels, costs, fills, sizing and horizon are the same in both.
+ *   SOURCE       the source's own plan (the default; exactly the replay above): the position is split equally across the stated targets, and the channel's linked follow-ups are applied.
+ *   TWINS_FIXED  the management TWINS applies to a paper position today (packages/execution/src/position.ts `DEFAULT_RULES_BASE`, `position-rules-v1`, mirrored here and held equal by a test):
+ *                - the exit ladder is cumulative on the INITIAL lots (0.5 at the first target, whole lots, rounded down); the last target exits what remains;
+ *                - once the first rung is exited, the stop moves to the entry fill (breakeven);
+ *                - once a bar CLOSES one initial risk or more in favour, the stop trails one risk behind that close. Each move only tightens, and takes effect from the next bar;
+ *                - a channel follow-up that ends a call (cancellation, exit, entry, stop or target change) before the entry withdraws it (CANCELLED, `telegram-follow-up-v1`), and TWINS never
+ *                  adopts the channel's new levels. After the entry the channel's instructions are not followed: the position is managed by these rules.
+ *                Not modelled for this policy: the stop-loss validator's refusal of a move (moves are taken as valid), and the monitor's per-price-observation timing (bars stand in for observations).
+ */
+export const POLICY_VERSION = "replay-policy-v1";
+export type ReplayPolicy = { kind: "SOURCE" } | { kind: "TWINS_FIXED"; rulesVersion: string; ladder: readonly string[]; breakevenAfterTarget: number | null; trailAfterR: string | null };
+export const SOURCE_POLICY: ReplayPolicy = { kind: "SOURCE" };
+/** The paper monitor's management rules (`position-rules-v1`), mirrored: tests/unit/quant/policyComparison.test.ts fails if they ever differ from packages/execution/src/position.ts. */
+export const TWINS_FIXED_POLICY: ReplayPolicy = { kind: "TWINS_FIXED", rulesVersion: "position-rules-v1", ladder: ["0.5"], breakevenAfterTarget: 0, trailAfterR: "1" };
+const ENDING_BEFORE_ENTRY = new Set(["CANCELLATION", "EXIT", "ENTRY_UPDATE", "STOP_UPDATE", "TARGET_UPDATE"]);
 export const OUTCOME_CLASSES = ["TARGET_1_HIT", "TARGET_2_HIT", "TARGET_3_HIT", "STOPLOSS_HIT", "PARTIAL_PROFIT", "BREAKEVEN", "TIME_EXIT", "EXPIRED", "CANCELLED", "UNVERIFIABLE", "AMBIGUOUS"] as const;
 export type OutcomeClass = (typeof OUTCOME_CLASSES)[number];
 export interface ReplaySignal { id: string; sourceRef: string; messageAt: number; state: SignalState; confidence: number; record: OriginalRecord; /** A person marked this original "not a signal" (review.ts). It stays an unverifiable original: marking cannot raise the scoreable share. */ handExcluded?: boolean }
@@ -64,7 +81,7 @@ export function excursion(s: Series, from: number, to: number, entry: number, st
   return { mfeR: Number((Math.max(fav, 0) / risk).toFixed(4)), maeR: Number((Math.max(adv, 0) / risk).toFixed(4)) };
 }
 interface One { outcome: OutcomeClass; reason: string | null; trade: SimTrade | null; evidence: Record<string, unknown>; i0: number | null }
-function replayOne(sig: ReplaySignal, s: Series | undefined, terms: InstrumentTerms | undefined, spec: BacktestSpec, params: ReplayParams, capital: Dec, instrument: string | null): One {
+function replayOne(sig: ReplaySignal, s: Series | undefined, terms: InstrumentTerms | undefined, spec: BacktestSpec, params: ReplayParams, capital: Dec, instrument: string | null, policy: ReplayPolicy = SOURCE_POLICY): One {
   const rec = sig.record, base = { sourceRef: sig.sourceRef, instrument, side: rec.side, confidence: sig.confidence, method: REPLAY_VERSION, engine: ENGINE_VERSION, intervalSeconds: spec.intervalSeconds };
   const un = (reason: string, extra: Record<string, unknown> = {}): One => ({ outcome: "UNVERIFIABLE", reason, trade: null, evidence: { ...base, ...extra }, i0: null });
   if (sig.handExcluded) return un("HAND_MARKED_NOT_A_SIGNAL");
@@ -85,9 +102,13 @@ function replayOne(sig: ReplaySignal, s: Series | undefined, terms: InstrumentTe
   const refLevel = entry.type === "market" ? null : entry.type === "range" ? lvl(long ? entry.high : entry.low) : lvl(entry.price);
   if (refLevel !== null && (!beyond(refLevel, stop) || targets.some((t) => !beyond(t, refLevel)))) return un("LEVELS_INCONSISTENT", { entry, stopLoss: rec.stopLoss, targets: rec.targets });
   const updates = [...rec.updates].map((u) => ({ ...u, t: Date.parse(u.at) })).sort((a, b) => a.t - b.t), applied: Array<Record<string, unknown>> = [], notApplied: Array<Record<string, unknown>> = [], claims = updates.filter((u) => u.relation === "OUTCOME_CLAIM").map((u) => ({ ref: u.ref, ...u.value }));
-  let ui = 0, pos: { entryIdx: number; price: Dec; qty: number; initialStop: Dec; fee: FeeSchedule; alloc: Array<{ level: Dec; lots: number }>; movedToCost: boolean } | null = null, ambiguous = false, targetsHit = 0; const legs: Leg[] = [], notes: string[] = [];
+  let ui = 0, pos: { entryIdx: number; price: Dec; qty: number; initialStop: Dec; fee: FeeSchedule; alloc: Array<{ level: Dec; lots: number; n?: number }>; movedToCost: boolean } | null = null, ambiguous = false, targetsHit = 0; const legs: Leg[] = [], notes: string[] = [];
   const day = (j: number): string => istDay(s.t[j] as number), remaining = (): number => (pos ? pos.qty - legs.reduce((a, l) => a + l.qty, 0) : 0);
   const allocate = (lots: number, ts: Dec[]): Array<{ level: Dec; lots: number }> => { if (ts.length === 0 || lots < 1) return []; if (lots < ts.length) { notes.push("FEWER_LOTS_THAN_TARGETS"); return ts.slice(0, lots).map((level) => ({ level, lots: 1 })); } const b = Math.floor(lots / ts.length); return ts.map((level, k) => ({ level, lots: k === ts.length - 1 ? lots - b * (ts.length - 1) : b })); };
+  const twins = policy.kind === "TWINS_FIXED" ? policy : null;
+  /** TWINS_FIXED: the ladder, cumulative on the initial lots (position.ts `cumTarget`): rung k takes floor(lots x the ladder's sum to k) less what earlier rungs took; the last target takes the rest. A rung of 0 lots is skipped. */
+  const ladderAlloc = (lots: number, ts: Dec[], ladder: readonly string[]): Array<{ level: Dec; lots: number; n: number }> => { const n2 = ts.length, cum = (i: number): number => { if (i >= n2 - 1) return lots; let f = 0; for (let k = 0; k <= i; k++) f += Number(ladder[k] ?? "0"); return Math.floor(lots * f + 1e-9); }; const a: Array<{ level: Dec; lots: number; n: number }> = []; for (let i = 0; i < n2; i++) { const q = cum(i) - (i > 0 ? cum(i - 1) : 0); if (q > 0) a.push({ level: ts[i] as Dec, lots: q, n: i + 1 }); } return a; }; // n = the target's number: a skipped rung must not under-count the target reached
+  let firstRungLots = 0; // TWINS_FIXED: the lots of the first rung; once exited, the stop moves to breakeven
   const out = (j: number, price: Dec, qty: number, reason: Leg["reason"]): void => { if (qty > 0) legs.push({ idx: j, price, qty, reason }); };
   const finish = (outcome: OutcomeClass, reason: string | null): One => {
     const p = pos as NonNullable<typeof pos>, q = BigInt(p.qty), last = legs[legs.length - 1] as Leg; let gross = 0n, exitValue = 0n, costs = legCosts(p.fee, side, p.price, q), total = costs.total;
@@ -115,6 +136,10 @@ function replayOne(sig: ReplaySignal, s: Series | undefined, terms: InstrumentTe
     while (ui < updates.length && (updates[ui] as (typeof updates)[number]).t <= t) {
       const u = updates[ui++] as (typeof updates)[number], hand = u.method === "HAND_REVIEW" ? { linkedBy: "HAND_REVIEW" } : {}, no = (why: string): void => { notApplied.push({ ref: u.ref, relation: u.relation, why, ...hand }); }, yes = (): void => { applied.push({ ref: u.ref, relation: u.relation, value: u.value, fromBar: new Date(t).toISOString(), ...hand }); }; // a person's link says so; a machine link keeps its earlier shape, so earlier runs' checksums still reproduce
       if (u.relation === "OUTCOME_CLAIM") continue;
+      if (twins) { // TWINS's own management: an ending follow-up before the entry withdraws the call; nothing the channel says is followed after it
+        if (!pos && ENDING_BEFORE_ENTRY.has(u.relation)) return { outcome: "CANCELLED", reason: "WITHDRAWN_BY_FOLLOW_UP", trade: null, i0, evidence: { ...base, policy: POLICY_VERSION, withdrawnBy: u.ref, relation: u.relation, at: u.at, rule: "telegram-follow-up-v1" } };
+        no(pos ? "TWINS_OWN_MANAGEMENT" : "NOT_AN_ENDING_FOLLOW_UP"); continue;
+      }
       if (u.relation === "CANCELLATION" || u.relation === "EXIT") { if (!pos) return { outcome: "CANCELLED", reason: u.relation === "EXIT" ? "EXIT_BEFORE_ENTRY" : "CANCELLED_BEFORE_ENTRY", trade: null, i0, evidence: { ...base, cancelledBy: u.ref, at: u.at } }; yes(); out(j, adverseFill(O, exitSide, mkt, tick), remaining(), "SIGNAL_EXIT"); return classify(); }
       if (u.relation === "STOP_UPDATE") { const v = u.value["stop"]; if (v === "COST") { if (!pos) no("NOT_IN_POSITION"); else { stop = pos.price; pos.movedToCost = true; yes(); } } else if (typeof v === "number" && v > 0) { const ns = lvl(v); stop = ns; if (pos && !beyond(pos.price, ns)) pos.movedToCost = true; yes(); } else no("VALUE_NOT_STATED"); continue; }
       if (u.relation === "TARGET_UPDATE") { const v = u.value["targets"]; if (Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === "number" && x > 0)) { targets = (v as number[]).map(lvl); if (pos) pos.alloc = allocate(remaining() / lot, targets.filter((x) => beyond(x, O))); yes(); } else no("VALUE_NOT_STATED"); continue; }
@@ -140,18 +165,24 @@ function replayOne(sig: ReplaySignal, s: Series | undefined, terms: InstrumentTe
       if (spec.sizing.kind === "FIXED_LOTS") lots = spec.sizing.lots; else { const budget = (capital * dec(spec.sizing.riskPct)) / dec(100), cap = (capital * dec(spec.sizing.maxNotionalPct)) / dec(100); lots = Number(budget / (perUnit * BigInt(lot))); const byNotional = Number(cap / (fp * BigInt(lot))); if (byNotional < lots) lots = byNotional; }
       if (!Number.isInteger(lots) || lots < 1) return un("UNSIZED");
       const fee = feesAt(spec.fees, terms.segment, t); if (!fee) throw new QuantError("FEES_NOT_IN_EFFECT", `${terms.segment} at ${new Date(t).toISOString()}`);
-      pos = { entryIdx: j, price: fp, qty: lots * lot, initialStop: stop, fee, alloc: allocate(lots, live), movedToCost: false }; entryBar = true;
+      pos = { entryIdx: j, price: fp, qty: lots * lot, initialStop: stop, fee, alloc: twins ? ladderAlloc(lots, live, twins.ladder) : allocate(lots, live), movedToCost: false }; entryBar = true;
+      if (twins) firstRungLots = live.length > 1 && pos.alloc[0]?.n === 1 ? pos.alloc[0].lots : 0;
     }
     const p = pos, stopTouch = long ? L <= stop : H >= stop, touched = (lv: Dec): boolean => (long ? H >= lv : L <= lv);
     if (!entryBar) { // the bar opens: a gap through a level fills at the open
       if (long ? O <= stop : O >= stop) { out(j, adverseFill(O, exitSide, mkt, tick), remaining(), "GAP_STOP"); return classify(); }
-      while (p.alloc.length && (long ? O >= (p.alloc[0] as { level: Dec }).level : O <= (p.alloc[0] as { level: Dec }).level)) { const a = p.alloc.shift() as { level: Dec; lots: number }; out(j, O, a.lots * lot, "GAP_TARGET"); targetsHit++; }
+      while (p.alloc.length && (long ? O >= (p.alloc[0] as { level: Dec }).level : O <= (p.alloc[0] as { level: Dec }).level)) { const a = p.alloc.shift() as { level: Dec; lots: number; n?: number }; out(j, O, a.lots * lot, "GAP_TARGET"); targetsHit = a.n ?? targetsHit + 1; }
       if (remaining() === 0) return classify();
     }
     const tgtTouch = p.alloc.length > 0 && touched((p.alloc[0] as { level: Dec }).level);
     if (stopTouch) { ambiguous = entryBar && entryMode === "STOP" ? true : tgtTouch; out(j, adverseFill(stop, exitSide, mkt, tick), remaining(), "STOP"); return classify(); }
-    if (!(entryBar && entryMode === "LIMIT")) while (p.alloc.length && touched((p.alloc[0] as { level: Dec }).level)) { const a = p.alloc.shift() as { level: Dec; lots: number }; out(j, a.level, a.lots * lot, "TARGET"); targetsHit++; }
+    if (!(entryBar && entryMode === "LIMIT")) while (p.alloc.length && touched((p.alloc[0] as { level: Dec }).level)) { const a = p.alloc.shift() as { level: Dec; lots: number; n?: number }; out(j, a.level, a.lots * lot, "TARGET"); targetsHit = a.n ?? targetsHit + 1; }
     if (remaining() === 0) return classify();
+    if (twins) { // at the bar's close, effective from the next bar; a move only tightens
+      const tighter = (x: Dec): boolean => (long ? x > stop : x < stop), exitedLots = (p.qty - remaining()) / lot, risk = long ? p.price - p.initialStop : p.initialStop - p.price;
+      if (twins.breakevenAfterTarget !== null && firstRungLots > 0 && exitedLots >= firstRungLots && tighter(p.price)) { stop = p.price; p.movedToCost = true; notes.push(`BREAKEVEN_AFTER_TARGET_1@${new Date(t).toISOString()}`); }
+      if (twins.trailAfterR !== null && risk > 0n) { const fav = long ? C - p.price : p.price - C, need = (risk * dec(twins.trailAfterR)) / dec(1); if (fav >= need) { const ns = roundToTick(long ? C - risk : C + risk, tick); if (tighter(ns)) { stop = ns; if (!beyond(p.price, ns)) p.movedToCost = true; notes.push(`TRAIL@${new Date(t).toISOString()}`); } } }
+    }
     const lastOfDay = intraday && (j === n - 1 || day(j + 1) !== day(j));
     if (spec.execution.maxHoldBars !== null && j - p.entryIdx + 1 >= spec.execution.maxHoldBars) { out(j, adverseFill(C, exitSide, mkt, tick), remaining(), "TIME_EXIT"); return classify(); }
     if (spec.execution.squareOffIntraday && lastOfDay) { out(j, adverseFill(C, exitSide, mkt, tick), remaining(), "SESSION_END"); return classify(); }
@@ -161,7 +192,7 @@ function replayOne(sig: ReplaySignal, s: Series | undefined, terms: InstrumentTe
 
 const scopeKey = (x: string): string => x.replace(/[^A-Za-z0-9_:. &-]/g, "_").slice(0, 60);
 /** Replays every ORIGINAL signal of one set. Returns a result of the same shape as a rule backtest (so it is stored, listed and validated the same way) plus one outcome per signal. */
-export async function replaySignals(input: { signals: readonly ReplaySignal[]; parameters: Record<string, number>; spec: BacktestSpec; series: readonly Series[]; sourceLabel: string; /** The hand reviews applied to `signals` before this call (review.ts), when any were. Stated in the summary and bound into the checksum; absent, the result is exactly what it was before reviews existed. */ review?: ReviewSummary }, hooks: RunHooks = {}): Promise<{ result: RunResult; outcomes: SignalOutcome[] }> {
+export async function replaySignals(input: { signals: readonly ReplaySignal[]; parameters: Record<string, number>; spec: BacktestSpec; series: readonly Series[]; sourceLabel: string; /** Step 23: the management policy; absent = SOURCE, the replay exactly as before (same outcomes, same checksum). */ policy?: ReplayPolicy; /** The hand reviews applied to `signals` before this call (review.ts), when any were. Stated in the summary and bound into the checksum; absent, the result is exactly what it was before reviews existed. */ review?: ReviewSummary }, hooks: RunHooks = {}): Promise<{ result: RunResult; outcomes: SignalOutcome[] }> {
   const { spec } = input, rp = resolveReplayParams(input.parameters); if (!rp.ok) throw new QuantError("BAD_PARAMETERS", rp.problems.join("; "));
   if (spec.parameterGrid.length > 0) throw new QuantError("BAD_SPEC", "a signal replay fits nothing: the parameter grid must be empty");
   const capital = dec(spec.capital); if (capital <= 0n) throw new QuantError("BAD_CAPITAL");
@@ -171,7 +202,7 @@ export async function replaySignals(input: { signals: readonly ReplaySignal[]; p
     if (hooks.cancelled && (await hooks.cancelled())) throw new QuantError("CANCELLED");
     if (sig.state === "DUPLICATE") { duplicates++; continue; }
     const instrument = signalInstrument(sig.record), inRun = instrument !== null && spec.instruments.includes(instrument);
-    const one = replayOne(sig, inRun ? byInstrument.get(instrument as string) : undefined, inRun ? spec.terms[instrument as string] : undefined, spec, rp.params, capital, instrument);
+    const one = replayOne(sig, inRun ? byInstrument.get(instrument as string) : undefined, inRun ? spec.terms[instrument as string] : undefined, spec, rp.params, capital, instrument, input.policy ?? SOURCE_POLICY);
     if (one.outcome === "UNVERIFIABLE" && one.reason) skipped[one.reason] = (skipped[one.reason] ?? 0) + 1;
     done.push({ sig, one }); outcomes.push({ signalId: sig.id, sourceRef: sig.sourceRef, outcome: one.outcome, reason: one.reason, netPnl: one.trade ? money4(one.trade.netPnl) : null, evidence: one.evidence });
     if (hooks.progress && ++k % 50 === 0) await hooks.progress(Math.min(99, Math.floor((k / sigs.length) * 100)));
@@ -197,8 +228,52 @@ export async function replaySignals(input: { signals: readonly ReplaySignal[]; p
     grossPnl: money4(t.grossPnl), totalCosts: money4(t.totalCosts), netPnl: money4(t.netPnl), detail: { stop: money4(t.stop), target: t.target === null ? null : money4(t.target), riskAmount: money4(t.riskAmount), rMultiple: t.riskAmount > 0n ? f6(Number(t.netPnl) / Number(t.riskAmount)) : null, regime: t.regime, feeVersion: t.feeVersion, holdingBars: t.exitIdx - t.entryIdx + 1, reasons: t.reasons, costs: Object.fromEntries(Object.entries(t.costs).map(([kk, v]) => [kk, money4(v)])), parameters: rp.params as unknown as Record<string, number> } }; });
   const summary: RunResult["summary"] = { trades: rows.length, inSampleTrades: 0, outOfSampleTrades: rows.length, netProfit: all.netProfit, outOfSampleNetProfit: all.netProfit, ambiguousTrades: all.ambiguous, signals: originals, skipped, trials: 1, folds: REPLAY_FOLDS, split: "REPLAY", breakdownBasis: "OUT_OF_SAMPLE", chosen: [], bars, notModelled: NOT_MODELLED,
     versions: { engine: ENGINE_VERSION, replay: REPLAY_VERSION, reconstruction: RECONSTRUCTION_VERSION, regime: REGIME_VERSION }, replay: { originals, duplicates, verifiable, verifiableShare: originals ? (f6(verifiable / originals) as number) : null, outcomes: counts, sourceLabel: input.sourceLabel, ...(input.review ? { review: { ...input.review, tradesWithHandLinks: traded.filter((d) => d.sig.record.updates.some((u) => u.method === "HAND_REVIEW")).length } } : {}) } };
-  const checksum = sha256(canonicalJson({ engine: ENGINE_VERSION, replay: REPLAY_VERSION, family: REPLAY_FAMILY, spec, parameters: rp.params, trades: rows, metrics, outcomes, ...(input.review ? { review: input.review } : {}) }));
+  const pol = input.policy && input.policy.kind !== "SOURCE" ? { policy: { version: POLICY_VERSION, ...input.policy } } : {}; // absent for SOURCE: earlier runs' checksums still reproduce
+  if (pol.policy) (summary as Record<string, unknown>)["policy"] = pol.policy;
+  const checksum = sha256(canonicalJson({ engine: ENGINE_VERSION, replay: REPLAY_VERSION, family: REPLAY_FAMILY, spec, parameters: rp.params, trades: rows, metrics, outcomes, ...(input.review ? { review: input.review } : {}), ...pol }));
   if (hooks.progress) await hooks.progress(100);
   return { result: { engineVersion: ENGINE_VERSION, family: REPLAY_FAMILY, ruleVersion: REPLAY_VERSION, trades: rows, metrics, summary, checksum }, outcomes };
 }
 export type { Metrics };
+
+/** SV-07 / OL-06 (step 23): one policy's figures over the IDENTICAL cases of a comparison. Money is exact (4 decimals); R is net P&L over the initial risk (entry fill to initial stop, times the quantity). */
+export interface PolicySide { policy: "SOURCE" | "TWINS_FIXED"; cases: number; trades: number; wins: number; winRate: number | null; ambiguous: number; outcomes: Record<string, number>; netPnl: string; meanR: number | null }
+export interface PolicyComparison {
+  version: string; replay: string; rules: { source: string; twins: string }; cases: number;
+  /** Signals that one policy (or both) could not score: never compared, counted with their reasons. */
+  excluded: { count: number; reasons: Record<string, number> };
+  source: PolicySide; twins: PolicySide;
+  /** How the outcome moved from the source plan to TWINS's management, per pair ("STOPLOSS_HIT->BREAKEVEN"). */
+  transitions: Record<string, number>;
+  differing: Array<{ signalId: string; sourceRef: string; source: OutcomeClass; twins: OutcomeClass; sourceNet: string | null; twinsNet: string | null }>;
+  notModelled: string[]; note: string;
+}
+const rOf = (o: SignalOutcome): number | null => {
+  const e = o.evidence as { entry?: { fillPrice?: string }; initialStop?: string; quantity?: number }; const fill = Number(e.entry?.fillPrice), st = Number(e.initialStop), q = Number(e.quantity), net = Number(o.netPnl);
+  const risk = Math.abs(fill - st) * q; return o.netPnl !== null && Number.isFinite(risk) && risk > 0 ? (f6(net / risk) as number) : null;
+};
+function sideOf(policy: PolicySide["policy"], outs: readonly SignalOutcome[]): PolicySide {
+  const traded = outs.filter((o) => o.netPnl !== null), rs = traded.map(rOf).filter((x): x is number => x !== null), counts: Record<string, number> = {}; for (const o of outs) counts[o.outcome] = (counts[o.outcome] ?? 0) + 1;
+  const net = traded.reduce((a, o) => a + dec(o.netPnl as string), 0n), wins = traded.filter((o) => dec(o.netPnl as string) > 0n).length;
+  return { policy, cases: outs.length, trades: traded.length, wins, winRate: traded.length ? (f6(wins / traded.length) as number) : null, ambiguous: counts["AMBIGUOUS"] ?? 0, outcomes: counts, netPnl: money4(net), meanR: rs.length ? (f6(rs.reduce((a, b) => a + b, 0) / rs.length) as number) : null };
+}
+/**
+ * SV-07 / OL-06 (step 23): the source's own plan against TWINS's fixed management, on the SAME signals, the same bars, the same cost model, fills, sizing and horizon (one spec). Only the cases BOTH
+ * policies can score are compared; the rest are counted as excluded with their reasons. Ambiguous paths (a stop and a target in one bar) are counted separately for each policy. No winner is declared.
+ * An adaptive policy (OL-06's third) is not built: TWINS has no adaptive management (EX-06).
+ */
+export async function comparePolicies(input: Omit<Parameters<typeof replaySignals>[0], "policy">, hooks: RunHooks = {}): Promise<PolicyComparison> {
+  const a = await replaySignals({ ...input, policy: SOURCE_POLICY }, hooks), b = await replaySignals({ ...input, policy: TWINS_FIXED_POLICY }, hooks);
+  const byId = new Map(b.outcomes.map((o) => [o.signalId, o] as const)), pairs: Array<[SignalOutcome, SignalOutcome]> = [], excluded: Record<string, number> = {};
+  for (const x of a.outcomes) {
+    const y = byId.get(x.signalId); if (!y) continue;
+    if (x.outcome === "UNVERIFIABLE" || y.outcome === "UNVERIFIABLE") { const r = (x.outcome === "UNVERIFIABLE" ? x.reason : y.reason) ?? "UNVERIFIABLE"; excluded[r] = (excluded[r] ?? 0) + 1; continue; }
+    pairs.push([x, y]);
+  }
+  const transitions: Record<string, number> = {}; for (const [x, y] of pairs) { const k = `${x.outcome}->${y.outcome}`; transitions[k] = (transitions[k] ?? 0) + 1; }
+  const differing = pairs.filter(([x, y]) => x.outcome !== y.outcome || x.netPnl !== y.netPnl).slice(0, 50).map(([x, y]) => ({ signalId: x.signalId, sourceRef: x.sourceRef, source: x.outcome, twins: y.outcome, sourceNet: x.netPnl, twinsNet: y.netPnl }));
+  return { version: POLICY_VERSION, replay: REPLAY_VERSION, rules: { source: "the source's stated plan, its linked follow-ups applied", twins: `${(TWINS_FIXED_POLICY as { rulesVersion: string }).rulesVersion}: ladder 0.5 at the first target, breakeven after it, a 1R trail at bar closes` }, cases: pairs.length,
+    excluded: { count: Object.values(excluded).reduce((m, v) => m + v, 0), reasons: excluded }, source: sideOf("SOURCE", pairs.map((p) => p[0])), twins: sideOf("TWINS_FIXED", pairs.map((p) => p[1])), transitions, differing,
+    notModelled: [...NOT_MODELLED, "TWINS_FIXED: the stop-loss validator's refusal of a move", "TWINS_FIXED: the monitor's per-observation timing (bars stand in for price observations)", "an adaptive policy (not built)"],
+    note: "The same cases, bars, costs, fills, sizing and horizon for both. A sample, not a verdict: no policy is declared better." };
+}

@@ -74,6 +74,19 @@ describe("Telegram intelligence", () => {
     expect(within(result).getByTestId("replay-summary").textContent).toMatch(/Could be scored\d+ of 19/); expect(within(result).getByTestId("replay-summary").textContent).toMatch(/low reconstruction confidence 1/); expect(within(result).getByTestId("replay-summary").textContent).toMatch(/never decides an outcome/);
     const outcomes = await within(result).findByRole("table", { name: "Signal outcomes" }); expect(within(outcomes).getAllByText("no trade").length).toBeGreaterThan(0); expect(outcomes.querySelector('[data-code="UNVERIFIABLE"]')).toBeTruthy();
     expect(result.querySelector('[data-code="INSUFFICIENT_EVIDENCE"]')).toBeTruthy(); expect(within(result).getByTestId("replay-sensitivity").textContent).toMatch(/no single gate/);
+    // step 23 (SV-07): the source's plan beside TWINS's own paper management, from the stored real comparison (here no outcome changed)
+    const pc = within(result).getByTestId("policy-comparison"); expect(pc.textContent).toMatch(/on the same 18 signal\(s\)/);
+    const t = within(pc).getByRole("table", { name: "Policy comparison" }); expect(within(t).getByText("The source's own plan")).toBeTruthy(); expect(within(t).getByText("TWINS's paper management")).toBeTruthy();
+    expect(pc.textContent).toMatch(/1 signal\(s\) that either policy could not score are left out of both/); expect(pc.textContent).toMatch(/No outcome changed/); expect(pc.textContent).toMatch(/no policy is declared better/);
+  });
+  it("step 23: a changed outcome is named; a replay recorded before the comparison existed says it has none", async () => {
+    const withMove = (b: { run: { summary: Record<string, unknown> } }) => { const pc = b.run.summary["policyComparison"] as Record<string, unknown>; return { ...b, run: { ...b.run, summary: { ...b.run.summary, policyComparison: { ...pc, transitions: { "TARGET_2_HIT->TARGET_1_HIT": 3, "STOPLOSS_HIT->STOPLOSS_HIT": 7 } } } } }; };
+    serve({ run: withMove }); wrap(<TelegramIntelligenceScreen />); fireEvent.click(await screen.findByRole("button", { name: /^Open Fixture channel/ }));
+    fireEvent.click(within(await screen.findByRole("table", { name: "Replays" })).getAllByRole("button", { name: /^Open replay/ })[0] as HTMLElement);
+    expect((await screen.findByTestId("policy-comparison")).textContent).toMatch(/Outcomes that changed: target 2 hit → target 1 hit 3\./);
+    cleanup(); serve({ run: (b: { run: { summary: Record<string, unknown> } }) => { const rest = { ...b.run.summary }; delete rest["policyComparison"]; return { ...b, run: { ...b.run, summary: rest } }; } }); wrap(<TelegramIntelligenceScreen />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Open Fixture channel/ })); fireEvent.click(within(await screen.findByRole("table", { name: "Replays" })).getAllByRole("button", { name: /^Open replay/ })[0] as HTMLElement);
+    expect((await screen.findByTestId("policy-comparison-none")).textContent).toMatch(/runs made before it existed have none/);
   });
   it("import: nothing is sent until the user has stated their right to use the history and chosen a file; the request carries exactly the form and the file", async () => {
     const calls = serve({ signalSets: (b: { sets: unknown[] }) => ({ ...b, sets: [] }) }, { "/quant/signal-sets": { set: (SIG["signalSets"] as { sets: unknown[] }).sets[0], created: true } }); wrap(<TelegramIntelligenceScreen />);

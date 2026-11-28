@@ -66,8 +66,8 @@ beforeAll(async () => {
   // Phase 9 step 22 (TG-14/TG-15): one channel's live capture with a run of 25 ids not stored and one message accepted 15 minutes late (synthetic rows)
   const capSrc = randomUUID(); captured["captureSource"] = capSrc;
   await o.query("insert into telegram_sources (id, channel_identifier, chat_id) values ($1, $2, $3)", [capSrc, `tg_chat_r3c_${sfx}`, `-100${String(Date.now()).slice(-10)}${Math.floor(Math.random() * 90 + 10)}`]);
-  for (const [k, ext] of [...Array.from({ length: 6 }, (_, i) => 7000 + i), 7031, 7032].entries()) {
-    const ts = new Date(Date.now() - (60 - k * 4) * 60_000), lag = ext === 7032 ? 900_000 : 1_000, seen = new Date(ts.getTime() + lag);
+  for (const [k, ext] of [...Array.from({ length: 6 }, (_, i) => 7000 + i), 7031, 7032, 7033].entries()) { // 7033 is seconds old: the channel is the most recently active in the shared database
+    const ts = ext === 7033 ? new Date(Date.now() - 5_000) : new Date(Date.now() - (60 - k * 4) * 60_000), lag = ext === 7032 ? 900_000 : 1_000, seen = new Date(ts.getTime() + lag);
     await o.query("insert into telegram_messages (id, telegram_source_id, external_message_id, message_timestamp, received_at, raw_text, origin_message_id, raw_payload, capture_method, observed_at) values ($1, $2, $3, $4, $5, 'FIXTURE message', $3, '{}'::jsonb, 'api_live', $6)",
       [randomUUID(), capSrc, String(ext), ts, new Date(seen.getTime() + 300), seen]);
   }

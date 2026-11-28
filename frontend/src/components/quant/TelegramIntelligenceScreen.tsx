@@ -133,6 +133,25 @@ function ReplayForm({ set }: { set: SignalSetT }) {
   );
 }
 
+/** SV-07 (step 23): the source's own plan against TWINS's fixed paper management on the same cases, costs, fills, sizing and horizon. Read field by field from the stored summary; a run made before step 23 has none. */
+type PolicySideV = { cases: number; trades: number; wins: number; winRate: number | null; ambiguous: number; netPnl: string; meanR: number | null };
+const isSide = (x: unknown): x is PolicySideV => !!x && typeof x === "object" && typeof (x as PolicySideV).trades === "number" && typeof (x as PolicySideV).netPnl === "string" && typeof (x as PolicySideV).ambiguous === "number";
+function PolicyComparisonBlock({ value }: { value: unknown }) {
+  const v = (value && typeof value === "object" ? value : null) as { version?: unknown; cases?: unknown; excluded?: { count?: unknown }; source?: unknown; twins?: unknown; transitions?: Record<string, unknown>; rules?: { twins?: unknown }; note?: unknown } | null;
+  if (!v || typeof v.cases !== "number" || !isSide(v.source) || !isSide(v.twins)) return <p className="xs muted" data-testid="policy-comparison-none">No policy comparison was recorded with this replay (runs made before it existed have none).</p>;
+  const rows: Array<[string, PolicySideV]> = [["The source's own plan", v.source], ["TWINS's paper management", v.twins]];
+  const moved = Object.entries(v.transitions ?? {}).filter(([k, n]) => typeof n === "number" && k.split("->")[0] !== k.split("->")[1]).map(([k, n]) => `${k.split("->").map((x) => label(x).toLowerCase()).join(" → ")} ${String(n)}`);
+  return (
+    <div data-testid="policy-comparison">
+      <h4 className="small">The source&apos;s plan against TWINS&apos;s own management, on the same {v.cases} signal(s)</h4>
+      <DataTable caption="Policy comparison" rows={rows} rowKey={([k]) => k} columns={[{ key: "p", header: "Policy", wrap: true, render: ([k]) => <b>{k}</b> }, { key: "t", header: "Trades", align: "right", render: ([, x]) => <span className="num">{x.trades}</span> },
+        { key: "w", header: "Win rate", render: ([, x]) => pct(x.winRate) }, { key: "r", header: "Mean R", render: ([, x]) => fixed(x.meanR) }, { key: "n", header: "Net after costs", render: ([, x]) => formatDecimal(x.netPnl) },
+        { key: "a", header: "Ambiguous (counted apart)", align: "right", hideOnMobile: true, render: ([, x]) => <span className="num">{x.ambiguous}</span> }]} />
+      <p className="xs muted">{typeof v.rules?.twins === "string" ? `TWINS: ${v.rules.twins}. ` : ""}{typeof v.excluded?.count === "number" && v.excluded.count > 0 ? `${v.excluded.count} signal(s) that either policy could not score are left out of both. ` : ""}{moved.length ? `Outcomes that changed: ${moved.join(" · ")}. ` : "No outcome changed. "}{typeof v.note === "string" ? v.note : ""}</p>
+    </div>
+  );
+}
+
 function RunResult({ runId, fixture }: { runId: string; fixture: boolean }) {
   const run = useQuantRun(runId), out = useRunOutcomes(run.data?.run.status === "COMPLETED" ? runId : null), sens = useRunSensitivity(run.data?.run.status === "COMPLETED" ? runId : null);
   const r = run.data, replay = (r?.run.summary["replay"] ?? null) as { originals?: number; duplicates?: number; verifiable?: number; verifiableShare?: number | null; outcomes?: Record<string, number> } | null;
@@ -155,6 +174,7 @@ function RunResult({ runId, fixture }: { runId: string; fixture: boolean }) {
           <h4 className="small">Performance by channel, style and period</h4>
           <DataTable wide caption="Replay performance" rows={groups} rowKey={(k) => k} columns={[{ key: "g", header: "Group", render: (k) => label(k.replace(":", " · ")) }, { key: "t", header: "Trades", render: (k) => String(m(k, "trades") ?? 0) }, { key: "w", header: "Win rate", render: (k) => pct(numOf(m(k, "winRate"))) },
             { key: "r", header: "Mean R", render: (k) => fixed(numOf(m(k, "expectancyR"))) }, { key: "p", header: "Profit factor", hideOnMobile: true, render: (k) => fixed(numOf(m(k, "profitFactor"))) }, { key: "n", header: "Net after costs", render: (k) => formatDecimal(String(m(k, "netProfit") ?? "0")) }, { key: "c", header: "Charges", hideOnMobile: true, render: (k) => formatDecimal(String(m(k, "totalCosts") ?? "0")) }]} />
+          <PolicyComparisonBlock value={r.run.summary["policyComparison"]} />
           {r.report && <><h4 className="small">Validation: <Code value={r.report.verdict} /></h4><p className="xs muted">Policy {r.report.policyVersion}. These are research gates on past data, not a guarantee of profit.</p>
             <DataTable wide caption="Validation criteria" rows={r.report.criteria} rowKey={(c) => c.id} columns={[{ key: "t", header: "Criterion", wrap: true, render: (c) => c.title }, { key: "p", header: "Result", render: (c) => (c.pass === null ? <span className="badge b-na">NOT MEASURABLE</span> : c.pass ? <span className="badge b-ok">PASS</span> : <span className="badge b-warn">{c.mandatory ? "FAIL" : "NOTE"}</span>) }, { key: "o", header: "Observed", wrap: true, render: (c) => <span className="xs">{c.observed}</span> }, { key: "r", header: "Required", wrap: true, hideOnMobile: true, render: (c) => <span className="xs">{c.required}</span> }]} /></>}
           {sens.data && <p className="xs" data-testid="replay-sensitivity">Gate sensitivity: {sens.data.rows.filter((x) => x.changes).length === 0 ? "no single gate, made stricter or looser, changes this verdict." : `${sens.data.rows.filter((x) => x.changes).map((x) => `${x.gate} at ${x.value} gives ${label(x.verdict).toLowerCase()}`).join("; ")}.`}</p>}

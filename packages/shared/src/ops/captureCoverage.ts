@@ -94,6 +94,11 @@ export function captureCoverage(i: CoverageInput, policy: { delayBudgetSeconds: 
   };
 }
 
+/** The order the Operations view lists channels in: warnings first, then silence, then what cannot be checked, then the rest; within one state the most recently active first (the store's order). */
+export const CAPTURE_STATE_ORDER: readonly CoverageState[] = ["GAPS_AND_DELAYED", "GAPS", "DELAYED", "NOTHING_STORED", "NOT_CHECKABLE", "OK"];
+export function problemsFirst(cs: readonly SourceCoverage[], limit: number): SourceCoverage[] {
+  return cs.map((c, i) => ({ c, i })).sort((a, b) => CAPTURE_STATE_ORDER.indexOf(a.c.state) - CAPTURE_STATE_ORDER.indexOf(b.c.state) || a.i - b.i).slice(0, limit).map((x) => x.c);
+}
 /** What the alert pass needs from one source's coverage. */
 export interface CaptureFacts { sourceId: string | null; channel: string; alertGaps: number; largestUnexplained: number; overBudget: number; worstDelaySeconds: number | null }
 export const captureFactsOf = (c: SourceCoverage): CaptureFacts => ({ sourceId: c.sourceId, channel: c.channel, alertGaps: c.sequence.alertGaps, largestUnexplained: c.sequence.gaps[0]?.unexplained ?? 0, overBudget: c.delay.overBudget, worstDelaySeconds: c.delay.worst[0]?.delaySeconds ?? null });

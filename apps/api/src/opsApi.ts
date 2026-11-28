@@ -8,7 +8,7 @@ import { PlatformError, toErrorBody } from "@twins/types";
 import type { AuthService } from "@twins/auth";
 import type { Db } from "@twins/database";
 import { aiBudgetUsage, aiPlatformBreakdown, budgetUncertainList, budgetUncertainSummary, firstSlots, integrationSummary, listAlerts, listHeartbeats, platformBudgetUsage, recentScheduleRuns, reconcileBudget, reconciliationLog, captureCoverageRows, type HeartbeatRecord } from "@twins/database";
-import { CAPTURE_COVERAGE_VERSION, CAPTURE_POLICY, captureCoverage, heartbeatVerdict, loadExchangeCalendar, OPS_ALERT_RULES, queueVerdict, replacedInstances, scheduleStatus, worstState, type HeartbeatRow, type OpsState, type PublishedSchedule, type QueueProgress } from "@twins/shared";
+import { CAPTURE_COVERAGE_VERSION, CAPTURE_POLICY, captureCoverage, heartbeatVerdict, problemsFirst, loadExchangeCalendar, OPS_ALERT_RULES, queueVerdict, replacedInstances, scheduleStatus, worstState, type HeartbeatRow, type OpsState, type PublishedSchedule, type QueueProgress } from "@twins/shared";
 import { requireAdmin, requireSession } from "./authApi.js";
 import { apiMetrics } from "./opsMetrics.js";
 import { OBSERVED_QUEUES } from "./adminObservability.js";
@@ -191,7 +191,8 @@ export async function canaryView(statusDir: string | undefined, now: number): Pr
 export const CAPTURE_REPORT_DAYS = 7;
 export async function captureView(db: Db, now: Date): Promise<Record<string, unknown>> {
   const from = new Date(now.getTime() - CAPTURE_REPORT_DAYS * 86_400_000);
-  const channels = (await captureCoverageRows(db, { from, to: now, perSourceLimit: 20_000, maxSources: 50 })).map((r) => captureCoverage(r));
+  // the 200 most recently active channels are read; the 50 listed put warnings first (a busy database must never push a channel with a gap off the list)
+  const channels = problemsFirst((await captureCoverageRows(db, { from, to: now, perSourceLimit: 20_000, maxSources: 200 })).map((r) => captureCoverage(r)), 50);
   return { policyVersion: CAPTURE_COVERAGE_VERSION, window: { from: from.toISOString(), to: now.toISOString(), days: CAPTURE_REPORT_DAYS }, policy: { delayBudgetSeconds: CAPTURE_POLICY.delayBudgetSeconds, gapAlertMinIds: CAPTURE_POLICY.gapAlertMinIds }, channels,
     note: "From the stored messages only. An id that is not stored is shown as not stored, never as no message. The warnings cover the last 24 hours once the scheduler runs." };
 }
