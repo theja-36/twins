@@ -39,6 +39,7 @@ import { loadOutcomeLearningConfig, runLearningCycle } from "@twins/outcomes";
 import { liveBarsFromCandles, loadBacktestCycleConfig, loadCodeCommit, loadGateConfig, loadLearningCycleConfig, loadValidationPolicy, opportunityGate, runBacktestCycle, runStrategyLearningCycle } from "@twins/quant";
 import { loadOptionSnapshotConfig, runOptionSnapshotCycle } from "./optionSnapshots";
 import { loadFollowUpConfig, runFollowUpCycle } from "./telegramFollowUps";
+import { loadCounterfactualConfig, runCounterfactualCycle } from "./counterfactuals";
 import { advanceOpenOrders, loadExecutionConfig, monitorPositions, paperPortfolioProvider, priceProviderFrom, type AlertEvent } from "@twins/execution";
 import { ohlcRegimeProvider, createDefaultRegistry, createRunObserver, loadObservabilityConfig, logProviderAvailability, observeConfigLoad, createProductionRegistry, historicalDatasetReference, advisoryUntilSourced, loadAgentEngineConfig, loadAgentRulesConfig, resolveCalendarMacroProviders, resolveHistoricalProviders, resolveInstrumentReference, resolveNewsConstituentProviders, resolveOhlcProviders, resolveQuoteProviders, runAgentEngine, runAgentEngineShadow } from "@twins/agents";
 import { createPendingRiskDecisionForOptionsClaim, createPendingRiskDecisionForSignal, recordIntelligenceForOptionsClaim, recordIntelligenceForSignal, RiskDecisionError, sizeLatestRiskDecisionForOptionsClaim, sizeLatestRiskDecisionForSignal, evaluatePortfolioRisk, evaluateMarketRisk, type MarketAlert, type MarketDataProvider } from "@twins/risk";
@@ -1158,6 +1159,13 @@ if (process.env["NODE_ENV"] !== "test" && followUpConfig.enabled) {
   let fuRunning = false;
   followUpTimer = setInterval(() => { if (fuRunning) return; fuRunning = true; void workerProgress.tick("telegram_follow_ups", followUpConfig.intervalMs, () => runFollowUpCycle({ db: workerDb.db, config: followUpConfig, now: () => new Date() }).then((r) => { if (r.withdrawn > 0) defaultWorkerLogger.info("telegram.follow_up.withdrawn", { examined: r.examined, withdrawn: r.withdrawn }); })).finally(() => { fuRunning = false; }); }, followUpConfig.intervalMs);
 }
+// Phase 9 step 28 (OL-02): what the plans of decisions NOT taken would have done, from the scanner's own OHLC snapshot; recorded only in counterfactual_reviews (never an outcome). Off by default.
+const counterfactualConfig = observeConfigLoad(defaultWorkerLogger, "counterfactuals", () => loadCounterfactualConfig());
+let counterfactualTimer: ReturnType<typeof setInterval> | null = null;
+if (process.env["NODE_ENV"] !== "test" && counterfactualConfig.enabled) {
+  let cfRunning = false;
+  counterfactualTimer = setInterval(() => { if (cfRunning) return; cfRunning = true; void workerProgress.tick("counterfactuals", counterfactualConfig.intervalMs, () => runCounterfactualCycle({ db: workerDb.db, candles: gateOhlc, config: counterfactualConfig, now: () => new Date() }).then((r) => { if (r.recorded > 0) defaultWorkerLogger.info("counterfactuals.recorded", { recorded: r.recorded, pending: r.pending }); })).finally(() => { cfRunning = false; }); }, counterfactualConfig.intervalMs);
+}
 let telegramCandidateTimer: ReturnType<typeof setInterval> | null = null;
 if (process.env["NODE_ENV"] !== "test" && telegramCandidateConfig.enabled) {
   let telegramCandidateRunning = false;
@@ -1272,6 +1280,7 @@ export async function shutdown(signal: string): Promise<void> {
   if (quantLearningTimer) clearInterval(quantLearningTimer);
   if (optionSnapshotTimer) clearInterval(optionSnapshotTimer);
   if (followUpTimer) clearInterval(followUpTimer);
+  if (counterfactualTimer) clearInterval(counterfactualTimer);
   if (telegramCandidateTimer) clearInterval(telegramCandidateTimer);
   if (securityTimer) clearInterval(securityTimer);
   outboxReconciler?.stop();
