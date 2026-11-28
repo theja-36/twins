@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  GR-11 (Phase 8 step 11): a TEMPLATE for running the end-to-end canary once a day. NOT INSTALLED: scheduling it is the owner's decision.
+  It runs `twins-local.sh canary`: a throwaway tmpfs PostgreSQL container, synthetic data, no provider, broker or network; the result goes to ~/.twins-local/local/status/canary.json,
+  which Operations reads (an unrun canary shows UNKNOWN, a result older than 26 hours shows STALE).
+  To install, after the owner's yes:
+    1. replace REPO_PATH below with the repository's absolute path (the launcher always runs from the repository);
+    2. cp com.twins.canary.plist.example ~/Library/LaunchAgents/com.twins.canary.plist
+    3. launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.twins.canary.plist
+  To remove: launchctl bootout gui/$(id -u)/com.twins.canary && rm ~/Library/LaunchAgents/com.twins.canary.plist
+  Docker must be running at the scheduled time; if it is not, the run fails and Operations shows it.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.twins.canary</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>REPO_PATH/tools/local-persistent/twins-local.sh</string>
+    <string>canary</string>
+  </array>
+  <key>WorkingDirectory</key><string>REPO_PATH</string>
+  <!-- 18:30 local time each day: after the Indian market closes, so the run never competes with live work -->
+  <key>StartCalendarInterval</key>
+  <dict><key>Hour</key><integer>18</integer><key>Minute</key><integer>30</integer></dict>
+  <key>EnvironmentVariables</key>
+  <dict><key>PATH</key><string>/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string></dict>
+  <key>StandardOutPath</key><string>/tmp/twins-canary.log</string>
+  <key>StandardErrorPath</key><string>/tmp/twins-canary.log</string>
+  <key>RunAtLoad</key><false/>
+</dict>
+</plist>

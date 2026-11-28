@@ -16,6 +16,7 @@ export const OpsOverviewRelay = z.object({
   tiles: z.object({
     api: z.object({ state: OpsStateE, requests: int, errorRate: n, p95Ms: n.nullable() }), database: z.object({ state: OpsStateE }), redis: z.object({ state: OpsStateE }), workers: z.object({ state: OpsStateE }), queues: z.object({ state: OpsStateE }),
     scheduler: z.object({ state: OpsStateE }), budgets: z.object({ state: OpsStateE, uncertain: int }), alerts: z.object({ state: OpsStateE, open: int, critical: int }), backups: z.object({ state: OpsStateE }),
+    canary: z.object({ state: OpsStateE }),
   }),
 });
 export const OpsApiRelay = z.object({
@@ -95,10 +96,20 @@ export const OpsBackupsRelay = z.object({
 });
 export const OpsAuditRelay = z.object({ asOf: ts, events: z.array(z.object({ id, at: ts, eventType: txt(80), entityType: txt(60), entityId: id.nullable(), actorType: txt(20), actorId: txt(80).nullable(), metadata: z.record(z.string().max(40), z.union([z.string().max(120), n, z.boolean(), z.null()])).nullable() })).max(200) });
 
+/** GR-11 (Phase 8 step 11): the end-to-end canary's last result. Synthetic, on an isolated database; only these fields pass. */
+const CanaryOutcomeE = z.enum(["PASSED", "FAILED", "REFUSED"]);
+export const OpsCanaryRelay = z.object({
+  asOf: ts, state: z.enum(["PASSED", "STALE", "FAILED", "REFUSED", "NEVER_RUN", "NOT_CONFIGURED", "UNREADABLE"]), opsState: OpsStateE, startedAt: ts.nullable().optional(), finishedAt: ts.optional(), ageSeconds: int.nonnegative().optional(),
+  maxAgeHours: int.optional(), durationMs: int.nullable().optional(), database: z.object({ name: txt(63).nullable(), migrations: int.nullable() }).nullable().optional(), dataSource: z.literal("SYNTHETIC").optional(),
+  failure: z.object({ stage: txt(40).nullable(), message: txt(300).nullable() }).nullable().optional(),
+  stages: z.array(z.object({ name: txt(40), status: z.enum(["PASSED", "FAILED", "SKIPPED"]), ms: int.nonnegative(), detail: txt(300) })).max(20).optional(),
+  caveats: z.array(txt(300)).max(6).optional(), commit: txt(40).nullable().optional(),
+  history: z.array(z.object({ outcome: CanaryOutcomeE, startedAt: ts.nullable(), durationMs: int.nullable(), failedStage: txt(40).nullable() })).max(10).optional(), note: txt(400),
+});
 export const OPS_RELAY_SCHEMAS = {
   "admin.operations.overview": OpsOverviewRelay, "admin.operations.api": OpsApiRelay, "admin.operations.database": OpsDatabaseRelay, "admin.operations.redis": OpsRedisRelay, "admin.operations.workers": OpsWorkersRelay,
   "admin.operations.scheduler": OpsSchedulerRelay, "admin.operations.providers": OpsProvidersRelay, "admin.operations.budgets": OpsBudgetsRelay, "admin.operations.reservations": OpsReservationsRelay,
-  "admin.operations.reconciliations": OpsReconciliationsRelay, "admin.operations.alerts": OpsAlertsRelay, "admin.operations.backups": OpsBackupsRelay, "admin.operations.audit": OpsAuditRelay,
+  "admin.operations.reconciliations": OpsReconciliationsRelay, "admin.operations.alerts": OpsAlertsRelay, "admin.operations.backups": OpsBackupsRelay, "admin.operations.audit": OpsAuditRelay, "admin.operations.canary": OpsCanaryRelay,
 } as const;
 
 /** The one write: the evidenced reconciliation. Strict body (unknown keys refused); the database door re-checks every rule. */

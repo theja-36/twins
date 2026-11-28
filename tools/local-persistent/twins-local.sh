@@ -19,6 +19,7 @@
 #   bash tools/local-persistent/twins-local.sh telegram-capture [status | setup | build | login | start | stop | logout]   the Telegram capture client (off until you set it up and start it)
 #   bash tools/local-persistent/twins-local.sh setup-code      FIRST RUN (web): a one-time code for the /setup page (shown once, 30 minutes, 5 tries); refused once an administrator exists
 #   bash tools/local-persistent/twins-local.sh outbox [n]      the last n e-mails the instance "sent" (verification codes, reset links, invitations) when no SMTP server is configured
+#   bash tools/local-persistent/twins-local.sh canary          GR-11: the end-to-end canary on a THROWAWAY database (its own tmpfs container, removed afterwards); never the live one. Result in Operations
 #   bash tools/local-persistent/twins-local.sh build-backend   pin ONE COMMITTED state of the API, worker, scheduler, migrations and role scripts into ~/.twins-local/backend (refused with uncommitted runtime changes); the next `up` / restart-api runs it
 #   bash tools/local-persistent/twins-local.sh verify-db | vault-check | build-frontend | restart-frontend | restart-api | restore-drop
 #   bash tools/local-persistent/twins-local.sh pg-tools        the host PostgreSQL client tools: where they are, their versions against the server, and a readiness check (no credential used)
@@ -451,6 +452,7 @@ start_api() {
   ( clean_env; base_env; feed_env api "$owner"; pipeline_env
     [ "$ag" != true ] || export TWINS_AGENT_ENGINE_ENABLED=true   # approval's research check; must agree with the database control, which was just read
     export PORT="$API_PORT" HOST=127.0.0.1 DATABASE_URL TWINS_AUTH_DATABASE_URL TWINS_PLATFORM_DATABASE_URL REDIS_URL TWINS_API_KEY TELEGRAM_WEBHOOK_SECRET
+    export TWINS_STATUS_DIR="$STATE/status"   # GR-11: the canary's result (and any other exported status file) for Operations; read only
     export TWINS_PROVIDER_CALLBACK_URL="$CALLBACK_URL" TWINS_PUBLIC_ORIGIN="http://localhost:$FE_PORT"   # the callback receiver (loopback only) and where it sends the browser on to
     DATABASE_URL="$(db_url app)"; TWINS_AUTH_DATABASE_URL="$(db_url auth)"; TWINS_PLATFORM_DATABASE_URL="$(db_url platform)"; REDIS_URL="$(redis_url)"
     TWINS_API_KEY="$(kc_get api-service-key)"; TELEGRAM_WEBHOOK_SECRET="$(kc_get telegram-webhook-secret)"
@@ -630,6 +632,21 @@ restore_check() {
   echo "scratch database $SCRATCH left in place for inspection; remove it with: restore-drop"
 }
 restore_drop() { docker exec "$PGC" dropdb -U "$OWNER" --if-exists "$SCRATCH"; echo "dropped $SCRATCH"; }
+# ── GR-11 end-to-end canary (Phase 8 step 11). Synthetic data on a THROWAWAY PostgreSQL: its own tmpfs container on a random loopback port, named twins_canary, removed afterwards.
+#    The live database, Redis, the providers and the network are never used (scripts/ops/canary.ts refuses any database not named twins_canary*, or one holding a user it did not create).
+#    The result goes to $STATE/status/canary.json, which the API serves to Operations when it runs with TWINS_STATUS_DIR (set by start_api). Running it on a schedule is the owner's decision.
+canary_cmd() {
+  local c="twins-canary-$INSTANCE" pw port rc=0 status_dir="$STATE/status"
+  pw="$(openssl rand -hex 24)"; mkdir -p "$status_dir"; chmod 700 "$status_dir"
+  docker rm -f "$c" >/dev/null 2>&1 || true
+  docker run -d --name "$c" --tmpfs /var/lib/postgresql/data:rw,size=1g -e POSTGRES_USER=twins_canary -e POSTGRES_DB=twins_canary -e POSTGRES_PASSWORD="$pw" -p 127.0.0.1::5432 postgres:16-alpine >/dev/null || die "could not start the canary's throwaway database"
+  wait_for "the canary database" docker exec "$c" pg_isready -q -h 127.0.0.1 -U twins_canary -d twins_canary
+  port="$(docker port "$c" 5432/tcp | head -1 | sed 's/.*://')"; [ -n "$port" ] || { docker rm -f "$c" >/dev/null 2>&1; die "the canary database has no port"; }
+  ( clean_env; export LIVE_TRADING=false NODE_ENV=production TWINS_CANARY_DATABASE_URL="postgresql://twins_canary:${pw}@127.0.0.1:${port}/twins_canary" TWINS_CODE_COMMIT="$(git -C "$(be_root)" rev-parse --short HEAD 2>/dev/null || true)"
+    cd "$(be_root)" && "$TSX" scripts/ops/canary.ts --status-dir "$status_dir" ) || rc=$?
+  docker rm -f "$c" >/dev/null 2>&1 || true
+  echo "canary: exit $rc (0 passed, 1 failed, 2 refused); result in $status_dir/canary.json"; return "$rc"
+}
 # ── host PostgreSQL client tools (25 Nov 2026). `backup` and `restore-check` deliberately use the tools INSIDE the database container (always the server's exact version);
 #    the host tools are for operators and for the integration tests that call pg_dump. A client of the SAME MAJOR version as the server is required: a newer pg_dump writes settings
 #    (transaction_timeout, from 17) that a 16 server refuses on restore. Nothing here prints a credential; the connection check uses pg_isready, which needs none.
@@ -671,6 +688,6 @@ case "${1:-}" in
   admin-init) admin_init;; user-add) user_add;; rotate-key) rotate_key;; verify-db) verify_db;; vault-check) vault_check "${2:-$DB}";;
   feed-owner) feed_owner_cmd "${2:-}";; feed-coholders) feed_coholders_cmd "${2:-}";; pending-migrations) pending_migrations;; agents) agents_cmd "${2:-}" "${3:-}" "${4:-}";; pipeline) pipeline_cmd "${2:-}" "${3:-}" "${4:-}";; scheduler) scheduler_cmd "${2:-}" "${3:-}" "${4:-}";; web-crawl) web_crawl_cmd "${2:-}" "${3:-}" "${4:-}";; ledger-export) ledger_export_cmd "${2:-}" "${3:-}" "${4:-}";; telegram-capture) telegram_capture_cmd "${2:-}";;
   backup) backup;; restore-check) restore_check "${2:-}";; restore-drop) restore_drop;; destroy) destroy;;
-  setup-code) setup_code;; outbox) outbox_cmd "${2:-3}";; pg-tools) pg_tools_cmd;;
-  *) sed -n '2,21p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2;;
+  setup-code) setup_code;; outbox) outbox_cmd "${2:-3}";; pg-tools) pg_tools_cmd;; canary) canary_cmd;;
+  *) awk 'NR > 1 && /^#$/ && ++n == 2 { exit } NR > 1 { sub(/^# ?/, ""); print }' "${BASH_SOURCE[0]}"; exit 2;;   # the title and the whole command list (up to the second bare "#")
 esac

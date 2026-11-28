@@ -8,7 +8,7 @@ import { DataTable } from "@/ui/table";
 import { DataRegion } from "@/ui/state";
 import { Dialog } from "@/ui/dialog";
 import { LoadedAt } from "@/components/desk/parts";
-import { OPS_SECTIONS, RECONCILE_REFUSAL, useOpsAlerts, useOpsApi, useOpsAudit, useOpsBackups, useOpsBudgets, useOpsDatabase, useOpsOverview, useOpsProviders, useOpsReconciliations, useOpsRedis, useOpsReservations, useOpsScheduler, useOpsWorkers, useReconcile, type OpsSection } from "@/api/opsHooks";
+import { OPS_SECTIONS, RECONCILE_REFUSAL, useOpsAlerts, useOpsApi, useOpsAudit, useOpsBackups, useOpsBudgets, useOpsCanary, useOpsDatabase, useOpsOverview, useOpsProviders, useOpsReconciliations, useOpsRedis, useOpsReservations, useOpsScheduler, useOpsWorkers, useReconcile, type OpsSection } from "@/api/opsHooks";
 import type { OpsScheduler, OpsState, UncertainItemT } from "@/api/opsTypes";
 import { Explain } from "@/ui/primitives";
 
@@ -29,7 +29,7 @@ const mib = (b: number | null | undefined): string | null => (b === null || b ==
 type Q = { isLoading: boolean; error: unknown; data?: unknown; dataUpdatedAt: number; refetch: () => unknown };
 const regionState = (q: Q, empty = false) => deriveState({ loading: q.isLoading, error: q.error, hasData: !!q.data, empty, privateRoute: false });
 /** Phase 4: each frame is a numbered reference section; the number is the frame's place in the Operations Centre, so [05] always means queues and workers. */
-const FRAME_N: Record<string, [number, string]> = { "ops-overview": [1, "gauge"], "ops-api": [2, "server"], "ops-db": [3, "source"], "ops-redis": [4, "layers"], "ops-workers": [5, "queue"], "ops-history": [6, "history"], "ops-scheduler": [7, "clock"], "ops-providers": [8, "plug"], "ops-budgets": [9, "coins"], "ops-reservations": [10, "hourglass"], "ops-alerts": [11, "alert"], "ops-backups": [12, "shield"], "ops-ledger": [13, "doc"], "ops-audit": [14, "audit"] };
+const FRAME_N: Record<string, [number, string]> = { "ops-overview": [1, "gauge"], "ops-api": [2, "server"], "ops-db": [3, "source"], "ops-redis": [4, "layers"], "ops-workers": [5, "queue"], "ops-history": [6, "history"], "ops-scheduler": [7, "clock"], "ops-providers": [8, "plug"], "ops-budgets": [9, "coins"], "ops-reservations": [10, "hourglass"], "ops-alerts": [11, "alert"], "ops-backups": [12, "shield"], "ops-ledger": [13, "doc"], "ops-audit": [14, "audit"], "ops-canary": [15, "pulse"] };
 function Frame({ id, title, q, what, children, empty, emptyHint, health }: { id: string; title: string; q: Q; what: string; children: ReactNode; empty?: boolean; emptyHint?: string; health?: string }) {
   return (
     <RSection n={FRAME_N[id]?.[0] ?? 1} icon={FRAME_N[id]?.[1] ?? "server"} id={id} title={title} className="page-block" aside={<span className="cluster g10">{health && <OpsStateBadge state={health} />}<LoadedAt updatedAt={q.dataUpdatedAt} /><Button onClick={() => void q.refetch()}>Refresh</Button></span>}>
@@ -47,7 +47,7 @@ function Overview({ go }: { go: (s: OpsSection) => void }) {
     ["api", "API", d.tiles.api.state, <>{d.tiles.api.requests} requests · {(d.tiles.api.errorRate * 100).toFixed(2)}% 5xx · p95 {ms(d.tiles.api.p95Ms)}</>], ["database", "Database", d.tiles.database.state, "Pools, latency, failures"],
     ["redis", "Redis", d.tiles.redis.state, "Connectivity, memory, limiter"], ["workers", "Workers", d.tiles.workers.state, "Heartbeat and job progress"], ["workers", "Queues", d.tiles.queues.state, "Waiting work is moving"],
     ["scheduler", "Scheduler", d.tiles.scheduler.state, "Durable runs, missed slots"], ["reservations", "Uncertain spend", d.tiles.budgets.state, <>{d.tiles.budgets.uncertain} open item(s)</>],
-    ["alerts", "Alerts", d.tiles.alerts.state, <>{d.tiles.alerts.open} open · {d.tiles.alerts.critical} critical</>], ["reconciliations", "Backups", d.tiles.backups.state, "See Recovery for evidence"],
+    ["alerts", "Alerts", d.tiles.alerts.state, <>{d.tiles.alerts.open} open · {d.tiles.alerts.critical} critical</>], ["reconciliations", "Backups", d.tiles.backups.state, "See Recovery for evidence"], ["reconciliations", "End-to-end canary", d.tiles.canary.state, "Synthetic run, scanner to outcome"],
   ] : [];
   return (
     <Frame id="ops-overview" title="Overview" q={q} what="operations overview" health={d?.overall}>
@@ -298,10 +298,32 @@ function AlertsSection() {
 
 const FILE_TONE: Record<string, string> = { OK: "b-ok", FAILED: "b-alert", NOT_EXPORTED: "b-na", VERIFIED_OFFHOST: "b-ok", UPLOADED_UNVERIFIED: "b-warn", CROSS_HOST_RESTORE_VERIFIED: "b-ok", SAME_HOST_RESTORE_ONLY: "b-warn", ENCRYPTED_AND_DECRYPT_VERIFIED: "b-ok", VERIFICATION_FAILED: "b-alert" };
 const FileBadge = ({ s }: { s: string }) => <span className={`badge ${FILE_TONE[s] ?? "b-neutral"}`}>{s.replace(/_/g, " ")}</span>;
+const CANARY_TEXT: Record<string, string> = { PASSED: "Passed", STALE: "Passed, but too long ago", FAILED: "Failed", REFUSED: "Refused (not an isolated database)", NEVER_RUN: "Never run", NOT_CONFIGURED: "No status directory", UNREADABLE: "Unreadable result" };
+const STAGE_TONE: Record<string, string> = { PASSED: "b-ok", FAILED: "b-alert", SKIPPED: "b-na" };
+/** GR-11 (Phase 8 step 11): the end-to-end canary's last result. Synthetic, on an isolated database: it proves the stages still connect, not anything about markets. */
+function CanaryFrame() {
+  const q = useOpsCanary(), d = q.data;
+  return (
+    <Frame id="ops-canary" title="End-to-end canary" q={q} what="the canary's last result" health={d?.opsState}>
+      {d && <>
+        <Kv items={[["Last result", <span key="s" data-testid="canary-state"><b>{CANARY_TEXT[d.state] ?? d.state}</b></span>], ["Finished", when(d.finishedAt)], ["Age", age(d.ageSeconds)], ["Duration", d.durationMs === null || d.durationMs === undefined ? "—" : `${(d.durationMs / 1000).toFixed(1)} s`],
+          ["Database", d.database ? `${d.database.name ?? "?"} (isolated), ${d.database.migrations ?? "?"} migrations` : "—"]]} />
+        {d.failure && <p className="small" role="status" data-testid="canary-failure"><b>Failed at {d.failure.stage ?? "an unknown stage"}:</b> {d.failure.message}</p>}
+        {d.stages && d.stages.length > 0 && <DataTable caption="Stages, in order" rowKey={(x) => x.name} rows={d.stages} columns={[
+          { key: "n", header: "Stage", render: (x) => <b>{x.name.replace(/_/g, " ")}</b> }, { key: "s", header: "Result", render: (x) => <span className={`badge ${STAGE_TONE[x.status] ?? "b-neutral"}`}>{x.status === "PASSED" ? "Passed" : x.status === "FAILED" ? "Failed" : "Not reached"}</span> },
+          { key: "t", header: "Time", align: "right", render: (x) => <span className="num">{ms(x.ms)}</span> }, { key: "d", header: "What it showed", hideOnMobile: true, render: (x) => <span className="xs">{x.detail}</span> },
+        ]} />}
+        {d.history && d.history.length > 1 && <p className="xs muted">Recent runs: {d.history.map((h) => (h.outcome === "PASSED" ? "passed" : `${h.outcome.toLowerCase()}${h.failedStage ? ` at ${h.failedStage.replace(/_/g, " ")}` : ""}`)).join(" · ")}</p>}
+        <p className="small muted">{d.note}{d.caveats && d.caveats.length ? ` ${d.caveats.join(" ")}` : ""}{d.state === "STALE" ? ` A passing result older than ${d.maxAgeHours ?? 26} hours does not count.` : ""}</p>
+      </>}
+    </Frame>
+  );
+}
 function RecoverySection() {
   const b = useOpsBackups(), r = useOpsReconciliations(), bd = b.data, rd = r.data;
   return (
     <>
+      <CanaryFrame />
       <Frame id="ops-backups" title="Backup & disaster recovery" q={b} what="backup status" health={bd ? (bd.local.status === "NOT_EXPORTED" ? "UNKNOWN" : bd.local.status === "OK" ? "HEALTHY" : "FAILED") : undefined}>
         {bd && <>
           <DataTable caption="Backup evidence" rowKey={(x) => x.k} rows={[

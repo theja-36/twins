@@ -17,7 +17,8 @@ test.describe("Operations Centre: access", () => {
     await signIn(page, ADMIN); await page.goto("/admin/operations");
     await expect(page.getByRole("heading", { name: "Operations Centre", level: 1 })).toBeVisible();
     await expect(page.getByRole("tab")).toHaveCount(13); await expect(page.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
-    await expect(page.locator(".ops-tile")).toHaveCount(9);
+    await expect(page.locator(".ops-tile")).toHaveCount(10); // Phase 8 step 11 (GR-11): + the end-to-end canary tile
+    await expect(page.locator(".ops-tile", { hasText: "End-to-end canary" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Operations Centre" }).first()).toBeVisible(); // in the administrator navigation
   });
   test("the relay passes only declared fields: no user id, e-mail or secret reaches the browser", async ({ page }) => {

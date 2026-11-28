@@ -90,6 +90,25 @@ describe("Operations Centre: states", () => {
     await screen.findByText(/Backup evidence/);
     expect(screen.getByText("VERIFIED OFFHOST")).toBeTruthy(); expect(screen.getAllByText("FAILED").length).toBeGreaterThan(0); // the real capture has a failed restore drill
   });
+  it("GR-11: the end-to-end canary shows its last result, the stage it failed at and every stage; a stale pass, a run never made and no status directory are never shown as healthy", async () => {
+    serve(); mount(); tab("Recovery & reconciliation");
+    expect((await screen.findByTestId("canary-state")).textContent).toBe("Failed");
+    expect(screen.getByTestId("canary-failure").textContent).toMatch(/Failed at paper_execution: execution refused: price_stale/);
+    const table = screen.getByRole("table", { name: /Stages, in order/ }); expect(within(table).getAllByRole("row")).toHaveLength(14); // a header and the thirteen stages
+    expect(within(table).getAllByText("Not reached").length).toBe(2);
+    expect(screen.getByText(/isolated database/)).toBeTruthy();
+    const real = F.real["canary"] as Record<string, unknown>;
+    for (const [v, text, ops] of [[{ ...real, state: "STALE", opsState: "STALE", failure: null }, "Passed, but too long ago", "STALE"], [{ asOf: real["asOf"], state: "NEVER_RUN", opsState: "UNKNOWN", note: "n" }, "Never run", "UNKNOWN"], [{ asOf: real["asOf"], state: "NOT_CONFIGURED", opsState: "UNKNOWN", note: "n" }, "No status directory", "UNKNOWN"]] as const) {
+      cleanup(); serve({ canary: v }); mount(); tab("Recovery & reconciliation");
+      expect((await screen.findByTestId("canary-state")).textContent).toBe(text);
+      expect(document.querySelector("section[aria-labelledby='ops-canary'] [data-ops-state]")?.getAttribute("data-ops-state")).toBe(ops); // the frame's own health badge
+    }
+  });
+  it("GR-11: the overview has a canary tile with the canary's state", async () => {
+    serve(); mount();
+    const tile = await screen.findByRole("button", { name: /End-to-end canary/ });
+    expect(within(tile).getByText("Failed")).toBeTruthy();
+  });
   it("tabs are a keyboard tablist (arrows, Home, End) with one tab stop", async () => {
     serve(); mount(); const first = screen.getByRole("tab", { name: "Overview" }); first.focus();
     fireEvent.keyDown(first, { key: "ArrowRight" }); expect(screen.getByRole("tab", { name: "API" }).getAttribute("aria-selected")).toBe("true");

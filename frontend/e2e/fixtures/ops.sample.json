@@ -37,6 +37,9 @@
     },
     "backups": {
      "state": "HEALTHY"
+    },
+    "canary": {
+     "state": "FAILED"
     }
    }
   },
@@ -1334,6 +1337,118 @@
   },
   "reconcile": {
    "result": "RECORDED"
+  },
+  "canary": {
+   "asOf": "2026-11-27T16:14:43.561Z",
+   "state": "FAILED",
+   "opsState": "FAILED",
+   "startedAt": "2026-11-27T16:04:35.775Z",
+   "finishedAt": "2026-11-27T16:04:42.275Z",
+   "ageSeconds": 601,
+   "maxAgeHours": 26,
+   "durationMs": 6500,
+   "database": {
+    "name": "twins_canary",
+    "migrations": 93
+   },
+   "dataSource": "SYNTHETIC",
+   "failure": {
+    "stage": "paper_execution",
+    "message": "execution refused: price_stale"
+   },
+   "stages": [
+    {
+     "name": "isolation",
+     "status": "PASSED",
+     "ms": 100,
+     "detail": "stage isolation passed"
+    },
+    {
+     "name": "migrations",
+     "status": "PASSED",
+     "ms": 101,
+     "detail": "stage migrations passed"
+    },
+    {
+     "name": "accounts",
+     "status": "PASSED",
+     "ms": 102,
+     "detail": "stage accounts passed"
+    },
+    {
+     "name": "scan",
+     "status": "PASSED",
+     "ms": 103,
+     "detail": "stage scan passed"
+    },
+    {
+     "name": "research",
+     "status": "PASSED",
+     "ms": 104,
+     "detail": "stage research passed"
+    },
+    {
+     "name": "admin_approval",
+     "status": "PASSED",
+     "ms": 105,
+     "detail": "stage admin_approval passed"
+    },
+    {
+     "name": "distribution_evaluation",
+     "status": "PASSED",
+     "ms": 106,
+     "detail": "stage distribution_evaluation passed"
+    },
+    {
+     "name": "decision",
+     "status": "PASSED",
+     "ms": 107,
+     "detail": "stage decision passed"
+    },
+    {
+     "name": "fixture_guard",
+     "status": "PASSED",
+     "ms": 108,
+     "detail": "stage fixture_guard passed"
+    },
+    {
+     "name": "trader_approval",
+     "status": "PASSED",
+     "ms": 109,
+     "detail": "stage trader_approval passed"
+    },
+    {
+     "name": "paper_execution",
+     "status": "FAILED",
+     "ms": 110,
+     "detail": "execution refused: price_stale"
+    },
+    {
+     "name": "position_management",
+     "status": "SKIPPED",
+     "ms": 0,
+     "detail": "not reached"
+    },
+    {
+     "name": "outcome",
+     "status": "SKIPPED",
+     "ms": 0,
+     "detail": "not reached"
+    }
+   ],
+   "caveats": [
+    "Synthetic data only, on an isolated database."
+   ],
+   "commit": null,
+   "history": [
+    {
+     "outcome": "FAILED",
+     "startedAt": "2026-11-27T16:04:35.775Z",
+     "durationMs": 6500,
+     "failedStage": "paper_execution"
+    }
+   ],
+   "note": "A synthetic run of the whole pipeline (scanner to a closed paper trade's outcome) on an ISOLATED database: no market, provider, broker or network. It proves the stages still connect; it says nothing about markets."
   }
  },
  "variants": {
@@ -1372,6 +1487,9 @@
      "critical": 0
     },
     "backups": {
+     "state": "HEALTHY"
+    },
+    "canary": {
      "state": "HEALTHY"
     }
    }
@@ -1412,6 +1530,9 @@
     },
     "backups": {
      "state": "HEALTHY"
+    },
+    "canary": {
+     "state": "FAILED"
     }
    }
   },

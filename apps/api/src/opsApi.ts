@@ -147,6 +147,39 @@ async function backupsView(statusDir: string | undefined, now: number): Promise<
     note: "Only files the host exports are read. Off-host success is claimed only with a passing off-host verification; disaster-recovery readiness only from a passing cross-host restore drill (a scratch restore on the same host is not DR evidence)." };
 }
 
+/**
+ * GR-11 (Phase 8 step 11): the END-TO-END CANARY's last result, exactly as `scripts/ops/canary.ts` wrote it (canary.json in the status directory), with the last ten runs (canary-history.jsonl).
+ * Only declared fields are passed on. A PASSED result older than CANARY_MAX_AGE_HOURS is STALE: a canary that stopped running is not a canary that passes.
+ */
+export const CANARY_MAX_AGE_HOURS = 26;
+const CANARY_TILE: Record<string, OpsState> = { PASSED: "HEALTHY", STALE: "STALE", FAILED: "FAILED", REFUSED: "DEGRADED", NEVER_RUN: "UNKNOWN", NOT_CONFIGURED: "UNKNOWN", UNREADABLE: "UNKNOWN" };
+export async function canaryView(statusDir: string | undefined, now: number): Promise<Record<string, unknown>> {
+  const note = "A synthetic run of the whole pipeline (scanner to a closed paper trade's outcome) on an ISOLATED database: no market, provider, broker or network. It proves the stages still connect; it says nothing about markets.";
+  if (!statusDir) return { state: "NOT_CONFIGURED", opsState: CANARY_TILE["NOT_CONFIGURED"], note };
+  let raw: string;
+  try { raw = await readFile(join(statusDir, "canary.json"), "utf8"); } catch { return { state: "NEVER_RUN", opsState: CANARY_TILE["NEVER_RUN"], note }; }
+  let r: Record<string, unknown>;
+  try { r = JSON.parse(raw) as Record<string, unknown>; } catch { return { state: "UNREADABLE", opsState: CANARY_TILE["UNREADABLE"], note }; }
+  const outcome = r["outcome"], finished = typeof r["finishedAt"] === "string" ? Date.parse(r["finishedAt"]) : NaN;
+  if (r["format"] !== "twins-canary-v1" || !(outcome === "PASSED" || outcome === "FAILED" || outcome === "REFUSED") || !Number.isFinite(finished)) return { state: "UNREADABLE", opsState: CANARY_TILE["UNREADABLE"], note };
+  const ageSeconds = Math.max(0, Math.round((now - finished) / 1000));
+  const state = outcome === "PASSED" && ageSeconds > CANARY_MAX_AGE_HOURS * 3600 ? "STALE" : outcome;
+  const str = (v: unknown, n: number): string | null => (typeof v === "string" ? v.slice(0, n) : null);
+  const stages = (Array.isArray(r["stages"]) ? (r["stages"] as Array<Record<string, unknown>>) : []).slice(0, 20).map((x) => ({ name: str(x["name"], 40) ?? "?", status: x["status"] === "PASSED" || x["status"] === "FAILED" ? x["status"] : "SKIPPED", ms: typeof x["ms"] === "number" ? Math.round(x["ms"]) : 0, detail: str(x["detail"], 300) ?? "" }));
+  const f = r["failure"] as Record<string, unknown> | null, db = r["database"] as Record<string, unknown> | null;
+  let history: Array<Record<string, unknown>> = [];
+  try {
+    history = (await readFile(join(statusDir, "canary-history.jsonl"), "utf8")).split("\n").filter(Boolean).slice(-10).reverse().map((l) => JSON.parse(l) as Record<string, unknown>)
+      .map((h) => ({ outcome: h["outcome"] === "PASSED" || h["outcome"] === "FAILED" || h["outcome"] === "REFUSED" ? h["outcome"] : "FAILED", startedAt: str(h["startedAt"], 40), durationMs: typeof h["durationMs"] === "number" ? Math.round(h["durationMs"]) : null, failedStage: str((h["failure"] as Record<string, unknown> | null)?.["stage"], 40) }));
+  } catch { history = []; }
+  return {
+    state, opsState: CANARY_TILE[state], startedAt: str(r["startedAt"], 40), finishedAt: new Date(finished).toISOString(), ageSeconds, maxAgeHours: CANARY_MAX_AGE_HOURS, durationMs: typeof r["durationMs"] === "number" ? Math.round(r["durationMs"]) : null,
+    database: db ? { name: str(db["name"], 63), migrations: typeof db["migrations"] === "number" ? db["migrations"] : null } : null, dataSource: "SYNTHETIC",
+    failure: f ? { stage: str(f["stage"], 40), message: str(f["message"], 300) } : null, stages, caveats: (Array.isArray(r["caveats"]) ? (r["caveats"] as unknown[]) : []).slice(0, 6).map((c) => str(c, 300) ?? ""),
+    commit: str((r["code"] as Record<string, unknown> | null)?.["commit"], 40), history, note,
+  };
+}
+
 // ---------------------------------------------------------------- routes
 const RECONCILE_FIELDS = ["kind", "runId", "decision", "amountUsd", "evidenceKind", "evidenceRef", "reason", "idempotencyKey", "confirm"] as const;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -178,11 +211,12 @@ export function registerOpsRoutes(app: FastifyInstance, d: OpsDeps): void {
   get("/admin/operations/reconciliations", async (_req, uid) => ({ items: await reconciliationLog(d.db, uid, 100) }));
   get("/admin/operations/alerts", async (req) => { const q = req.query as { state?: string }; const state = q.state === "OPEN" || q.state === "RESOLVED" ? q.state : undefined; return { alerts: await listAlerts(d.db, state ? { state, limit: 200 } : { limit: 200 }), rules: OPS_ALERT_RULES }; });
   get("/admin/operations/backups", async () => backupsView(d.statusDir, nowD().getTime()));
+  get("/admin/operations/canary", async () => canaryView(d.statusDir, nowD().getTime()));
   get("/admin/operations/audit", async () => ({ events: rowsOf(await d.db.execute(sql`select id, created_at, event_type, entity_type, entity_id, actor_type, actor_id, metadata from audit_events where event_type like 'ops.alert.%' or event_type = 'budget.reconciliation_requested' order by created_at desc limit 200`)).map((r) => ({
     id: r["id"], at: new Date(r["created_at"] as string).toISOString(), eventType: r["event_type"], entityType: r["entity_type"], entityId: r["entity_id"], actorType: r["actor_type"], actorId: r["actor_id"], metadata: r["metadata"] })) }));
   get("/admin/operations/overview", async () => {
-    const now = nowD(); const [w, s, db, rd, b, sum, al] = await Promise.all([section(() => workersView(d, now.getTime()), () => "HEALTHY", 5000), section(() => schedulerView(d, now), () => "HEALTHY", 5000), section(() => databaseView(d), () => "HEALTHY", 5000),
-      section(() => redisView(d)), section(() => backupsView(d.statusDir, now.getTime())), section(() => budgetUncertainSummary(d.db)), section(() => listAlerts(d.db, { state: "OPEN", limit: 200 }))]);
+    const now = nowD(); const [w, s, db, rd, b, sum, al, cn] = await Promise.all([section(() => workersView(d, now.getTime()), () => "HEALTHY", 5000), section(() => schedulerView(d, now), () => "HEALTHY", 5000), section(() => databaseView(d), () => "HEALTHY", 5000),
+      section(() => redisView(d)), section(() => backupsView(d.statusDir, now.getTime())), section(() => budgetUncertainSummary(d.db)), section(() => listAlerts(d.db, { state: "OPEN", limit: 200 })), section(() => canaryView(d.statusDir, now.getTime()))]);
     const api = apiView();
     const dbState: OpsState = db.data ? worstState(((db.data["pools"] as Array<{ state: OpsState }>) ?? []).map((p) => p.state)) : "UNAVAILABLE";
     const redisState: OpsState = rd.data ? worstState(((rd.data["clients"] as Array<{ state: OpsState; configured: boolean }>) ?? []).filter((c) => c.configured).map((c) => c.state)) : "UNAVAILABLE";
@@ -193,7 +227,8 @@ export function registerOpsRoutes(app: FastifyInstance, d: OpsDeps): void {
     const backupState: OpsState = !b.data ? "UNAVAILABLE" : (b.data["local"] as { status: string }).status === "NOT_EXPORTED" ? "UNKNOWN" : (b.data["local"] as { status: string }).status === "OK" ? "HEALTHY" : "FAILED";
     const tiles = { api: { state: (api["errorRate"] as number) > 0.05 ? "DEGRADED" : "HEALTHY", requests: api["requests"], errorRate: api["errorRate"], p95Ms: (api["latencyMs"] as { p95: number | null }).p95 }, database: { state: dbState }, redis: { state: redisState },
       workers: { state: w.data ? (w.data["workerState"] as OpsState) : "UNAVAILABLE" }, queues: { state: queueState }, scheduler: { state: schedState }, budgets: { state: sum.state === "UNAVAILABLE" ? "UNAVAILABLE" : uncertain ? "DEGRADED" : "HEALTHY", uncertain },
-      alerts: { state: al.state === "UNAVAILABLE" ? "UNAVAILABLE" : openAlerts.some((a) => a.severity === "CRITICAL") ? "FAILED" : openAlerts.length ? "DEGRADED" : "HEALTHY", open: openAlerts.length, critical: openAlerts.filter((a) => a.severity === "CRITICAL").length }, backups: { state: backupState } };
+      alerts: { state: al.state === "UNAVAILABLE" ? "UNAVAILABLE" : openAlerts.some((a) => a.severity === "CRITICAL") ? "FAILED" : openAlerts.length ? "DEGRADED" : "HEALTHY", open: openAlerts.length, critical: openAlerts.filter((a) => a.severity === "CRITICAL").length }, backups: { state: backupState },
+      canary: { state: cn.data ? (cn.data["opsState"] as OpsState) : "UNAVAILABLE" } };
     return { overall: worstState(Object.values(tiles).map((t) => t.state as OpsState)), tiles };
   });
 

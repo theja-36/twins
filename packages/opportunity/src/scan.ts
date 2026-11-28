@@ -13,7 +13,7 @@ import { CORRELATION_METHOD_VERSION, clusterCorrelated, returnsCorrelation, type
 
 export const SCAN_ENGINE_VERSION = "opportunity-scan-v1";
 export const SCAN_KIND = "TECHNICAL_UNIVERSE";
-export type SkipReason = "INELIGIBLE" | "NO_DATA" | "PROVIDER_ERROR" | "MALFORMED" | "SYMBOL_MISMATCH" | "STALE" | "FROM_FUTURE" | "INSUFFICIENT_HISTORY" | "REGIME_BLOCKED" | "NO_SETUP" | "BELOW_MIN_RANK" | "OVER_SCAN_CAP" | "MARKET_CLOSED" | "EVENT_WINDOW" | "REWARD_RISK_BELOW_MIN" | "FAMILY_DISABLED" | "NO_JUSTIFIED_TARGET" | "CORRELATED_HELD" | "TICK_ALIGNMENT_VOID";
+export type SkipReason = "INELIGIBLE" | "NO_DATA" | "PROVIDER_ERROR" | "MALFORMED" | "SYMBOL_MISMATCH" | "STALE" | "FROM_FUTURE" | "INSUFFICIENT_HISTORY" | "REGIME_BLOCKED" | "NO_SETUP" | "BELOW_MIN_RANK" | "OVER_SCAN_CAP" | "MARKET_CLOSED" | "EVENT_WINDOW" | "REWARD_RISK_BELOW_MIN" | "FAMILY_DISABLED" | "NO_JUSTIFIED_TARGET" | "CORRELATED_HELD" | "TICK_ALIGNMENT_VOID" | "SAME_EXPOSURE_MERGED";
 /**
  * What a scan READ for one instrument: which source and snapshot, how many bars over which period, and a fingerprint of exactly those bars. With it a result can be tied to its input and reproduced from a
  * retained copy of the snapshot. No bar is stored: the fingerprint is a hash, and the last close is the one price the setups are built on.
@@ -47,6 +47,16 @@ export interface ScanOutcome {
  * A missing / unknown regime does not invent support: it is recorded as missing evidence and scored as zero. A HIGH_VOLATILITY or RISK_OFF regime suppresses candidates for that instrument.
  */
 /** `active` (GR-03): the ACTIVE underlying-level candidates on record (independent and admin ideas), so a new proposal on a correlated instrument and the same side is held instead of doubling the exposure. */
+export const SAME_EXPOSURE_MERGE_VERSION = "same-exposure-merge-v1";
+/** The order a tie in rank is broken by: the more specific setup first. Fixed, so a merge is reproducible. */
+const SETUP_ORDER: readonly string[] = ["BREAKOUT_LONG", "BREAKDOWN_SHORT", "MOMENTUM_LONG", "MOMENTUM_SHORT", "REVERSAL_LONG", "REVERSAL_SHORT", "PULLBACK_LONG"];
+/** PURE. One instrument's proposals grouped by identical exposure (side, signal bar, entry range and stop); each group strongest first. Groups keep the order of their first member. */
+export function sameExposureGroups<T extends { score: number; signal: SetupSignal }>(items: readonly T[]): T[][] {
+  const groups = new Map<string, T[]>();
+  for (const x of items) { const k = `${x.signal.side}|${x.signal.signalBarAt}|${x.signal.entry}|${x.signal.stop}`; groups.set(k, [...(groups.get(k) ?? []), x]); }
+  const rankOf = (s: string): number => { const i = SETUP_ORDER.indexOf(s); return i < 0 ? SETUP_ORDER.length : i; };
+  return [...groups.values()].map((g) => [...g].sort((a, b) => b.score - a.score || rankOf(a.signal.setup) - rankOf(b.signal.setup) || a.signal.setup.localeCompare(b.signal.setup)));
+}
 export async function runOpportunityScan(o: { /** V-1: the instrument's tick from the instrument terms the risk engine uses; absent or null = unknown (levels unmoved, recorded as missing). */ tickSize?: (underlying: string, exchange: string) => Promise<number | null>; active?: readonly ActivePeer[]; universe: readonly UniverseEntry[]; ohlc: OhlcProvider | null; regime: RegimeProvider | null; calendar?: ScanCalendar | null; config: OpportunityConfig; now: Date; slotKey: string; newId?: () => string }): Promise<ScanOutcome> {
   const base = { engineVersion: SCAN_ENGINE_VERSION, detectorVersion: SETUP_DETECTOR_VERSION, universeSize: o.universe.length, slotKey: o.slotKey, providerName: o.ohlc?.name ?? null, providerAsOf: o.ohlc?.asOf ?? null };
   const skipped: ScanSkip[] = [];
@@ -99,6 +109,7 @@ export async function runOpportunityScan(o: { /** V-1: the instrument's tick fro
     if (signals.length === 0) { const evaluation = evaluateSetupRules(series, policy); skipped.push({ underlying: u.underlying, reason: "NO_SETUP", evidence: { series: read, ...(evaluation ? { evaluation } : {}) } }); continue; }
     // multi-timeframe confluence: the trend of each configured higher timeframe (resampled from the same series), each recorded; all must agree with the side for the combined reading
     const mtf = multiTimeframe(series, cfg.confluenceTimeframesSeconds), htfTrend: Trend = mtf.combined;
+    const mine: typeof drafts = [];
     for (const s of signals) {
       const family = familyOf(s.setup);
       if (!cfg.families.includes(family.id)) { skipped.push({ underlying: u.underlying, reason: "FAMILY_DISABLED", detail: `${s.setup}:${family.id}`, evidence: { series: read, setup: setupEvidence(s) } }); continue; }
@@ -111,7 +122,16 @@ export async function runOpportunityScan(o: { /** V-1: the instrument's tick fro
       // levels only when justified: a target beyond the nearest opposing swing is not kept; no justified target means no candidate
       const levels = justifyLevels(s, series, { lookbackBars: cfg.structureLookbackBars, swingK: DEFAULT_SETUP_POLICY.swingK });
       if (levels.kept.length === 0) { skipped.push({ underlying: u.underlying, reason: "NO_JUSTIFIED_TARGET", detail: `${s.setup}:${levels.structuralLimit?.level ?? "n/a"}`, evidence: { series: read, higherTimeframeTrend: htfTrend, setup: setupEvidence(s), rank: { score: rank.score, minimum: cfg.minRankScore, factors: rank.factors } } }); continue; }
-      drafts.push({ score: rank.score, tick: tickOf.get(s) ?? tickUnknownEvidence(), rank, screen, mtf, levels, read, signal: s, draft: toCandidateDraft({ underlying: u.underlying, exchange: cfg.exchange, signal: s as SetupSignal, rank, screen, targets: levels.kept, extraEvidence: [familyEvidence(family), mtf, levels, tickOf.get(s) ?? tickUnknownEvidence()], dataSource: cfg.dataSource, now: o.now, ttlMinutes: cfg.candidateTtlMinutes, correlationId: ids(), provenance: { series: read, providerName: o.ohlc.name, providerAsOf: o.ohlc.asOf, scanSlot: o.slotKey, regimeRef, engineVersion: SCAN_ENGINE_VERSION, configSha256: configSha, calendar: gate.status } }) });
+      mine.push({ score: rank.score, tick: tickOf.get(s) ?? tickUnknownEvidence(), rank, screen, mtf, levels, read, signal: s, draft: toCandidateDraft({ underlying: u.underlying, exchange: cfg.exchange, signal: s as SetupSignal, rank, screen, targets: levels.kept, extraEvidence: [familyEvidence(family), mtf, levels, tickOf.get(s) ?? tickUnknownEvidence()], dataSource: cfg.dataSource, now: o.now, ttlMinutes: cfg.candidateTtlMinutes, correlationId: ids(), provenance: { series: read, providerName: o.ohlc.name, providerAsOf: o.ohlc.asOf, scanSlot: o.slotKey, regimeRef, engineVersion: SCAN_ENGINE_VERSION, configSha256: configSha, calendar: gate.status } }) });
+    }
+    // F-1 (27 Nov 2026, same-exposure-merge-v1): setups that fire on the SAME bar with the SAME entry and stop are one position, not several. On 19 Nov data 16 of 29 proposals sat in
+    // such groups. The strongest is kept (rank, then a fixed setup order) and names the others as corroboration; the others are recorded as merged, never created.
+    for (const group of sameExposureGroups(mine)) {
+      const keep = group[0], rest = group.slice(1);
+      if (!keep) continue;
+      if (rest.length) keep.draft.evidence.push({ kind: "same_exposure_merged", version: SAME_EXPOSURE_MERGE_VERSION, alsoMatched: rest.map((x) => ({ setup: x.signal.setup, family: familyOf(x.signal.setup).id, rankScore: x.score })), note: "other setups fired on the same bar with the same entry and stop: one position, recorded once" });
+      for (const x of rest) skipped.push({ underlying: u.underlying, reason: "SAME_EXPOSURE_MERGED", detail: `${x.signal.setup}:kept ${keep.signal.setup}`, evidence: { series: x.read, setup: setupEvidence(x.signal), rank: { score: x.score, minimum: cfg.minRankScore, factors: x.rank.factors } } });
+      drafts.push(keep);
     }
   }
   if (eligible > 0 && scanned === 0 && dataFailures === eligible) return { ...base, status: "FAILED", errorKind: "NO_USABLE_DATA", scanned, drafts: [], skipped };

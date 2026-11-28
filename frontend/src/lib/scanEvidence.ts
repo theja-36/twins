@@ -23,6 +23,9 @@ export const REASON_TEXT: Record<string, string> = {
   NO_DATA: "no price bars", STALE: "price bars too old", FROM_FUTURE: "price bars dated in the future", MALFORMED: "price bars were not valid", SYMBOL_MISMATCH: "price bars were for another instrument", PROVIDER_ERROR: "price bars could not be read",
   INSUFFICIENT_HISTORY: "not enough price history", NO_SETUP: "no setup found", REWARD_RISK_BELOW_MIN: "setup found, reward too small for the risk", BELOW_MIN_RANK: "setup found, ranked too low",
   OVER_SCAN_CAP: "setup found, over the limit of candidates per scan", REGIME_BLOCKED: "blocked by market conditions", INELIGIBLE: "not eligible for scanning", MARKET_CLOSED: "the market was closed", EVENT_WINDOW: "blocked by a scheduled event",
+  // Phase 7 step 9 and F-1 (27 Nov 2026): the engine's newer reasons, in words
+  FAMILY_DISABLED: "setup found, its strategy family is switched off", NO_JUSTIFIED_TARGET: "setup found, no target clear of the nearest opposing level", CORRELATED_HELD: "setup found, held: a closely correlated instrument already carries this exposure",
+  TICK_ALIGNMENT_VOID: "setup found, void once its levels were put on the instrument's tick", SAME_EXPOSURE_MERGED: "setup found, merged into another setup on the same bar with the same entry and stop",
 };
 
 /** The plain-language lines for one skipped instrument. `reason` is always given; `lines` is empty when the scan recorded no evidence (scans made before evidence was recorded). */

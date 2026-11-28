@@ -7,7 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch, getSessionRoute } from "./client";
 import { CONTROL_QUERY } from "./controlHooks";
 import type { ApiError } from "@/state/dataState";
-import type { OpsAlerts, OpsApi, OpsAudit, OpsBackups, OpsBudgets, OpsDatabase, OpsOverview, OpsProviders, OpsReconciliations, OpsRedis, OpsReservations, OpsScheduler, OpsWorkers, ReconcileInput } from "./opsTypes";
+import type { OpsAlerts, OpsApi, OpsAudit, OpsBackups, OpsCanary, OpsBudgets, OpsDatabase, OpsOverview, OpsProviders, OpsReconciliations, OpsRedis, OpsReservations, OpsScheduler, OpsWorkers, ReconcileInput } from "./opsTypes";
 
 export const OPS_SECTIONS = ["overview", "api", "database", "redis", "workers", "scheduler", "providers", "budgets", "reservations", "alerts", "history", "reconciliations", "audit"] as const;
 export type OpsSection = (typeof OPS_SECTIONS)[number];
@@ -24,6 +24,7 @@ export const useOpsReservations = (on = true) => useQuery(q<OpsReservations>("re
 export const useOpsReconciliations = (on = true) => useQuery(q<OpsReconciliations>("reconciliations", "/admin/operations/reconciliations", on));
 export const useOpsAlerts = (on = true) => useQuery(q<OpsAlerts>("alerts", "/admin/operations/alerts", on));
 export const useOpsBackups = (on = true) => useQuery(q<OpsBackups>("backups", "/admin/operations/backups", on));
+export const useOpsCanary = (on = true) => useQuery(q<OpsCanary>("canary", "/admin/operations/canary", on));
 export const useOpsAudit = (on = true) => useQuery(q<OpsAudit>("audit", "/admin/operations/audit", on));
 export const useReconcile = () => {
   const qc = useQueryClient();

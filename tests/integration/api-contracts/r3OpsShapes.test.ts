@@ -5,6 +5,7 @@
  */
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { STAGES, writeCanaryStatus } from "../../../scripts/ops/canary";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import pg from "pg";
@@ -46,6 +47,11 @@ beforeAll(async () => {
   writeFileSync(join(statusDir, "offhost-verify.json"), JSON.stringify({ ok: true, ts: "x", epoch: e, kind: "verify", step: "done", checked: 1, problemCount: 0 }));
   writeFileSync(join(statusDir, "offhost-drill.json"), JSON.stringify({ ok: false, ts: "x", epoch: e, kind: "drill", step: "restore", failure: "RESTORE_FAILED" }));
   writeFileSync(join(statusDir, "audit-verify.json"), JSON.stringify({ ok: true, epoch: e, last_ok_epoch: e }));
+  // GR-11: the canary's own writer, with the result shape a real run produces (synthetic stage details; the real run is tests/integration/ops/canary.test.ts)
+  const done = new Date(Date.now() - 600_000), began = new Date(done.getTime() - 6_500);
+  await writeCanaryStatus(statusDir, { format: "twins-canary-v1", outcome: "FAILED", startedAt: began.toISOString(), finishedAt: done.toISOString(), durationMs: 6_500, database: { name: "twins_canary", migrations: 93 }, dataSource: "SYNTHETIC",
+    stages: STAGES.map((n, i) => ({ name: n, status: i < 10 ? "PASSED" : i === 10 ? "FAILED" : "SKIPPED", ms: i < 11 ? 100 + i : 0, detail: i < 10 ? `stage ${n} passed` : i === 10 ? "execution refused: price_stale" : "not reached" })),
+    failure: { stage: "paper_execution", message: "execution refused: price_stale" }, caveats: ["Synthetic data only, on an isolated database."], code: { commit: null } });
   process.env["TWINS_STATUS_DIR"] = statusDir;
   const [appDb, authDb, platDb, sysDb] = [dbAs(R.app, 4), dbAs(R.auth, 4), dbAs(R.plat, 2), dbAs(R.sys, 2)]; pools = [appDb, authDb, platDb, sysDb];
   await upsertHeartbeat(sysDb.db, { component: "worker", instanceId: `w-${sfx}`, pid: 11, version: "r3-test", startedAt: new Date(), state: "RUNNING", details: { intervalMs: 15000, eventLoopMaxBlockMs: 12,
@@ -84,6 +90,9 @@ describe("R3 Operations Centre: the REAL API output passes the BFF's strict rela
     const rv = captured["admin.operations.reservations"] as { items: Array<{ category: string }> }; expect(rv.items.map((i) => i.category)).toEqual(expect.arrayContaining(["AI_UNCERTAIN_COST", "NEWS_START_UNCERTAIN"]));
     const b = captured["admin.operations.backups"] as { offhost: { state: string }; restoreDrill: { state: string } }; expect(b.offhost.state).toBe("VERIFIED_OFFHOST"); expect(b.restoreDrill.state).toBe("FAILED");
     expect((captured["admin.operations.reconciliations"] as { items: unknown[] }).items.length).toBeGreaterThan(0);
+    const c = captured["admin.operations.canary"] as { state: string; opsState: string; failure: { stage: string }; stages: Array<{ status: string }>; history: unknown[] };
+    expect(c).toMatchObject({ state: "FAILED", opsState: "FAILED", failure: { stage: "paper_execution" } }); expect(c.stages).toHaveLength(13); expect(c.history).toHaveLength(1);
+    expect((captured["admin.operations.overview"] as { tiles: { canary: { state: string } } }).tiles.canary.state).toBe("FAILED");
     expect((captured["admin.operations.alerts"] as { alerts: Array<{ deliveryState: string }> }).alerts.some((a) => a.deliveryState === "NOT_CONFIGURED")).toBe(true);
   });
 });

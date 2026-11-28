@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evidenceLines } from "./scanEvidence";
+import { REASON_TEXT, evidenceLines } from "./scanEvidence";
 
 /** The plain-language reading of a scan's recorded evidence. The two records below are what the scanner records for the first real-data scan (19 November 2026): the figures on screen must be exactly those, with nothing recalculated. */
 const NIFTY = { underlying: "NIFTY", reason: "REWARD_RISK_BELOW_MIN", detail: "BREAKOUT_LONG:BARRIER_TOO_CLOSE:1.39", evidence: {
@@ -31,5 +31,12 @@ describe("scan evidence in plain words", () => {
     expect(evidenceLines({ underlying: "X", reason: "NO_SETUP", evidence: { evaluation: { rules: [{ setup: "NEW_RULE", unmet: ["SOME_NEW_CONDITION"] }] } } })!.lines).toEqual(["new rule: some new condition."]);
     expect(evidenceLines({ underlying: "X", reason: "REWARD_RISK_BELOW_MIN", evidence: { setup: { entry: "25369", stop: null }, rewardRisk: "bad", series: [1, 2], rank: { score: "high" } } })).toEqual({ reason: "X: setup found, reward too small for the risk", lines: [] });
     for (const bad of [null, "NIFTY", 7, [], {}, { underlying: "NIFTY" }, { reason: "NO_SETUP" }, { underlying: 5, reason: "NO_SETUP" }]) expect(evidenceLines(bad), JSON.stringify(bad)).toBeNull();
+  });
+});
+describe("every scanner skip reason has words", () => {
+  it("the engine's full list (packages/opportunity/src/scan.ts SkipReason, 27 Nov 2026) is labelled, none shown raw", () => {
+    const all = ["INELIGIBLE", "NO_DATA", "PROVIDER_ERROR", "MALFORMED", "SYMBOL_MISMATCH", "STALE", "FROM_FUTURE", "INSUFFICIENT_HISTORY", "REGIME_BLOCKED", "NO_SETUP", "BELOW_MIN_RANK", "OVER_SCAN_CAP", "MARKET_CLOSED", "EVENT_WINDOW", "REWARD_RISK_BELOW_MIN", "FAMILY_DISABLED", "NO_JUSTIFIED_TARGET", "CORRELATED_HELD", "TICK_ALIGNMENT_VOID", "SAME_EXPOSURE_MERGED"];
+    expect(all.filter((r) => !REASON_TEXT[r])).toEqual([]);
+    expect(REASON_TEXT["SAME_EXPOSURE_MERGED"]).toMatch(/same bar with the same entry and stop/);
   });
 });
