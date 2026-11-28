@@ -24,6 +24,8 @@ const POLICY_EXCEPTIONS: Record<string, string> = {
   "trader_policies.trader_policies_read": "a trader reads their OWN policy; an ACTIVE ADMIN reads every trader's (the administrator sets them); no insert policy: written only through twins_set_trader_policy",
   // Phase 2 (migration 0088), reviewed: the reassignment history names two traders (no user_id column); written only by its door
   "distribution_reassignments.distribution_reassignments_read": "the sending and the receiving trader read their own reassignment rows; an ACTIVE ADMIN reads all (the administrator's history); no write policy: only twins_reassign_recommendation writes",
+  // Phase 8 step 10 (migration 0091, GR-05), reviewed: the administrator's review of a platform-wide candidate has no user_id; written only by its door
+  "candidate_admin_reviews.candidate_admin_reviews_read": "an ACTIVE ADMIN reads every review (the approval queue); a trader reads the review of a candidate DISTRIBUTED to them; no write policy: only twins_review_candidate writes",
   // G-19 (migration 0087), reviewed: the audit trail has no user_id column; it is restricted by WHO is bound. Row-level security is enabled (not forced) so the owner's chain trigger and doors see the whole chain
   "audit_events.audit_events_read": "a bound ACTIVE ADMIN reads every audit row; any other bound user reads only rows they acted in (actor_id); an unbound system transaction reads every row (worker security monitor, AI budget alerts)",
   "audit_events.audit_events_insert": "every runtime transaction may APPEND an audit row (each audited action does); the append-only triggers refuse UPDATE, DELETE and TRUNCATE for everyone",
@@ -432,6 +434,9 @@ describe("[DEFINER] privileged functions reachable by the runtime role", () => {
       "twins_ops_integration_summary()": "aggregate integration states per provider, no instance, user or configuration",
       // D27/D28 (0071): reviewed. One boolean for one id; and the worker's distribution view (active traders with their latest administrator policy: ids and policy fields, no trading data).
       "twins_is_super_admin(uuid)": "one boolean for one user id (is this an active administrator carrying the platform-owner flag); no row content",
+      // Phase 8 step 10 (0091, GR-05): reviewed. The worker's read of the administrator's verdict for the candidates it is about to distribute: candidate id, APPROVED/REJECTED and the review id
+      // (no reason, no author, no user). Candidates are platform-wide; the review door itself checks the bound ACTIVE ADMIN (twins_bound_user_id).
+      "twins_candidate_reviews(uuid[])": "identifier-only verdicts for platform-wide candidates (candidate id, APPROVED/REJECTED, review id); no reason, author or user",
       "twins_distribution_policies()": "active traders' ids and the policy an administrator set for each, including its capital CEILING since 0074 (never the trader's own capital, positions, decisions or other private data)",
       // D35 (0074): retired. The D30 link door answers NULL and reads or writes nothing (kept defined so the role scripts' grants stay valid); its replacement twins_invitation_issue acts only for the bound administrator.
       "twins_invitation_create(uuid,text,text,text,timestamp with time zone)": "retired by migration 0074: returns NULL, reads and writes nothing",

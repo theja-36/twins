@@ -79,6 +79,11 @@ BEGIN
 	IF to_regprocedure('public.twins_reassign_recommendation(uuid, uuid, uuid, uuid, text)') IS NOT NULL THEN
 		EXECUTE format('GRANT EXECUTE ON FUNCTION twins_due_inbox_retries(integer), twins_reassign_recommendation(uuid, uuid, uuid, uuid, text) TO %I', r);
 	END IF;
+	-- Phase 8 step 10 (migration 0091, GR-05): the administrator's review door (refuses unless an ACTIVE ADMIN is bound as themself) and the identifier-only review read the worker's distribution
+	-- step uses. Granted whenever they exist.
+	IF to_regprocedure('public.twins_review_candidate(uuid, uuid, text, text)') IS NOT NULL THEN
+		EXECUTE format('GRANT EXECUTE ON FUNCTION twins_review_candidate(uuid, uuid, text, text), twins_candidate_reviews(uuid[]) TO %I', r);
+	END IF;
 	-- D34/D35 (migration 0074): invitations with a one-time code and a Trader ID; each door requires an ACTIVE ADMIN bound to the transaction (a SUPER_ADMIN for an ADMIN invitation).
 	-- D41-D46 (migration 0075): account requests (an administrator lists and decides those addressed to them; the platform owner the ADMIN ones), Access Code rotation, and the ownership
 	-- test; each door requires an ACTIVE ADMIN bound to the transaction. Granted whenever they exist.

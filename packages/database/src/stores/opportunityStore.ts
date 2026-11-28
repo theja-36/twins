@@ -220,6 +220,16 @@ export async function listScans(db: Pick<Db, "execute">, o: { limit: number; off
   return r.rows.map((x) => { const w = x as Record<string, unknown>; return { id: w["id"] as string, scanKind: w["scan_kind"] as string, slotKey: (w["slot_key"] ?? null) as string | null, status: w["status"] as string, dataSource: w["data_source"] as string, detectorVersion: w["detector_version"] as string, universeSize: Number(w["universe_size"]), candidateCount: Number(w["candidate_count"]), errorKind: (w["error_kind"] ?? null) as string | null, skipped: w["skipped"], parameters: w["parameters"], startedAt: date(w["started_at"]), completedAt: w["completed_at"] ? date(w["completed_at"]) : null }; });
 }
 /** The evidence recorded on a candidate (setup, rank factors, reward:risk screen, provenance). Parsed fields only. */
+/**
+ * Phase 8 step 10 (GR-05): the candidates READY_FOR_DECISION, unexpired and not superseded, that have NO administrator's review yet, soonest to expire first (the most urgent review first).
+ * Selected in SQL: reading a capped list of ready candidates and dropping the reviewed ones afterwards could leave an unreviewed candidate outside the window, never offered for review while
+ * the gate holds it. The reviews are read under the caller's row-level security (an active administrator reads every review).
+ */
+export async function listCandidatesAwaitingReview(db: Pick<Db, "execute">, o: { limit: number; now: Date }): Promise<StoredCandidate[]> {
+  const r = await db.execute(sql`select ${COLS} from opportunity_candidates c where c.state = 'READY_FOR_DECISION' and c.superseded_by is null and c.expires_at > ${o.now.toISOString()}::timestamptz
+    and not exists (select 1 from candidate_admin_reviews rv where rv.candidate_id = c.id) order by c.expires_at, c.created_at desc, c.id limit ${Math.min(Math.max(o.limit, 1), 200)}`);
+  return r.rows.map((x) => fromRaw(x as Record<string, unknown>));
+}
 export async function getCandidateEvidence(db: Pick<Db, "execute">, id: string): Promise<unknown | null> {
   const r = await db.execute(sql`select evidence from opportunity_candidates where id = ${id}`);
   return r.rows[0] ? (r.rows[0] as Record<string, unknown>)["evidence"] ?? null : null;

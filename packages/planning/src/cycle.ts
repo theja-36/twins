@@ -1,10 +1,12 @@
 import { listActiveAccounts, listActiveControls, listCandidates, getEffectiveCapitalProfile, getEffectiveRiskPolicy, recordUserHalt } from "@twins/database";
 import { haltTriggers, DEFAULT_RISK_EXTRAS } from "./risk";
 import { evaluateCandidateForAccount, type EvaluationDeps } from "./evaluate";
-import { distributionDecision, type DistributionDecision, type DistributionDefault, type OwnPolicyFigures, type TraderPolicy } from "./distribution";
+import { adminGate, distributionDecision, type AdminApprovalMode, type DistributionDecision, type DistributionDefault, type OwnPolicyFigures, type TraderPolicy } from "./distribution";
 
 /** D27: the distribution step. `policies` lists every ACTIVE trader with their latest administrator policy; `record` stores one decision per (candidate, trader) and must succeed before anything is evaluated. */
-export interface DistributionDeps { policies: () => Promise<TraderPolicy[]>; dflt: DistributionDefault; record: (userId: string, d: { candidateId: string } & DistributionDecision) => Promise<boolean>; /** Phase 2 (0088): true when an administrator reassigned this candidate AWAY from this trader; such a pair is never evaluated for them again. */ withdrawn?: (userId: string, candidateId: string) => Promise<boolean> }
+export interface DistributionDeps { policies: () => Promise<TraderPolicy[]>; dflt: DistributionDefault; record: (userId: string, d: { candidateId: string } & DistributionDecision) => Promise<boolean>; /** Phase 2 (0088): true when an administrator reassigned this candidate AWAY from this trader; such a pair is never evaluated for them again. */ withdrawn?: (userId: string, candidateId: string) => Promise<boolean>;
+  /** GR-05 (0091): the administrator's approval before distribution (see adminGate). `verdicts` returns the review of each candidate that has one. Absent: no gate (tests, and the behaviour before step 10). */
+  approval?: { mode: AdminApprovalMode; verdicts: (candidateIds: readonly string[]) => Promise<ReadonlyMap<string, { decision: "APPROVED" | "REJECTED" }>> } }
 
 /** Evaluation settings. DISABLED by default; strict parsing (a malformed value throws at start-up). */
 export interface EvaluationConfig { enabled: boolean; batchLimit: number; reevaluateMinutes: number }
@@ -16,7 +18,8 @@ export function loadEvaluationConfig(env: Record<string, string | undefined> = p
   return { enabled: b === "true", batchLimit: int("TWINS_EVALUATION_BATCH", DEFAULT_EVALUATION_CONFIG.batchLimit, 1, 500), reevaluateMinutes: int("TWINS_EVALUATION_REEVALUATE_MINUTES", DEFAULT_EVALUATION_CONFIG.reevaluateMinutes, 1, 1440) };
 }
 /** `haltCheckFailed`: accounts whose halt state could not be established this cycle (their candidates were NOT evaluated: fail closed). `haltConfigFault`: at least one of them failed with a configuration error (permission denied or missing function), which a retry cannot fix and an operator must see. */
-export interface EvaluationCycleReport { skipped: "DISABLED" | null; candidates: number; accounts: number; distributed: number; withheld: number; evaluated: number; recent: number; notConfigured: number; failed: number; haltsSet: number; haltCheckFailed: number; haltConfigFault: boolean; verdicts: Record<string, number> }
+/** `awaitingReview` / `adminRejected` (GR-05): candidates the administrator's gate held back this cycle (no review yet, or the reviews could not be read) and candidates the administrator rejected. */
+export interface EvaluationCycleReport { skipped: "DISABLED" | null; candidates: number; accounts: number; distributed: number; withheld: number; evaluated: number; recent: number; notConfigured: number; failed: number; haltsSet: number; haltCheckFailed: number; haltConfigFault: boolean; verdicts: Record<string, number>; awaitingReview: number; adminRejected: number }
 const pgCode = (e: unknown): string | null => { const o = e as { code?: unknown; cause?: { code?: unknown } } | null; const c = o?.code ?? o?.cause?.code; return typeof c === "string" ? c : null; };
 /** SQLSTATE 42501 (insufficient privilege) and 42883 (undefined function): the runtime role cannot call the halt door. Not retried. */
 const CONFIG_FAULT = new Set(["42501", "42883"]);
@@ -32,13 +35,21 @@ const CONFIG_FAULT = new Set(["42501", "42883"]);
 export interface CycleScope { underlyings: readonly string[]; users?: readonly string[] }
 export function accountsInScope<A extends { userId: string }>(accounts: readonly A[], scope?: CycleScope): A[] { const users = scope?.users; return users ? accounts.filter((a) => users.includes(a.userId)) : [...accounts]; }
 export async function runEvaluationCycle(d: EvaluationDeps & { config: EvaluationConfig; distribution?: DistributionDeps; scope?: CycleScope; /** Market feed scope (D3): candidates are evaluated only for users this allows. Halts are established for every account regardless. Absent: every account, as before. */ marketDataUsers?: (userId: string) => boolean }): Promise<EvaluationCycleReport> {
-  const r: EvaluationCycleReport = { skipped: null, candidates: 0, accounts: 0, distributed: 0, withheld: 0, evaluated: 0, recent: 0, notConfigured: 0, failed: 0, haltsSet: 0, haltCheckFailed: 0, haltConfigFault: false, verdicts: {} };
+  const r: EvaluationCycleReport = { skipped: null, candidates: 0, accounts: 0, distributed: 0, withheld: 0, evaluated: 0, recent: 0, notConfigured: 0, failed: 0, haltsSet: 0, haltCheckFailed: 0, haltConfigFault: false, verdicts: {}, awaitingReview: 0, adminRejected: 0 };
   if (!d.config.enabled) return { ...r, skipped: "DISABLED" };
   const now = (d.now ?? (() => new Date()))(), X = d.extras ?? DEFAULT_RISK_EXTRAS;
   const cands = await listCandidates(d.db, { states: ["READY_FOR_DECISION"], limit: d.config.batchLimit, ...(d.scope ? { scope: { underlyings: d.scope.underlyings } } : {}) });
   const accounts = accountsInScope(await listActiveAccounts(d.db), d.scope);
   const dist = d.distribution, policies = dist ? new Map((await dist.policies()).map((p) => [p.userId, p] as const)) : null;
   r.candidates = cands.length; r.accounts = accounts.length;
+  // GR-05: the administrator's verdicts, read ONCE per cycle for every candidate in it. Unreadable: every candidate is held (fail closed); the halts below still run for every account.
+  const gate = dist?.approval?.mode === "required" ? dist.approval : null;
+  let verdicts: ReadonlyMap<string, { decision: "APPROVED" | "REJECTED" }> | null = null;
+  if (gate && cands.length) {
+    try { verdicts = await gate.verdicts(cands.map((c) => c.id)); } catch (e) { r.failed++; d.log?.("planning.admin_review_read_failed", { candidates: cands.length, errorName: e instanceof Error ? e.name : "Error", failClosed: true }); }
+  }
+  const gateFor = (id: string): "PASS" | "HOLD" | "REJECT" => (gate ? adminGate(gate.mode, verdicts ? (verdicts.get(id)?.decision ?? null) : "UNREADABLE") : "PASS");
+  for (const c of cands) { const g = gateFor(c.id); if (g === "HOLD") r.awaitingReview++; else if (g === "REJECT") r.adminRejected++; }
   for (const a of accounts) {
     // halts first: a breached daily or drawdown limit must be in force before anything else is evaluated for the account.
     // FAIL CLOSED: if the risk state cannot be read, or a required halt cannot be persisted, this account's candidates are NOT evaluated this cycle (no silent continue). One bounded retry for a transient failure; a configuration fault is not retried.
@@ -71,7 +82,10 @@ export async function runEvaluationCycle(d: EvaluationDeps & { config: Evaluatio
     for (const c of cands) {
       if (dist?.withdrawn && (await dist.withdrawn(a.userId, c.id))) { r.withheld++; continue; } // Phase 2 (0088): reassigned away from this trader by their administrator: never evaluated for them again
       if (dist && policies) { // D27: one recorded distribution decision per (candidate, trader) BEFORE anything is sized; withheld means never evaluated for this trader
-        const p = policies.get(a.userId), dec: DistributionDecision = p ? distributionDecision(p, { source: c.source, underlying: c.underlying }, own, dist.dflt) : { outcome: "WITHHELD", reason: "trader_not_active", policyVersion: null };
+        const g = gateFor(c.id);
+        if (g === "HOLD") continue; // GR-05: not reviewed yet (or the reviews are unreadable): not distributed this cycle and NOTHING recorded, so a later approval still reaches this trader
+        const p = policies.get(a.userId), dec: DistributionDecision = g === "REJECT" ? { outcome: "WITHHELD", reason: "admin_rejected", policyVersion: p?.version ?? null }
+          : p ? distributionDecision(p, { source: c.source, underlying: c.underlying }, own, dist.dflt) : { outcome: "WITHHELD", reason: "trader_not_active", policyVersion: null };
         try { await dist.record(a.userId, { candidateId: c.id, ...dec }); } catch (e) { r.failed++; d.log?.("planning.distribution_record_failed", { candidateId: c.id, errorName: e instanceof Error ? e.name : "Error", failClosed: true }); continue; }
         if (dec.outcome === "WITHHELD") { r.withheld++; continue; }
         r.distributed++;

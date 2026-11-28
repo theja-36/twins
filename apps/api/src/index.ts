@@ -65,8 +65,8 @@ import { registerRateLimitHook } from "./rateLimit/hook.js";
 import { registerAuthRoutes } from "./authApi.js";
 import { registerSessionCredentialHook } from "./sessionCredential.js";
 import { listUsersForAdmin } from "./adminReads.js";
-import { installGracefulShutdown } from "./shutdown.js";
 import { feedQualityView } from "./feedAnalytics.js";
+import { installGracefulShutdown } from "./shutdown.js";
 import { auditTrail, dataSources, queueHealth } from "./adminObservability.js";
 import { registerUserRoutes } from "./userApi.js";
 import { buildUserOps } from "./userOps.js";
@@ -76,6 +76,8 @@ import { buildOpportunityOps, registerOpportunityRoutes } from "./opportunityApi
 import { bullScanQueue, registerScanNowRoutes } from "./scanNowApi.js";
 import { readQuotedOptions, registerContractChoiceRoutes } from "./contractChoiceApi.js";
 import { registerAdminIdeaRoutes } from "./adminIdeaApi.js";
+import { registerAdminReviewRoutes } from "./adminReviewApi.js";
+import { loadAdminApprovalMode } from "@twins/planning";
 import { loadOpportunityConfig } from "@twins/opportunity";
 import { reloadingOhlcProvider } from "@twins/agents";
 import { refuseUnlessSafe } from "@twins/risk";
@@ -92,7 +94,7 @@ import { Queue } from "bullmq";
 import { Redis } from "ioredis";
 import { eq, sql } from "drizzle-orm";
 import { enforceLiveTradingGuard, loadConfig } from "@twins/config";
-import { candidateVisibleToTrader, createBoundedDb, getCandidate, getDb, getPool, insertChosenContractCandidate, schema, startHeartbeat, type BoundedDbHandle, type Db } from "@twins/database";
+import { candidateVisibleToTrader, createBoundedDb, getCandidate, getDb, getPool, insertChosenContractCandidate, listReviewQueue, reviewCandidate, schema, startHeartbeat, type BoundedDbHandle, type Db } from "@twins/database";
 import { runResearchProbe } from "@twins/risk";
 import { configureRuntimeState, evaluateSafety, pgStateSource, type SafetyRefusalError } from "@twins/runtime-state";
 import { enforceApiRoleBoundaries, enforceRuntimeRoleSeparation } from "@twins/audit-chain";
@@ -487,11 +489,14 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
   // Phase 7 step 9 (GR-04): an administrator's own idea, the third candidate origin. Same level rules and structure screen as a scanner candidate, then the same lifecycle, research and risk preflight.
   // Reads only the local feed file named by TWINS_AGENT_OHLC_PROVIDER (no provider call); the safety state is checked first.
   { const spec = /^(?:file|reload):(.+)$/.exec(process.env["TWINS_AGENT_OHLC_PROVIDER"] ?? "");
-    registerAdminIdeaRoutes(app, { auth: authService, marketFeed, config: loadOpportunityConfig(process.env), ohlc: spec ? reloadingOhlcProvider(spec[1]!) : null, refuse: refuseUnlessSafe,
+    registerAdminIdeaRoutes(app, { auth: authService, marketFeed, config: loadOpportunityConfig(process.env), ohlc: spec?.[1] ? reloadingOhlcProvider(spec[1]) : null, refuse: refuseUnlessSafe,
       store: {
         activePeers: async () => (await listCandidates(db, { states: ACTIVE_CANDIDATE_STATES, limit: 200 })).filter((c) => c.optionType === null && (c.source === "INDEPENDENT" || c.source === "ADMIN_IDEA")).map((c) => ({ candidateId: c.id, underlying: c.underlying, side: c.side, rankScore: c.rankScore, source: c.source })),
         insert: (d) => insertAdminIdea(db, d), refused: (o) => auditRefusedAdminIdea(db, o),
       } }); }
+  // Phase 8 step 10 (GR-05, migration 0091): the administrator's approval before distribution. The queue and the review door; the worker's distribution step reads the verdicts.
+  registerAdminReviewRoutes(app, { auth: authService, marketFeed, mode: loadAdminApprovalMode(process.env), refuse: refuseUnlessSafe,
+    store: { queue: (viewerId, o) => listReviewQueue(db, viewerId, o), review: (actorId, o) => reviewCandidate(db, actorId, o) } });
   // Stage 05: session-protected, read-only opportunity candidates (both sources), lifecycle, evidence and scans (shared data)
   registerResearchRoutes(app, { auth: authService, ops: buildResearchOps(db), marketFeed, traderMay }); // Stage 04: session-protected, read-only research packages and the agent registry (shared data)
   registerTelegramIntelRoutes(app, { auth: authService, ops: intelOps }); // Stage 03: session-protected, read-only Telegram intelligence (shared data, no raw text)

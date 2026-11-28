@@ -126,6 +126,17 @@ export interface ContractChoicesResponse { candidateId: Uuid; underlying: string
 export interface ContractChosenResponse { candidateId: Uuid; parentCandidateId: Uuid; contract: { expiry: string; strike: number; optionType: "CE" | "PE" }; levels: { entry: number; stopLoss: number; targets: number[]; basis: "premium" }; note: string }
 
 /** Phase 7 step 9 (GR-04): the answer to an administrator's idea. A refusal is an error answer (422) naming the rules it broke as `field:CODE`. */
+/** Phase 8 step 10 (GR-05): a candidate as the administrator's approval queue shows it. */
+export interface AdminReviewCandidate {
+  candidateId: Uuid; source: "TELEGRAM" | "INDEPENDENT" | "ADMIN_IDEA"; state: string; underlying: string; exchange: string; side: "BUY" | "SELL"; setup: string | null; entryLow: number | null; entryHigh: number | null;
+  stopLoss: number | null; targets: number[]; rankScore: number | null; dataSource: "FIXTURE" | "LIVE" | "HISTORICAL"; createdAt: IsoTimestamp; expiresAt: IsoTimestamp;
+}
+export interface AdminReviewQueueResponse {
+  mode: "required" | "off"; pending: AdminReviewCandidate[];
+  reviewed: Array<{ reviewId: Uuid; candidateId: Uuid; decision: "APPROVED" | "REJECTED"; reason: string | null; reviewedBy: Uuid; reviewedAt: IsoTimestamp; candidateState: string; candidateSource: "TELEGRAM" | "INDEPENDENT" | "ADMIN_IDEA"; candidate: AdminReviewCandidate | null }>;
+  note: string;
+}
+export interface AdminReviewResponse { state: "APPLIED"; reviewId: Uuid; candidateId: Uuid; decision: "APPROVED" | "REJECTED"; note: string }
 export interface AdminIdeaResponse {
   state: "CREATED" | "DUPLICATE"; candidateId: Uuid; origin: "ADMIN_IDEA"; validationStatus: "UNVERIFIED" | "PARTIALLY_VERIFIED"; missingInformation: string[];
   structureChecked: boolean; structureReason: string | null; note: string;

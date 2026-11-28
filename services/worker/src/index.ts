@@ -33,7 +33,7 @@ import { shadowVolatilityFromFile } from "./volatilityInput.js";
 import { loadPaperConfig, snapshotPriceSource, startPaperLoop } from "@twins/paper";
 import { alerterFromEnv, observe, recordProcessStart, type Alerter } from "@twins/alerting";
 import { loadOpportunityConfig, runOpportunityCycle } from "@twins/opportunity";
-import { databaseSpecProvider, loadEvaluationConfig, fileSpecProvider, runEvaluationCycle, loadDistributionDefault, type SpecProvider } from "@twins/planning";
+import { databaseSpecProvider, loadEvaluationConfig, fileSpecProvider, runEvaluationCycle, loadDistributionDefault, loadAdminApprovalMode, type SpecProvider } from "@twins/planning";
 import { dispatchApprovalNotifications, loadDecisionConfig, retryInboxDeliveries, runDecisionCycle } from "@twins/decision";
 import { loadOutcomeLearningConfig, runLearningCycle } from "@twins/outcomes";
 import { loadBacktestCycleConfig, loadGateConfig, loadLearningCycleConfig, loadValidationPolicy, opportunityGate, runBacktestCycle, runStrategyLearningCycle } from "@twins/quant";
@@ -55,7 +55,7 @@ const PLANNING_HALT_ALERT_AFTER = 2;
 import { parseCapture, processTelegramEventsJob, type CapturePayload, type TelegramEventsJobPayload } from "./telegramEvents.js";
 import { randomUUID } from "node:crypto";
 import { enforceLiveTradingGuard, loadConfig } from "@twins/config";
-import { createBoundedDb, startHeartbeat, distributionPolicies, recordDistribution, withdrawnFrom, type Db } from "@twins/database";
+import { createBoundedDb, startHeartbeat, distributionPolicies, recordDistribution, withdrawnFrom, candidateVerdicts, type Db } from "@twins/database";
 import { createSecurityMonitor } from "./securityMonitor.js";
 import { annotateNewsEvidence, seedFinancialReference } from "@twins/entities";
 import {
@@ -404,6 +404,8 @@ const marketFeedScope = loadMarketFeedScope(process.env);
 const evaluationConfig = observeConfigLoad(defaultWorkerLogger, "evaluation", () => loadEvaluationConfig());
 // D27: what a trader with no administrator policy receives ("all", the behaviour before D27, or "none"). Strict: a bad value stops the worker at start-up.
 const distributionDefault = observeConfigLoad(defaultWorkerLogger, "distribution", () => loadDistributionDefault());
+/** GR-05 (0091): the administrator's approval before distribution ("required" by default; "off" distributes by policy alone). OWNER TO CONFIRM (O10). */
+const adminApprovalMode = observeConfigLoad(defaultWorkerLogger, "distribution_admin_approval", () => loadAdminApprovalMode());
 // Stage 07: decisions and PAPER trade management. Both DISABLED by default. There is no live price source (G-20): the management loop reads only the file last-price snapshot and labels it FIXTURE; missing or stale prices are recorded as monitoring UNAVAILABLE. Live execution modes cannot be enabled by any setting.
 const decisionConfig = observeConfigLoad(defaultWorkerLogger, "decisions", () => loadDecisionConfig());
 // R5: the strategy-validation gate for opportunities (TWINS_QUANT_OPPORTUNITY_GATE = enforce | annotate | off; enforce when unset). Strictly parsed: a typo refuses to start instead of silently disabling the gate.
@@ -1058,8 +1060,8 @@ export const opportunityWorker =
           });
           if (evaluationConfig.enabled) {
             // the portfolio is the PAPER portfolio (open paper positions and today's paper result); quotes, strategy performance and the live regime have no source yet (G-16, G-23): they are null, so their inputs are reported missing / restricted, never assumed
-            const ev = await runEvaluationCycle({ db: workerDb.db, config: evaluationConfig, distribution: { policies: () => distributionPolicies(workerDb.db), dflt: distributionDefault, record: (userId, x) => recordDistribution(workerDb.db, userId, { candidateId: x.candidateId, outcome: x.outcome, reason: x.reason, policyVersion: x.policyVersion }), withdrawn: (userId, candidateId) => withdrawnFrom(workerDb.db, userId, candidateId) }, marketDataUsers: (u: string) => mayUseMarketData(marketFeedScope, u), specs: specProvider, regime: null, portfolio: paperPortfolioProvider(workerDb.db), quotes: null, strategy: null, log: (event, fields) => defaultWorkerLogger.info(event, fields) });
-            defaultWorkerLogger.info("planning.cycle.done", { distributed: ev.distributed, withheld: ev.withheld, evaluated: ev.evaluated, failed: ev.failed, haltCheckFailed: ev.haltCheckFailed, haltConfigFault: ev.haltConfigFault, verdicts: ev.verdicts, skipped: ev.skipped });
+            const ev = await runEvaluationCycle({ db: workerDb.db, config: evaluationConfig, distribution: { policies: () => distributionPolicies(workerDb.db), dflt: distributionDefault, record: (userId, x) => recordDistribution(workerDb.db, userId, { candidateId: x.candidateId, outcome: x.outcome, reason: x.reason, policyVersion: x.policyVersion }), withdrawn: (userId, candidateId) => withdrawnFrom(workerDb.db, userId, candidateId), approval: { mode: adminApprovalMode, verdicts: (ids) => candidateVerdicts(workerDb.db, ids) } }, marketDataUsers: (u: string) => mayUseMarketData(marketFeedScope, u), specs: specProvider, regime: null, portfolio: paperPortfolioProvider(workerDb.db), quotes: null, strategy: null, log: (event, fields) => defaultWorkerLogger.info(event, fields) });
+            defaultWorkerLogger.info("planning.cycle.done", { distributed: ev.distributed, withheld: ev.withheld, awaitingReview: ev.awaitingReview, adminRejected: ev.adminRejected, evaluated: ev.evaluated, failed: ev.failed, haltCheckFailed: ev.haltCheckFailed, haltConfigFault: ev.haltConfigFault, verdicts: ev.verdicts, skipped: ev.skipped });
             // Fail-closed escalation (risk-control hardening): accounts whose halt state could not be established were NOT evaluated. A configuration fault (the runtime role cannot call the halt door) alerts at once; a transient one after two consecutive cycles.
             if (ev.haltCheckFailed > 0) {
               planningHaltFailureStreak++;

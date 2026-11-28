@@ -18,7 +18,7 @@ export interface TraderPolicy { userId: string; version: number | null; signalsE
 export interface DistributionCandidate { source: string; underlying: string }
 /** The trader's own effective risk policy, as numbers (null: none in force). */
 export interface OwnPolicyFigures { riskPercent: number; maxDailyLoss: number; maxLots: number; /** the trader's own declared total capital, when a capital profile exists */ capital?: number | null }
-export type DistributionReason = "trader_not_active" | "default_all" | "default_none" | "policy_allows" | "signals_disabled" | "source_not_allowed" | "underlying_not_allowed" | "paper_not_allowed" | "risk_policy_above_trader_ceiling" | "capital_above_trader_ceiling";
+export type DistributionReason = "trader_not_active" | "default_all" | "default_none" | "policy_allows" | "signals_disabled" | "source_not_allowed" | "underlying_not_allowed" | "paper_not_allowed" | "risk_policy_above_trader_ceiling" | "capital_above_trader_ceiling" | "admin_rejected";
 export interface DistributionDecision { outcome: "DISTRIBUTED" | "WITHHELD"; reason: DistributionReason; policyVersion: number | null }
 
 export function loadDistributionDefault(env: Record<string, string | undefined> = process.env): DistributionDefault {
@@ -26,6 +26,27 @@ export function loadDistributionDefault(env: Record<string, string | undefined> 
   if (v === undefined || v === "") return "all";
   if (v !== "all" && v !== "none") throw new Error('TWINS_DISTRIBUTION_DEFAULT must be exactly "all" or "none"');
   return v;
+}
+
+/**
+ * GR-05 (migration 0091, Phase 8 step 10): the ADMINISTRATOR'S APPROVAL before distribution. It runs before the per-trader policy and can only hold a candidate back, never push one through:
+ *   "required"  a candidate reaches NO trader until an active administrator has APPROVED it; a REJECTED candidate is withheld from every trader (reason admin_rejected); a candidate with no review
+ *               is not distributed yet and nothing is recorded, so a later approval still reaches every trader whose own policy allows it. If the reviews cannot be read, nothing is distributed
+ *               this cycle (fail closed).
+ *   "off"       distribution by policy alone (the behaviour before step 10).
+ * `TWINS_DISTRIBUTION_ADMIN_APPROVAL`; the default is "required", the requirement as written. OWNER TO CONFIRM (O10).
+ */
+export type AdminApprovalMode = "required" | "off";
+export function loadAdminApprovalMode(env: Record<string, string | undefined> = process.env): AdminApprovalMode {
+  const v = env["TWINS_DISTRIBUTION_ADMIN_APPROVAL"];
+  if (v === undefined || v === "") return "required";
+  if (v !== "required" && v !== "off") throw new Error('TWINS_DISTRIBUTION_ADMIN_APPROVAL must be exactly "required" or "off"');
+  return v;
+}
+/** PURE. What the gate does with one candidate: PASS to the per-trader policy, HOLD (not distributed yet, nothing recorded) or REJECT (withheld from every trader). */
+export function adminGate(mode: AdminApprovalMode, verdict: "APPROVED" | "REJECTED" | null | "UNREADABLE"): "PASS" | "HOLD" | "REJECT" {
+  if (mode === "off") return "PASS";
+  return verdict === "APPROVED" ? "PASS" : verdict === "REJECTED" ? "REJECT" : "HOLD";
 }
 
 export function distributionDecision(policy: TraderPolicy | undefined, c: DistributionCandidate, own: OwnPolicyFigures | null, dflt: DistributionDefault): DistributionDecision {
