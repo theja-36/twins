@@ -83,3 +83,29 @@ So a sample above 96 cannot be drawn yet, and 96 is below the 100-message minimu
    - Labelling is blind; expect about 10–15 seconds per message.
 3. **Taxonomy.** Confirm the seven types and UNSURE in section 1 as the labels. A change to the types would be a new version of both the rules and the labels.
 4. **Deployment.** Migration 0096, together with 0091–0095, must be applied to the live database (your explicit yes and a verified backup first) before labelling can start on `:3180`.
+
+## 5. Owner decision, 28 Nov 2026 (in this session): "Pilot all 96 now"
+
+**The sample is decided (D-039, part 1):**
+- A **pilot of every stored live message with text** from the last 30 days.
+- It is drawn on the Message labels screen with **messages 2,000, days 30, seed `tg10-pilot-20261128`**. The size only caps the draw: every stored message is drawn.
+- Its figures are **shown, not read as evidence**: the pilot is under the 100-message minimum.
+- The 300-message sample follows later, with a new seed, once the capture holds that many.
+
+**Preview of that draw** (read-only, 08:54 UTC; the committed rules and sampler over an exported copy, deleted afterwards; counts only):
+
+| What the rules said | Messages |
+|---|---|
+| COMMENTARY | 46 |
+| UNCLASSIFIED | 23, all `FOLLOW_UP_NOT_A_REPLY` |
+| NEW_SIGNAL | 18 |
+| PERFORMANCE_CLAIM | 6 |
+| REVISION | 4 |
+| **Total** | **97** (one more than the morning count), from 3 channels (50 / 27 / 20) |
+
+The draw takes all 97, and the same seed gives the same order whatever the input order. The rules sent about 24% of the messages to a person, which is what the pilot measures against.
+
+**Still needed before labelling can start:**
+1. **The deploy.** 0096 needs 0090–0095 first, so the pilot needs the full deploy of 0090–0097 and the new code to `:3180`: your explicit yes, and a verified backup (delivery report §10). Nothing has been deployed.
+2. **The labeller.** You, or one administrator you name. Optionally a second administrator on the first 50.
+3. **The taxonomy:** confirm the seven types and UNSURE (section 1).

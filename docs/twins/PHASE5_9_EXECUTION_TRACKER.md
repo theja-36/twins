@@ -47,7 +47,7 @@ The legacy-ID counts are at step 34: VERIFIED 117, PARTIAL 22, BLOCKED 8, MISSIN
 | ID | What | Needed from |
 |---|---|---|
 | EX-12 | The emergency position policy | your decision; not built |
-| TG-10 (D-039) | The accuracy sample (recommended 300 from 30 days; 96 stored today) and the labeller(s) | your decision, then a person labels |
+| TG-10 (D-039) | Sample DECIDED 28 Nov: a pilot of every stored message (97 at 08:54 UTC, seed `tg10-pilot-20261128`). Still needed: the labeller, the taxonomy confirmation, and the deploy of 0090–0097 | your decision, then a person labels |
 | RA-07 | A `twins-economic-calendar-v1` history (at least 10 per kind) and a daily NSE:NIFTY platform dataset (REAL or DELAYED) | your sources |
 | — | Deploying 0090–0097 and the new code to `:3180` | your yes plus a verified backup |
 | — | Switching on option snapshots, Telegram follow-ups and counterfactuals | your yes at deploy |

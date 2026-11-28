@@ -246,7 +246,7 @@ Fields per Part 8 §5. "Internal" means code work that is safe without outside h
 - PL-02: a separate TWINS plan for channel signals.
 - EX-06 and RE-06: thesis monitoring and management proposals. NOT DONE in this programme: watching each open position's recorded invalidation level (alert only) is internal work still to do; adaptive management itself is an owner policy.
 - RA-07: step 31 built event scenarios measured from history; **BLOCKED — OWNER DATA REQUIRED** (a twins-economic-calendar-v1 history and a daily NSE:NIFTY platform dataset; the live system has neither).
-- TG-10: step 32 built the human-labelled accuracy workflow; **BLOCKED — OWNER DECISION REQUIRED** (D-039: the sample and the labeller; the live capture holds 96 messages).
+- TG-10: step 32 built the human-labelled accuracy workflow. The sample was DECIDED on 28 Nov: a pilot of every stored message (97), seed `tg10-pilot-20261128`. **BLOCKED — OWNER DECISION REQUIRED** on the labeller and the taxonomy, and on the deploy of 0090–0097 (0096 needs it); then a person labels.
 - PB-01: a precisely defined probability event.
 - ~~XC-06~~: closed by step 20 (stated per-stage budgets on every canary run).
 
