@@ -25,6 +25,8 @@ const events = async (decisionId: string) => (await (await owner()).query("selec
 const eventCount = async (decisionId: string, kind: string): Promise<number> => (await events(decisionId)).find((e) => e.kind === kind)?.n ?? 0;
 const positionRow = async (decisionId: string) => (await (await owner()).query("select id, status, quantity::float8 as quantity, avg_entry_price::float8 as avg, realized_pnl::float8 as pnl from paper_positions where decision_id = $1", [decisionId])).rows;
 const outcomes = async (decisionId: string): Promise<number> => (await (await owner()).query("select count(*)::int as n from trade_outcomes where decision_id = $1", [decisionId])).rows[0].n as number;
+/** Step 16: the fixture clock, n seconds on: the simulated workers below commit their fills in sequence on the same clock as the engine (which stamps at NOW). */
+const at = (n: number): Date => new Date(NOW.getTime() + n * 1000);
 const fillsOf = async (decisionId: string) => (await (await owner()).query("select f.id, f.quantity::float8 as q, f.price::float8 as p from paper_fills f join paper_orders o on o.id = f.order_id where o.decision_id = $1 order by f.filled_at, f.id", [decisionId])).rows as Array<{ id: string; q: number; p: number }>;
 
 describe("workers repairing the same fill concurrently (G-47)", () => {
@@ -34,7 +36,7 @@ describe("workers repairing the same fill concurrently (G-47)", () => {
     expect(p.outcome).toBe("QUALIFIED");
     await approveDecision(fx.evalDeps(), { userId: p.userId, decisionId: p.decisionId, idempotencyKey: "approve-key-0001" });
     const dec0 = (await getDecision(db, p.userId, p.decisionId))!, qty = dec0.permittedSize!.quantity, cand = (await getCandidate(db, dec0.candidateId))!;
-    const deps = fx.execDeps(pricesFor(p.u), { fillFraction: 0.4, orderTtlMinutes: 1e9 }), rules = rulesFor(deps, SPEC.lotSize, cand, FEES, dec0, "equity");
+    const deps = fx.execDeps(pricesFor(p.u), { fillFraction: 0.4 }), rules = rulesFor(deps, SPEC.lotSize, cand, FEES, dec0, "equity");
 
     // 1. the entry fills in part: the position opens for the first step
     const first = await requestPaperExecution(deps, { userId: p.userId, decisionId: p.decisionId, mode: "PAPER", idempotencyKey: "exec-key-00001" });
@@ -45,7 +47,7 @@ describe("workers repairing the same fill concurrently (G-47)", () => {
     expect(laterQty).toBeGreaterThan(0);
 
     // 2. a later fill COMMITS and its worker dies before the position is updated; EIGHT workers repair it at once
-    expect(await insertPaperFill(db, p.userId, { orderId: entry.id, quantity: String(laterQty), price: "100.20000000", costs: "7.00", priceSource: "FIXTURE", priceAsOf: NOW, expectedFilledQuantity: entry.filledQuantity })).not.toBeNull();
+    expect(await insertPaperFill(db, p.userId, { orderId: entry.id, quantity: String(laterQty), price: "100.20000000", costs: "7.00", priceSource: "FIXTURE", priceAsOf: NOW, expectedFilledQuantity: entry.filledQuantity, filledAt: at(1) })).not.toBeNull(); // step 16: the worker that committed it ran the fixture clock, one second later
     expect(Number((await positionRow(p.decisionId))[0]!.quantity)).toBe(firstQty); // the position is behind its fills
     await Promise.all(Array.from({ length: WORKERS }, () => syncPosition(deps, { userId: p.userId, decision: dec0, rules })));
     const fills1 = await fillsOf(p.decisionId), expectedAvg = fills1.reduce((a, f) => a + f.q * f.p, 0) / fills1.reduce((a, f) => a + f.q, 0);
@@ -58,12 +60,12 @@ describe("workers repairing the same fill concurrently (G-47)", () => {
 
     // 3. a PARTIAL exit fill commits; eight workers repair it at once
     const rq = (await getExecutionRequest(db, p.userId, p.decisionId, "PAPER"))!, posId = pos1.id as string;
-    const exitOrder = async (quantity: number, key: string) => {
-      const { order } = await createPaperOrder(db, p.userId, { accountId: p.accountId, decisionId: p.decisionId, executionRequestId: rq.id, positionId: posId, purpose: "EXIT", exitReason: "TARGET_HIT", instrument: cand.underlying, exchange: cand.exchange, side: "SELL", orderType: "MARKET", quantity: String(quantity), limitPrice: null, idempotencyKey: key });
+    const exitOrder = async (quantity: number, key: string, t: Date) => {
+      const { order } = await createPaperOrder(db, p.userId, { createdAt: t, accountId: p.accountId, decisionId: p.decisionId, executionRequestId: rq.id, positionId: posId, purpose: "EXIT", exitReason: "TARGET_HIT", instrument: cand.underlying, exchange: cand.exchange, side: "SELL", orderType: "MARKET", quantity: String(quantity), limitPrice: null, idempotencyKey: key });
       await setOrderStatus(db, p.userId, order.id, "SUBMITTED", "t"); await setOrderStatus(db, p.userId, order.id, "ACCEPTED", "t"); return order;
     };
-    const x1 = 1000, o1 = await exitOrder(x1, `exit-1:${p.decisionId}`);
-    expect(await insertPaperFill(db, p.userId, { orderId: o1.id, quantity: String(x1), price: "101.00000000", costs: "6.00", priceSource: "FIXTURE", priceAsOf: NOW, expectedFilledQuantity: "0" })).not.toBeNull();
+    const x1 = 1000, o1 = await exitOrder(x1, `exit-1:${p.decisionId}`, at(2));
+    expect(await insertPaperFill(db, p.userId, { orderId: o1.id, quantity: String(x1), price: "101.00000000", costs: "6.00", priceSource: "FIXTURE", priceAsOf: NOW, expectedFilledQuantity: "0", filledAt: at(2) })).not.toBeNull();
     await Promise.all(Array.from({ length: WORKERS }, () => syncPosition(deps, { userId: p.userId, decision: dec0, rules })));
     const pos2 = (await positionRow(p.decisionId))[0]!;
     expect(pos2.status).toBe("OPEN"); expect(pos2.quantity).toBe(qty - x1);
@@ -72,8 +74,8 @@ describe("workers repairing the same fill concurrently (G-47)", () => {
     expect(await outcomes(p.decisionId)).toBe(0);
 
     // 4. the CLOSING exit fill commits; eight workers repair it at once: one CLOSED event, one outcome
-    const x2 = qty - x1, o2 = await exitOrder(x2, `exit-2:${p.decisionId}`);
-    expect(await insertPaperFill(db, p.userId, { orderId: o2.id, quantity: String(x2), price: "102.00000000", costs: "9.00", priceSource: "FIXTURE", priceAsOf: NOW, expectedFilledQuantity: "0" })).not.toBeNull();
+    const x2 = qty - x1, o2 = await exitOrder(x2, `exit-2:${p.decisionId}`, at(3));
+    expect(await insertPaperFill(db, p.userId, { orderId: o2.id, quantity: String(x2), price: "102.00000000", costs: "9.00", priceSource: "FIXTURE", priceAsOf: NOW, expectedFilledQuantity: "0", filledAt: at(3) })).not.toBeNull();
     await Promise.all(Array.from({ length: WORKERS }, () => syncPosition(deps, { userId: p.userId, decision: dec0, rules })));
     const pos3 = (await positionRow(p.decisionId))[0]!;
     expect(pos3.status).toBe("CLOSED"); expect(pos3.quantity).toBe(0);

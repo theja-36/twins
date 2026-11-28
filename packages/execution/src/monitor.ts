@@ -1,6 +1,6 @@
 import { advanceOrderStatus, addMonitoringEvent, addPositionEvent, createPaperOrder, fillTotalsForDecision, listDecisionsNeedingPositionSync, getCandidate, getDecision, getExecutionRequest, eachPaperOrder, eachPaperPosition, getPaperOrder, getPaperPosition, getPositionForDecision, listActiveAccounts, listPaperOrders, moveStopLoss, type PaperPositionRow } from "@twins/database";
 import { dec, div, str, ZERO, type FeeSchedule } from "@twins/planning";
-import { fillOrder, healEntryFill, syncPosition, type AlertEvent, type ExecutionDeps } from "./execute";
+import { fillOrder, healEntryFill, injectedTime, syncPosition, type AlertEvent, type ExecutionDeps } from "./execute";
 import { evaluatePosition, unrealizedPnl, type PositionAction, type PositionRules } from "./position";
 import { freshPrice, priceQueryFor } from "./prices";
 
@@ -48,7 +48,7 @@ export async function monitorPositions(d: ExecutionDeps, scope?: { users?: reado
             if (!fees) { alert({ kind: "EXIT_BLOCKED_NO_FEES", severity: "CRITICAL", userId, accountId: pos.accountId, positionId: pos.id, decisionId: pos.decisionId, dedupeKey: `exit-nofees:${pos.id}`, detail: "an exit is required but the position carries no fee schedule" }); continue; }
             const rq = await getExecutionRequest(db, userId, pos.decisionId, "PAPER"); if (!rq) continue;
             const key = `exit:${pos.id}:${a.reason}:${a.targetIndex ?? "all"}:${str(dec(pos.quantity), 8)}`; // the same remaining quantity and reason is the same order: a retry cannot double-exit
-            const { order } = await createPaperOrder(db, userId, { accountId: pos.accountId, decisionId: pos.decisionId, executionRequestId: rq.id, positionId: pos.id, purpose: "EXIT", exitReason: a.reason, instrument: pos.instrument, exchange: pos.exchange, side: pos.side === "BUY" ? "SELL" : "BUY", orderType: "MARKET", quantity: str(a.quantity, 8), limitPrice: null, idempotencyKey: key });
+            const { order } = await createPaperOrder(db, userId, { createdAt: injectedTime(d), accountId: pos.accountId, decisionId: pos.decisionId, executionRequestId: rq.id, positionId: pos.id, purpose: "EXIT", exitReason: a.reason, instrument: pos.instrument, exchange: pos.exchange, side: pos.side === "BUY" ? "SELL" : "BUY", orderType: "MARKET", quantity: str(a.quantity, 8), limitPrice: null, idempotencyKey: key });
             if (order.status === "PROPOSED") await advanceOrderStatus(db, userId, order.id, "PROPOSED", "SUBMITTED", "exit submitted (simulated)");
             if ((await getPaperOrder(db, userId, order.id))?.status === "SUBMITTED") await advanceOrderStatus(db, userId, order.id, "SUBMITTED", "ACCEPTED", "exit acknowledged (simulated)");
             const dec1 = await getDecision(db, userId, pos.decisionId); if (!dec1) continue;
@@ -58,7 +58,7 @@ export async function monitorPositions(d: ExecutionDeps, scope?: { users?: reado
             if (a.reason === "TARGET_HIT") await addPositionEvent(db, userId, pos.id, "TARGET_HIT", { detail: a.detail });
             else await addPositionEvent(db, userId, pos.id, a.reason === "STOP_HIT" ? "STOP_HIT" : a.reason === "TIME_EXIT" ? "TIME_EXIT" : "EXPIRY_EXIT", { detail: a.detail, price: px.price });
             if (a.reason === "STOP_HIT") alert({ kind: "STOP_HIT", severity: "WARNING", userId, accountId: pos.accountId, positionId: pos.id, decisionId: pos.decisionId, dedupeKey: `stop-hit:${pos.id}`, detail: `${pos.instrument} paper position stopped out near ${px.price}` });
-            if (res.status === "FILLED") { const after = await syncPosition(d, { userId, decision: dec1, rules }); if (after?.status === "CLOSED") r.closed++; }
+            if (res.status === "FILLED") { const after = await syncPosition(d, { userId, decision: dec1, rules, filledOrderId: order.id }); if (after?.status === "CLOSED") r.closed++; }
           }
         }
         const rec = await reconcilePosition(d, userId, pos.id); if (rec) { r.reconciled++; if (!rec.ok) { r.mismatches++; alert({ kind: "RECONCILIATION_MISMATCH", severity: "CRITICAL", userId, accountId: pos.accountId, positionId: pos.id, decisionId: pos.decisionId, dedupeKey: `recon:${pos.id}:${Math.floor(t.getTime() / 600_000)}`, detail: rec.differences.join("; ") }); } }
@@ -137,7 +137,7 @@ async function healCommittedFills(d: ExecutionDeps, userId: string, t: Date): Pr
 }
 async function syncIfFilled(d: ExecutionDeps, userId: string, dec1: NonNullable<Awaited<ReturnType<typeof getDecision>>>, orderId: string): Promise<void> {
   const o = await getPaperOrder(d.eval.db, userId, orderId);
-  if (o && dec(o.filledQuantity) > ZERO) { const pos = await getPositionForDecision(d.eval.db, userId, dec1.id); if (pos) await syncPosition(d, { userId, decision: dec1, rules: rulesOf(pos) }); }
+  if (o && dec(o.filledQuantity) > ZERO) { const pos = await getPositionForDecision(d.eval.db, userId, dec1.id); if (pos) await syncPosition(d, { userId, decision: dec1, rules: rulesOf(pos), filledOrderId: o.id }); }
 }
 /** Mark-to-market view of a position for display (never stored): unrealised P&L at a given price. */
 export const markToMarket = (p: PaperPositionRow, price: number): { unrealizedPnl: string } => ({ unrealizedPnl: str(unrealizedPnl(p.side, dec(p.avgEntryPrice), dec(p.quantity), dec(price))) });

@@ -228,15 +228,15 @@ describe("paper execution and trade management", () => {
     price = null;
     const p = await pipeline(); await approveDecision(evalDeps(), { userId: p.userId, decisionId: p.decisionId, idempotencyKey: "approve-key-0001" });
     const d = (await getDecision(db, p.userId, p.decisionId))!, qty = d.permittedSize!.quantity;
-    const x = await requestPaperExecution(execDeps({ fillFraction: 0.4, orderTtlMinutes: 1e9 }), { userId: p.userId, decisionId: p.decisionId, mode: "PAPER", idempotencyKey: "exec-key-00001" });
+    const x = await requestPaperExecution(execDeps({ fillFraction: 0.4 }), { userId: p.userId, decisionId: p.decisionId, mode: "PAPER", idempotencyKey: "exec-key-00001" });
     expect(x.status).toBe("ORDER_OPEN"); // no price: accepted, nothing filled, nothing invented
     expect(await getPositionForDecision(db, p.userId, p.decisionId)).toBeNull();
     price = { price: 100, asOf: NOW.toISOString() };
-    await advanceOpenOrders(execDeps({ fillFraction: 0.4, orderTtlMinutes: 1e9 }));
+    await advanceOpenOrders(execDeps({ fillFraction: 0.4 }));
     let o = (await listPaperOrders(db, p.userId, { decisionId: p.decisionId, limit: 5 }))[0]!;
     expect(o.status).toBe("PARTIALLY_FILLED"); expect(Number(o.filledQuantity)).toBeGreaterThan(0); expect(Number(o.filledQuantity)).toBeLessThan(qty);
     let pos = (await getPositionForDecision(db, p.userId, p.decisionId))!; expect(Number(pos.quantity)).toBe(Number(o.filledQuantity)); expect(Number(pos.initialQuantity)).toBe(qty);
-    for (let i = 0; i < 6 && o.status !== "FILLED"; i++) { await advanceOpenOrders(execDeps({ fillFraction: 0.4, orderTtlMinutes: 1e9 })); o = (await listPaperOrders(db, p.userId, { decisionId: p.decisionId, limit: 5 }))[0]!; }
+    for (let i = 0; i < 6 && o.status !== "FILLED"; i++) { await advanceOpenOrders(execDeps({ fillFraction: 0.4 })); o = (await listPaperOrders(db, p.userId, { decisionId: p.decisionId, limit: 5 }))[0]!; }
     expect(o.status).toBe("FILLED"); pos = (await getPositionForDecision(db, p.userId, p.decisionId))!; expect(Number(pos.quantity)).toBe(qty);
     expect((await listPositionEvents(db, p.userId, pos.id)).some((e) => e.kind === "OPENED")).toBe(true);
     const raw = await owner(); const { rows } = await raw.query("select count(*)::int n, sum(quantity) q from paper_fills where order_id = $1", [o.id]); expect(rows[0].n).toBeGreaterThan(1); expect(Number(rows[0].q)).toBe(qty);

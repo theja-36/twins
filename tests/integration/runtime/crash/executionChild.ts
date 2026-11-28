@@ -29,8 +29,7 @@ async function main(): Promise<void> {
   const db = mode === "crash" ? holdAfterArmedTransaction(raw, () => armed, () => process.send?.({ type: "checkpoint", pid: process.pid })) : raw;
   const fx = makeFixtures(db);
   fx.instruments.push({ ...fx.spec, underlying });
-  // the fixtures' clock is in 2031 while orders are stamped with the real time, so the order time-to-live must not elapse (as in the Stage 07 integration test)
-  const deps = fx.execDeps(pricesFor(underlying, () => true, () => { if (mode === "crash") armed = true; }), { orderTtlMinutes: 1e9 });
+  const deps = fx.execDeps(pricesFor(underlying, () => true, () => { if (mode === "crash") armed = true; }));
   process.send?.({ type: "ready", pid: process.pid });
   const report = await advanceOpenOrders(deps);
   process.send?.({ type: "done", pid: process.pid, report }, () => process.exit(0));

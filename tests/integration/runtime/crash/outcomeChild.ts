@@ -41,7 +41,7 @@ async function main(): Promise<void> {
   process.send?.({ type: "ready", pid: process.pid });
   if (mode.startsWith("close-") || mode === "exec-recover") {
     const fx = makeFixtures(onlyUser(db, userId)); fx.instruments.push({ ...fx.spec, underlying });
-    const report = await advanceOpenOrders(fx.execDeps(pricesFor(underlying), { orderTtlMinutes: 1e9 }));
+    const report = await advanceOpenOrders(fx.execDeps(pricesFor(underlying)));
     process.send?.({ type: "done", pid: process.pid, report }, () => process.exit(0));
   } else {
     // a restarted learning worker runs hours after the dead one: its clock is past the dead run's lease, so that run is marked ABANDONED and a new one starts

@@ -20,6 +20,8 @@ export type ExecutionOutcome =
   | { status: "REFUSED"; reasons: string[]; checks: Check[] }
   | { status: "ORDER_OPEN" | "PARTIALLY_FILLED" | "FILLED"; requestId: string; orderId: string; duplicate: boolean; filledQuantity: string; reason?: string };
 const now = (d: ExecutionDeps): Date => (d.eval.now ?? (() => new Date()))();
+/** Step 16: the INJECTED clock only (tests), for stamping entry-side rows; null in production, where the database's now() stamps them exactly as before. See `eventTime` in executionStore. */
+export const injectedTime = (d: ExecutionDeps): Date | null => (d.eval.now ? d.eval.now() : null);
 const bps = (n: number): Dec => dec(n / 10_000);
 export const instrumentKey = (c: { underlying: string }): string => c.underlying;
 
@@ -91,7 +93,7 @@ export async function requestPaperExecution(d: ExecutionDeps, o: { userId: strin
   const { request, created } = await createExecutionRequest(d.eval.db, o.userId, { accountId: dec0.accountId, decisionId: dec0.id, mode: "PAPER", idempotencyKey: o.idempotencyKey, state: "REQUESTED", checks, refusalReasons: [] });
   if (request.state === "REQUESTED") await updateExecutionRequest(d.eval.db, o.userId, request.id, "ELIGIBLE", checks, []);
   const qty = String(dec0.permittedSize.quantity);
-  const { order } = await createPaperOrder(d.eval.db, o.userId, { accountId: dec0.accountId, decisionId: dec0.id, executionRequestId: request.id, positionId: null, purpose: "ENTRY", exitReason: null, instrument: cand.underlying, exchange: cand.exchange, side: cand.side, orderType: o.limitPrice ? "LIMIT" : "MARKET", quantity: qty, limitPrice: o.limitPrice ?? null, idempotencyKey: `entry:${dec0.id}` });
+  const { order } = await createPaperOrder(d.eval.db, o.userId, { createdAt: injectedTime(d), accountId: dec0.accountId, decisionId: dec0.id, executionRequestId: request.id, positionId: null, purpose: "ENTRY", exitReason: null, instrument: cand.underlying, exchange: cand.exchange, side: cand.side, orderType: o.limitPrice ? "LIMIT" : "MARKET", quantity: qty, limitPrice: o.limitPrice ?? null, idempotencyKey: `entry:${dec0.id}` });
   if (order.status === "PROPOSED") await advanceOrderStatus(d.eval.db, o.userId, order.id, "PROPOSED", "SUBMITTED", "submitted to the paper broker"); // compare-and-set: a concurrent caller may already have moved this order on
   const fresh = (await getPaperOrder(d.eval.db, o.userId, order.id)) as PaperOrderRow;
   if (fresh.status === "SUBMITTED") await advanceOrderStatus(d.eval.db, o.userId, order.id, "SUBMITTED", "ACCEPTED", "acknowledged by the paper broker (simulated)"); // a rival that already accepted or filled it makes this step a no-op, not an error
@@ -119,7 +121,7 @@ export async function fillOrder(d: ExecutionDeps, o: { userId: string; orderId: 
   let step = remaining;
   if (d.config.fillFraction < 1) { const part = (mul(dec(order.quantity), dec(d.config.fillFraction), "down") / lot) * lot; step = part < lot ? lot : part; if (step > remaining) step = remaining; } // partial fills, in whole lots
   const costs = legCosts(o.fees, order.side, fill, step / dec(1));
-  const applied = await insertPaperFill(d.eval.db, o.userId, { orderId: order.id, quantity: str(step, 8), price: str(fill, 8), costs: str(costs.total, 2), priceSource: px.source, priceAsOf: px.asOf, expectedFilledQuantity: order.filledQuantity });
+  const applied = await insertPaperFill(d.eval.db, o.userId, { filledAt: injectedTime(d), orderId: order.id, quantity: str(step, 8), price: str(fill, 8), costs: str(costs.total, 2), priceSource: px.source, priceAsOf: px.asOf, expectedFilledQuantity: order.filledQuantity });
   if (applied === null) { // another worker filled this order since we read it: nothing is applied twice; report the order as it now stands
     const now2 = (await getPaperOrder(d.eval.db, o.userId, order.id)) as PaperOrderRow;
     return { status: now2.status === "FILLED" ? "FILLED" : now2.status === "PARTIALLY_FILLED" ? "PARTIALLY_FILLED" : "ORDER_OPEN", filledQuantity: now2.filledQuantity, reason: "order was filled concurrently" };
@@ -133,7 +135,7 @@ export async function fillOrder(d: ExecutionDeps, o: { userId: string; orderId: 
  * FILLED is seen again (a retry), and by the recovery sweep, so a worker that died between the fill and this step is repaired by whichever of those comes first, and running it again changes nothing.
  */
 export async function healEntryFill(d: ExecutionDeps, o: { userId: string; orderId: string; decision: StoredDecision; rules: PositionRules }): Promise<PaperOrderRow> {
-  await syncPosition(d, { userId: o.userId, decision: o.decision, rules: o.rules });
+  await syncPosition(d, { userId: o.userId, decision: o.decision, rules: o.rules, filledOrderId: o.orderId }); // step 16: fillOrder syncs through here for exits too: the closing reason is this order's
   const after = (await getPaperOrder(d.eval.db, o.userId, o.orderId)) as PaperOrderRow;
   if (after.purpose === "ENTRY" && after.status === "FILLED") { const rq = await getExecutionRequest(d.eval.db, o.userId, o.decision.id, "PAPER"); if (rq && rq.state === "ELIGIBLE") await updateExecutionRequest(d.eval.db, o.userId, rq.id, "COMPLETED", rq.checks, []); }
   return after;
@@ -143,7 +145,7 @@ export async function healEntryFill(d: ExecutionDeps, o: { userId: string; order
  * Derives the position from the FILLS (the source of truth) and writes only what differs. Idempotent: running it twice, or after a crash between a fill and the position update, converges to the same state.
  * Open quantity = entry fills - exit fills; average entry = entry value / entry quantity; realised P&L = exit value - average entry x exit quantity (direction-signed); costs = all fill costs.
  */
-export async function syncPosition(d: ExecutionDeps, o: { userId: string; decision: StoredDecision; rules: PositionRules }): Promise<PaperPositionRow | null> {
+export async function syncPosition(d: ExecutionDeps, o: { userId: string; decision: StoredDecision; rules: PositionRules; /** step 16: the order whose fill this sync applies, when the caller knows it (the closing reason is then that order's) */ filledOrderId?: string }): Promise<PaperPositionRow | null> {
   const db = d.eval.db, t = now(d);
   const tot = await fillTotalsForDecision(db, o.userId, o.decision.id);
   const eq = dec(tot.entryQty), xq = dec(tot.exitQty);
@@ -155,7 +157,7 @@ export async function syncPosition(d: ExecutionDeps, o: { userId: string; decisi
   let pos = await getPositionForDecision(db, o.userId, o.decision.id), justOpened = false;
   if (!pos) {
     const entryOrder = (await listPaperOrders(db, o.userId, { decisionId: o.decision.id, limit: 20 })).find((x) => x.purpose === "ENTRY");
-    const made = await createPaperPositionOnce(db, o.userId, { accountId: o.decision.accountId, decisionId: o.decision.id, instrument: cand.underlying, exchange: cand.exchange, side: cand.side, quantity: str(open, 8), initialQuantity: entryOrder?.quantity ?? str(eq, 8), avgEntryPrice: str(avg, 8), stopLoss: String(cand.stopLoss), targets: cand.targets.map(String), rules: { ...o.rules, plannedMaxLoss: o.decision.permittedSize?.maxLossAtStop ?? null } });
+    const made = await createPaperPositionOnce(db, o.userId, { openedAt: injectedTime(d), accountId: o.decision.accountId, decisionId: o.decision.id, instrument: cand.underlying, exchange: cand.exchange, side: cand.side, quantity: str(open, 8), initialQuantity: entryOrder?.quantity ?? str(eq, 8), avgEntryPrice: str(avg, 8), stopLoss: String(cand.stopLoss), targets: cand.targets.map(String), rules: { ...o.rules, plannedMaxLoss: o.decision.permittedSize?.maxLossAtStop ?? null } });
     pos = made.position; justOpened = made.created;
     if (made.created) { // only the run that created the position records its opening, so a recovery or a racing worker never duplicates it
       await addPositionEvent(db, o.userId, pos.id, "OPENED", { quantity: str(open, 8), avgEntryPrice: str(avg, 8), decisionId: o.decision.id });
@@ -169,7 +171,10 @@ export async function syncPosition(d: ExecutionDeps, o: { userId: string; decisi
     if (xq > ZERO && (dec(pos.quantity) !== open || dec(pos.realizedPnl) !== pnl)) {
       const closing = open === ZERO;
       const exitOrders = (await listPaperOrders(db, o.userId, { decisionId: o.decision.id, limit: 100 })).filter((x) => x.purpose === "EXIT" && dec(x.filledQuantity) > ZERO);
-      const reason = exitOrders.length ? (exitOrders[exitOrders.length - 1] as PaperOrderRow).exitReason ?? "EXIT" : "EXIT";
+      // step 16: the closing reason is the reason of the exit order whose fill closes the position, when the caller knows it. Otherwise (a repair pass) the last exit order by creation time:
+      // in production their times differ; under one fixed test clock they can tie, and the known order decides without a time tiebreak
+      const closer = (o.filledOrderId ? exitOrders.find((x) => x.id === o.filledOrderId) : undefined) ?? exitOrders[exitOrders.length - 1];
+      const reason = closer ? closer.exitReason ?? "EXIT" : "EXIT";
       // A1 (G-49): the trade outcome is written in the SAME transaction as the close, so a position is never CLOSED without it
       await applyPositionExitSync(db, o.userId, pos.id, { quantity: str(open, 8), realizedPnl: str(pnl, 2), realizedCosts: str(costs, 2), close: closing ? { reason, at: t } : null, eventPayload: { openQuantity: str(open, 8), realizedPnl: str(pnl, 2), realizedCosts: str(costs, 2), reason },
         ...(closing ? { outcome: outcomeOf(pos, { avg, exitValue: dec(tot.exitValue), exitQty: xq, pnl, costs, reason, closedAt: t }) } : {}) });

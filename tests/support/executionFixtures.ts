@@ -54,7 +54,7 @@ export function makeFixtures(db: Db) {
     const p = await pipeline(ownerQuery);
     if (p.outcome !== "QUALIFIED") throw new Error(`fixture decision is ${p.outcome}`);
     await approveDecision(evalDeps(), { userId: p.userId, decisionId: p.decisionId, idempotencyKey: "approve-key-0001" });
-    const deps = execDeps(pricesFor(p.u), { orderTtlMinutes: 1e9 });
+    const deps = execDeps(pricesFor(p.u));
     const first = await requestPaperExecution(deps, { userId: p.userId, decisionId: p.decisionId, mode: "PAPER", idempotencyKey: "exec-key-00001" });
     if (first.status !== "FILLED") throw new Error(`entry did not fill: ${first.status}`);
     const dec0 = (await getDecision(db, p.userId, p.decisionId))!, cand = (await getCandidate(db, dec0.candidateId))!, pos = (await getPositionForDecision(db, p.userId, p.decisionId))!;
@@ -64,9 +64,9 @@ export function makeFixtures(db: Db) {
   /** An EXIT order for part or all of the open quantity whose fill is COMMITTED but not yet applied to the position (the state a worker leaves when it dies after the fill). */
   async function commitExitFill(a: { userId: string; accountId: string; decisionId: string; pos: { id: string }; cand: { underlying: string; exchange: string } }, quantity: number, price: string, key: string) {
     const rq = (await getExecutionRequest(db, a.userId, a.decisionId, "PAPER"))!;
-    const { order } = await createPaperOrder(db, a.userId, { accountId: a.accountId, decisionId: a.decisionId, executionRequestId: rq.id, positionId: a.pos.id, purpose: "EXIT", exitReason: "TARGET_HIT", instrument: a.cand.underlying, exchange: a.cand.exchange, side: "SELL", orderType: "MARKET", quantity: String(quantity), limitPrice: null, idempotencyKey: key });
+    const { order } = await createPaperOrder(db, a.userId, { createdAt: NOW, accountId: a.accountId, decisionId: a.decisionId, executionRequestId: rq.id, positionId: a.pos.id, purpose: "EXIT", exitReason: "TARGET_HIT", instrument: a.cand.underlying, exchange: a.cand.exchange, side: "SELL", orderType: "MARKET", quantity: String(quantity), limitPrice: null, idempotencyKey: key });
     await setOrderStatus(db, a.userId, order.id, "SUBMITTED", "t"); await setOrderStatus(db, a.userId, order.id, "ACCEPTED", "t");
-    const fillId = await insertPaperFill(db, a.userId, { orderId: order.id, quantity: String(quantity), price, costs: "9.00", priceSource: "FIXTURE", priceAsOf: NOW, expectedFilledQuantity: "0" });
+    const fillId = await insertPaperFill(db, a.userId, { orderId: order.id, quantity: String(quantity), price, costs: "9.00", priceSource: "FIXTURE", priceAsOf: NOW, expectedFilledQuantity: "0", filledAt: NOW });
     if (fillId === null) throw new Error("exit fill was not applied");
     return order;
   }

@@ -1,7 +1,7 @@
 import { advanceOrderStatus, addMonitoringEvent, addPositionEvent, createPaperOrder, getDecision, getExecutionRequest, ExitCapacityError, getPaperOrder, getPaperOrderByKey, getPaperPosition, listPaperOrders, moveStopLoss, type PaperOrderRow, type PaperPositionRow } from "@twins/database";
 import { dec, mul, str, ZERO, type FeeSchedule } from "@twins/planning";
 import { validateStopLoss } from "@twins/stop-loss";
-import { fillOrder, syncPosition, type ExecutionDeps } from "./execute";
+import { fillOrder, injectedTime, syncPosition, type ExecutionDeps } from "./execute";
 import type { PositionRules } from "./position";
 import { freshPrice, priceQueryFor } from "./prices";
 
@@ -47,14 +47,14 @@ export async function requestPositionExit(d: ExecutionDeps, o: { userId: string;
   const px = await freshPrice(d.prices, priceQueryFor(pos.exchange, pos.instrument, rulesOf(pos)), now(d), d.config.maxPriceAgeSeconds);
   if (!px.ok) return { ok: false, code: "NO_PRICE", reasons: [`no usable price: ${px.reason}`] }; // no price, no order: nothing dangling and nothing invented
   let made: { order: PaperOrderRow; created: boolean };
-  try { made = await createPaperOrder(db, o.userId, { accountId: pos.accountId, decisionId: pos.decisionId, executionRequestId: rq.id, positionId: pos.id, purpose: "EXIT", exitReason: MANUAL_EXIT, instrument: pos.instrument, exchange: pos.exchange, side: pos.side === "BUY" ? "SELL" : "BUY", orderType: "MARKET", quantity: str(qty, 8), limitPrice: null, idempotencyKey: orderKey, exclusiveExit: true }); }
+  try { made = await createPaperOrder(db, o.userId, { createdAt: injectedTime(d), accountId: pos.accountId, decisionId: pos.decisionId, executionRequestId: rq.id, positionId: pos.id, purpose: "EXIT", exitReason: MANUAL_EXIT, instrument: pos.instrument, exchange: pos.exchange, side: pos.side === "BUY" ? "SELL" : "BUY", orderType: "MARKET", quantity: str(qty, 8), limitPrice: null, idempotencyKey: orderKey, exclusiveExit: true }); }
   catch (e) { if (e instanceof ExitCapacityError || (e as Error)?.name === "ExitCapacityError") return refuse("CONFLICT", "another_exit_order_is_pending"); throw e; }
   const { order, created } = made;
   if (order.status === "PROPOSED") await advanceOrderStatus(db, o.userId, order.id, "PROPOSED", "SUBMITTED", "manual exit submitted (simulated)");
   if ((await getPaperOrder(db, o.userId, order.id))?.status === "SUBMITTED") await advanceOrderStatus(db, o.userId, order.id, "SUBMITTED", "ACCEPTED", "manual exit acknowledged (simulated)");
   const res = await fillOrder(d, { userId: o.userId, orderId: order.id, fees, lotSize: rules.lotSize, decision: dec1, rules });
   await addMonitoringEvent(db, o.userId, { accountId: pos.accountId, decisionId: pos.decisionId, kind: "PARTIAL_EXIT", payload: { reason: MANUAL_EXIT, quantity: str(qty, 8), orderStatus: res.status, clientKey: o.idempotencyKey.slice(0, 64) } });
-  const after = res.status === "FILLED" ? await syncPosition(d, { userId: o.userId, decision: dec1, rules }) : await getPaperPosition(db, o.userId, pos.id);
+  const after = res.status === "FILLED" ? await syncPosition(d, { userId: o.userId, decision: dec1, rules, filledOrderId: order.id }) : await getPaperPosition(db, o.userId, pos.id);
   const fin = (await getPaperOrder(db, o.userId, order.id)) as PaperOrderRow;
   return { ok: true, value: { positionId: pos.id, orderId: order.id, status: res.status, quantity: str(qty, 8), filledQuantity: fin.filledQuantity, duplicate: !created, positionStatus: after?.status ?? pos.status, remainingQuantity: after ? after.quantity : pos.quantity, price: { value: String(px.price), source: px.source } } };
 }
@@ -91,7 +91,7 @@ export async function cancelOpenEntryOrder(d: ExecutionDeps, o: { userId: string
   const did = await advanceOrderStatus(db, o.userId, ord.id, ["ACCEPTED", "PARTIALLY_FILLED"], "CANCELLED", `cancelled by the owner: ${o.reason.slice(0, 200)}`);
   const fin = (await getPaperOrder(db, o.userId, ord.id)) as PaperOrderRow;
   if (!did && fin.status !== "CANCELLED") return refuse("CONFLICT", `order_is_${fin.status.toLowerCase()}`); // a concurrent fill won the race
-  if (dec(fin.filledQuantity) > ZERO) { const dec1 = await getDecision(db, o.userId, ord.decisionId), pos = await getPaperPosition2(d, o.userId, ord.decisionId); if (dec1 && pos) await syncPosition(d, { userId: o.userId, decision: dec1, rules: rulesOf(pos) }); }
+  if (dec(fin.filledQuantity) > ZERO) { const dec1 = await getDecision(db, o.userId, ord.decisionId), pos = await getPaperPosition2(d, o.userId, ord.decisionId); if (dec1 && pos) await syncPosition(d, { userId: o.userId, decision: dec1, rules: rulesOf(pos), filledOrderId: ord.id }); }
   await addMonitoringEvent(db, o.userId, { accountId: ord.accountId, decisionId: ord.decisionId, kind: "ALERT", payload: { note: "entry order cancelled by the owner", orderId: ord.id, filledQuantity: fin.filledQuantity } });
   return { ok: true, value: { orderId: ord.id, status: fin.status, filledQuantity: fin.filledQuantity, changed: did, positionKept: dec(fin.filledQuantity) > ZERO } };
 }
