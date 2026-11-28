@@ -71,7 +71,8 @@ test.describe("Quant Lab (R5)", () => {
     await expect(rep.getByRole("table", { name: "Validation criteria" }).getByRole("row", { name: /The dataset is real market data/ })).toContainText("NOT MET");
     await expect(rep.locator('[data-stat="OUT_OF_SAMPLE:trades"]')).toHaveText("19"); await expect(rep.locator('[data-stat="OUT_OF_SAMPLE:winRate"]')).toHaveText("0.631579"); await expect(rep.locator('[data-stat="OUT_OF_SAMPLE:netProfit"]')).toHaveText("-8223.27"); await expect(rep.locator('[data-stat="OUT_OF_SAMPLE:totalCosts"]')).toHaveText("70364.97"); // a 63% win rate that LOSES money after costs
     await expect(rep.getByRole("table", { name: "Walk-forward folds" }).locator("tbody tr")).toHaveCount(4); await expect(rep.getByTestId("benchmark")).toContainText("buy and hold NSE:SYNTH"); await expect(rep.getByTestId("benchmark")).toContainText("costs not included");
-    await expect(rep.getByTestId("reproducibility")).toContainText(/[0-9a-f]{64}/); await expect(rep.getByTestId("reproducibility")).toContainText("quant-backtest-v1"); await expect(rep.getByTestId("reproducibility")).toContainText("partial fills and partial exits");
+    await expect(rep.getByTestId("reproducibility")).toContainText(/[0-9a-f]{64}/); await expect(rep.getByTestId("reproducibility")).toContainText("quant-backtest-v1");
+    await expect(rep.getByTestId("code-commit")).toHaveText("abc1234def5"); await expect(rep.getByTestId("reruns")).toContainText("none yet"); // GR-10: the code version, and no rerun of this configuration yet await expect(rep.getByTestId("reproducibility")).toContainText("partial fills and partial exits");
     await expect(rep.getByRole("table", { name: "Simulated trades" }).locator("tbody tr")).toHaveCount(19);
     await expect(page.getByRole("table", { name: "Backtest runs" }).getByRole("row", { name: /First walk-forward/ })).toContainText("COMPLETED");
   });

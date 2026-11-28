@@ -36,7 +36,7 @@ import { loadOpportunityConfig, runOpportunityCycle } from "@twins/opportunity";
 import { databaseSpecProvider, loadEvaluationConfig, fileSpecProvider, runEvaluationCycle, loadDistributionDefault, loadAdminApprovalMode, type SpecProvider } from "@twins/planning";
 import { dispatchApprovalNotifications, loadDecisionConfig, retryInboxDeliveries, runDecisionCycle } from "@twins/decision";
 import { loadOutcomeLearningConfig, runLearningCycle } from "@twins/outcomes";
-import { loadBacktestCycleConfig, loadGateConfig, loadLearningCycleConfig, loadValidationPolicy, opportunityGate, runBacktestCycle, runStrategyLearningCycle } from "@twins/quant";
+import { loadBacktestCycleConfig, loadCodeCommit, loadGateConfig, loadLearningCycleConfig, loadValidationPolicy, opportunityGate, runBacktestCycle, runStrategyLearningCycle } from "@twins/quant";
 import { advanceOpenOrders, loadExecutionConfig, monitorPositions, paperPortfolioProvider, priceProviderFrom, type AlertEvent } from "@twins/execution";
 import { ohlcRegimeProvider, createDefaultRegistry, createRunObserver, loadObservabilityConfig, logProviderAvailability, observeConfigLoad, createProductionRegistry, historicalDatasetReference, advisoryUntilSourced, loadAgentEngineConfig, loadAgentRulesConfig, resolveCalendarMacroProviders, resolveHistoricalProviders, resolveInstrumentReference, resolveNewsConstituentProviders, resolveOhlcProviders, resolveQuoteProviders, runAgentEngine, runAgentEngineShadow } from "@twins/agents";
 import { createPendingRiskDecisionForOptionsClaim, createPendingRiskDecisionForSignal, recordIntelligenceForOptionsClaim, recordIntelligenceForSignal, RiskDecisionError, sizeLatestRiskDecisionForOptionsClaim, sizeLatestRiskDecisionForSignal, evaluatePortfolioRisk, evaluateMarketRisk, type MarketAlert, type MarketDataProvider } from "@twins/risk";
@@ -1120,6 +1120,8 @@ if (process.env["NODE_ENV"] !== "test" && learningConfig.enabled) {
 // statistics, status and validation report (and the waiting strategy's verdict). It cannot decide, size, approve or execute anything: no order, fill, position, decision or approval table is touched.
 // A run is leased; a worker that dies mid-run leaves a lease that expires, and the run is re-run from the start by the next cycle. Off by default (TWINS_QUANT_BACKTESTS_ENABLED=true).
 const quantConfig = observeConfigLoad(defaultWorkerLogger, "quant-backtests", () => loadBacktestCycleConfig());
+/** GR-10 (0092): the pinned build's commit, recorded on every backtest run this worker claims (null: unknown; the run then says so). */
+const workerCodeCommit = loadCodeCommit(process.env);
 const quantPolicy = observeConfigLoad(defaultWorkerLogger, "quant-validation-policy", () => loadValidationPolicy());
 const quantLearningConfig = observeConfigLoad(defaultWorkerLogger, "quant-learning", () => loadLearningCycleConfig());
 // R5 learning: reads attributed paper outcomes and WRITES findings and proposals only. It never moves a strategy, edits a version or touches a decision: a person reviews every proposal.
@@ -1131,7 +1133,7 @@ if (process.env["NODE_ENV"] !== "test" && quantLearningConfig.enabled) {
 let quantTimer: ReturnType<typeof setInterval> | null = null;
 if (process.env["NODE_ENV"] !== "test" && quantConfig.enabled) {
   let quantRunning = false;
-  quantTimer = setInterval(() => { if (quantRunning) return; quantRunning = true; void workerProgress.tick("quant_backtests", quantConfig.intervalMs, () => runBacktestCycle({ db: workerDb.db, config: quantConfig, policy: quantPolicy }).then((r) => { if (r.completed + r.failed + r.cancelled > 0) defaultWorkerLogger.info("quant.cycle.done", { users: r.users, completed: r.completed, failed: r.failed, cancelled: r.cancelled }); }).catch((e: unknown) => { defaultWorkerLogger.warn("quant.cycle_error", { errorName: e instanceof Error ? e.name : "Error" }); throw e; })).finally(() => { quantRunning = false; }); }, quantConfig.intervalMs);
+  quantTimer = setInterval(() => { if (quantRunning) return; quantRunning = true; void workerProgress.tick("quant_backtests", quantConfig.intervalMs, () => runBacktestCycle({ db: workerDb.db, config: quantConfig, policy: quantPolicy, codeCommit: workerCodeCommit }).then((r) => { if (r.completed + r.failed + r.cancelled > 0) defaultWorkerLogger.info("quant.cycle.done", { users: r.users, completed: r.completed, failed: r.failed, cancelled: r.cancelled }); }).catch((e: unknown) => { defaultWorkerLogger.warn("quant.cycle_error", { errorName: e instanceof Error ? e.name : "Error" }); throw e; })).finally(() => { quantRunning = false; }); }, quantConfig.intervalMs);
 }
 
 // Telegram claim -> candidate cycle (Stage 03, G-19): ONE bounded batch per run turns parsed Telegram claims into NEW candidates (or records why not) for the SHARED research dispatch. It writes only candidates and its append-only

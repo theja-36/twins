@@ -30,7 +30,9 @@ const Definition = z.object({ /** SIGNAL_REPLAY versions only */ signalSetId: id
 const Version = z.object({ id, strategyId: id, version: z.number().int().positive(), family: txt(41), definition: Definition, definitionSha256: sha, createdAt: ts });
 const Criterion = z.object({ id: txt(40), title: txt(200), mandatory: z.boolean(), pass: z.boolean().nullable(), observed: txt(300), required: txt(300) });
 const Report = z.object({ id, strategyVersionId: id, strategyVersion: z.number().int().nullable(), runId: id, policyVersion: txt(60), verdict: z.enum(["PASS", "FAIL", "INSUFFICIENT_EVIDENCE"]), criteria: z.array(Criterion).max(40), createdAt: ts });
-const Run = z.object({ id, configId: id, status: z.enum(["QUEUED", "RUNNING", "COMPLETED", "FAILED", "CANCELLED"]), cancelRequested: z.boolean(), progress: z.number().int().min(0).max(100), attempts: z.number().int(), engineVersion: txt(60).nullable(), errorCode: txt(60).nullable(), resultChecksum: sha.nullable(), summary: JsonObject, queuedAt: ts, startedAt: ts.nullable(), completedAt: ts.nullable() });
+const Run = z.object({ id, configId: id, status: z.enum(["QUEUED", "RUNNING", "COMPLETED", "FAILED", "CANCELLED"]), cancelRequested: z.boolean(), progress: z.number().int().min(0).max(100), attempts: z.number().int(), engineVersion: txt(60).nullable(), /** GR-10 (0092): the build that produced the result; absent or null before 0092 */ codeCommit: z.string().regex(/^[0-9a-f]{7,40}$/).nullable().optional(), errorCode: txt(60).nullable(), resultChecksum: sha.nullable(), summary: JsonObject, queuedAt: ts, startedAt: ts.nullable(), completedAt: ts.nullable() });
+/** GR-10: the other completed runs of the same configuration and whether each produced the same result (checksum). */
+const Rerun = z.object({ runId: id, codeCommit: z.string().regex(/^[0-9a-f]{7,40}$/).nullable(), engineVersion: txt(60).nullable(), resultChecksum: sha.nullable(), completedAt: ts.nullable(), sameResult: z.boolean().nullable() });
 const Config = z.object({ id, strategyVersionId: id, datasetId: id, name: txt(80), spec: JsonObject, specSha256: sha, createdAt: ts });
 const Trade = z.object({ seq: z.number().int().nonnegative(), segment: txt(41), instrument: z.string().regex(INSTRUMENT), side: z.enum(["BUY", "SELL"]), signalAt: ts, entryAt: ts, exitAt: ts, entryPrice: z.string().regex(DECIMAL), exitPrice: z.string().regex(DECIMAL), quantity: z.string().regex(DECIMAL), exitReason: txt(20), ambiguous: z.boolean(), grossPnl: z.string().regex(DECIMAL), totalCosts: z.string().regex(DECIMAL), netPnl: z.string().regex(DECIMAL), detail: JsonObject });
 export const QUANT_RELAY_SCHEMAS = {
@@ -39,7 +41,7 @@ export const QUANT_RELAY_SCHEMAS = {
   "quant.strategy": z.object({ strategy: Strategy, versions: z.array(Version).max(100), events: z.array(z.object({ at: ts, from: z.enum(STATES).nullable(), to: z.enum(STATES), reason: txt(400), actor: txt(80), validationReportId: id.nullable() })).max(100), reports: z.array(Report).max(50) }),
   "quant.configs": z.object({ configs: z.array(Config).max(200) }),
   "quant.runs": z.object({ runs: z.array(Run.extend({ configName: txt(80), strategyVersionId: id, datasetId: id })).max(200) }),
-  "quant.run": z.object({ run: Run, config: Config, metrics: z.record(z.string().max(81), JsonObject).refine((o) => Object.keys(o).length <= 200, "too many scopes"), report: Report.nullable() }),
+  "quant.run": z.object({ run: Run, config: Config, metrics: z.record(z.string().max(81), JsonObject).refine((o) => Object.keys(o).length <= 200, "too many scopes"), report: Report.nullable(), reruns: z.array(Rerun).max(10).optional() }),
   "quant.runTrades": z.object({ trades: z.array(Trade).max(200), nextAfter: z.number().int().nullable() }),
 } as const;
 

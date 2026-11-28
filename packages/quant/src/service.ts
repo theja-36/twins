@@ -192,8 +192,13 @@ export async function executeRun(db: Tx, userId: string, claimed: { run: QuantRu
     return { status, report: null, errorCode: status === "FAILED" ? code : null };
   }
 }
+/** GR-10: the running build's commit from TWINS_CODE_COMMIT (set by the launcher from the pinned build): 7 to 40 lower-case hex characters, else null (unknown, never guessed). */
+export function loadCodeCommit(env: Record<string, string | undefined> = process.env): string | null {
+  const v = (env["TWINS_CODE_COMMIT"] ?? "").trim().toLowerCase();
+  return /^[0-9a-f]{7,40}$/.test(v) ? v : null;
+}
 /** WORKER CYCLE: for each user with an active account, run at most a few queued backtests. Bounded (runs per cycle), restart-safe (a dead worker's run is re-claimed after its lease), and it never runs two cycles' worth at once. */
-export async function runBacktestCycle(d: { db: Db; config: BacktestCycleConfig; now?: () => Date; only?: readonly string[]; policy?: ValidationPolicy }): Promise<CycleReport> {
+export async function runBacktestCycle(d: { db: Db; config: BacktestCycleConfig; now?: () => Date; only?: readonly string[]; policy?: ValidationPolicy; /** GR-10: the commit of the running build, recorded on every run it claims (loadCodeCommit) */ codeCommit?: string | null }): Promise<CycleReport> {
   const out: CycleReport = { skipped: null, users: 0, completed: 0, failed: 0, cancelled: 0, reports: [] }, now = d.now ?? (() => new Date());
   if (!d.config.enabled) return { ...out, skipped: "DISABLED" };
   const users = d.only ? [...d.only] : (await d.db.execute(sql`select a_user_id from twins_list_active_account_users(${d.config.maxUsers})`)).rows.map((q) => (q as Record<string, unknown>)["a_user_id"] as string);
@@ -203,7 +208,7 @@ export async function runBacktestCycle(d: { db: Db; config: BacktestCycleConfig;
     if (!(await hasOpenQuantRuns(d.db, userId).catch(() => false))) continue;
     out.users++;
     while (budget > 0) {
-      const claimed = await claimQuantRun(d.db, userId, { now: now(), leaseMs: d.config.leaseMs, maxAttempts: d.config.maxAttempts, engineVersion: ENGINE_VERSION }); if (!claimed) break;
+      const claimed = await claimQuantRun(d.db, userId, { now: now(), leaseMs: d.config.leaseMs, maxAttempts: d.config.maxAttempts, engineVersion: ENGINE_VERSION, codeCommit: d.codeCommit ?? null }); if (!claimed) break;
       budget--; const r = await executeRun(d.db, userId, claimed, { now, leaseMs: d.config.leaseMs, ...(d.policy ? { policy: d.policy } : {}) });
       if (r.status === "COMPLETED") { out.completed++; if (r.report) out.reports.push(r.report); } else if (r.status === "FAILED") out.failed++; else out.cancelled++;
     }

@@ -46,6 +46,12 @@ STATE="$HOME/.twins-local/$INSTANCE"; LOGS="$STATE/logs"; BACKUPS="$STATE/backup
 # R-1 (27 Nov 2026 acceptance audit): the API, worker and scheduler ran from the repository WORKING TREE, so any restart shipped whatever the tree held, committed or not. Once `build-backend` has
 # pinned a commit, services, migrations, the role scripts, verify-db and pending-migrations all use that copy; without a copy they use the repository exactly as before.
 be_root() { if [ -f "$BE_BUILD/BUILD_INFO" ]; then printf %s "$BE_BUILD"; else printf %s "$ROOT"; fi; }
+# GR-10 (Phase 9 step 12): the ONE commit the services run: the pinned build's, or HEAD of a working tree whose runtime code is unchanged. Nothing when the code is not one commit (uncommitted
+# changes): backtest runs and the canary then record "not recorded", never a guess.
+code_commit() {
+  if [ -f "$BE_BUILD/BUILD_INFO" ]; then sed -nE 's/.* from ([0-9a-f]{7,40}) .*/\1/p' "$BE_BUILD/BUILD_INFO" | head -1; return 0; fi
+  if [ -z "$(git -C "$ROOT" status --porcelain -- "${BACKEND_PATHS[@]}" 2>/dev/null)" ]; then git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || true; fi
+}
 BACKEND_PATHS=(apps services packages adapters scripts infrastructure package.json package-lock.json tsconfig.base.json tsconfig.json)   # the launcher itself (tools/) always runs from the repository
 PGC="twins-pg-$INSTANCE"; RDC="twins-redis-$INSTANCE"; PGV="twins_${INSTANCE}_pgdata"; RDV="twins_${INSTANCE}_redisdata"
 DB="twins_$INSTANCE"; OWNER=twins_owner; KC="twins-$INSTANCE"; SCRATCH="${DB}_restore_check"
@@ -465,9 +471,9 @@ start_api() {
 }
 start_worker() {
   rotate_log worker
-  local owner ag=false; owner="$(feed_owner_id)" || exit 1; if agents_on; then ag=true; fi
+  local owner ag=false cc; owner="$(feed_owner_id)" || exit 1; if agents_on; then ag=true; fi; cc="$(code_commit)"
   # owner decision D18 ("advisory until sourced"): with the agents on, a research agent whose data source is not configured is recorded but not required; it is required again once its source is set
-  ( clean_env; base_env; feed_env worker "$owner"; pipeline_env; web_crawl_env; ledger_agent_env; [ "$ag" != true ] || export TWINS_AGENT_ENGINE_ENABLED=true TWINS_AGENT_UNSOURCED_ADVISORY=true; export DATABASE_URL REDIS_URL; DATABASE_URL="$(db_url system)"; REDIS_URL="$(redis_url)"
+  ( clean_env; base_env; feed_env worker "$owner"; pipeline_env; web_crawl_env; ledger_agent_env; [ "$ag" != true ] || export TWINS_AGENT_ENGINE_ENABLED=true TWINS_AGENT_UNSOURCED_ADVISORY=true; export DATABASE_URL REDIS_URL TWINS_CODE_COMMIT="$cc"; DATABASE_URL="$(db_url system)"; REDIS_URL="$(redis_url)"
     cd "$(be_root)"; exec nohup "$(be_root)/node_modules/.bin/tsx" services/worker/src/./index.ts "$MARK" >>"$LOGS/worker.log" 2>&1 ) &
   wait_for "the worker" grep -q "listening on" "$LOGS/worker.log"
 }
@@ -636,13 +642,13 @@ restore_drop() { docker exec "$PGC" dropdb -U "$OWNER" --if-exists "$SCRATCH"; e
 #    The live database, Redis, the providers and the network are never used (scripts/ops/canary.ts refuses any database not named twins_canary*, or one holding a user it did not create).
 #    The result goes to $STATE/status/canary.json, which the API serves to Operations when it runs with TWINS_STATUS_DIR (set by start_api). Running it on a schedule is the owner's decision.
 canary_cmd() {
-  local c="twins-canary-$INSTANCE" pw port rc=0 status_dir="$STATE/status"
+  local c="twins-canary-$INSTANCE" pw port rc=0 status_dir="$STATE/status" cc; cc="$(code_commit)"
   pw="$(openssl rand -hex 24)"; mkdir -p "$status_dir"; chmod 700 "$status_dir"
   docker rm -f "$c" >/dev/null 2>&1 || true
   docker run -d --name "$c" --tmpfs /var/lib/postgresql/data:rw,size=1g -e POSTGRES_USER=twins_canary -e POSTGRES_DB=twins_canary -e POSTGRES_PASSWORD="$pw" -p 127.0.0.1::5432 postgres:16-alpine >/dev/null || die "could not start the canary's throwaway database"
   wait_for "the canary database" docker exec "$c" pg_isready -q -h 127.0.0.1 -U twins_canary -d twins_canary
   port="$(docker port "$c" 5432/tcp | head -1 | sed 's/.*://')"; [ -n "$port" ] || { docker rm -f "$c" >/dev/null 2>&1; die "the canary database has no port"; }
-  ( clean_env; export LIVE_TRADING=false NODE_ENV=production TWINS_CANARY_DATABASE_URL="postgresql://twins_canary:${pw}@127.0.0.1:${port}/twins_canary" TWINS_CODE_COMMIT="$(git -C "$(be_root)" rev-parse --short HEAD 2>/dev/null || true)"
+  ( clean_env; export LIVE_TRADING=false NODE_ENV=production TWINS_CANARY_DATABASE_URL="postgresql://twins_canary:${pw}@127.0.0.1:${port}/twins_canary" TWINS_CODE_COMMIT="$cc"
     cd "$(be_root)" && "$TSX" scripts/ops/canary.ts --status-dir "$status_dir" ) || rc=$?
   docker rm -f "$c" >/dev/null 2>&1 || true
   echo "canary: exit $rc (0 passed, 1 failed, 2 refused); result in $status_dir/canary.json"; return "$rc"

@@ -76,7 +76,9 @@ function RunReport({ id, datasets }: { id: string; datasets: QuantDatasetT[] }) 
             {bench.map((k) => <p key={k} className="small" data-testid="benchmark">Benchmark, buy and hold {k.slice(10)}: {cell(mx[k], "returnPct", "%")} from {cell(mx[k], "firstOpen")} to {cell(mx[k], "lastClose")} ({cell(mx[k], "basis") === "OUT_OF_SAMPLE" ? "out-of-sample bars" : "all bars"}; costs {cell(mx[k], "costs")}).</p>)}
             <h3 className="small">Reproducibility</h3>
             <dl className="kv stack" data-testid="reproducibility">
-              <dt>Result checksum</dt><dd><code className="xs">{run.resultChecksum}</code></dd><dt>Engine</dt><dd className="xs">{run.engineVersion} · {Object.entries((sum["versions"] ?? {}) as Record<string, unknown>).map(([k, v]) => `${k} ${String(v)}`).join(" · ")}</dd>
+              <dt>Result checksum</dt><dd><code className="xs">{run.resultChecksum}</code></dd>
+              <dt>Code version</dt><dd className="xs" data-testid="code-commit">{run.codeCommit ? <code>{run.codeCommit.slice(0, 12)}</code> : <span className="muted">not recorded (a run from before the code version was kept, or a build with no known commit)</span>}</dd>
+              <dt>Reruns of this configuration</dt><dd className="xs" data-testid="reruns">{rerunText(d.data?.reruns ?? [], run.resultChecksum)}</dd><dt>Engine</dt><dd className="xs">{run.engineVersion} · {Object.entries((sum["versions"] ?? {}) as Record<string, unknown>).map(([k, v]) => `${k} ${String(v)}`).join(" · ")}</dd>
               <dt>Configuration hash</dt><dd><code className="xs">{cfg.specSha256}</code></dd><dt>Dataset</dt><dd className="xs">{ds ? <>{ds.datasetKey} {ds.version} · <code>{ds.contentSha256.slice(0, 16)}</code> · <ProvenanceBadge value={ds.provenance} /></> : "no longer listed"}</dd>
               <dt>Started · completed</dt><dd className="xs">{run.startedAt ? formatIst(run.startedAt) : "?"} · {run.completedAt ? formatIst(run.completedAt) : "?"}</dd>
               <dt>Not modelled</dt><dd className="xs">{Array.isArray(sum["notModelled"]) ? (sum["notModelled"] as unknown[]).map(String).join("; ") : "not stated"}</dd>
@@ -113,7 +115,7 @@ function CompareRuns({ ids, names }: { ids: readonly string[]; names: Record<str
     ...COMPARE_ROWS.map(([k, t, sfx]) => ({ key: `OOS:${k}`, title: `${t} (out of sample)`, get: stat("OUT_OF_SAMPLE", k, sfx ?? "") })),
     { key: "verdict", title: "Validation verdict", get: (d) => (d.report ? label(d.report.verdict) : "no report") },
     { key: "config", title: "Configuration hash", get: (d) => d.config.specSha256.slice(0, 16) }, { key: "dataset", title: "Dataset", get: (d) => d.config.datasetId.slice(0, 8) },
-    { key: "checksum", title: "Result checksum", get: (d) => (d.run.resultChecksum ?? "none").slice(0, 16) }, { key: "engine", title: "Engine", get: (d) => d.run.engineVersion ?? "?" },
+    { key: "checksum", title: "Result checksum", get: (d) => (d.run.resultChecksum ?? "none").slice(0, 16) }, { key: "engine", title: "Engine", get: (d) => d.run.engineVersion ?? "?" }, { key: "commit", title: "Code version", get: (d) => (d.run.codeCommit ? d.run.codeCommit.slice(0, 12) : "not recorded") },
   ];
   return (
     <div className="grid" data-testid="run-compare">
@@ -126,6 +128,14 @@ function CompareRuns({ ids, names }: { ids: readonly string[]; names: Record<str
   );
 }
 
+/** GR-10: what the other completed runs of the same configuration say about this result. A different checksum on the SAME code version is a reproducibility failure and is said so. */
+export function rerunText(reruns: ReadonlyArray<{ runId: string; codeCommit: string | null; resultChecksum: string | null; sameResult: boolean | null }>, mine: string | null): string {
+  if (!mine) return "no result yet";
+  if (reruns.length === 0) return "none yet: run the same configuration again to check that it gives the same result";
+  const same = reruns.filter((r) => r.sameResult === true), diff = reruns.filter((r) => r.sameResult === false);
+  if (diff.length === 0) return `${same.length} other run(s), all with the same result checksum`;
+  return `${diff.length} of ${reruns.length} other run(s) gave a DIFFERENT result: ${diff.map((r) => `run ${r.runId.slice(0, 8)} on code ${r.codeCommit ? r.codeCommit.slice(0, 12) : "not recorded"}`).join("; ")}`;
+}
 export function BacktestStudio({ datasets, strategies }: { datasets: QuantDatasetT[]; strategies: QuantStrategyT[] }) {
   const [cmp, setCmp] = useState<string[]>([]);
   const runs = useQuantRuns(), queue = useQueueRun(), [f, setF] = useState(BLANK), [strategyId, setStrategyId] = useState(""), [versionId, setVersionId] = useState(""), [datasetId, setDatasetId] = useState(""), [picked, setPicked] = useState<string[]>([]), [sel, setSel] = useState<string | null>(null), [gridError, setGridError] = useState<string | null>(null);
