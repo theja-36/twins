@@ -29,7 +29,7 @@ This report answers the owner's request of 28 November:
 
 ## 2. What was built today (steps 37–41)
 
-All of it is repository-only: committed locally on `feat/p5-step37-emergency-policy` (worktree `.claude/worktrees/p5-step37`). Nothing is pushed or deployed. `:3180` still runs c847ee8 on 98 migrations.
+Committed locally on `feat/p5-step37-emergency-policy` (worktree `.claude/worktrees/p5-step37`); nothing is pushed. **Deployed to `:3180` at 14:03 UTC** after the owner's "Yes, deploy" (`32cb2dd`, 100 migrations, verify-db 59/59; `DEPLOY_P37_P41_2026-11-28.md`).
 
 | Step | Commit | Rows | What it does | Migration |
 |---|---|---|---|---|
@@ -79,7 +79,7 @@ Each step has its own record: `PHASE9_STEP37_EMERGENCY_POLICY.md` to `PHASE9_STE
 **Decisions created by today's builds.** The code exists; the content is yours:
 1. **The emergency-position policy (D-021).** What each of kill switch, daily-loss halt and drawdown halt does to open positions. Until you approve one, an emergency changes nothing.
 2. **The management policy (D-011).** What a passed and a failed continuation review do, the share of risk to lock in, the minimum minutes left, and what a thesis invalidation does. Until you approve one, the fixed rules alone manage positions.
-3. **Deploying steps 37–41 to `:3180`.** This adds migrations 0098 and 0099 (98 → 100 migrations). It needs your yes and a verified backup.
+3. ~~Deploying steps 37–41~~: **done** at 14:03 UTC on your "Yes, deploy" (backup `twins-local-20261128T140115Z.dump`, verified). No policy is approved yet, so nothing behaves differently until you approve one.
 
 ## 5. Test evidence
 
@@ -109,10 +109,10 @@ Full regression on FRESH throwaway databases (never the live containers): `1be7d
 
 | | |
 |---|---|
-| `:3180` | Unchanged: c847ee8 (steps 1–36), 98 migrations, verify-db 59/59 at the 10:40 UTC deploy. |
+| `:3180` | **`32cb2dd` (steps 1–41), 100 migrations, verify-db 59/59**, deployed at 14:03 UTC. The step 36 deploy was c847ee8 at 10:40 UTC. |
 | Real activity (10:40 UTC) | 0 decisions, 0 paper trades, 0 outcomes, 2 candidates, 97 Telegram messages, 0 datasets, 0 risk policies. |
 | OFF by design | Scheduler, option snapshots, Telegram follow-ups and counterfactuals stay OFF. Live trading is disabled; Kite is read-only. |
-| Steps 37–41 | Local commits only. Not pushed, not deployed. |
+| Steps 37–41 | Deployed. Not pushed. No emergency or management policy is approved yet (both tables empty). Sign in once as administrator and as trader to check the new screens: I never sign in as your accounts. |
 
 ## 7. The honest picture
 
