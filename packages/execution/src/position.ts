@@ -40,7 +40,7 @@ export function exitPnl(side: "BUY" | "SELL", avgEntry: Dec, exitPrice: Dec, qty
 export const unrealizedPnl = (side: "BUY" | "SELL", avg: Dec, qty: Dec, price: Dec): Dec => exitPnl(side, avg, price, qty);
 
 export type PositionAction =
-  | { kind: "EXIT"; quantity: Dec; reason: "STOP_HIT" | "TARGET_HIT" | "TIME_EXIT" | "EXPIRY_EXIT"; detail: string; targetIndex?: number }
+  | { kind: "EXIT"; quantity: Dec; reason: "STOP_HIT" | "TARGET_HIT" | "TIME_EXIT" | "EXPIRY_EXIT"; detail: string; targetIndex?: number; /** step 29 (OL-07): the level the plan exits at (the stop in force, the target reached); absent for a time or expiry exit, which names no level */ level?: Dec }
   | { kind: "MOVE_STOP"; stop: Dec; reason: "BREAKEVEN" | "TRAIL"; validation: "VALID" }
   | { kind: "STOP_MOVE_REFUSED"; proposed: Dec; reason: string }
   | { kind: "RISK_BREACH"; detail: string };
@@ -55,7 +55,7 @@ const wholeLots = (q: Dec, lot: Dec): Dec => (lot <= ZERO ? q : (q / lot) * lot)
 export function evaluatePosition(p: PositionView, price: Dec, now: Date, r: PositionRules): PositionAction[] {
   const out: PositionAction[] = [], buy = p.side === "BUY", lot = dec(r.lotSize), remaining = p.quantity;
   if (remaining <= ZERO) return out;
-  if (buy ? price <= p.stop : price >= p.stop) return [{ kind: "EXIT", quantity: remaining, reason: "STOP_HIT", detail: `price ${str(price, 4)} reached the stop ${str(p.stop, 4)}` }];
+  if (buy ? price <= p.stop : price >= p.stop) return [{ kind: "EXIT", quantity: remaining, reason: "STOP_HIT", detail: `price ${str(price, 4)} reached the stop ${str(p.stop, 4)}`, level: p.stop }];
   const t = ist(now);
   if (r.expiry !== null && (r.expiry < t.date || (r.expiry === t.date && t.minutes >= r.expiryExitMinutes))) return [{ kind: "EXIT", quantity: remaining, reason: "EXPIRY_EXIT", detail: `instrument expiry ${r.expiry}` }];
   if (r.sessionCloseExitMinutes !== null && t.minutes >= r.sessionCloseExitMinutes) return [{ kind: "EXIT", quantity: remaining, reason: "TIME_EXIT", detail: "session-close exit" }];
@@ -69,7 +69,7 @@ export function evaluatePosition(p: PositionView, price: Dec, now: Date, r: Posi
     const tq = cumTarget(i);
     if (exited < tq) best = { i, q: i === n - 1 ? remaining : (tq - exited > remaining ? remaining : tq - exited) };
   }
-  if (best && best.q > ZERO) return [{ kind: "EXIT", quantity: best.q, reason: "TARGET_HIT", detail: `target ${best.i + 1} (${str(p.targets[best.i] as Dec, 4)}) reached`, targetIndex: best.i }];
+  if (best && best.q > ZERO) return [{ kind: "EXIT", quantity: best.q, reason: "TARGET_HIT", detail: `target ${best.i + 1} (${str(p.targets[best.i] as Dec, 4)}) reached`, targetIndex: best.i, level: p.targets[best.i] as Dec }];
   // protective stop moves (never loosen; validated against the current price by the shared stop-loss rule)
   const risk = abs(p.avgEntry - p.initialStop), kind = r.instrumentKind;
   const tryMove = (stop: Dec, reason: "BREAKEVEN" | "TRAIL"): void => {

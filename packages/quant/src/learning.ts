@@ -22,23 +22,29 @@ import { f6 } from "./types";
 
 export const LEARNING_POLICY_VERSION = "quant-learning-v1";
 export const LEARNING_POLICY = { minTrades: 20, window: 20, tCritical: 1.645, runProbability: 0.01, cusumSlackSd: 0.5, cusumLimitSd: 4, minRegimeTrades: 10, entrySlipOfRisk: 0.25, stopGapOfRisk: 0.25 } as const;
-export interface AttributedOutcome { id: string; closedAt: string; openedAt: string | null; instrument: string; side: string; pnl: number | null; rMultiple: number | null; exitReason: string | null; entryPrice: number | null; exitPrice: number | null; plannedEntryLow: number | null; plannedEntryHigh: number | null; plannedStop: number | null; regime: string | null; /** step 21: the traded quantity, for the cost effect (absent on older callers) */ quantity?: number | null }
+export interface AttributedOutcome { id: string; closedAt: string; openedAt: string | null; instrument: string; side: string; pnl: number | null; rMultiple: number | null; exitReason: string | null; entryPrice: number | null; exitPrice: number | null; plannedEntryLow: number | null; plannedEntryHigh: number | null; plannedStop: number | null; regime: string | null; /** step 21: the traded quantity, for the cost effect (absent on older callers) */ quantity?: number | null; /** step 29: the quantity-weighted level the exits were meant to achieve (null: an exit from before 0095, or not every exit fill has one) */ exitIntendedPrice?: number | null }
 export interface Baseline { trades: number; winRate: number | null; expectancyR: number | null; profitFactor: number | null; maxDrawdownPct: number | null; reportId: string; runId: string; regimeExpectancyR: Record<string, { trades: number; expectancyR: number | null }> }
 export interface Rolling { trades: number; wins: number; losses: number; winRate: number | null; winRateCi95: [number, number] | null; meanR: number | null; sdR: number | null; profitFactor: number | null; netPnl: number; maxDrawdown: number; maxLosingRun: number; from: string | null; to: string | null }
 export interface DegradationSignal { code: "WIN_RATE_BELOW_VALIDATED" | "EXPECTANCY_BELOW_VALIDATED" | "NEGATIVE_EXPECTANCY" | "LOSING_RUN_IMPLAUSIBLE" | "DRIFT"; observed: string; expected: string; statistic: number | null }
 /**
- * OL-07 (Phase 9 step 21): where ONE trade's result came from, in units of its PLANNED risk (|planned entry - planned stop| x quantity), so the parts add up exactly:
- *   netR = planR + entryR - costsR
- *   planR   the move from the PLANNED entry to the actual exit (what the plan itself earned, given how the trade ended)
- *   entryR  the fill against the planned entry (positive: filled better than planned)
+ * OL-07 (Phase 9 steps 21 and 29): where ONE trade's result came from, in units of its PLANNED risk (|planned entry - planned stop| x quantity), so the parts add up exactly:
+ *   netR = planR + entryR + exitR - costsR
+ *   planR   the move from the PLANNED entry to the levels the exits were MEANT to achieve (what the plan itself earned: its stop, its targets, its own breakeven or trailing moves)
+ *   entryR  the entry fill against the planned entry (positive: filled better than planned)
+ *   exitR   the exit fills against the levels they were meant for (positive: exited better than meant; negative: a stop filled through, a target booked short of it, slippage)
  *   costsR  charges (gross P&L minus net P&L)
- * (How a stop exit compared with its stop is `exitQuality`; it is not repeated here, because after a partial booking and a moved stop the average exit is not a stop's.)
+ * The level an exit was meant for is recorded on the exit order (paper_orders.intended_price, migration 0095): the stop in force, the target reached, or the observed price of a time,
+ * expiry or manual exit (which names no level). For a trade whose exits were raised before 0095, exitR is null and the exit stays inside planR (the step 21 split); it is never estimated.
  * null when an input is missing (planned levels, prices, quantity): never estimated.
  */
-export interface TradeEffects { netR: number; planR: number; entryR: number; costsR: number }
+export interface TradeEffects { netR: number; planR: number; entryR: number; exitR: number | null; costsR: number }
 export interface TradeAnalysis { effects?: TradeEffects | null; id: string; result: "WIN" | "LOSS" | "FLAT" | "UNVERIFIABLE"; rMultiple: number | null; regime: string; entryQuality: { status: "AS_PLANNED" | "WORSE_THAN_PLANNED" | "BETTER_THAN_PLANNED" | "NOT_MEASURABLE"; slipOfRisk: number | null }; exitQuality: { status: "AT_STOP" | "BEYOND_STOP" | "NOT_MEASURABLE" | "NOT_A_STOP"; gapOfRisk: number | null }; causes: string[] }
-/** OL-07: the strategy's mean effects over the trades they can be measured for, and SELECTION: the mean planR against the validated mean R (what the chosen trades' plans earned, versus what validation promised). */
-export interface EffectsSummary { trades: number; meanNetR: number | null; meanPlanR: number | null; meanEntryR: number | null; meanCostsR: number | null; selectionVsValidatedR: number | null }
+/**
+ * OL-07: the strategy's mean effects over the trades they can be measured for, and SELECTION: the mean planR against the validated mean R (what the chosen trades' plans earned, versus what
+ * validation promised). meanExitR is the mean over the SAME trades, where a trade whose exit effect is not measurable (exitR null) adds 0 because its exit is still inside its planR; so the means add
+ * up exactly as one trade's parts do. exitMeasured says how many trades it was measured on; with none, meanExitR is null.
+ */
+export interface EffectsSummary { trades: number; meanNetR: number | null; meanPlanR: number | null; meanEntryR: number | null; meanExitR: number | null; exitMeasured: number; meanCostsR: number | null; selectionVsValidatedR: number | null }
 export interface LearningReport { effects?: EffectsSummary; policyVersion: string; status: "INSUFFICIENT_DATA" | "ASSESSED"; attributed: number; verifiable: number; unverifiable: number; rolling: Rolling; overall: Rolling; byRegime: Record<string, Rolling>; signals: DegradationSignal[]; severity: "INFO" | "WATCH" | "ALERT"; baseline: Baseline | null; trades: TradeAnalysis[]; setups: { successful: Record<string, number>; failed: Record<string, number> }; proposals: Array<{ kind: "SUSPENSION_PROPOSAL" | "IMPROVEMENT_PROPOSAL"; summary: string; evidence: Record<string, unknown> }>; notes: string[] }
 
 const mean = (xs: readonly number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length;
@@ -76,9 +82,9 @@ export function effectsOf(o: AttributedOutcome, ref: number | null): TradeEffect
   if (o.pnl === null || o.entryPrice === null || o.exitPrice === null || ref === null || o.plannedStop === null || q === null || !(q > 0)) return null;
   const dir = o.side === "BUY" ? 1 : -1, unit = Math.abs(ref - o.plannedStop), riskP = unit * q;
   if (!(unit > 0)) return null;
-  const gross = dir * (o.exitPrice - o.entryPrice) * q, costs = gross - o.pnl;
-  const planR = (dir * (o.exitPrice - ref)) / unit, entryR = (dir * (ref - o.entryPrice)) / unit, costsR = costs / riskP;
-  return { netR: f6(o.pnl / riskP) as number, planR: f6(planR) as number, entryR: f6(entryR) as number, costsR: f6(costsR) as number };
+  const gross = dir * (o.exitPrice - o.entryPrice) * q, costs = gross - o.pnl, meant = o.exitIntendedPrice ?? null, split = meant !== null && meant > 0;
+  const planR = (dir * ((split ? meant : o.exitPrice) - ref)) / unit, entryR = (dir * (ref - o.entryPrice)) / unit, exitR = split ? (dir * (o.exitPrice - meant)) / unit : null, costsR = costs / riskP;
+  return { netR: f6(o.pnl / riskP) as number, planR: f6(planR) as number, entryR: f6(entryR) as number, exitR: exitR === null ? null : (f6(exitR) as number), costsR: f6(costsR) as number };
 }
 export function analyseStrategy(i: { outcomes: readonly AttributedOutcome[]; baseline: Baseline | null; strategyState: string; /** step 15: the timeframe the regimes were read on, for the rule an improvement proposal suggests */ regimeTimeframeSeconds?: number | null }): LearningReport {
   const P = LEARNING_POLICY, all = [...i.outcomes].sort((a, b) => a.closedAt.localeCompare(b.closedAt) || a.id.localeCompare(b.id)), v = all.filter((o) => o.pnl !== null), b = i.baseline, notes: string[] = [];
@@ -114,7 +120,7 @@ export function compareVersions(a: { version: number; baseline: Baseline | null;
 /** OL-07: means over the trades whose effects are measurable. Selection is reported only against a validated baseline. */
 export function summariseEffects(trades: readonly TradeAnalysis[], baseline: Baseline | null): EffectsSummary {
   const e = trades.map((t) => t.effects).filter((x): x is TradeEffects => !!x), m = (xs: number[]): number | null => (xs.length ? (f6(xs.reduce((a, b) => a + b, 0) / xs.length) as number) : null);
-  const planMean = m(e.map((x) => x.planR));
-  return { trades: e.length, meanNetR: m(e.map((x) => x.netR)), meanPlanR: planMean, meanEntryR: m(e.map((x) => x.entryR)), meanCostsR: m(e.map((x) => x.costsR)),
+  const planMean = m(e.map((x) => x.planR)), exitMeasured = e.filter((x) => x.exitR !== null).length;
+  return { trades: e.length, meanNetR: m(e.map((x) => x.netR)), meanPlanR: planMean, meanEntryR: m(e.map((x) => x.entryR)), meanExitR: exitMeasured ? m(e.map((x) => x.exitR ?? 0)) : null, exitMeasured, meanCostsR: m(e.map((x) => x.costsR)),
     selectionVsValidatedR: planMean !== null && baseline?.expectancyR !== null && baseline?.expectancyR !== undefined ? (f6(planMean - baseline.expectancyR) as number) : null };
 }

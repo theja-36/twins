@@ -120,10 +120,13 @@ describe("acceptance workflow 7: learning proposal -> backtest -> human review -
     const l = await strategyLearning(db, me(), ids["st"] as string);
     expect(l?.report).toMatchObject({ status: "ASSESSED", attributed: 20, verifiable: 20, severity: "ALERT" }); expect(l?.report.signals.map((s) => s.code)).toContain("NEGATIVE_EXPECTANCY");
     expect(l?.report.trades.every((t) => t.regime === ids["regime"])).toBe(true);
-    // OL-07 (step 21): each real paper trade's result splits exactly into plan, entry and costs (planned-risk units)
-    const fx = l?.report.trades.map((t) => t.effects) ?? []; expect(fx.every((e) => !!e)).toBe(true);
-    for (const e of fx) expect(Math.abs(e!.planR + e!.entryR - e!.costsR - e!.netR)).toBeLessThan(1e-5);
-    expect(l?.report.effects).toMatchObject({ trades: 20 }); expect(l?.report.effects?.meanNetR).toBeLessThan(0); // most of the twenty were stopped out
+    // OL-07 (steps 21 and 29): each real paper trade's result splits exactly into plan, entry, exit fills and costs (planned-risk units); every exit recorded the level it was meant for
+    const fx = l?.report.trades.map((t) => t.effects) ?? []; expect(fx.every((e) => !!e && e.exitR !== null)).toBe(true);
+    for (const e of fx) expect(Math.abs(e!.planR + e!.entryR + (e!.exitR as number) - e!.costsR - e!.netR)).toBeLessThan(1e-5);
+    // by hand, a STOP trade (15 of the 20): entry 100 filled at 100 x 1.0005 = 100.05; the stop 98 hit at 97, sold at 97 x 0.9995 = 96.9515. Unit 2:
+    //   planR (98 - 100)/2 = -1 exactly (the plan lost its planned risk, no more); entryR (100 - 100.05)/2 = -0.025; exitR (96.9515 - 98)/2 = -0.52425 (the gap through the stop, and slippage)
+    expect(fx.filter((e) => e!.planR === -1 && e!.entryR === -0.025 && e!.exitR === -0.52425)).toHaveLength(15); // exactly the fifteen stop trades (they all close at the fixed clock, so the list order says nothing)
+    expect(l?.report.effects).toMatchObject({ trades: 20, exitMeasured: 20 }); expect(l?.report.effects?.meanNetR).toBeLessThan(0); expect(l?.report.effects?.meanExitR).toBeLessThan(0); // most of the twenty were stopped out, through the stop
     expect(await runStrategyLearningCycle({ db, config: { enabled: true, maxUsers: 50 }, only: [me()] })).toMatchObject({ strategies: 1, findings: 1, proposals: 2, failed: 0 });
     expect(await runStrategyLearningCycle({ db, config: { enabled: true, maxUsers: 50 }, only: [me()] })).toMatchObject({ findings: 0, proposals: 0 }); // stored once
     const f = await listQuantLearningFindings(db, me(), { strategyId: ids["st"] as string, limit: 10 });

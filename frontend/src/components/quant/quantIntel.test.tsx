@@ -173,12 +173,20 @@ describe("Learning, performance and degradation alerts", () => {
     expect(within(await within(d).findByRole("table", { name: "Trade analysis" })).getAllByText(/exited beyond the stop/).length).toBeGreaterThan(5); // a cause WITH its recorded fact: these fixture trades closed below their stop
     expect(within(await within(d).findByRole("table", { name: "Version comparison" })).getAllByText("no attributed trade").length).toBeGreaterThan(0);
   });
-  it("step 21 (OL-07): splits the paper result into the plan, the entry fills and the costs, from the real report; without such trades it shows nothing", async () => {
+  it("steps 21 and 29 (OL-07): splits the paper result into the plan, the entry fills, the exit fills and the costs, from the real report; without such trades it shows nothing", async () => {
     serve(); wrap(<LearningScreen />);
     fireEvent.click(await screen.findByRole("button", { name: /^Open Breakout/ })); const fx = await screen.findByTestId("outcome-effects");
-    expect(fx.textContent).toMatch(/over 20 trade\(s\), in units of the planned risk: net -1\.26 R = the plan -1\.18 R \+ the entry fills -0\.03 R − costs 0\.06 R/); // the captured service figures, as computed
+    // the captured service figures, as computed: -1.263969 = -0.589375 - 0.025 - 0.590048 - 0.059547 (the step 21 plan figure -1.18 was the plan AND the exit fills together)
+    expect(fx.textContent).toMatch(/over 20 trade\(s\), in units of the planned risk: net -1\.26 R = the plan -0\.59 R \+ the entry fills -0\.03 R \+ the exit fills -0\.59 R − costs 0\.06 R/);
+    expect(screen.getByTestId("outcome-exit-effect").textContent).toMatch(/^measured on every trade, against the stop or target each exit was meant for/);
     expect(fx.textContent).not.toMatch(/Selection/); // no validated plan figure to compare against: nothing is claimed
-    cleanup(); serve({ strategyLearning: (b: { report: Record<string, unknown> }) => ({ ...b, report: { ...b.report, effects: { trades: 0, meanNetR: null, meanPlanR: null, meanEntryR: null, meanCostsR: null, selectionVsValidatedR: null } } }) }); wrap(<LearningScreen />);
+    cleanup(); serve({ strategyLearning: (b: { report: { effects: Record<string, unknown> } }) => ({ ...b, report: { ...b.report, effects: { ...b.report.effects, exitMeasured: 12 } } }) }); wrap(<LearningScreen />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Open Breakout/ })); expect((await screen.findByTestId("outcome-exit-effect")).textContent).toMatch(/^measured on 12 of 20 trades .* for the others the exit stays inside the plan's figure/);
+    cleanup(); serve({ strategyLearning: (b: { report: { effects: Record<string, unknown> } }) => ({ ...b, report: { ...b.report, effects: { ...b.report.effects, meanPlanR: -1.179422, meanExitR: null, exitMeasured: 0 } } }) }); wrap(<LearningScreen />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Open Breakout/ })); const old = await screen.findByTestId("outcome-effects"); // trades from before the exit levels were recorded: the step 21 sentence, and why
+    expect(old.textContent).toMatch(/the plan -1\.18 R \+ the entry fills -0\.03 R − costs 0\.06 R/); expect(old.textContent).not.toMatch(/the exit fills/);
+    expect(screen.getByTestId("outcome-exit-effect").textContent).toMatch(/^not measurable: these exits were raised before the level each exit was meant for was recorded/);
+    cleanup(); serve({ strategyLearning: (b: { report: Record<string, unknown> }) => ({ ...b, report: { ...b.report, effects: { trades: 0, meanNetR: null, meanPlanR: null, meanEntryR: null, meanExitR: null, exitMeasured: 0, meanCostsR: null, selectionVsValidatedR: null } } }) }); wrap(<LearningScreen />);
     fireEvent.click(await screen.findByRole("button", { name: /^Open Breakout/ })); await screen.findByTestId("learning-detail"); expect(screen.queryByTestId("outcome-effects")).toBeNull();
   });
   it("a loss with no recorded fact behind it is shown as uncertain, never explained away", async () => {

@@ -666,6 +666,13 @@
       "when": 1797142631288,
       "tag": "0094_option_quote_snapshots",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1797229031288,
+      "tag": "0095_exit_intended_price",
+      "breakpoints": true
     }
   ]
 }

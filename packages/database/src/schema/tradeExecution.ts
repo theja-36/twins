@@ -93,6 +93,8 @@ export const paperOrders = pgTable("paper_orders", {
   orderType: text("order_type").notNull(),
   quantity: numeric("quantity").notNull(),
   limitPrice: numeric("limit_price"),
+  /** migration 0095 (Phase 9 step 29, OL-07): the level an EXIT was meant to achieve (the stop in force, the target reached, or the observed price for a time, expiry or manual exit); set once */
+  intendedPrice: numeric("intended_price"),
   filledQuantity: numeric("filled_quantity").notNull().default("0"),
   avgFillPrice: numeric("avg_fill_price"),
   status: text("status").notNull().default("PROPOSED"),
