@@ -105,6 +105,8 @@ export const OpsCanaryRelay = z.object({
   stages: z.array(z.object({ name: txt(40), status: z.enum(["PASSED", "FAILED", "SKIPPED"]), ms: int.nonnegative(), detail: txt(300) })).max(20).optional(),
   caveats: z.array(txt(300)).max(6).optional(), commit: txt(40).nullable().optional(),
   history: z.array(z.object({ outcome: CanaryOutcomeE, startedAt: ts.nullable(), durationMs: int.nullable(), failedStage: txt(40).nullable() })).max(10).optional(), note: txt(400),
+  /** XC-06 (step 20): the newest run against its stated latency budget; null for a result written before step 20 */
+  latency: z.object({ version: txt(40), totalMs: int.nonnegative(), totalBudgetMs: int.positive(), withinBudget: z.boolean(), overBudget: z.array(z.object({ stage: txt(40), ms: int.nonnegative(), budgetMs: int.positive() })).max(20) }).nullable().optional(),
 });
 export const OPS_RELAY_SCHEMAS = {
   "admin.operations.overview": OpsOverviewRelay, "admin.operations.api": OpsApiRelay, "admin.operations.database": OpsDatabaseRelay, "admin.operations.redis": OpsRedisRelay, "admin.operations.workers": OpsWorkersRelay,

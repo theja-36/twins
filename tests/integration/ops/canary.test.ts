@@ -39,6 +39,9 @@ describe("GR-11: the end-to-end canary on an isolated database", () => {
     expect(r.stages.find((s) => s.name === "distribution_evaluation")?.detail).toMatch(/only after the administrator's approval/);
     expect(r.stages.find((s) => s.name === "outcome")?.detail).toMatch(/one outcome recorded: P&L -?\d/);
     expect(r.caveats.join(" ")).toMatch(/Research agents were not exercised/);
+    // XC-06 (step 20): every stage is timed against a stated budget (a machine under load may breach one, so the breach itself is not asserted here; its alert is unit-tested)
+    expect(r.latency).toMatchObject({ version: "canary-latency-v1", totalMs: r.durationMs, totalBudgetMs: 90_000, unbudgeted: [] });
+    expect(r.latency?.overBudget.every((o) => o.ms > o.budgetMs)).toBe(true);
     // what the canary database now holds: only its own users, one closed position with exactly one outcome, the administrator's audited reviews
     expect(await inCanary("select count(*)::int n from users where email not like '%@canary.twins.invalid'")).toEqual([{ n: 0 }]);
     expect(await inCanary("select status, count(*)::int n from paper_positions group by status")).toEqual([{ status: "CLOSED", n: 1 }]);
@@ -50,6 +53,7 @@ describe("GR-11: the end-to-end canary on an isolated database", () => {
     expect(code).toBe(0);
     const v = await canaryView(statusDir, Date.now());
     expect(v).toMatchObject({ state: "PASSED", opsState: "HEALTHY", failure: null, database: { name: NAME } });
+    expect(v["latency"]).toMatchObject({ version: "canary-latency-v1", totalBudgetMs: 90_000 }); // XC-06: Operations sees the verdict
     expect((v["history"] as Array<{ outcome: string }>).map((h) => h.outcome)).toEqual(["PASSED", "FAILED"]);
     expect(await inCanary("select count(*)::int n from trade_outcomes")).toEqual([{ n: 2 }]);
   }, 180_000);

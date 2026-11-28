@@ -39,10 +39,12 @@ async function readCanary(statusDir: string | null): Promise<CanaryFacts> {
   let raw: string;
   try { raw = await readFile(join(statusDir, "canary.json"), "utf8"); } catch { return { present: false, readable: false, outcome: null, finishedAt: null, failedStage: null }; }
   try {
-    const j = JSON.parse(raw) as { format?: unknown; outcome?: unknown; finishedAt?: unknown; failure?: { stage?: unknown } | null };
+    const j = JSON.parse(raw) as { format?: unknown; outcome?: unknown; finishedAt?: unknown; failure?: { stage?: unknown } | null; latency?: { overBudget?: unknown } | null };
     const outcome = j.outcome === "PASSED" || j.outcome === "FAILED" || j.outcome === "REFUSED" ? j.outcome : null, finished = typeof j.finishedAt === "string" && Number.isFinite(Date.parse(j.finishedAt)) ? j.finishedAt : null;
     if (j.format !== "twins-canary-v1" || !outcome || !finished) return { present: true, readable: false, outcome: null, finishedAt: null, failedStage: null };
-    return { present: true, readable: true, outcome, finishedAt: finished, failedStage: typeof j.failure?.stage === "string" ? j.failure.stage.slice(0, 40) : null };
+    // XC-06 (step 20): the stages of this run that went over their stated budget (an older result has no latency verdict: none)
+    const over = Array.isArray(j.latency?.overBudget) ? (j.latency?.overBudget as Array<{ stage?: unknown }>).map((o) => (typeof o?.stage === "string" ? o.stage.slice(0, 40) : null)).filter((x): x is string => x !== null).slice(0, 20) : [];
+    return { present: true, readable: true, outcome, finishedAt: finished, failedStage: typeof j.failure?.stage === "string" ? j.failure.stage.slice(0, 40) : null, overBudget: over };
   } catch { return { present: true, readable: false, outcome: null, finishedAt: null, failedStage: null }; }
 }
 /** GR-15: each owner-feed file this host produces, judged by freshness-policy-v1 on the data's OWN time (as_of). A file is re-read only when its size or modification time changes. */

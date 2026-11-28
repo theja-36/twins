@@ -3,8 +3,8 @@
 **What this is.** `REQUIREMENTS_TRACEABILITY.md` holds the detailed requirement IDs with statuses from 24–31 October 2026: 130 at the time, 149 today (later stages added rows, and SZ-14 is used twice). This pass re-checks every one against the code as it stands, and names its evidence.
 
 **Evidence base:**
-- the repository at the chain tip (`.claude/worktrees/p5-step19`: Phase 5 plus steps 6–19, uncommitted), not the running :3180, which serves the Phase 4 build at f3e3b69;
-- every cited file, and every cited phrase inside it, was checked to exist by the generator of this page (`244` citations, 0 missing);
+- the repository at the chain tip (`.claude/worktrees/p5-step20`: Phase 5 plus steps 6–20, uncommitted), not the running :3180, which serves the Phase 4 build at f3e3b69;
+- every cited file, and every cited phrase inside it, was checked to exist by the generator of this page (`247` citations, 0 missing);
 - a status of VERIFIED means the behaviour exists in code and an automated test asserts it. Most tests run on real PostgreSQL. They use synthetic fixtures, not real market data.
 
 **Statuses:**
@@ -18,8 +18,8 @@
 
 | Status | October 2026 | 27 November 2026 |
 |---|---|---|
-| VERIFIED | 10 | 108 |
-| PARTIAL | 66 | 33 |
+| VERIFIED | 10 | 109 |
+| PARTIAL | 66 | 32 |
 | MISSING | 69 | 1 |
 | BLOCKED | 1 | 6 |
 | SUPERSEDED | 0 | 1 |
@@ -258,7 +258,7 @@
 | XC-03 | Schemas, retention, migrations, backups, restore evidence | PARTIAL | **PARTIAL** | `tests/integration/backup/offhostBackup.test.ts`<br>`packages/database/src/migrateRetry.ts` | Migrations, backups and restore checks are routine; the off-host destination (O4) and a retention schedule (GR-13, owner policy) are missing |
 | XC-04 | Observability, incident response, rollback, recovery | PARTIAL | **PARTIAL** | `apps/api/src/opsApi.ts`<br>`tests/integration/ops/r3OpsApi.test.ts` | Operations health, alerts and rollback records exist; no external alert destination is configured (O3) |
 | XC-05 | Model/provider failure, untrusted text, tool-access boundaries | PARTIAL | **VERIFIED** | `packages/agents/src/sanitize.ts`<br>`tests/integration/agents/productionAgents.test.ts` | — |
-| XC-06 | Latency budgets, freshness limits, timeout behaviour | MISSING | **PARTIAL** | `packages/shared/src/ops/freshness.ts` | Freshness limits and per-call timeouts exist; there are no stated end-to-end latency budgets |
+| XC-06 | Latency budgets, freshness limits, timeout behaviour | MISSING | **VERIFIED** | `packages/shared/src/ops/latencyBudget.ts`<br>`packages/shared/src/ops/freshness.ts`<br>`tests/unit/ops/latencyBudget.test.ts`<br>`tests/integration/ops/canary.test.ts` | Was MISSING. Freshness limits per source (GR-15), per-call timeouts, and (step 20) stated budgets for every pipeline stage, checked on each canary run, with a WARNING (ops.canary.slow) on a breach. The alert fires only once the scheduler runs (A-4) |
 | XC-07 | External terms, permissions, regulatory questions reviewed | UNVERIFIED | **BLOCKED** | `docs/twins/COMPLETION_MATRIX.md` | Provider terms, permissions and regulatory questions need the owner and, where relevant, legal review |
 | XC-08 | CI and reproducible builds | PARTIAL | **PARTIAL** | `tests/integration/runtime/ciGuard.test.ts`<br>`packages/quant/src/service.ts` | Builds are pinned and every backtest run records its commit; no hosted CI runs (nothing is pushed) |
 | XC-09 | Independent review of security-critical code (F1) | BLOCKED | **BLOCKED** | `docs/twins/COMPLETION_MATRIX.md` | An independent review of the security-critical code (F1) needs an independent reviewer |

@@ -1,6 +1,7 @@
 import type { Verdict } from "./health";
 import type { ScheduleStatus } from "./schedules";
 import type { FreshnessState } from "./freshness";
+import { LATENCY_BUDGET_VERSION } from "./latencyBudget";
 
 /**
  * R3: the operational alert rules. Pure: facts in, candidate alerts out; the scheduler's evaluator (services/scheduler/src/opsAlerts.ts) owns deduplication, cooldown, resolution, delivery and audit.
@@ -24,6 +25,7 @@ export const OPS_ALERT_RULES: readonly OpsAlertRule[] = [
   { id: "ops.redis.unreachable", severity: "CRITICAL", trigger: "the scheduler cannot ping Redis (queues cannot be fed)", threshold: "ping fails at evaluation", cooldownMs: 15 * MIN, resolution: "ping succeeds", external: true },
   // Phase 9 step 13 (GR-11, GR-15): the end-to-end canary and the market-data feeds. Neither raises anything until it exists here: a canary never run (not yet scheduled) and a feed this host does not produce are silent
   { id: "ops.canary.failed", severity: "CRITICAL", trigger: "the end-to-end canary's newest run FAILED, or was REFUSED (its database is not an isolated canary database)", threshold: "the newest result", cooldownMs: 6 * 60 * MIN, resolution: "a passing run", external: true },
+  { id: "ops.canary.slow", severity: "WARNING", trigger: "the end-to-end canary's newest run PASSED but a stage, or the whole run, took longer than its stated budget (canary-latency-v1, XC-06)", threshold: "any stage over its budget", cooldownMs: 24 * 60 * MIN, resolution: "the next run is within its budget", external: true },
   { id: "ops.canary.stale", severity: "WARNING", trigger: "the end-to-end canary ran before but has no result for more than 26 h, or its result cannot be read", threshold: "> 26 h since the newest result", cooldownMs: 24 * 60 * MIN, resolution: "a new result", external: true },
   { id: "ops.data.feed_stale", severity: "WARNING", trigger: "a market-data feed file is not FRESH by its freshness rule (freshness-policy-v1: in session by age, out of session by the last close)", threshold: "the rule for its kind, e.g. 15-minute bars 30 min in session", cooldownMs: 60 * MIN, resolution: "the feed is fresh again", external: true },
 ];
@@ -33,7 +35,7 @@ export interface OpsAlertCandidate { ruleId: string; subject: string; severity: 
 export interface BudgetSummaryRow { kind: string; category: string; n: number; totalUsd: number; oldestAt: string | null }
 export interface BackupFacts { exported: boolean; lastOkAt: string | null; lastAttemptOk: boolean | null }
 /** GR-11: the canary's status file (canary.json). `present: false`: the canary has never run on this host (not yet scheduled): no alert. */
-export interface CanaryFacts { present: boolean; readable: boolean; outcome: "PASSED" | "FAILED" | "REFUSED" | null; finishedAt: string | null; failedStage: string | null }
+export interface CanaryFacts { present: boolean; readable: boolean; outcome: "PASSED" | "FAILED" | "REFUSED" | null; finishedAt: string | null; failedStage: string | null; /** XC-06 (step 20): stages of the newest run over their stated budget; absent on an older result */ overBudget?: string[] }
 /** GR-15: one feed file this host produces, judged by freshness-policy-v1. */
 export interface FeedFacts { file: string; kind: string; state: FreshnessState; ageSeconds: number | null; thresholdSeconds: number; session: "OPEN" | "CLOSED" }
 export interface OpsAlertInputs {
@@ -80,6 +82,7 @@ export function evaluateOpsAlerts(i: OpsAlertInputs): OpsAlertCandidate[] {
     if (!k.readable || age === null) out.push(c("ops.canary.stale", "canary", "The end-to-end canary's result cannot be read.", { reason: "unreadable" }));
     else if (k.outcome === "FAILED" || k.outcome === "REFUSED") out.push(c("ops.canary.failed", "canary", k.outcome === "REFUSED" ? "The end-to-end canary refused to run: its database is not an isolated canary database." : "The end-to-end canary failed: a pipeline stage is broken.", { outcome: k.outcome, stage: k.failedStage ?? "unknown", ageSeconds: age }));
     else if (age > 26 * 3600) out.push(c("ops.canary.stale", "canary", "The end-to-end canary has not run for more than 26 hours.", { ageSeconds: age }));
+    else if (k.outcome === "PASSED" && k.overBudget && k.overBudget.length > 0) out.push(c("ops.canary.slow", "canary", `The end-to-end canary passed but went over its latency budget (${LATENCY_BUDGET_VERSION}) in: ${k.overBudget.slice(0, 5).join(", ")}.`, { stages: k.overBudget.slice(0, 5).join(",") }));
   }
   for (const f of i.feeds ?? []) {
     if (f.state === "FRESH") continue;

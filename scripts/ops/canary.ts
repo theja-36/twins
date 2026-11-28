@@ -30,6 +30,7 @@ import { DEFAULT_EXECUTION_CONFIG, monitorPositions, paperPortfolioProvider, req
 import { DEFAULT_OPPORTUNITY_CONFIG, runOpportunityCycle } from "@twins/opportunity";
 import { DEFAULT_EVALUATION_CONFIG, memorySpecProvider, runEvaluationCycle } from "@twins/planning";
 import { configureRuntimeState, pgStateSource, resetRuntimeState } from "@twins/runtime-state";
+import { latencyVerdict, type LatencyVerdict } from "@twins/shared";
 import { evaluateLiveGuard } from "@twins/config";
 import { isExecutionEligibleState } from "@twins/stop-loss";
 
@@ -39,7 +40,7 @@ export type StageStatus = "PASSED" | "FAILED" | "SKIPPED";
 export interface CanaryStage { name: string; status: StageStatus; ms: number; detail: string }
 export interface CanaryResult {
   format: "twins-canary-v1"; outcome: "PASSED" | "FAILED" | "REFUSED"; startedAt: string; finishedAt: string; durationMs: number;
-  database: { name: string; migrations: number | null } | null; dataSource: "SYNTHETIC"; stages: CanaryStage[]; failure: { stage: string; message: string } | null; caveats: string[]; code: { commit: string | null };
+  database: { name: string; migrations: number | null } | null; dataSource: "SYNTHETIC"; stages: CanaryStage[]; failure: { stage: string; message: string } | null; caveats: string[]; code: { commit: string | null }; /** XC-06 (step 20); absent on a result written before step 20 */ latency?: LatencyVerdict;
 }
 export const STAGES = ["isolation", "migrations", "accounts", "scan", "research", "admin_approval", "distribution_evaluation", "decision", "fixture_guard", "trader_approval", "paper_execution", "position_management", "outcome"] as const;
 const CAVEATS = [
@@ -74,7 +75,9 @@ export async function runCanary(o: { url: string; name: string; commit?: string 
     const done = new Set(stages.map((s) => s.name));
     for (const n of STAGES) if (!done.has(n)) stages.push({ name: n, status: "SKIPPED", ms: 0, detail: "not reached" });
     const finished = new Date();
-    return { format: CANARY_VERSION, outcome, startedAt: started.toISOString(), finishedAt: finished.toISOString(), durationMs: finished.getTime() - started.getTime(), database: { name: o.name, migrations }, dataSource: "SYNTHETIC", stages, failure, caveats: CAVEATS, code: { commit: o.commit ?? null } };
+    const durationMs = finished.getTime() - started.getTime();
+    return { format: CANARY_VERSION, outcome, startedAt: started.toISOString(), finishedAt: finished.toISOString(), durationMs, database: { name: o.name, migrations }, dataSource: "SYNTHETIC", stages, failure, caveats: CAVEATS, code: { commit: o.commit ?? null },
+      latency: latencyVerdict(stages, durationMs) }; // XC-06 (step 20): every stage against its stated budget
   };
   const pool = new pg.Pool({ connectionString: o.url, max: 4, idleTimeoutMillis: 5_000 });
   const q = async <T = Record<string, unknown>>(s: string, p: unknown[] = []): Promise<T[]> => (await pool.query(s, p)).rows as T[];

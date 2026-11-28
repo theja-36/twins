@@ -307,7 +307,8 @@ function CanaryFrame() {
     <Frame id="ops-canary" title="End-to-end canary" q={q} what="the canary's last result" health={d?.opsState}>
       {d && <>
         <Kv items={[["Last result", <span key="s" data-testid="canary-state"><b>{CANARY_TEXT[d.state] ?? d.state}</b></span>], ["Finished", when(d.finishedAt)], ["Age", age(d.ageSeconds)], ["Duration", d.durationMs === null || d.durationMs === undefined ? "—" : `${(d.durationMs / 1000).toFixed(1)} s`],
-          ["Database", d.database ? `${d.database.name ?? "?"} (isolated), ${d.database.migrations ?? "?"} migrations` : "—"]]} />
+          ["Database", d.database ? `${d.database.name ?? "?"} (isolated), ${d.database.migrations ?? "?"} migrations` : "—"],
+          ["Latency budget", <span key="l" data-testid="canary-latency">{!d.latency ? "not recorded by this run" : d.latency.withinBudget ? `within budget (${(d.latency.totalMs / 1000).toFixed(1)} s of ${(d.latency.totalBudgetMs / 1000).toFixed(0)} s, ${d.latency.version})` : `over budget: ${d.latency.overBudget.map((o) => `${o.stage} ${(o.ms / 1000).toFixed(1)} s > ${(o.budgetMs / 1000).toFixed(1)} s`).join("; ")}`}</span>]]} />
         {d.failure && <p className="small" role="status" data-testid="canary-failure"><b>Failed at {d.failure.stage ?? "an unknown stage"}:</b> {d.failure.message}</p>}
         {d.stages && d.stages.length > 0 && <DataTable caption="Stages, in order" rowKey={(x) => x.name} rows={d.stages} columns={[
           { key: "n", header: "Stage", render: (x) => <b>{x.name.replace(/_/g, " ")}</b> }, { key: "s", header: "Result", render: (x) => <span className={`badge ${STAGE_TONE[x.status] ?? "b-neutral"}`}>{x.status === "PASSED" ? "Passed" : x.status === "FAILED" ? "Failed" : "Not reached"}</span> },

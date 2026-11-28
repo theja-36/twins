@@ -153,6 +153,13 @@ async function backupsView(statusDir: string | undefined, now: number): Promise<
  */
 export const CANARY_MAX_AGE_HOURS = 26;
 const CANARY_TILE: Record<string, OpsState> = { PASSED: "HEALTHY", STALE: "STALE", FAILED: "FAILED", REFUSED: "DEGRADED", NEVER_RUN: "UNKNOWN", NOT_CONFIGURED: "UNKNOWN", UNREADABLE: "UNKNOWN" };
+/** XC-06 (step 20): the canary's latency verdict, re-read field by field (a result written before step 20 has none: null). */
+function latencyOf(v: unknown): { version: string; totalMs: number; totalBudgetMs: number; withinBudget: boolean; overBudget: Array<{ stage: string; ms: number; budgetMs: number }> } | null {
+  const l = v as Record<string, unknown> | null;
+  if (!l || typeof l !== "object" || typeof l["version"] !== "string" || typeof l["totalMs"] !== "number" || typeof l["totalBudgetMs"] !== "number" || typeof l["withinBudget"] !== "boolean" || !Array.isArray(l["overBudget"])) return null;
+  const over = (l["overBudget"] as Array<Record<string, unknown>>).filter((o) => typeof o?.["stage"] === "string" && typeof o["ms"] === "number" && typeof o["budgetMs"] === "number").slice(0, 20).map((o) => ({ stage: (o["stage"] as string).slice(0, 40), ms: Math.round(o["ms"] as number), budgetMs: Math.round(o["budgetMs"] as number) }));
+  return { version: l["version"].slice(0, 40), totalMs: Math.round(l["totalMs"]), totalBudgetMs: Math.round(l["totalBudgetMs"]), withinBudget: l["withinBudget"], overBudget: over };
+}
 export async function canaryView(statusDir: string | undefined, now: number): Promise<Record<string, unknown>> {
   const note = "A synthetic run of the whole pipeline (scanner to a closed paper trade's outcome) on an ISOLATED database: no market, provider, broker or network. It proves the stages still connect; it says nothing about markets.";
   if (!statusDir) return { state: "NOT_CONFIGURED", opsState: CANARY_TILE["NOT_CONFIGURED"], note };
@@ -176,7 +183,7 @@ export async function canaryView(statusDir: string | undefined, now: number): Pr
     state, opsState: CANARY_TILE[state], startedAt: str(r["startedAt"], 40), finishedAt: new Date(finished).toISOString(), ageSeconds, maxAgeHours: CANARY_MAX_AGE_HOURS, durationMs: typeof r["durationMs"] === "number" ? Math.round(r["durationMs"]) : null,
     database: db ? { name: str(db["name"], 63), migrations: typeof db["migrations"] === "number" ? db["migrations"] : null } : null, dataSource: "SYNTHETIC",
     failure: f ? { stage: str(f["stage"], 40), message: str(f["message"], 300) } : null, stages, caveats: (Array.isArray(r["caveats"]) ? (r["caveats"] as unknown[]) : []).slice(0, 6).map((c) => str(c, 300) ?? ""),
-    commit: str((r["code"] as Record<string, unknown> | null)?.["commit"], 40), history, note,
+    commit: str((r["code"] as Record<string, unknown> | null)?.["commit"], 40), history, note, latency: latencyOf(r["latency"]),
   };
 }
 
