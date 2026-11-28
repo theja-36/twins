@@ -37,6 +37,7 @@ import { databaseSpecProvider, loadEvaluationConfig, fileSpecProvider, runEvalua
 import { dispatchApprovalNotifications, loadDecisionConfig, retryInboxDeliveries, runDecisionCycle } from "@twins/decision";
 import { loadOutcomeLearningConfig, runLearningCycle } from "@twins/outcomes";
 import { liveBarsFromCandles, loadBacktestCycleConfig, loadCodeCommit, loadGateConfig, loadLearningCycleConfig, loadValidationPolicy, opportunityGate, runBacktestCycle, runStrategyLearningCycle } from "@twins/quant";
+import { loadOptionSnapshotConfig, runOptionSnapshotCycle } from "./optionSnapshots";
 import { advanceOpenOrders, loadExecutionConfig, monitorPositions, paperPortfolioProvider, priceProviderFrom, type AlertEvent } from "@twins/execution";
 import { ohlcRegimeProvider, createDefaultRegistry, createRunObserver, loadObservabilityConfig, logProviderAvailability, observeConfigLoad, createProductionRegistry, historicalDatasetReference, advisoryUntilSourced, loadAgentEngineConfig, loadAgentRulesConfig, resolveCalendarMacroProviders, resolveHistoricalProviders, resolveInstrumentReference, resolveNewsConstituentProviders, resolveOhlcProviders, resolveQuoteProviders, runAgentEngine, runAgentEngineShadow } from "@twins/agents";
 import { createPendingRiskDecisionForOptionsClaim, createPendingRiskDecisionForSignal, recordIntelligenceForOptionsClaim, recordIntelligenceForSignal, RiskDecisionError, sizeLatestRiskDecisionForOptionsClaim, sizeLatestRiskDecisionForSignal, evaluatePortfolioRisk, evaluateMarketRisk, type MarketAlert, type MarketDataProvider } from "@twins/risk";
@@ -1126,6 +1127,13 @@ const quantConfig = observeConfigLoad(defaultWorkerLogger, "quant-backtests", ()
 /** GR-10 (0092): the pinned build's commit, recorded on every backtest run this worker claims (null: unknown; the run then says so). */
 const workerCodeCommit = loadCodeCommit(process.env);
 const quantPolicy = observeConfigLoad(defaultWorkerLogger, "quant-validation-policy", () => loadValidationPolicy());
+// Phase 9 step 17 (GR-12): the option-quote snapshot HISTORY. Provider-free: it reads the owner feed's local file and stores it once per data time (append-only). Off by default.
+const optionSnapshotConfig = observeConfigLoad(defaultWorkerLogger, "option-snapshots", () => loadOptionSnapshotConfig());
+let optionSnapshotTimer: ReturnType<typeof setInterval> | null = null;
+if (process.env["NODE_ENV"] !== "test" && optionSnapshotConfig.enabled) {
+  let snapRunning = false;
+  optionSnapshotTimer = setInterval(() => { if (snapRunning) return; snapRunning = true; void workerProgress.tick("option_snapshots", optionSnapshotConfig.intervalMs, () => runOptionSnapshotCycle({ db: workerDb.db, config: optionSnapshotConfig }).then((r) => { if (r.status === "STORED") defaultWorkerLogger.info("option.snapshot.stored", { dataAsOf: r.dataAsOf, contracts: r.contracts }); else if ("reason" in r) defaultWorkerLogger.info("option.snapshot.skipped", { status: r.status, reason: r.reason }); })).finally(() => { snapRunning = false; }); }, optionSnapshotConfig.intervalMs);
+}
 const quantLearningConfig = observeConfigLoad(defaultWorkerLogger, "quant-learning", () => loadLearningCycleConfig());
 // R5 learning: reads attributed paper outcomes and WRITES findings and proposals only. It never moves a strategy, edits a version or touches a decision: a person reviews every proposal.
 let quantLearningTimer: ReturnType<typeof setInterval> | null = null;
@@ -1254,6 +1262,7 @@ export async function shutdown(signal: string): Promise<void> {
   if (learningTimer) clearInterval(learningTimer);
   if (quantTimer) clearInterval(quantTimer);
   if (quantLearningTimer) clearInterval(quantLearningTimer);
+  if (optionSnapshotTimer) clearInterval(optionSnapshotTimer);
   if (telegramCandidateTimer) clearInterval(telegramCandidateTimer);
   if (securityTimer) clearInterval(securityTimer);
   outboxReconciler?.stop();

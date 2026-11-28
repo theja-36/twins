@@ -10,7 +10,7 @@ import { bearerSessionToken } from "./authApi.js";
 import { marketFeedGate } from "./telegramIntelApi.js";
 import { query } from "./userApi.js";
 import { optionChainView, termStructureView } from "./termStructureView.js";
-import { optionsAnalyticsView } from "./feedAnalytics.js";
+import { optionsAnalyticsView, readFeedFile, type OptionHistory } from "./feedAnalytics.js";
 
 /**
  * MARKET REGIME (closes G-16 for the market screen). For each series in the market feed's own OHLC snapshot (`<snapshot dir>/ohlc.json`, written by the owner's feed refresh), the CAUSAL regime of
@@ -43,7 +43,7 @@ export async function marketRegime(dir: string, now: Date): Promise<RegimeView> 
  * GET /quant/market-regime. Intelligence is the administrator's (D25): `quant:read`, owner-scoped like every Quant route, so a trader receives 404. Market-derived, so with a feed owner configured
  * every other account is refused by the market-feed licence gate (D26) before anything is read.
  */
-export function registerMarketRegimeRoute(app: FastifyInstance, deps: { auth: AuthService; snapshotDir: string; marketFeed?: MarketFeedScope; now?: () => Date; feedDir?: string }): void {
+export function registerMarketRegimeRoute(app: FastifyInstance, deps: { auth: AuthService; snapshotDir: string; marketFeed?: MarketFeedScope; now?: () => Date; feedDir?: string; /** step 17: the stored option-snapshot history (market_option_snapshots), when the API has the database */ optionHistory?: (feedFile: string, asOf: Date) => Promise<OptionHistory> }): void {
   const gate = deps.marketFeed ? marketFeedGate(deps.marketFeed) : null;
   const get = (path: string, perm: Permission, h: (req: FastifyRequest) => Promise<unknown>): void => {
     app.get(path, async (req, reply) => {
@@ -56,6 +56,9 @@ export function registerMarketRegimeRoute(app: FastifyInstance, deps: { auth: Au
   // Phase 3: one expiry of the same snapshot, strike by strike, with the chain analytics; `key` is MARKET:SYMBOL:YYYY-MM-DD from the list the answer carries
   get("/quant/options-chain", "quant:read", async (req) => { const q = query(req as never, ["key"]) as Record<string, string | undefined>; const k = q["key"]; if (k !== undefined && !/^[A-Z]{2,6}:[A-Z0-9&._-]{1,30}:\d{4}-\d{2}-\d{2}$/.test(k)) throw new PlatformError("VALIDATION", "invalid key", ["key:INVALID"]); const feed = deps.feedDir ?? process.env["TWINS_OWNER_FEED_DIR"]; return optionChainView([...(feed ? [join(feed, "owner-feed.option-chain.json")] : []), join(deps.snapshotDir, "option-chain.json")], (deps.now ?? (() => new Date()))(), k ?? null); });
   // Phase 6 step 7: calculated options and volatility analytics of the same feed files (historical volatility, liquidity; OI buildup, IV rank and Greeks with their availability)
-  get("/quant/options-analytics", "quant:read", async (req) => { query(req as never, []); return optionsAnalyticsView(deps.feedDir ?? (process.env["TWINS_OWNER_FEED_DIR"] || null), (deps.now ?? (() => new Date()))(), loadExchangeCalendar()); });
+  get("/quant/options-analytics", "quant:read", async (req) => { query(req as never, []); const dir = deps.feedDir ?? (process.env["TWINS_OWNER_FEED_DIR"] || null), t = (deps.now ?? (() => new Date()))();
+    // step 17: the history BEFORE the current snapshot's own data time (the previous observation, and past IVs)
+    const asOf = deps.optionHistory ? readFeedFile(dir, "owner-feed.option-quotes.json").lineage.asOf : null;
+    return optionsAnalyticsView(dir, t, loadExchangeCalendar(), deps.optionHistory && asOf ? await deps.optionHistory("owner-feed.option-quotes.json", new Date(asOf)) : null); });
   get("/quant/options-term-structure", "quant:read", async (req) => { query(req as never, []); const feed = deps.feedDir ?? process.env["TWINS_OWNER_FEED_DIR"]; return termStructureView([...(feed ? [join(feed, "owner-feed.option-chain.json")] : []), join(deps.snapshotDir, "option-chain.json")], (deps.now ?? (() => new Date()))()); });
 }

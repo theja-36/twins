@@ -1,0 +1,279 @@
+# GR-16: the legacy requirement IDs re-verified, one by one (27 November 2026)
+
+**What this is.** `REQUIREMENTS_TRACEABILITY.md` holds the detailed requirement IDs with statuses from 24–31 October 2026: 130 at the time, 149 today (later stages added rows, and SZ-14 is used twice). This pass re-checks every one against the code as it stands, and names its evidence.
+
+**Evidence base:**
+- the repository at the chain tip (`.claude/worktrees/p5-step17`: Phase 5 plus steps 6–17, uncommitted), not the running :3180, which serves the Phase 4 build at f3e3b69;
+- every cited file, and every cited phrase inside it, was checked to exist by the generator of this page (`240` citations, 0 missing);
+- a status of VERIFIED means the behaviour exists in code and an automated test asserts it. Most tests run on real PostgreSQL. They use synthetic fixtures, not real market data.
+
+**Statuses:**
+- **VERIFIED:** built and asserted by a test.
+- **PARTIAL:** built, with a named gap.
+- **MISSING:** not built.
+- **BLOCKED:** built or ready, but it waits on something only the owner or an outside party can supply.
+- **SUPERSEDED:** replaced by a later design.
+
+## Summary
+
+| Status | October 2026 | 27 November 2026 |
+|---|---|---|
+| VERIFIED | 10 | 106 |
+| PARTIAL | 66 | 35 |
+| MISSING | 69 | 1 |
+| BLOCKED | 1 | 6 |
+| SUPERSEDED | 0 | 1 |
+| UNVERIFIED | 3 | 0 |
+| **Total IDs** | 149 | 149 |
+
+**What is left.** The PARTIAL, MISSING and BLOCKED rows below are the remaining requirement gaps. Each names its gap. Those that need the owner are marked; the rest are internal work, listed in `REQUIREMENTS_GAP_REGISTER.md`.
+
+## Governance
+
+| ID | Requirement | October | Now | Evidence | Gap or note |
+|---|---|---|---|---|---|
+| GV-01 | Seven authorities are kept structurally separate: sources claim; research proposes; statistics estimate; deterministic policy enforces; the human approves a spe… | PARTIAL | **VERIFIED** | `packages/agents/src/regime/market.ts`<br>`packages/decision/src/revalidate.ts`<br>`packages/quant/src/intelligence.ts`<br>`tests/integration/acceptance/workflow3and4.test.ts`<br>`tests/integration/acceptance/workflow7.test.ts` | Research and learning propose, the risk engine and the stop-loss rule decide deterministically, a person approves, execution acts only on an approved decision; proven end to end in the acceptance tests |
+| GV-02 | Missing evidence is never replaced with fabricated facts, probabilities, target levels or assumed fills | PARTIAL | **VERIFIED** | `tests/unit/api/feedAnalytics.test.ts`<br>`tests/unit/quant/regimeRules.test.ts`<br>`tests/integration/quant/sizingTerms.test.ts`<br>`tests/integration/agents/productionAgents.test.ts` | Checked path by path (agents report UNAVAILABLE, analytics UNAVAILABLE with the reason, sizing refuses without terms, regimes NOT_AVAILABLE or UNKNOWN); there is no single global proof, so every new path must keep the rule |
+
+## Telegram intake
+
+| ID | Requirement | October | Now | Evidence | Gap or note |
+|---|---|---|---|---|---|
+| TG-01 | Authorized, read-only access method with known capabilities | VERIFIED | **VERIFIED** | `services/telegram-capture/twins_capture/tdlib.py` | — |
+| TG-02 | History coverage with pagination, checkpoints, retries, rate limits | PARTIAL | **PARTIAL** | `services/telegram-capture/twins_capture/history.py`<br>`tests/integration/telegram/dataPlatform.test.ts` | History is a bounded pilot window (50 messages or 7 days per read) plus the registry's bounded history import; a deeper backfill needs the owner's choice of depth and rate |
+| TG-03 | Raw-message preservation and provenance | VERIFIED | **VERIFIED** | `packages/ingestion/src/telegram.ts`<br>`tests/integration/telegram/captureEndToEnd.test.ts` | — |
+| TG-04 | Edits preserved as revisions | VERIFIED | **VERIFIED** | `packages/ingestion/src/telegramRevisions.ts`<br>`tests/integration/runtime/revisions.test.ts` | — |
+| TG-05 | Deletions observable and recorded (where observable) | PARTIAL | **PARTIAL** | `packages/ingestion/src/captureEvents.ts` | Only deletions Telegram reports while the client is connected are observable (a platform limit, not a missing build) |
+| TG-06 | Replies and forwards captured with linkage | MISSING | **PARTIAL** | `services/telegram-capture/twins_capture/mapping.py`<br>`packages/quant/src/signals.ts` | Forwards are captured live; reply linkage is reconstructed for imported signal histories, but the live capture does not store reply_to as a structure |
+| TG-07 | Duplicate handling | VERIFIED | **VERIFIED** | `packages/ingestion/src/captureEvents.ts`<br>`tests/integration/ingestion/telegram.test.ts` | — |
+| TG-08 | Related messages (revision, cancel, exit update, target update, performance claim, commentary) are linked to the correct claim/case; unlinkable messages stay ex… | MISSING | **PARTIAL** | `packages/quant/src/signals.ts`<br>`packages/quant/src/review.ts`<br>`packages/signals/src/telegramCandidate.ts`<br>`tests/integration/quant/r5Intelligence.test.ts` | Follow-ups are linked to their claim in signal histories (with a person's review), and a live revision supersedes its candidate; a live cancel or exit update does not yet act on a decision already made (see SC-01) |
+| TG-09 | Timestamps and timezone handling | UNVERIFIED | **VERIFIED** | `packages/shared/src/ops/freshness.ts`<br>`packages/shared/src/ops/calendar.ts`<br>`packages/quant/src/types.ts` | Times are timestamptz; IST session dates and the exchange calendar are derived explicitly (the holiday list itself is owner-supplied) |
+| TG-10 | Parser uncertainty and manual-review handling | PARTIAL | **PARTIAL** | `packages/signals/src/options/parse.ts`<br>`packages/quant/src/review.ts`<br>`tests/integration/quant/r5Intelligence.test.ts` | Ambiguous parses are recorded and refused, and imported histories have a person's review queue; live ambiguous messages are not queued for a person |
+| TG-12 | Durable intake: raw event and outbox row persisted in one transaction before acknowledging acceptance; every non-done state has a defined recovery; duplicate re… | PARTIAL | **VERIFIED** | `packages/ingestion/src/intakeOutbox.ts`<br>`tests/integration/outbox/durableIntake.test.ts` | Exactly once, with crash recovery (was PARTIAL in October) |
+| TG-11 | Message content treated as untrusted data, never instructions | VERIFIED | **VERIFIED** | `packages/agents/src/sanitize.ts` | — |
+| TG-13 | Source time, observed time and ingestion time recorded separately | VERIFIED | **VERIFIED** | `packages/database/src/schema/telegram.ts` | — |
+| TG-14 | Delay and capture-gap detection | MISSING | **PARTIAL** | `packages/shared/src/ops/alertRules.ts`<br>`tests/integration/ops/r3Scheduler.test.ts`<br>`tests/integration/ops/canaryFeedAlerts.test.ts` | A dead capture process and stale feeds raise alerts (they fire only once the scheduler runs, A-4); a per-channel message-sequence gap detector is not built |
+| TG-15 | Historical coverage and its limitations recorded per source and range; unobserved deleted content never claimed as recovered | PARTIAL | **PARTIAL** | `packages/historical/src/archiveProfile.ts` | Coverage is profiled for imported archives; live per-source coverage reporting is partial |
+
+## Claim classification
+
+| ID | Requirement | October | Now | Evidence | Gap or note |
+|---|---|---|---|---|---|
+| CL-01 | Each message is classified: NEW_SIGNAL / REVISION / CANCEL / EXIT_UPDATE / TARGET_UPDATE / PERFORMANCE_CLAIM / COMMENTARY | MISSING | **PARTIAL** | `packages/quant/src/signals.ts`<br>`packages/signals/src/classification`<br>`tests/integration/signals/classifyOnIntake.test.ts` | Message TYPE (original, entry, stop or target update, partial booking, exit, cancellation, outcome claim, none) is classified for imported signal histories. The live classifier labels trading STYLE (scalp, intraday, positional); live messages are not typed as new signal, revision or cancel |
+| CL-03 | Extract underlying, strike, option type, expiry, direction, entry semantics, source SL and targets; flag missing/ambiguous information | PARTIAL | **PARTIAL** | `packages/signals/src/options/parse.ts`<br>`tests/unit/signals/parserV4FillerWords.test.ts` | A deterministic parser (telegram-regex-v4); free-form text outside its grammar is refused, not extracted (model extraction is off) |
+| CL-04 | A parsed claim is not an executable order | VERIFIED | **VERIFIED** | `packages/decision/src/engine.ts` | — |
+
+## Case and orchestration
+
+| ID | Requirement | October | Now | Evidence | Gap or note |
+|---|---|---|---|---|---|
+| CS-01 | Unique case ID and claim version | MISSING | **VERIFIED** | `packages/opportunity/src/lifecycle.ts`<br>`packages/signals/src/telegramCandidate.ts` | The candidate is the case: a unique id, and a revision makes a new version that supersedes the old |
+| CS-02 | Origin (TELEGRAM or TWINS_GENERATED), provenance and parent-case links | MISSING | **VERIFIED** | `packages/database/drizzle/0090_admin_idea_origin.sql`<br>`packages/opportunity/src/lifecycle.ts` | Origins TELEGRAM, INDEPENDENT and ADMIN_IDEA, with provenance and the supersession link |
+| CS-03 | Research deadline, entry validity and holding deadline per case | MISSING | **PARTIAL** | `packages/decision/src/engine.ts`<br>`packages/execution/src/position.ts` | Each candidate expires and each decision has an entry-validity window; a holding deadline exists only as the intraday square-off and time exit, not as a per-case field |
+| CS-04 | Orchestration: required inputs, dependencies and bounded budgets per case | MISSING | **VERIFIED** | `packages/agents/src/orchestrator.ts`<br>`tests/integration/agents/agentEngine.test.ts` | Required inputs, dependencies and bounded per-agent budgets in the orchestrator |
+
+## Market data
+
+| ID | Requirement | October | Now | Evidence | Gap or note |
+|---|---|---|---|---|---|
+| MD-01 | Broker / data-provider adapters with confirmed account entitlements | PARTIAL | **BLOCKED** | `packages/kite/src/allowlist.ts`<br>`tests/integration/integrations/r4MarketDataChecks.test.ts` | Read-only adapters with entitlement checks are built and tested; real entitlements wait on the owner's Kite Connect plan or daily sign-in (O5) |
+| MD-02 | Instrument identity: exchange, expiry, strike, option type, lot size, tick size | PARTIAL | **VERIFIED** | `packages/planning/src/specs.ts`<br>`packages/planning/src/databaseSpecs.ts`<br>`tests/integration/quant/sizingTerms.test.ts` | Mechanism verified; the real lot sizes, tick sizes and freeze quantities wait on the owner's official documents (O6) |
+| MD-03 | Instrument-master updates and historical-vs-current resolution | MISSING | **PARTIAL** | `packages/planning/src/specs.ts`<br>`packages/quant/src/service.ts` | Terms and fees resolve by effective date (historical vs current); there is no automatic instrument-master update feed |
+| MD-04 | Actual historical coverage and missing-data handling | PARTIAL | **VERIFIED** | `packages/quant/src/dataset.ts`<br>`apps/api/src/feedAnalytics.ts` | Coverage and missing bars are counted, never repaired; real licensed history is BLOCKED (owner) |
+| MD-05 | Expired-option coverage; bid/ask and intrabar data availability | MISSING | **PARTIAL** | `packages/quant/src/intake.ts`<br>`packages/database/drizzle/0094_option_quote_snapshots.sql` | Option snapshot import and (step 17) a live snapshot history; expired-option history needs a licensed source, and intrabar quotes are not available |
+| MD-06 | Quote freshness, market sessions, outages, reconnect behaviour | MISSING | **PARTIAL** | `packages/shared/src/ops/freshness.ts`<br>`packages/ingestion/src/providerHealth.ts`<br>`tests/integration/ops/canaryFeedAlerts.test.ts` | Per-source freshness by NSE session and stale alerts are built; the alerts fire only once the scheduler runs (A-4) |
+
+## Point-in-time evidence
+
+| ID | Requirement | October | Now | Evidence | Gap or note |
+|---|---|---|---|---|---|
+| EV-01 | Versioned evidence snapshot for each decision | PARTIAL | **VERIFIED** | `packages/decision/src/engine.ts`<br>`tests/integration/demonstration/masterWorkflow.test.ts` | — |
+| EV-02 | News availability timestamps (when information became knowable) | PARTIAL | **VERIFIED** | `tests/integration/signals/gdeltReplayCutoff.test.ts`<br>`packages/providers/src/news.ts` | Was PARTIAL in October |
+| EV-03 | Index constituents, weights and event context | MISSING | **BLOCKED** | `packages/agents/src/agents` | The index-constituent agent exists; constituents and weights need a source (D18) |
+
+## Research components
+
+| ID | Requirement | October | Now | Evidence | Gap or note |
+|---|---|---|---|---|---|
+| RA-01 | Global and macro context (Agent 3) | PARTIAL | **BLOCKED** | `tests/integration/agents/calendarMacroAgents.test.ts` | The macro agent is built and tested; its data source (FRED key) is the owner's (D18) |
+| RA-02 | Domestic market regime (Agent 4) | MISSING | **VERIFIED** | `packages/agents/src/regime/ohlcRegimeProvider.ts`<br>`packages/quant/src/regimeRules.ts` | Was MISSING; the market-context agent reads the feed's regime, and strategy rules use the canonical quant-regime-v1 (step 15) |
+| RA-03 | Constituents and news context (Agent 5) | PARTIAL | **PARTIAL** | `tests/integration/agents/newsConstituentAgents.test.ts` | Built; the sources are partial (D18) |
+| RA-04 | Technical structure and invalidation (Agent 6) | MISSING | **VERIFIED** | `tests/integration/agents/technicalPriceActionAgents.test.ts` | Was MISSING |
+| RA-05 | Options and execution feasibility (Agent 7) | PARTIAL | **VERIFIED** | `tests/integration/agents/liquidityOptionsRiskAgents.test.ts` | — |
+| RA-06 | Signal DNA / source-strategy hypotheses (Agent 8, secondary) | MISSING | **VERIFIED** | `packages/quant/src/signalKnowledge.ts`<br>`tests/integration/quant/signalKnowledge.test.ts` | Was MISSING; mechanism verified, with no real channel history replayed yet |
+| RA-07 | Event and stress scenarios (Agent 9, secondary) | MISSING | **PARTIAL** | `packages/planning/src/stress.ts`<br>`tests/integration/agents/calendarMacroAgents.test.ts` | The calendar agent and the portfolio stress what-if exist; event-specific scenario generation is not built |
+| MA-01 | Model-assisted components run behind deterministic gates: untrusted-text boundary, schema-validated structured outputs with provenance, no credentials or tools,… | MISSING | **PARTIAL** | `packages/agents/src/sanitize.ts`<br>`tests/integration/auth/aiGovernance.test.ts` | Untrusted-text boundary, budget hard stop and governance exist; every model route is OFF, so the model-assisted components are not running |
+
+## Case reconstruction
+
+| ID | Requirement | October | Now | Evidence | Gap or note |
+|---|---|---|---|---|---|
+| CR-01 | Connect signals, revisions, market evidence and outcomes | PARTIAL | **VERIFIED** | `packages/quant/src/replay.ts`<br>`tests/integration/quant/r5Intelligence.test.ts` | Was PARTIAL |
+| CR-02 | Distinguish reconstructed, paper and actual execution outcomes | MISSING | **VERIFIED** | `packages/quant/src/replay.ts`<br>`packages/database/src/stores/executionStore.ts` | Replay outcomes, paper outcomes and (disabled) live outcomes are stored apart |
+| CR-03 | Provider claims separated from independently verified results | PARTIAL | **VERIFIED** | `packages/quant/src/signals.ts` | A channel's own performance claim is recorded as a claim, never as a result |
+| CR-04 | Written conventions: entry eligibility, expiry, stop, target, costs, slippage, fills, ambiguous intrabar | MISSING | **VERIFIED** | `packages/quant/src/replay.ts`<br>`packages/quant/src/run.ts` | The conventions (entry validity, ambiguity, costs, what is not modelled) are written in the engines and stored with every run |
+| CR-05 | Unresolved and unlabelable cases preserved | MISSING | **VERIFIED** | `frontend/src/bff/schemas.quantIntel.ts` | UNVERIFIABLE and AMBIGUOUS outcomes are kept |
+| CR-06 | No future information in historical decisions | PARTIAL | **VERIFIED** | `packages/quant/src/indicators.ts`<br>`tests/unit/quant/r5QuantCore.test.ts` | — |
+
+## Strategy validation
+
+| ID | Requirement | October | Now | Evidence | Gap or note |
+|---|---|---|---|---|---|
+| SV-01 | Hypotheses created with source evidence and limitations | MISSING | **VERIFIED** | `packages/quant/src/service.ts` | Was MISSING |
+| SV-02 | Chronological holdouts, leakage controls, overlapping-case handling, prospective validation | MISSING | **VERIFIED** | `packages/quant/src/splits.ts`<br>`tests/unit/quant/r5QuantCore.test.ts` | Walk-forward with an embargo and out-of-sample scopes; prospective validation is the paper learning cycle |
+| SV-03 | Selection and repeated-testing bias controls | MISSING | **VERIFIED** | `packages/quant/src/validation.ts` | The significance test is Bonferroni-corrected for the parameter sets tried |
+| SV-04 | Regime coverage, sample sufficiency, uncertainty, cost sensitivity | MISSING | **VERIFIED** | `packages/quant/src/validation.ts`<br>`packages/quant/src/intelligence.ts` | Regime breakdowns, minimum samples, confidence intervals and cost sensitivity |
+| SV-05 | Versioned strategy states, explicit eligibility, no automatic promotion | MISSING | **VERIFIED** | `packages/quant/src/lifecycle.ts`<br>`tests/integration/acceptance/workflow7.test.ts` | No automatic promotion: VALIDATED is system-only, APPROVED_FOR_PAPER is a person's |
+| SV-06 | Validation artifacts are versioned; expensive runs are offline; live cases look up the applicable artifact | MISSING | **VERIFIED** | `packages/quant/src/eligibility.ts`<br>`packages/database/drizzle/0092_run_code_commit.sql` | Reports and runs are versioned (with the code commit); runs execute in the worker; the live gate only looks up |
+| SV-07 | Source-plan versus TWINS-policy evaluation with costs, fills, latency and ambiguous-path handling on chronological unseen data | MISSING | **PARTIAL** | `packages/quant/src/replay.ts` | The source's own plan is replayed with costs, fills and ambiguous paths; a side-by-side TWINS-policy evaluation on the same cases is not built |
+
+## Probability
+
+| ID | Requirement | October | Now | Evidence | Gap or note |
+|---|---|---|---|---|---|
+| PB-01 | Probability event is precisely defined: event, deadline and policy | MISSING | **PARTIAL** | `packages/confidence/src/calibration.ts` | Confidence is calibrated against recorded outcomes, but no decision states a probability of a precisely defined event; probabilities are not shown |
+| PB-02 | Research score kept separate from probability | PARTIAL | **VERIFIED** | `packages/confidence/src/score.ts` | — |
+| PB-03 | Insufficient support routes the case to RESEARCH_ONLY: record only - no order, approval card or automatic trade simulation - until a separately authorized evalu… | MISSING | **VERIFIED** | `packages/decision/src/engine.ts`<br>`tests/integration/quant/r5EndToEnd.test.ts` | Was MISSING |
+
+## Live candidates
+
+| ID | Requirement | October | Now | Evidence | Gap or note |
+|---|---|---|---|---|---|
+| LC-01 | Candidate identity, deduplication, linking, expiry, cancellation (Telegram-origin and generated) | PARTIAL | **VERIFIED** | `packages/opportunity/src/lifecycle.ts`<br>`tests/integration/opportunity/engine.test.ts` | — |
+| LC-02 | Scanner uses only explicitly eligible strategy versions | MISSING | **VERIFIED** | `packages/quant/src/eligibility.ts`<br>`tests/integration/quant/r5EndToEnd.test.ts` | Was MISSING; only an eligible version lets a candidate reach approval |
+| LC-03 | Provider rejection does not force an alternative; no-trade is valid | PARTIAL | **VERIFIED** | `packages/decision/src/engine.ts` | No-trade is a valid outcome; nothing searches for a substitute |
+| LC-04 | Alternative search stays DISABLED until Q-002 and D-023 explicitly define and authorize its market, instrument, strategy and budget scope (activation deferred b… | MISSING | **VERIFIED** | `packages/opportunity/src/contractChoice.ts` | No alternative search exists; a different contract is only the trader's explicit choice |
+
+## Research engine
+
+| ID | Requirement | October | Now | Evidence | Gap or note |
+|---|---|---|---|---|---|
+| RE-01 | Instrument and data verification before analysis | PARTIAL | **VERIFIED** | `tests/integration/agents/productionAgents.test.ts` | Instrument verification and signal integrity agents (RE-11) |
+| RE-02 | Market and news context with timestamps and provenance | PARTIAL | **PARTIAL** | `tests/integration/agents/newsConstituentAgents.test.ts` | Timestamps and provenance are kept; the market and news sources are partial (D18) |
+| RE-03 | Strategy applicability and invalidation conditions | MISSING | **VERIFIED** | `packages/quant/src/eligibility.ts`<br>`packages/quant/src/regimeRules.ts` | Was MISSING; strategy applicability (the gate) and invalidation (the candidate's invalidation level, regime rules) |
+| RE-04 | Costs, spread, liquidity, current tradeability | MISSING | **VERIFIED** | `packages/planning/src/costs.ts`<br>`tests/integration/agents/liquidityOptionsRiskAgents.test.ts` | Was MISSING |
+| RE-05 | Probability estimation, calibration, uncertainty, abstention | PARTIAL | **PARTIAL** | `packages/confidence/src/calibration.ts` | Calibration and abstention exist; no real outcomes have been calibrated yet |
+| RE-06 | Adaptive-management proposal within approved boundaries | MISSING | **PARTIAL** | `packages/execution/src/position.ts` | Management inside the approved rules (partial booking, a stop that only tightens); research does not propose management changes |
+| RE-07 | Independent challenge uses a distinct review procedure and independent checks where available; a different prompt or model alone is never represented as proven … | PARTIAL | **VERIFIED** | `tests/integration/agents/historicalChallengerAgents.test.ts` | — |
+| RE-08 | Final eligibility states WAIT (with specific blocker, recheck trigger and deadline) / REJECT / EXPIRED / RESEARCH_ONLY / QUALIFIED, with reason codes; a researc… | PARTIAL | **VERIFIED** | `packages/types/src/platform/decision.ts`<br>`packages/decision/src/engine.ts` | Was PARTIAL. Outcomes QUALIFIED, WAIT (its blocker in the reasons, what must change, and the validity deadline), REJECT, NO_TRADE and EVALUATION_ONLY (the research-only state); EXPIRED is a workflow state. A QUALIFIED outcome is a request for a person's approval, never an approval |
+| RE-09 | No LLM confidence presented as calibrated probability; no assumed agent independence | VERIFIED | **VERIFIED** | `packages/confidence/src/score.ts` | — |
+| RE-10 | A strict agent contract, registry and orchestrator exist so research agents can be added safely: failure isolation, timeouts, retries, dependency ordering, full… | PARTIAL | **VERIFIED** | `packages/agents/src/registry.ts`<br>`packages/agents/src/contract.ts`<br>`tests/integration/agents/agentEngine.test.ts` | — |
+| RE-11 | Signals are checked for structural integrity and instruments / contracts are verified against a reference before deeper research, without guessing missing data | PARTIAL | **VERIFIED** | `tests/integration/agents/productionAgents.test.ts` | — |
+| RE-12 | Calendar / session / scheduled-event risk and broad macro / global-market context are assessed before sizing and gating, from injected providers, without infere… | PARTIAL | **BLOCKED** | `tests/integration/agents/calendarMacroAgents.test.ts` | Built; the macro source and the NSE holiday list are the owner's (D18) |
+| RE-13 | News / sentiment evidence and index-constituent impact are assessed from structured, injected providers (never raw message text), with evidence-only wording, be… | PARTIAL | **PARTIAL** | `tests/integration/agents/newsConstituentAgents.test.ts` | Built; the sources are partial (D18) |
+| RE-14 | Technical structure and recent price action are assessed relative to the signal direction from injected OHLC data, with evidence-only wording, before sizing and… | PARTIAL | **VERIFIED** | `tests/integration/agents/technicalPriceActionAgents.test.ts` | — |
+| RE-15 | Liquidity / execution conditions and options-specific risk are assessed from injected quote, option-quote and option-chain data, with evidence-only wording, bef… | PARTIAL | **VERIFIED** | `tests/integration/agents/liquidityOptionsRiskAgents.test.ts` | — |
+| RE-16 | Historical pattern evidence supports or conflicts with the signal, and an independent challenge of the recorded evidence, are assessed with evidence-only wordin… | PARTIAL | **VERIFIED** | `tests/integration/agents/historicalChallengerAgents.test.ts` | — |
+| RE-17 | The research assessment is explained in full and approval eligibility re-checks it, so a blocked, incomplete or adverse assessment can never be approved | PARTIAL | **VERIFIED** | `packages/decision/src/revalidate.ts`<br>`tests/integration/agents/researchEligibility.test.ts` | — |
+| RE-18 | The agent engine is observable (bounded, redacted run records, halt reasons, provider availability, config failures) and its provider snapshot files can be list… | PARTIAL | **VERIFIED** | `packages/agents/src/observability.ts`<br>`tests/integration/agents/agentObservability.test.ts` | — |
+| RE-19 | Stage 5 is closed with a review of what exists, a prioritized hardening backlog and a Stage 6 plan, before anything is activated | PARTIAL | **SUPERSEDED** | `docs/twins/COMPLETION_MATRIX.md` | A stage-closure deliverable; closed by the later module reports and the living tracker |
+| CH-01 | Material unresolved objections from the independent challenge block QUALIFIED | MISSING | **VERIFIED** | `packages/agents/src/synthesis.ts`<br>`tests/integration/agents/historicalChallengerAgents.test.ts` | Was MISSING; a contradicting research package cannot qualify |
+
+## Synthesis and plans
+
+| ID | Requirement | October | Now | Evidence | Gap or note |
+|---|---|---|---|---|---|
+| SY-01 | Synthesis lists supporting, contrary, missing and correlated/duplicate evidence | PARTIAL | **VERIFIED** | `packages/agents/src/synthesis.ts` | — |
+| SY-02 | Regime-strategy compatibility check | MISSING | **VERIFIED** | `packages/quant/src/regimeRules.ts`<br>`tests/unit/quant/regimeRules.test.ts`<br>`tests/integration/acceptance/workflow7.test.ts` | Was MISSING; enforced regime rules, the same in backtest and live (step 15) |
+| SY-03 | Opportunity-decay / no-chase check against entry validity | MISSING | **VERIFIED** | `packages/decision/src/revalidate.ts`<br>`packages/decision/src/engine.ts` | Was MISSING; the entry-validity window and a fresh evaluation at approval and at execution |
+| SY-04 | Unfamiliar-setup / abstention check | PARTIAL | **VERIFIED** | `packages/quant/src/eligibility.ts` | An unfamiliar setup (no validated strategy) stays research-only |
+| PL-01 | SOURCE_PLAN preserved unchanged | VERIFIED | **VERIFIED** | `packages/signals/src/options/parse.ts` | — |
+| PL-02 | Separate TWINS_PLAN: entry trigger and permitted range, initial protective stop, supported targets/review checkpoints, continuation conditions, stop-adjustment … | MISSING | **PARTIAL** | `packages/opportunity/src/setups.ts`<br>`packages/stop-loss/src/validate.ts` | Independent candidates carry TWINS's own entry, stop and targets; for a channel signal TWINS validates and sizes the source's levels rather than writing a separate TWINS plan |
+| PL-03 | T1-T4 are not mandatory and no 1:1 mapping to source targets is required; every TWINS_PLAN level is identified as a review checkpoint, a partial-exit level or a… | MISSING | **VERIFIED** | `packages/opportunity/src/setups.ts` | Targets are TWINS's own ladder, not mapped 1:1 to the source (the first target is owner decision V-2) |
+
+## Sizing and risk
+
+| ID | Requirement | October | Now | Evidence | Gap or note |
+|---|---|---|---|---|---|
+| SZ-01 | Approved risk budgets and validated quality tiers | MISSING | **PARTIAL** | `packages/database/src/stores/riskStore.ts` | Per-account risk budgets are approved by the trader and enforced; validated quality tiers that change the budget are not built |
+| SZ-02 | Available capital, funds, margin, existing exposure | MISSING | **PARTIAL** | `packages/execution/src/portfolio.ts` | Capital, available funds and existing exposure; margin is not modelled |
+| SZ-03 | Per-lot planned risk and stressed-loss scenarios | MISSING | **VERIFIED** | `packages/planning/src/sizing.ts`<br>`packages/planning/src/stress.ts` | Was MISSING |
+| SZ-04 | Fees, slippage, lot rounding, liquidity, broker constraints | MISSING | **VERIFIED** | `packages/planning/src/costs.ts`<br>`tests/integration/risk/positionSizing.test.ts` | Was MISSING |
+| SZ-05 | Correlated positions, pending orders, capital reservations | MISSING | **VERIFIED** | `packages/risk/src/pending.ts`<br>`packages/opportunity/src/correlation.ts` | Was MISSING; pending reservations and correlated exposure |
+| SZ-06 | Concurrency controls against simultaneous oversizing | MISSING | **VERIFIED** | `tests/integration/runtime/concurrency.test.ts` | Was MISSING |
+| SZ-07 | Daily loss and portfolio-level limits | MISSING | **VERIFIED** | `tests/integration/risk/expiryBreakers.test.ts`<br>`tests/integration/risk/portfolioRisk.test.ts` | Was MISSING |
+| SZ-08 | Zero permissible lots yields no executable proposal | MISSING | **VERIFIED** | `tests/integration/risk/positionSizing.test.ts` | Was MISSING |
+| SZ-09 | Deterministic limits cannot be overridden by model reasoning | MISSING | **VERIFIED** | `packages/planning/src/risk.ts` | Was MISSING; sizing is deterministic and no agent output grants anything |
+| SZ-10 | No majority vote or agent consensus overrides a deterministic risk veto | MISSING | **VERIFIED** | `packages/agents/src/regime/market.ts` | Was MISSING |
+| SZ-11 | Production execution fails closed without explicitly configured budgets; test scaffolding is separate from production configuration | MISSING | **VERIFIED** | `tests/integration/quant/sizingTerms.test.ts` | Was MISSING; TWINS refuses to size without official terms |
+| SZ-12 | Immutable, hash-chained risk decision linking signal/options claim, stop-loss evidence and every later stage; no order without a currently approved, un-supersed… | PARTIAL | **VERIFIED** | `tests/integration/risk/riskDecisions.test.ts` | — |
+| SZ-13 | Auditable position size derived from planned maximum loss with hard per-trade cap, confidence/trust tiers and whole-lot rounding; a decision without a valid siz… | PARTIAL | **VERIFIED** | `tests/integration/risk/positionSizing.test.ts` | — |
+| SZ-14 | Historical source trust and calibrated confidence feed the live risk-decision flow, and a decision without valid source intelligence can never become approval-e… | PARTIAL | **PARTIAL** | `tests/integration/risk/sourceIntelligence.test.ts`<br>`tests/integration/risk/portfolioRisk.test.ts` | Two rows share this ID. Combined exposure is capped (verified). Source trust and calibrated confidence feed the risk flow in code, but no real outcomes exist yet to calibrate them |
+| SZ-15 | Stale risk decisions expire and stop consuming capacity; daily/weekly realized-loss circuit breakers block new sized decisions and approval-eligible transitions… | PARTIAL | **VERIFIED** | `tests/integration/risk/expiryBreakers.test.ts` | — |
+| SZ-16 | A decision becomes approval-eligible only when market timing, instrument validity, expiry, event risk, liquidity, spread and data freshness are acceptable | PARTIAL | **VERIFIED** | `tests/integration/risk/riskApproval.test.ts` | — |
+| SZ-17 | An approval-eligible risk decision is shown to the approver as a complete, honest proposal and an APPROVE / REJECT is recorded safely, immutably and never from … | PARTIAL | **VERIFIED** | `packages/agents/src/decisionCard.ts`<br>`tests/integration/auth/approvalWorkflow.test.ts` | — |
+| HI-01 | Historical Telegram signals can be imported from a local export as normalized, auditable, idempotent research records without touching live trade state | PARTIAL | **VERIFIED** | `packages/historical/src/importer.ts`<br>`tests/integration/historical/import.test.ts` | Mechanism verified; no real archive has been imported on :3180 |
+| HI-02 | Imported historical signals can be labelled with objective, auditable outcomes (entry, stop-loss, targets, final outcome) from pre-exported market data, determi… | PARTIAL | **VERIFIED** | `tests/integration/historical/outcomes.test.ts` | As HI-01 |
+| HI-03 | Every historical signal source has an objective, auditable scorecard and a deterministic trust tier built only from evaluated outcome evidence | PARTIAL | **VERIFIED** | `tests/integration/historical/scorecards.test.ts` | As HI-01 |
+| HI-04 | Repeatable, evidence-backed historical patterns exist and new signals get a deterministic, conservative, explainable confidence estimate (or UNKNOWN) | PARTIAL | **VERIFIED** | `tests/integration/historical/patterns.test.ts` | As HI-01 |
+
+## Approval
+
+| ID | Requirement | October | Now | Evidence | Gap or note |
+|---|---|---|---|---|---|
+| AP-01 | Authorized approver identity | VERIFIED | **VERIFIED** | `tests/integration/auth/approvalWorkflow.test.ts` | — |
+| AP-02 | Card shows exact contract, side, quantity (lots), entry range, order constraints, risk, management policy, proposal version and expiry | PARTIAL | **VERIFIED** | `packages/agents/src/decisionCard.ts` | — |
+| AP-03 | Single-use approval, replay protection, idempotency, rejection, cancellation, stale cards | PARTIAL | **VERIFIED** | `tests/integration/auth/approvalWorkflow.test.ts`<br>`tests/integration/trading/stage07.test.ts` | — |
+| AP-04 | Approval binds to the exact mandate version. Material, card-invalidating changes are changes to: resolved contract/expiry and side; approved quantity; entry tri… | MISSING | **VERIFIED** | `tests/integration/trading/stage07.test.ts` | Was MISSING; a changed evidence base supersedes the pending decision, so an approval is always of one exact version |
+| AP-05 | Fresh pre-flight before entry: prices, mandate validity, current risk, source changes (revision/cancel/exit/target update since approval), connectivity and dupl… | MISSING | **VERIFIED** | `packages/decision/src/revalidate.ts` | Was MISSING |
+| AP-06 | Approval alone cannot bypass a failed pre-flight | MISSING | **VERIFIED** | `tests/integration/trading/stage07.test.ts` | Was MISSING |
+| SC-01 | Source changes: before entry, a reliably linked cancellation or material revision invalidates the outstanding mandate (a replacement needs a fresh eligible reco… | MISSING | **PARTIAL** | `packages/signals/src/telegramCandidate.ts` | Before a decision, a revision supersedes the candidate. After one, a reliably linked live cancellation or revision does not yet invalidate the pending or approved decision |
+
+## Execution
+
+| ID | Requirement | October | Now | Evidence | Gap or note |
+|---|---|---|---|---|---|
+| EX-01 | Strict separation of paper and live adapters; live disabled by default | PARTIAL | **VERIFIED** | `packages/execution/src/live`<br>`tests/integration/runtime/envGuard.test.ts` | The live adapter is triple-locked (D24) and live trading is off by default |
+| EX-02 | Entry state machine: armed -> submitted -> acknowledged -> partial fill / fill / reject / unknown; unknown state reconciles before any resubmission; duplicates … | PARTIAL | **VERIFIED** | `tests/integration/database/stage02.test.ts`<br>`tests/integration/trading/stage07.test.ts` | Paper orders: armed, submitted, accepted, partial, filled, rejected, expired, cancelled |
+| EX-03 | Protection covers the ACTUAL filled quantity; protective order state is verified; rejection/uncertainty handled by approved policy; failure escalation | MISSING | **VERIFIED** | `tests/integration/trading/stage07Concurrency.test.ts` | Was MISSING; paper protection follows the FILLED quantity (a live broker's protective-order state is not applicable while live is disabled) |
+| EX-04 | Protection-order limitations and unsupported order types documented | UNVERIFIED | **VERIFIED** | `packages/quant/src/run.ts`<br>`docs/twins/PHASE5_STEP6_PAPER_REALISM.md` | Was UNVERIFIED |
+| EX-05 | Reconciliation after crashes, disconnects, restarts | MISSING | **VERIFIED** | `tests/integration/runtime/executionCrashRecovery.test.ts`<br>`tests/integration/runtime/outcomeCrashRecovery.test.ts` | Was MISSING (the crash suites are opt-in: TWINS_CRASH_TEST=1) |
+| EX-06 | Adaptive management inside the approved management policy only: continuous thesis/invalidation monitoring; T1 -> fresh continuation review -> permitted stop adj… | MISSING | **PARTIAL** | `packages/execution/src/position.ts` | Rule-based management (partial booking, a stop that only tightens) within the approved rules; continuous thesis and invalidation monitoring is not built |
+| EX-07 | Exit fills, remaining position and open orders are verified; costs and realized P&L are reconciled | MISSING | **VERIFIED** | `tests/integration/trading/stage07.test.ts` | Was MISSING |
+| EX-08 | Safe new-entry pause and emergency controls are distinct: stop new orders / cancel pending / maintain protection / flatten; pausing new entries never removes ex… | PARTIAL | **VERIFIED** | `tests/integration/runtimeState/systemControls.test.ts` | Was PARTIAL; kill switch, trading and intake controls are distinct |
+| EX-09 | Execution acts only within the approved mandate. First mandate type: one resolved contract, fixed approved quantity, entry trigger/range, management-policy vers… | MISSING | **VERIFIED** | `packages/execution/src/execute.ts` | Was MISSING |
+| EX-10 | Stop is never widened and risk never increased without a new approval; stop adjustments are verified | MISSING | **VERIFIED** | `tests/integration/trading/stage07.test.ts` | Was MISSING; the database refuses a looser stop |
+| EX-12 | A separate, explicitly configured emergency-position policy (what happens to open positions in an emergency) is defined, approved and versioned; if it is missin… | MISSING | **MISSING** | `packages/runtime-state/src/emergency.ts` | Only the extension point exists. What happens to open positions in an emergency is an OWNER POLICY DECISION before any build |
+| OP-01 | Open-position execution contract: a named contract composed of the mandate-bound approved management policy, the explicitly configured emergency-position policy… | MISSING | **VERIFIED** | `packages/execution/src/position.ts` | Was MISSING; each position carries the rules of its approved decision |
+
+## Outcome learning
+
+| ID | Requirement | October | Now | Evidence | Gap or note |
+|---|---|---|---|---|---|
+| OL-01 | Store all decisions including WAIT and REJECT | PARTIAL | **VERIFIED** | `packages/decision/src/engine.ts` | Every outcome, including WAIT and NOT_QUALIFIED, is stored |
+| OL-02 | Actual outcomes separate from counterfactuals | MISSING | **PARTIAL** | `packages/database/src/schema/learning.ts` | Counterfactuals are stored for historical learning; live paper decisions keep no counterfactual series |
+| OL-03 | Attribution to strategy, model, prompt, data and policy versions | PARTIAL | **VERIFIED** | `packages/database/src/stores/quantIntelStore.ts`<br>`tests/integration/outcomes/stage08.test.ts` | Was PARTIAL |
+| OL-04 | Calibration, drift and operational-incident monitoring; reviewed strategy changes | MISSING | **VERIFIED** | `packages/outcomes/src/calibration.ts`<br>`packages/outcomes/src/drift.ts`<br>`packages/quant/src/learning.ts` | Was MISSING; mechanism verified, with no real outcomes yet |
+| OL-05 | Learning cannot change live risk policy or promote a strategy | MISSING | **VERIFIED** | `packages/quant/src/learning.ts`<br>`tests/integration/acceptance/workflow7.test.ts` | Was MISSING |
+| OL-06 | Compare source, fixed-TWINS and adaptive policies on the same cases | MISSING | **PARTIAL** | `packages/quant/src/learning.ts` | Versions of one strategy are compared; source vs fixed-TWINS vs adaptive policies on the same cases is not built |
+| OL-07 | Attribute outcome differences to selection, entry, exit and execution effects | MISSING | **PARTIAL** | `packages/quant/src/learning.ts` | Entry and exit quality are attributed per trade; selection and execution effects are not separated |
+| OL-08 | Promotion pipeline: learn -> test -> unseen evaluation -> paper/shadow -> independent review -> explicit promotion -> monitoring; no automatic live promotion or… | MISSING | **VERIFIED** | `tests/integration/acceptance/workflow7.test.ts`<br>`tests/integration/quant/r5EndToEnd.test.ts` | Was MISSING; learn, backtest, system validation, a person's release, monitoring, suspension and rollback |
+
+## Operations/security
+
+| ID | Requirement | October | Now | Evidence | Gap or note |
+|---|---|---|---|---|---|
+| XC-01 | Secret handling, least privilege, audit logs | PARTIAL | **VERIFIED** | `tests/integration/database/securityRegression.test.ts`<br>`tests/integration/auth/runtimeRole.test.ts` | Keychain secrets, least-privilege runtime roles, the audit chain |
+| XC-02 | Queue retries, dead-letter handling, idempotency, races | PARTIAL | **VERIFIED** | `tests/integration/outbox/durableIntake.test.ts`<br>`tests/integration/runtime/failureHandling.test.ts`<br>`tests/integration/runtime/r3BullmqLocks.test.ts` | — |
+| XC-03 | Schemas, retention, migrations, backups, restore evidence | PARTIAL | **PARTIAL** | `tests/integration/backup/offhostBackup.test.ts`<br>`packages/database/src/migrateRetry.ts` | Migrations, backups and restore checks are routine; the off-host destination (O4) and a retention schedule (GR-13, owner policy) are missing |
+| XC-04 | Observability, incident response, rollback, recovery | PARTIAL | **PARTIAL** | `apps/api/src/opsApi.ts`<br>`tests/integration/ops/r3OpsApi.test.ts` | Operations health, alerts and rollback records exist; no external alert destination is configured (O3) |
+| XC-05 | Model/provider failure, untrusted text, tool-access boundaries | PARTIAL | **VERIFIED** | `packages/agents/src/sanitize.ts`<br>`tests/integration/agents/productionAgents.test.ts` | — |
+| XC-06 | Latency budgets, freshness limits, timeout behaviour | MISSING | **PARTIAL** | `packages/shared/src/ops/freshness.ts` | Freshness limits and per-call timeouts exist; there are no stated end-to-end latency budgets |
+| XC-07 | External terms, permissions, regulatory questions reviewed | UNVERIFIED | **BLOCKED** | `docs/twins/COMPLETION_MATRIX.md` | Provider terms, permissions and regulatory questions need the owner and, where relevant, legal review |
+| XC-08 | CI and reproducible builds | PARTIAL | **PARTIAL** | `tests/integration/runtime/ciGuard.test.ts`<br>`packages/quant/src/service.ts` | Builds are pinned and every backtest run records its commit; no hosted CI runs (nothing is pushed) |
+| XC-09 | Independent review of security-critical code (F1) | BLOCKED | **BLOCKED** | `docs/twins/COMPLETION_MATRIX.md` | An independent review of the security-critical code (F1) needs an independent reviewer |
+| XC-10 | Lineage ids on every artifact (case id, claim version, evidence snapshot id, parser/feature/strategy/risk-policy/model versions) and audit events for state chan… | PARTIAL | **VERIFIED** | `packages/decision/src/engine.ts`<br>`packages/database/drizzle/0092_run_code_commit.sql` | — |
+| XC-11 | Database-backed runtime safety state: a kill switch plus trading and intake controls, read by every critical loop, fail closed, with an immutable audit of every… | PARTIAL | **VERIFIED** | `tests/integration/runtimeState/systemControls.test.ts` | — |
+| XC-12 | Immutable audit trail with tamper evidence: append-only protection of the audit-critical tables, hash-chained events with an independent verifier, least-privile… | PARTIAL | **VERIFIED** | `tests/integration/auditChain/auditChain.test.ts` | — |
+| XC-13 | Mandatory stop-loss: no signal, claim or future state is eligible for approval or execution without a valid, explicit, actionable stop-loss, enforced by one sha… | PARTIAL | **VERIFIED** | `tests/integration/stopLoss/stopLoss.test.ts` | — |
+
+## Reasons for changed requirements (architecture reconciliation)
+
+| ID | Requirement | October | Now | Evidence | Gap or note |
+|---|---|---|---|---|---|
+
+## Updates from owner decisions (2026-10-24; wording/acceptance only, statuses unchanged)
+
+| ID | Requirement | October | Now | Evidence | Gap or note |
+|---|---|---|---|---|---|
+

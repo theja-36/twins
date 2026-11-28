@@ -6,6 +6,7 @@
   "asOf": "2031-01-06T05:01:00.000Z",
   "riskFreeRate": null,
   "riskFreeRateReason": "not configured: owner decision D9",
+  "history": null,
   "lineage": [
    {
     "file": "owner-feed.ohlc.json",
@@ -266,7 +267,7 @@
    "Historical volatility: close-to-close (sample standard deviation of log returns, including overnight gaps) and Parkinson (high-low), over the last 100 bars, annualised by bars per 6h15m NSE session x 252 sessions.",
    "Volatility ratio: close-to-close volatility over the last 25 bars divided by that over the last 250.",
    "Liquidity: the bid-ask spread as a percent of the mid; grade A up to 1%, B up to 3%, C up to 8%, D above.",
-   "OI buildup needs two observations of the same contract; IV rank needs 60 days of implied volatility; Greeks need the provider's Greeks or a risk-free rate for TWINS's model (D9)."
+   "OI buildup compares each contract with the previous STORED snapshot (option-snapshot-v1, kept by the worker once per data time); IV rank needs 60 stored observations of the chain's reference IV (the first contract in key order with a provider IV) within 365 days; Greeks need the provider's Greeks or a risk-free rate for TWINS's model (D9)."
   ]
  },
  "quality": {

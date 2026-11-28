@@ -16,6 +16,8 @@ export const Lineage = z.object({ file: txt(80), present: z.boolean(), readable:
 const Grades = z.object({ A: z.number().int().nonnegative(), B: z.number().int().nonnegative(), C: z.number().int().nonnegative(), D: z.number().int().nonnegative() });
 export const OptionsAnalyticsRelay = z.object({
   version: z.literal("options-analytics-v1"), status: z.enum(["OK", "NO_FEED"]), asOf: ts, riskFreeRate: z.null(), riskFreeRateReason: txt(120),
+  /** step 17: the stored option-snapshot history the analytics used (null when the API has none to read) */
+  history: z.object({ snapshots: z.number().int().nonnegative(), first: ts.nullable(), last: ts.nullable(), previousAt: ts.nullable() }).nullable(),
   lineage: z.array(Lineage).max(10), freshness: z.object({ bars: Freshness.nullable(), quotes: Freshness.nullable() }),
   underlyings: z.array(z.object({ underlying: txt(40), intervalSeconds: n.nullable(), bars: z.number().int().nonnegative(), hvCloseToClose: derived(n), hvParkinson: derived(n), volatilityRatio: derived(n) })).max(50),
   chains: z.array(z.object({

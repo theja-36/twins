@@ -2,7 +2,7 @@
 /**
  * Phase 6 step 7: OPTIONS AND VOLATILITY ANALYTICS on Market Intelligence (administrators). Everything here is CALCULATED by TWINS (options-analytics-v1) from the market feed's own files, and the panel
  * says so: nothing is shown as provider data. A value that cannot be computed shows its reason instead of a number:
- * - OI buildup needs two observations of a contract;
+ * - OI buildup needs two observations of a contract (step 17: the previous one comes from the stored snapshot history);
  * - IV rank needs 60 days of implied volatility;
  * - Greeks need a risk-free rate (decision D9).
  */
@@ -51,6 +51,7 @@ export function OptionsAnalyticsPanel() {
             <DataTable caption="Historical volatility by underlying (annualised, calculated)" columns={ucols} rows={d.underlyings} rowKey={(u) => u.underlying} />
             <DataTable caption="Option chains: liquidity, OI buildup, IV rank and Greeks" columns={ccols} rows={d.chains} rowKey={(c) => c.key} />
             {d.chains[0] && d.chains[0].greeks.availability === "UNAVAILABLE" && <p className="small m-0 mt-2" data-testid="greeks-reason">Greeks: {d.chains[0].greeks.reason}.</p>}
+            <p className="small m-0 mt-2" data-testid="snapshot-history">{!d.history || d.history.snapshots === 0 ? "Snapshot history: none stored yet. OI buildup and IV rank need earlier snapshots, which the worker keeps once its snapshot cycle is switched on." : `Snapshot history: ${d.history.snapshots} stored, ${d.history.first ? formatIst(d.history.first) : "?"} to ${d.history.last ? formatIst(d.history.last) : "?"}; OI buildup compares with ${d.history.previousAt ? formatIst(d.history.previousAt) : "no earlier snapshot"}.`}</p>
             <details className="explain mt-3" data-testid="analytics-method"><summary>How these are calculated, and from which files</summary>
               <ul className="plain small">{d.methods.map((m) => <li key={m}>{m}</li>)}<li>Risk-free rate: {d.riskFreeRateReason}.</li></ul>
               <ul className="plain small">{d.lineage.filter((l) => l.present).map((l) => <li key={l.file}><b>{l.file}</b>: {l.provider ?? "provider unknown"}, data time {l.asOf ? formatIst(l.asOf) : "unknown"}, SHA-256 <code className="xs">{l.sha256?.slice(0, 16)}…</code></li>)}</ul>

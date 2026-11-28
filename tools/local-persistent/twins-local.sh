@@ -171,6 +171,7 @@ feed_env() {
     worker) export TWINS_AGENT_OHLC_PROVIDER="reload:$FEED_DIR/owner-feed.ohlc.json" TWINS_AGENT_LAST_PRICE_PROVIDER="reload:$FEED_DIR/owner-feed.last-price.json" \
       TWINS_AGENT_INSTRUMENT_REFERENCE="reload:$FEED_DIR/owner-feed.instrument-reference.json" TWINS_AGENT_QUOTE_PROVIDER="reload:$FEED_DIR/owner-feed.quotes.json" \
       TWINS_AGENT_OPTION_QUOTE_PROVIDER="reload:$FEED_DIR/owner-feed.option-quotes.json" TWINS_AGENT_OPTION_CHAIN_PROVIDER="reload:$FEED_DIR/owner-feed.option-chain.json" \
+      TWINS_OPTION_SNAPSHOT_FILE="$FEED_DIR/owner-feed.option-quotes.json" \
       TWINS_OPPORTUNITY_ENABLED=true TWINS_OPPORTUNITY_EXCHANGE=NSE TWINS_OPPORTUNITY_UNIVERSE=NIFTY,BANKNIFTY TWINS_OPPORTUNITY_DATA_SOURCE=LIVE;;   # LIVE = "not a fixture": the bars are the owner's broker data, and a scan still refuses bars older than its own limit
   esac
 }

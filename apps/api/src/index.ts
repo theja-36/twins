@@ -81,7 +81,7 @@ import { loadAdminApprovalMode } from "@twins/planning";
 import { loadOpportunityConfig } from "@twins/opportunity";
 import { reloadingOhlcProvider } from "@twins/agents";
 import { refuseUnlessSafe } from "@twins/risk";
-import { ACTIVE_CANDIDATE_STATES, auditRefusedAdminIdea, insertAdminIdea, listCandidates } from "@twins/database";
+import { ACTIVE_CANDIDATE_STATES, auditRefusedAdminIdea, insertAdminIdea, listCandidates, optionIvHistory, optionSnapshotBefore, optionSnapshotCoverage } from "@twins/database";
 import { registerTraderRoutes } from "./traderApi.js";
 import { buildTraderOps } from "./traderOps.js";
 import { loadMailTransport } from "./mail/transport.js";
@@ -481,7 +481,9 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
   const marketFeed = loadMarketFeedScope(process.env);
   const traderMay = (userId: string, candidateId: string) => candidateVisibleToTrader(db, userId, candidateId); // D33: distributed to this trader, or named by their own decision
   registerOpportunityRoutes(app, { auth: authService, ops: buildOpportunityOps(db), marketFeed, traderMay });
-  registerMarketRegimeRoute(app, { auth: authService, snapshotDir: process.env["TWINS_AGENT_SNAPSHOT_DIR"] ?? "data/agent-snapshots", marketFeed });
+  // step 17: the options analytics read the stored option-snapshot history (written by the worker's provider-free snapshot cycle)
+  registerMarketRegimeRoute(app, { auth: authService, snapshotDir: process.env["TWINS_AGENT_SNAPSHOT_DIR"] ?? "data/agent-snapshots", marketFeed,
+    optionHistory: async (file, asOf) => { const p = await optionSnapshotBefore(db, file, asOf); return { previous: p ? { at: p.snapshot.dataAsOf, rows: p.rows } : null, ivHistory: await optionIvHistory(db, file, { from: new Date(asOf.getTime() - 365 * 86_400_000), before: asOf, limit: 5000 }), coverage: await optionSnapshotCoverage(db, file) }; } });
   registerScanNowRoutes(app, { auth: authService, marketFeed, queue: ownedRedis ? bullScanQueue(ownedRedis) : null, audit: async (userId, event, meta) => { await db.execute(sql`insert into audit_events (id, event_type, entity_type, actor_type, actor_id, metadata) values (gen_random_uuid(), ${event}, 'opportunity_scan', 'user', ${userId}, ${JSON.stringify(meta)}::jsonb)`); } }); // "scan now": the feed owner queues one scan by hand (its own module: the opportunity API above stays read-only)
   // D22: the feed owner chooses a quoted option contract for a scanner candidate on an index; it becomes a new candidate (researched, decided and approved like any other)
   registerContractChoiceRoutes(app, { auth: authService, marketFeed, quoted: () => readQuotedOptions(process.env["TWINS_OWNER_FEED_DIR"] || null),

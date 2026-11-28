@@ -3,7 +3,7 @@ import { lstatSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { checkMarketBarQuality } from "@twins/ingestion";
 import {
-  assessFreshness, chainLiquidity, classifyOiBuildup, historicalVolatility, ivRankPercentile, volatilityRatio, OPTIONS_ANALYTICS_VERSION, FRESHNESS_POLICY_VERSION, FEED_FILE_KINDS,
+  assessFreshness, chainLiquidity, chainReferenceIv, classifyOiBuildup, historicalVolatility, ivRankPercentile, volatilityRatio, OPTIONS_ANALYTICS_VERSION, FRESHNESS_POLICY_VERSION, FEED_FILE_KINDS,
   type Bar, type Derived, type ExchangeCalendar, type FreshnessVerdict, type SourceKind,
 } from "@twins/shared";
 
@@ -42,13 +42,15 @@ const barsOf = (s: unknown): { intervalSeconds: number | null; bars: Bar[] } => 
 // ── step 7: options analytics ────────────────────────────────────────────────────────────────────────────────────────
 export interface UnderlyingVolatility { underlying: string; intervalSeconds: number | null; bars: number; hvCloseToClose: Derived<number>; hvParkinson: Derived<number>; volatilityRatio: Derived<number> }
 export interface ChainAnalyticsView { key: string; contracts: number; liquidity: ReturnType<typeof chainLiquidity>; oiBuildup: { classified: number; reason: string | null }; ivRank: Derived<unknown>; greeks: { availability: "UNAVAILABLE" | "AVAILABLE"; providerGreeks: number; reason: string | null } }
+/** Step 17 (GR-12): the stored snapshot HISTORY the analytics may use (from `market_option_snapshots`); absent when the API has no database access to it. */
+export interface OptionHistory { previous: { at: string; rows: Record<string, { premium: number | null; openInterest: number | null }> } | null; ivHistory: Array<{ dataAsOf: string; chainIv: Record<string, number | null> }>; coverage: { snapshots: number; first: string | null; last: string | null } }
 export interface OptionsAnalyticsView {
-  version: typeof OPTIONS_ANALYTICS_VERSION; status: "OK" | "NO_FEED"; asOf: string; riskFreeRate: null; riskFreeRateReason: string;
+  version: typeof OPTIONS_ANALYTICS_VERSION; status: "OK" | "NO_FEED"; asOf: string; riskFreeRate: null; riskFreeRateReason: string; history: (OptionHistory["coverage"] & { previousAt: string | null }) | null;
   lineage: FileLineage[]; freshness: { bars: FreshnessVerdict | null; quotes: FreshnessVerdict | null };
   underlyings: UnderlyingVolatility[]; chains: ChainAnalyticsView[]; methods: string[];
 }
 export const HV_WINDOW = 100, RATIO_SHORT = 25, RATIO_LONG = 250;
-export function optionsAnalyticsView(feedDir: string | null, now: Date, calendar: ExchangeCalendar): OptionsAnalyticsView {
+export function optionsAnalyticsView(feedDir: string | null, now: Date, calendar: ExchangeCalendar, history?: OptionHistory | null): OptionsAnalyticsView {
   const ohlc = readFeedFile(feedDir, "owner-feed.ohlc.json"), quotes = readFeedFile(feedDir, "owner-feed.option-quotes.json");
   const underlyings: UnderlyingVolatility[] = [];
   const series = (ohlc.doc?.["series"] ?? {}) as Record<string, unknown>;
@@ -60,20 +62,22 @@ export function optionsAnalyticsView(feedDir: string | null, now: Date, calendar
       volatilityRatio: volatilityRatio(bars, { short: RATIO_SHORT, long: RATIO_LONG, periodsPerYear: ppy }) });
   }
   const q = (quotes.doc?.["quotes"] ?? {}) as Record<string, Record<string, unknown>>, groups = new Map<string, Array<Record<string, unknown>>>();
-  for (const k of Object.keys(q).slice(0, 5000)) { const parts = k.split(":"); if (parts.length !== 5) continue; const key = parts.slice(0, 3).join(":"); groups.set(key, [...(groups.get(key) ?? []), q[k]!]); }
+  for (const k of Object.keys(q).slice(0, 5000)) { const parts = k.split(":"); if (parts.length !== 5) continue; const key = parts.slice(0, 3).join(":"); groups.set(key, [...(groups.get(key) ?? []), { ...q[k]!, __key: k }]); }
+  const prev = history?.previous && quotes.lineage.asOf && Date.parse(history.previous.at) < Date.parse(quotes.lineage.asOf) ? history.previous : null;
   const chains: ChainAnalyticsView[] = [...groups.entries()].sort(([a], [b]) => a.localeCompare(b)).slice(0, 50).map(([key, rows]) => {
     const providerGreeks = rows.filter((r) => ["delta", "gamma", "theta", "vega"].every((g) => num(r[g]) !== null)).length;
-    // one snapshot carries no earlier open interest: every contract's buildup needs a second observation
-    const buildups = rows.map((r) => classifyOiBuildup(null, { at: quotes.lineage.asOf ?? "", price: num(r["premium"]), openInterest: num(r["open_interest"]) }));
+    // step 17: the previous observation of each contract comes from the stored snapshot history; without one, every contract's buildup still needs a second observation
+    const buildups = rows.map((r) => { const p = prev?.rows[String(r["__key"])]; return classifyOiBuildup(p && prev ? { at: prev.at, price: p.premium, openInterest: p.openInterest } : null, { at: quotes.lineage.asOf ?? "", price: num(r["premium"]), openInterest: num(r["open_interest"]) }); });
     return { key: key.slice(0, 60), contracts: rows.length,
       liquidity: chainLiquidity(rows.map((r) => ({ bid: num(r["bid"]), ask: num(r["ask"]), openInterest: num(r["open_interest"]), volume: num(r["volume"]) }))),
       oiBuildup: { classified: buildups.filter((b) => b.value !== null).length, reason: buildups.find((b) => b.value === null)?.reason ?? null },
-      // no IV history is stored yet; with the provider's IV today the answer would be "needs 60 past observations", and without it (Kite: none) "no current implied volatility"
-      ivRank: ivRankPercentile([], (() => { const atm = rows.find((r) => num(r["iv"]) !== null); return atm && quotes.lineage.asOf ? { at: quotes.lineage.asOf, iv: num(atm["iv"])! } : null; })(), { minObservations: 60, lookbackDays: 365, ivSource: "PROVIDER" }),
+      // step 17: the chain's reference IV (one rule for the history and the current snapshot), ranked against the stored history; without the provider's IV (Kite: none) "no current implied volatility"
+      ivRank: ivRankPercentile((history?.ivHistory ?? []).flatMap((h) => { const v = h.chainIv[key]; return typeof v === "number" ? [{ at: h.dataAsOf, iv: v }] : []; }), (() => { const iv = chainReferenceIv(rows.map((r) => [String(r["__key"]), { iv: num(r["iv"]) }] as const)); return iv !== null && quotes.lineage.asOf ? { at: quotes.lineage.asOf, iv } : null; })(), { minObservations: 60, lookbackDays: 365, ivSource: "PROVIDER" }),
       greeks: providerGreeks > 0 ? { availability: "AVAILABLE" as const, providerGreeks, reason: null } : { availability: "UNAVAILABLE" as const, providerGreeks: 0, reason: "the provider supplies no Greeks, and TWINS's model needs a risk-free rate and a carry convention (decision D9)" } };
   });
   return {
     version: OPTIONS_ANALYTICS_VERSION, status: ohlc.doc || quotes.doc ? "OK" : "NO_FEED", asOf: now.toISOString(), riskFreeRate: null, riskFreeRateReason: "not configured: owner decision D9",
+    history: history ? { ...history.coverage, previousAt: prev?.at ?? null } : null,
     lineage: [ohlc.lineage, quotes.lineage],
     freshness: { bars: ohlc.doc ? assessFreshness({ kind: "PRICE_BARS_15M", asOf: ohlc.lineage.asOf, now, calendar }) : null, quotes: quotes.doc ? assessFreshness({ kind: "OPTION_QUOTES", asOf: quotes.lineage.asOf, now, calendar }) : null },
     underlyings, chains,
@@ -81,7 +85,7 @@ export function optionsAnalyticsView(feedDir: string | null, now: Date, calendar
       `Historical volatility: close-to-close (sample standard deviation of log returns, including overnight gaps) and Parkinson (high-low), over the last ${HV_WINDOW} bars, annualised by bars per 6h15m NSE session x 252 sessions.`,
       `Volatility ratio: close-to-close volatility over the last ${RATIO_SHORT} bars divided by that over the last ${RATIO_LONG}.`,
       "Liquidity: the bid-ask spread as a percent of the mid; grade A up to 1%, B up to 3%, C up to 8%, D above.",
-      "OI buildup needs two observations of the same contract; IV rank needs 60 days of implied volatility; Greeks need the provider's Greeks or a risk-free rate for TWINS's model (D9).",
+      "OI buildup compares each contract with the previous STORED snapshot (option-snapshot-v1, kept by the worker once per data time); IV rank needs 60 stored observations of the chain's reference IV (the first contract in key order with a provider IV) within 365 days; Greeks need the provider's Greeks or a risk-free rate for TWINS's model (D9).",
     ],
   };
 }
