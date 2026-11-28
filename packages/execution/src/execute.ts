@@ -1,7 +1,7 @@
 import { ACTION_APPROVE, checkExecutionGate, isQualifiedOutcome, type ExecutionMode } from "@twins/types";
 import type { EmergencyPolicy } from "./emergency";
 import { evaluateSafety } from "@twins/runtime-state";
-import { addMonitoringEvent, addPositionEvent, createExecutionRequest, createPaperOrder, applyPositionEntrySync, applyPositionExitSync, createPaperPositionOnce, fillTotalsForDecision, getApproval, getCandidate, getDecision, getExecutionRequest, getPaperOrder, getPositionForDecision, hasPaperPermission, insertPaperFill, invalidateDecision, listPaperOrders, recordPaperOutcome, advanceOrderStatus, updateExecutionRequest, type PaperOrderRow, type PaperOutcomeInput, type PaperPositionRow, type StoredDecision } from "@twins/database";
+import { latestManagementPolicy, addMonitoringEvent, addPositionEvent, createExecutionRequest, createPaperOrder, applyPositionEntrySync, applyPositionExitSync, createPaperPositionOnce, fillTotalsForDecision, getApproval, getCandidate, getDecision, getExecutionRequest, getPaperOrder, getPositionForDecision, hasPaperPermission, insertPaperFill, invalidateDecision, listPaperOrders, recordPaperOutcome, advanceOrderStatus, updateExecutionRequest, type PaperOrderRow, type PaperOutcomeInput, type PaperPositionRow, type StoredDecision } from "@twins/database";
 import { revalidateDecision } from "@twins/decision";
 import { ceilTo2, dec, div, floorTo2, legCosts, mul, str, ZERO, type Dec, type EvaluationDeps, type FeeSchedule } from "@twins/planning";
 import type { ExecutionConfig } from "./config";
@@ -17,7 +17,9 @@ import { DEFAULT_RULES_BASE, type PositionRules } from "./position";
 export interface AlertEvent { kind: string; severity: "INFO" | "WARNING" | "CRITICAL"; userId: string; accountId: string; positionId: string | null; decisionId: string | null; dedupeKey: string; detail: string }
 export interface ExecutionDeps { eval: EvaluationDeps; prices: PriceProvider | null; config: ExecutionConfig; alert?: (a: AlertEvent) => void; log?: (event: string, fields: Record<string, unknown>) => void;
   /** EX-12 (step 37): where the monitor reads the owner's emergency-position policy. Absent (production): the newest approved version in the database (latestEmergencyPolicy). */
-  emergencyPolicy?: () => Promise<EmergencyPolicy | null> }
+  emergencyPolicy?: () => Promise<EmergencyPolicy | null>;
+  /** EX-06 (step 38): where an execution request reads the management policy it binds (its version only). Absent (production): the newest approved version (latestManagementPolicy). */
+  managementPolicy?: () => Promise<{ version: number } | null> }
 export interface Check { name: string; ok: boolean; detail: string }
 export type ExecutionOutcome =
   | { status: "REFUSED"; reasons: string[]; checks: Check[] }
@@ -66,7 +68,7 @@ export async function requestPaperExecution(d: ExecutionDeps, o: { userId: strin
     const s0 = c0 && d.eval.specs ? await d.eval.specs.instrument({ exchange: c0.exchange, underlying: c0.underlying, instrumentType: c0.strike !== null && c0.optionType !== null ? "option" : "equity", at: t, userId: o.userId }).catch(() => null) : null;
     const f0 = s0 && d.eval.specs ? await d.eval.specs.fees({ segment: s0.segment, at: t, userId: o.userId }).catch(() => null) : null;
     if (prior && c0 && s0 && f0) {
-      const healed = await healEntryFill(d, { userId: o.userId, orderId: prior.id, decision: dec0, rules: rulesFor(d, s0.lotSize, c0, f0, dec0, s0.instrumentType) });
+      const healed = await healEntryFill(d, { userId: o.userId, orderId: prior.id, decision: dec0, rules: rulesFor(d, s0.lotSize, c0, f0, dec0, s0.instrumentType, boundManagementVersion(existing.checks)) });
       return { status: "FILLED", requestId: existing.id, orderId: prior.id, duplicate: true, filledQuantity: healed.filledQuantity };
     }
   }
@@ -87,6 +89,9 @@ export async function requestPaperExecution(d: ExecutionDeps, o: { userId: strin
   const fees = spec && d.eval.specs ? await d.eval.specs.fees({ segment: spec.segment, at: t, userId: o.userId }).catch(() => null) : null;
   if (o.limitPrice !== undefined && o.limitPrice !== null) { const why = cand ? limitWithinPlan(cand.side, o.limitPrice, { entryLow: cand.entryLow, entryHigh: cand.entryHigh, stopLoss: cand.stopLoss }) : "decision_candidate_missing"; add("limit_price_within_plan", why === null, why ?? `limit ${o.limitPrice} lies within the approved plan`); }
   add("instrument_eligibility", !!cand && !!spec && !!fees, spec && fees ? `specification ${spec.specVersion}, fees ${fees.feeVersion}` : "no versioned specification / fee schedule");
+  // EX-06 (step 38, D-027): the position is bound to the management policy in force NOW, the trader's execution; an unreadable policy refuses the entry (nothing is assumed)
+  const mp = await (d.managementPolicy ?? (() => latestManagementPolicy(d.eval.db)))().then((p) => ({ ok: true as const, p }), () => ({ ok: false as const, p: null }));
+  add("management_policy", mp.ok, !mp.ok ? "the management policy could not be read" : mp.p ? `management-policy-v1 version ${mp.p.version}: its checkpoint reviews and permitted actions apply` : "none approved: the fixed rules (position-rules-v1) only");
   if (checks.some((c) => !c.ok) || !cand || !spec || !fees || !dec0.permittedSize) {
     const reasons = checks.filter((c) => !c.ok).map((c) => `${c.name}: ${c.detail}`);
     await addMonitoringEvent(d.eval.db, o.userId, { accountId: dec0.accountId, decisionId: dec0.id, kind: "ORDER_REJECTED", payload: { reasons, mode: "PAPER" } });
@@ -100,13 +105,18 @@ export async function requestPaperExecution(d: ExecutionDeps, o: { userId: strin
   if (order.status === "PROPOSED") await advanceOrderStatus(d.eval.db, o.userId, order.id, "PROPOSED", "SUBMITTED", "submitted to the paper broker"); // compare-and-set: a concurrent caller may already have moved this order on
   const fresh = (await getPaperOrder(d.eval.db, o.userId, order.id)) as PaperOrderRow;
   if (fresh.status === "SUBMITTED") await advanceOrderStatus(d.eval.db, o.userId, order.id, "SUBMITTED", "ACCEPTED", "acknowledged by the paper broker (simulated)"); // a rival that already accepted or filled it makes this step a no-op, not an error
-  const res = await fillOrder(d, { userId: o.userId, orderId: order.id, fees, lotSize: spec.lotSize, decision: dec0, rules: rulesFor(d, spec.lotSize, cand, fees, dec0, spec.instrumentType) });
+  const res = await fillOrder(d, { userId: o.userId, orderId: order.id, fees, lotSize: spec.lotSize, decision: dec0, rules: rulesFor(d, spec.lotSize, cand, fees, dec0, spec.instrumentType, mp.p?.version ?? null) });
   return { status: res.status, requestId: request.id, orderId: order.id, duplicate: !created, filledQuantity: res.filledQuantity, ...(res.reason ? { reason: res.reason } : {}) };
 }
 
-export function rulesFor(d: ExecutionDeps, lotSize: string, cand: { expiry: string | null; strike: number | null; optionType: string | null }, fees: FeeSchedule, _dec: StoredDecision, kind: "equity" | "future" | "option"): PositionRules {
+/** EX-06 (step 38): the management-policy version an execution request bound, as its `management_policy` check recorded it (null: none, the fixed rules only; or a request from before step 38). */
+export function boundManagementVersion(checks: unknown): number | null {
+  const c = Array.isArray(checks) ? (checks as Array<{ name?: unknown; detail?: unknown }>).find((x) => x && x.name === "management_policy") : undefined, m = typeof c?.detail === "string" ? /^management-policy-v1 version (\d{1,9})\b/.exec(c.detail) : null;
+  return m ? Number(m[1]) : null;
+}
+export function rulesFor(d: ExecutionDeps, lotSize: string, cand: { expiry: string | null; strike: number | null; optionType: string | null }, fees: FeeSchedule, _dec: StoredDecision, kind: "equity" | "future" | "option", managementPolicyVersion: number | null = null): PositionRules {
   const isOption = kind === "option";
-  return { ...DEFAULT_RULES_BASE, ladder: d.config.ladder, trailAfterR: d.config.trailAfterR, sessionCloseExitMinutes: d.config.sessionCloseExitMinutes, instrumentKind: isOption ? "option" : "equity", stopBasis: isOption ? "premium" : "price", lotSize, expiry: cand.expiry, strike: cand.strike, optionType: cand.optionType, fees };
+  return { ...DEFAULT_RULES_BASE, ladder: d.config.ladder, trailAfterR: d.config.trailAfterR, sessionCloseExitMinutes: d.config.sessionCloseExitMinutes, instrumentKind: isOption ? "option" : "equity", stopBasis: isOption ? "premium" : "price", lotSize, expiry: cand.expiry, strike: cand.strike, optionType: cand.optionType, fees, managementPolicyVersion };
 }
 
 /** One fill attempt for an open (ACCEPTED / PARTIALLY_FILLED) order at a FRESH observed price. With no usable price the order stays open and nothing is invented. */

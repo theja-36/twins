@@ -5,7 +5,7 @@
  */
 import { sql } from "drizzle-orm";
 import { getQuantSignalSet, listQuantInstruments, loadQuantOriginalSignals, quantFamilyEvidence, addQuantStrategyVersion, claimQuantRun, completeQuantRun, createQuantConfig, createQuantStrategy, enqueueQuantRun, finishQuantRunWithout, getQuantDataset, getQuantStrategyVersion, hasOpenQuantRuns, heartbeatQuantRun, insertQuantDataset, insertQuantValidation, loadQuantBars, quantUsage, transitionQuantStrategy,
-  listQuantSignalReviews, listQuantSignalsNeedingReview, type Db, type QuantConfigRow, type QuantDatasetRow, type QuantRunRow, type QuantStrategyRow, type QuantStrategyVersionRow, type QuantValidationRow } from "@twins/database";
+  latestManagementPolicy, listQuantSignalReviews, listQuantSignalsNeedingReview, type Db, type QuantConfigRow, type QuantDatasetRow, type QuantRunRow, type QuantStrategyRow, type QuantStrategyVersionRow, type QuantValidationRow } from "@twins/database";
 import { feeProblem, isDec, dec, type FeeSchedule } from "@twins/planning";
 import { DATASET_LIMITS, prepareDataset } from "./dataset";
 import { masterCheck } from "./intake";
@@ -184,7 +184,9 @@ export async function executeRun(db: Tx, userId: string, claimed: { run: QuantRu
       }
       const r = await replaySignals({ signals: scored, parameters, spec, series, sourceLabel: set.sourceLabel, ...(review ? { review } : {}) }, hooks); result = r.result; signalOutcomes = r.outcomes; signalProvenance = set.provenance;
       // Step 23 (SV-07): the same cases under TWINS's own paper management, beside the source's plan. Stored in the summary only: the run's result and checksum are the source plan's, unchanged.
-      (result.summary as unknown as Record<string, unknown>)["policyComparison"] = await comparePolicies({ signals: scored, parameters, spec, series, sourceLabel: set.sourceLabel, ...(review ? { review } : {}) }, { ...(hooks.cancelled ? { cancelled: hooks.cancelled } : {}) });
+      // Step 38 (OL-06): and under TWINS's adaptive management, with the management policy approved now (none: the adaptive side is not run)
+      const mp = await db.transaction((tx) => latestManagementPolicy(tx as never)), management = mp ? { version: mp.version, onReviewPass: mp.onReviewPass, lockR: mp.lockR, onReviewFail: mp.onReviewFail, onInvalidation: mp.onInvalidation, minMinutesLeft: mp.minMinutesLeft } : null;
+      (result.summary as unknown as Record<string, unknown>)["policyComparison"] = await comparePolicies({ signals: scored, parameters, spec, series, sourceLabel: set.sourceLabel, ...(review ? { review } : {}) }, { ...(hooks.cancelled ? { cancelled: hooks.cancelled } : {}) }, management);
     } else { const rr = ruleOfDefinition(v.definition); if (rr === "UNREADABLE") throw new QuantError("REGIME_RULE_UNREADABLE"); if (rr && rr.timeframeSeconds !== spec.intervalSeconds) throw new QuantError("REGIME_TIMEFRAME_MISMATCH");
       result = await runBacktest({ family: v.family, baseParameters: parameters, spec, series, regimeRule: rr }, hooks); }
     const stored = await completeQuantRun(db, userId, run.id, { engineVersion: result.engineVersion, checksum: result.checksum, summary: result.summary as unknown as Record<string, unknown>, metrics: result.metrics, trades: result.trades as never, ...(signalOutcomes ? { signalOutcomes } : {}) }, o.now());

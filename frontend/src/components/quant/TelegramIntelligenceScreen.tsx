@@ -133,21 +133,21 @@ function ReplayForm({ set }: { set: SignalSetT }) {
   );
 }
 
-/** SV-07 (step 23): the source's own plan against TWINS's fixed paper management on the same cases, costs, fills, sizing and horizon. Read field by field from the stored summary; a run made before step 23 has none. */
+/** SV-07 (step 23) and OL-06 (step 38): the source's own plan, TWINS's fixed paper management and (with an approved management policy) TWINS's adaptive management, on the same cases, costs, fills, sizing and horizon. Read field by field from the stored summary; a run made before step 23 has none, one before step 38 has no adaptive side. */
 type PolicySideV = { cases: number; trades: number; wins: number; winRate: number | null; ambiguous: number; netPnl: string; meanR: number | null };
 const isSide = (x: unknown): x is PolicySideV => !!x && typeof x === "object" && typeof (x as PolicySideV).trades === "number" && typeof (x as PolicySideV).netPnl === "string" && typeof (x as PolicySideV).ambiguous === "number";
 function PolicyComparisonBlock({ value }: { value: unknown }) {
-  const v = (value && typeof value === "object" ? value : null) as { version?: unknown; cases?: unknown; excluded?: { count?: unknown }; source?: unknown; twins?: unknown; transitions?: Record<string, unknown>; rules?: { twins?: unknown }; note?: unknown } | null;
+  const v = (value && typeof value === "object" ? value : null) as { version?: unknown; cases?: unknown; excluded?: { count?: unknown }; source?: unknown; twins?: unknown; adaptive?: unknown; transitions?: Record<string, unknown>; rules?: { twins?: unknown; adaptive?: unknown }; note?: unknown } | null;
   if (!v || typeof v.cases !== "number" || !isSide(v.source) || !isSide(v.twins)) return <p className="xs muted" data-testid="policy-comparison-none">No policy comparison was recorded with this replay (runs made before it existed have none).</p>;
-  const rows: Array<[string, PolicySideV]> = [["The source's own plan", v.source], ["TWINS's paper management", v.twins]];
+  const rows: Array<[string, PolicySideV]> = [["The source's own plan", v.source], ["TWINS's paper management", v.twins], ...(isSide(v.adaptive) ? [["TWINS's adaptive management", v.adaptive] as [string, PolicySideV]] : [])];
   const moved = Object.entries(v.transitions ?? {}).filter(([k, n]) => typeof n === "number" && k.split("->")[0] !== k.split("->")[1]).map(([k, n]) => `${k.split("->").map((x) => label(x).toLowerCase()).join(" → ")} ${String(n)}`);
   return (
     <div data-testid="policy-comparison">
-      <h4 className="small">The source&apos;s plan against TWINS&apos;s own management, on the same {v.cases} signal(s)</h4>
+      <h4 className="small">The source&apos;s plan against TWINS&apos;s own management{isSide(v.adaptive) ? " (fixed and adaptive)" : ""}, on the same {v.cases} signal(s)</h4>
       <DataTable caption="Policy comparison" rows={rows} rowKey={([k]) => k} columns={[{ key: "p", header: "Policy", wrap: true, render: ([k]) => <b>{k}</b> }, { key: "t", header: "Trades", align: "right", render: ([, x]) => <span className="num">{x.trades}</span> },
         { key: "w", header: "Win rate", render: ([, x]) => pct(x.winRate) }, { key: "r", header: "Mean R", render: ([, x]) => fixed(x.meanR) }, { key: "n", header: "Net after costs", render: ([, x]) => formatDecimal(x.netPnl) },
         { key: "a", header: "Ambiguous (counted apart)", align: "right", hideOnMobile: true, render: ([, x]) => <span className="num">{x.ambiguous}</span> }]} />
-      <p className="xs muted">{typeof v.rules?.twins === "string" ? `TWINS: ${v.rules.twins}. ` : ""}{typeof v.excluded?.count === "number" && v.excluded.count > 0 ? `${v.excluded.count} signal(s) that either policy could not score are left out of both. ` : ""}{moved.length ? `Outcomes that changed: ${moved.join(" · ")}. ` : "No outcome changed. "}{typeof v.note === "string" ? v.note : ""}</p>
+      <p className="xs muted">{typeof v.rules?.twins === "string" ? `TWINS: ${v.rules.twins}. ` : ""}<span data-testid="policy-comparison-adaptive">{typeof v.rules?.adaptive === "string" ? `Adaptive: ${v.rules.adaptive}. ` : "rules" in v && v.rules && "adaptive" in v.rules ? "Adaptive: no management policy is approved, so it was not run. " : ""}</span>{typeof v.excluded?.count === "number" && v.excluded.count > 0 ? `${v.excluded.count} signal(s) that either policy could not score are left out of both. ` : ""}{moved.length ? `Outcomes that changed: ${moved.join(" · ")}. ` : "No outcome changed. "}{typeof v.note === "string" ? v.note : ""}</p>
     </div>
   );
 }

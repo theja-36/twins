@@ -88,6 +88,16 @@ describe("Telegram intelligence", () => {
     fireEvent.click(await screen.findByRole("button", { name: /^Open Fixture channel/ })); fireEvent.click(within(await screen.findByRole("table", { name: "Replays" })).getAllByRole("button", { name: /^Open replay/ })[0] as HTMLElement);
     expect((await screen.findByTestId("policy-comparison-none")).textContent).toMatch(/runs made before it existed have none/);
   });
+  it("step 38 (OL-06): with an approved management policy the adaptive side is a third row with its rule; with none, it says it was not run", async () => {
+    const withAdaptive = (adaptive: unknown, rule: string | null) => (b: { run: { summary: Record<string, unknown> } }) => { const pc = b.run.summary["policyComparison"] as Record<string, unknown>; return { ...b, run: { ...b.run, summary: { ...b.run.summary, policyComparison: { ...pc, adaptive, adaptivePolicyVersion: rule ? 3 : null, rules: { ...(pc["rules"] as object), adaptive: rule } } } } }; };
+    const open = async () => { fireEvent.click(await screen.findByRole("button", { name: /^Open Fixture channel/ })); fireEvent.click(within(await screen.findByRole("table", { name: "Replays" })).getAllByRole("button", { name: /^Open replay/ })[0] as HTMLElement); return screen.findByTestId("policy-comparison"); };
+    const twins = ((SIG["run"] as { run: { summary: Record<string, unknown> } }).run.summary["policyComparison"] as { twins: Record<string, unknown> }).twins;
+    serve({ run: withAdaptive({ ...twins, policy: "TWINS_ADAPTIVE", netPnl: "1234.5000" }, "management-policy-v1 version 3: on a passed review LOCK_R 0.5R, on a failed one EXIT_REMAINING") }); wrap(<TelegramIntelligenceScreen />);
+    const pc = await open(), t = within(pc).getByRole("table", { name: "Policy comparison" }); expect(within(t).getByText("TWINS's adaptive management")).toBeTruthy(); expect(within(t).getAllByRole("row")).toHaveLength(4);
+    expect(pc.textContent).toMatch(/\(fixed and adaptive\)/); expect(within(pc).getByTestId("policy-comparison-adaptive").textContent).toBe("Adaptive: management-policy-v1 version 3: on a passed review LOCK_R 0.5R, on a failed one EXIT_REMAINING. ");
+    cleanup(); serve({ run: withAdaptive(null, null) }); wrap(<TelegramIntelligenceScreen />);
+    const pc2 = await open(); expect(within(within(pc2).getByRole("table", { name: "Policy comparison" })).getAllByRole("row")).toHaveLength(3); expect(within(pc2).getByTestId("policy-comparison-adaptive").textContent).toBe("Adaptive: no management policy is approved, so it was not run. ");
+  });
   it("import: nothing is sent until the user has stated their right to use the history and chosen a file; the request carries exactly the form and the file", async () => {
     const calls = serve({ signalSets: (b: { sets: unknown[] }) => ({ ...b, sets: [] }) }, { "/quant/signal-sets": { set: (SIG["signalSets"] as { sets: unknown[] }).sets[0], created: true } }); wrap(<TelegramIntelligenceScreen />);
     const submit = await screen.findByRole("button", { name: "Import and reconstruct" }); expect((submit as HTMLButtonElement).disabled).toBe(true);

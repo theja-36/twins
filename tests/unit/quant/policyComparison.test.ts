@@ -11,7 +11,9 @@
 import { describe, expect, it } from "vitest";
 import type { FeeSchedule } from "../../../packages/planning/src/index";
 import { DEFAULT_RULES_BASE, POSITION_RULES_VERSION } from "../../../packages/execution/src/position";
-import { POLICY_VERSION, SOURCE_POLICY, TWINS_FIXED_POLICY, comparePolicies, prepareSeries, replaySignals,
+import { continuationReview } from "../../../packages/execution/src/management";
+import { dec } from "../../../packages/planning/src/index";
+import { POLICY_VERSION, SOURCE_POLICY, TWINS_FIXED_POLICY, adaptivePolicy, comparePolicies, prepareSeries, replaySignals,
   type BacktestSpec, type BarInput, type OriginalRecord, type ReplayPolicy, type ReplaySignal, type SignalOutcome, type SignalUpdate } from "../../../packages/quant/src/index";
 
 const T0 = Date.parse("2026-01-05T09:15:00+05:30"); // a Monday, the session open
@@ -87,7 +89,7 @@ describe("the comparison (SV-07): identical cases, one cost model, ambiguous pat
     expect(c).toMatchObject({ version: POLICY_VERSION, cases: 2, excluded: { count: 1, reasons: { STOP_NOT_STATED: 1 } } });
     expect([c.source.cases, c.twins.cases]).toEqual([2, 2]); expect(c.source.outcomes).toEqual({ TARGET_2_HIT: 1, TARGET_1_HIT: 1 }); expect(c.twins.outcomes).toEqual({ TARGET_1_HIT: 2 });
     expect(c.transitions["TARGET_2_HIT->TARGET_1_HIT"]).toBe(1); expect(c.differing.map((d) => d.sourceRef)).toEqual(["a"]);
-    expect(c.source.ambiguous).toBe(0); expect(c.twins.ambiguous).toBe(0); expect(c.note).toMatch(/no policy is declared better/); expect(c.notModelled.join(" ")).toMatch(/an adaptive policy \(not built\)/);
+    expect(c.source.ambiguous).toBe(0); expect(c.twins.ambiguous).toBe(0); expect(c.note).toMatch(/no policy is declared better/); expect(c.notModelled.join(" ")).toMatch(/an adaptive policy: no management policy is approved/);
     // one cost model: the source's first leg (105 x 50) is the same fill as TWINS's, so their combined charges differ only by the second leg's price
     expect(Number(c.source.netPnl)).toBeGreaterThan(Number(c.twins.netPnl));
   });
@@ -101,5 +103,44 @@ describe("the comparison (SV-07): identical cases, one cost model, ambiguous pat
 describe("parity: the mirrored rules are the paper monitor's", () => {
   it("TWINS_FIXED equals packages/execution/src/position.ts DEFAULT_RULES_BASE", () => {
     expect(TWINS_FIXED_POLICY).toEqual({ kind: "TWINS_FIXED", rulesVersion: POSITION_RULES_VERSION, ladder: DEFAULT_RULES_BASE.ladder, breakevenAfterTarget: DEFAULT_RULES_BASE.breakevenAfterTarget, trailAfterR: DEFAULT_RULES_BASE.trailAfterR });
+  });
+});
+
+/** PHASE 9 STEP 38 (OL-06): the third policy, TWINS_ADAPTIVE = the fixed rules plus the owner's management policy (management-policy-v1), on the same fixture bars. */
+describe("TWINS's adaptive management in the replay (OL-06)", () => {
+  const lockHalf = { version: 7, onReviewPass: "LOCK_R" as const, lockR: "0.5", onReviewFail: "EXIT_REMAINING" as const, onInvalidation: "ALERT_ONLY" as const, minMinutesLeft: null };
+  const bars = [lead, fill, bar(2, 101, 106, 100.5, 105.5), bar(3, 104, 104.5, 100, 101), bar(4, 101, 111, 100.5, 110)];
+  it("LOCK_R 0.5 on a passed review: at the first target's bar close the stop goes to 100 + 0.5 x 5 = 102.5 (tighter than the trail's 100.5); the dip to 100 exits there", async () => {
+    const tw = await run(bars, sig(), TWINS_FIXED_POLICY), ad = await run(bars, sig(), adaptivePolicy(lockHalf));
+    expect(legsOf(tw.o)).toEqual([["105.0000", 50, "TARGET"], ["100.5000", 50, "STOP"]]);
+    expect(legsOf(ad.o)).toEqual([["105.0000", 50, "TARGET"], ["102.5000", 50, "STOP"]]); expect(ad.o.outcome).toBe("TARGET_1_HIT");
+    expect(ad.o.evidence).toMatchObject({ finalStop: "102.5000", review: { policyVersion: 7, result: "PASS", action: "LOCK_R:102.5000", checks: [{ name: "THESIS_INTACT", result: "NOT_RECORDED" }, { name: "TIME_LEFT", result: "NOT_RECORDED" }] } });
+  });
+  it("a FAILED review (40 minutes to the 10-bar horizon, fewer than 60) with EXIT_REMAINING exits what remains at that close (REVIEW_EXIT); 30 minutes passes", async () => {
+    const sp = spec({ maxHoldBars: 10 }), fail = await run(bars, sig(), adaptivePolicy({ ...lockHalf, minMinutesLeft: 60 }), sp), pass = await run(bars, sig(), adaptivePolicy({ ...lockHalf, minMinutesLeft: 30 }), sp);
+    expect(legsOf(fail.o)).toEqual([["105.0000", 50, "TARGET"], ["105.5000", 50, "REVIEW_EXIT"]]); expect(fail.o.outcome).toBe("TARGET_1_HIT");
+    expect(fail.o.evidence).toMatchObject({ review: { result: "FAIL", action: "EXIT_REMAINING", checks: [{ name: "THESIS_INTACT" }, { name: "TIME_LEFT", result: "FAIL", detail: "40 minutes to the horizon, fewer than 60" }] } });
+    expect(pass.o.evidence).toMatchObject({ review: { result: "PASS", checks: [{}, { name: "TIME_LEFT", result: "PASS", detail: "40 minutes to the horizon (at least 30)" }] } });
+    expect(fail.r.result.trades[0]?.exitReason).toBe("TIME_EXIT"); // the stored trade row keeps the backtest's own reason set
+  });
+  it("NONE on a passed review keeps the fixed rules exactly; no first rung (one lot): no review", async () => {
+    const tw = await run(bars, sig(), TWINS_FIXED_POLICY), none = await run(bars, sig(), adaptivePolicy({ ...lockHalf, onReviewPass: "NONE", lockR: null }));
+    expect(legsOf(none.o)).toEqual(legsOf(tw.o)); expect(none.o.netPnl).toBe(tw.o.netPnl); expect(none.o.evidence).toMatchObject({ review: { result: "PASS", action: "NONE" } });
+    const one = await run(bars, sig(), adaptivePolicy(lockHalf), spec({}, 1)); expect(one.o.evidence["review"]).toBeUndefined();
+  });
+  it("the replay's review equals the monitor's (management-policy-v1 in packages/execution): the same checks, result and locked stop for the same inputs", async () => {
+    const closeAt = T0 + 3 * 300_000, base = { side: "BUY" as const, avgEntry: dec("100"), initialStop: dec("95"), stop: dec("100.5"), price: dec("105.5"), checkpoint: 0, invalidation: null, now: new Date(closeAt) }, eq = { instrumentKind: "equity" as const, stopBasis: "price" as const };
+    const m1 = continuationReview({ ...base, holdUntil: null }, lockHalf, eq); expect(m1).toMatchObject({ result: "PASS", action: { kind: "MOVE_STOP", stop: dec("102.5") } });
+    const m2 = continuationReview({ ...base, holdUntil: new Date(closeAt + 40 * 60_000).toISOString() }, { ...lockHalf, minMinutesLeft: 60 }, eq);
+    expect(m2).toMatchObject({ result: "FAIL", action: { kind: "EXIT_REMAINING" } }); expect(m2.checks.map((c) => c.result)).toEqual(["NOT_RECORDED", "FAIL"]);
+    const r2 = await run(bars, sig(), adaptivePolicy({ ...lockHalf, minMinutesLeft: 60 }), spec({ maxHoldBars: 10 }));
+    expect((r2.o.evidence["review"] as { checks: Array<{ result: string }> }).checks.map((c) => c.result)).toEqual(m2.checks.map((c) => c.result));
+  });
+  it("comparePolicies: with a policy, the adaptive side runs on the SAME cases; without one, it is null and the note says so (never invented)", async () => {
+    const series = [prepareSeries("NSE:TEST", 300, bars)], input = { signals: [sig()], parameters: {}, spec: spec(), series, sourceLabel: "Fixture channel" };
+    const withP = await comparePolicies(input, {}, lockHalf), without = await comparePolicies(input);
+    expect(withP).toMatchObject({ cases: 1, adaptivePolicyVersion: 7, adaptive: { policy: "TWINS_ADAPTIVE", cases: 1, trades: 1 }, adaptiveTransitions: { "TARGET_1_HIT->TARGET_1_HIT": 1 }, rules: { adaptive: "management-policy-v1 version 7: on a passed review LOCK_R 0.5R, on a failed one EXIT_REMAINING" } });
+    expect(withP.differing[0]).toMatchObject({ twins: "TARGET_1_HIT", adaptive: "TARGET_1_HIT" }); expect(Number(withP.adaptive?.netPnl)).toBeGreaterThan(Number(withP.twins.netPnl)); // 102.5 against 100.5 on the second half
+    expect(without).toMatchObject({ adaptive: null, adaptivePolicyVersion: null, adaptiveTransitions: {}, rules: { adaptive: null } }); expect(without.notModelled).toContain("an adaptive policy: no management policy is approved");
   });
 });

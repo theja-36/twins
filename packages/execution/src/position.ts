@@ -24,6 +24,8 @@ export interface PositionRules {
   /** An open loss larger than this multiple of the planned stop-out loss is a risk breach (recorded and escalated). */
   riskBreachMultiple: string;
   fees: FeeSchedule | null;
+  /** EX-06 (step 38): the management-policy-v1 version this position is bound to (the one in force when the trader's execution request opened it); null or absent: the fixed rules only. */
+  managementPolicyVersion?: number | null;
 }
 export const DEFAULT_RULES_BASE = { version: POSITION_RULES_VERSION, ladder: ["0.5"], breakevenAfterTarget: 0 as number | null, trailAfterR: "1" as string | null, sessionCloseExitMinutes: 15 * 60 + 15 as number | null, expiryExitMinutes: 15 * 60, maxHoldMinutes: null as number | null, riskBreachMultiple: "1.5" };
 const dir = (side: "BUY" | "SELL"): Dec => (side === "BUY" ? dec(1) : dec(-1));
@@ -58,10 +60,15 @@ const ist = (d: Date): { minutes: number; date: string } => { const t = new Date
  * beyond the level, by the same comparison the stop uses. null when the record is not a usable level (missing, malformed or not a positive price): never a guess.
  */
 export function invalidationBreach(inv: unknown, price: Dec): { price: number; breachWhen: "BELOW" | "ABOVE"; condition: string | null } | null {
+  const lv = invalidationLevel(inv); if (!lv) return null;
+  const level = dec(String(lv.price)), hit = lv.breachWhen === "BELOW" ? price <= level : price >= level;
+  return hit ? lv : null;
+}
+/** The recorded invalidation level when it is a usable one (a positive price and a side), else null. */
+export function invalidationLevel(inv: unknown): { price: number; breachWhen: "BELOW" | "ABOVE"; condition: string | null } | null {
   const o = inv as { price?: unknown; breachWhen?: unknown; condition?: unknown } | null;
   if (!o || typeof o !== "object" || typeof o.price !== "number" || !Number.isFinite(o.price) || !(o.price > 0) || (o.breachWhen !== "BELOW" && o.breachWhen !== "ABOVE")) return null;
-  const level = dec(String(o.price)), hit = o.breachWhen === "BELOW" ? price <= level : price >= level;
-  return hit ? { price: o.price, breachWhen: o.breachWhen, condition: typeof o.condition === "string" ? o.condition.slice(0, 200) : null } : null;
+  return { price: o.price, breachWhen: o.breachWhen, condition: typeof o.condition === "string" ? o.condition.slice(0, 200) : null };
 }
 export type HoldingDeadlineReason = "SESSION_CLOSE" | "MAX_HOLD" | "EXPIRY";
 export function holdingDeadline(openedAt: Date, r: { sessionCloseExitMinutes?: number | null; maxHoldMinutes?: number | null; expiry?: string | null; expiryExitMinutes?: number | null }): { at: string; reason: HoldingDeadlineReason } | null {

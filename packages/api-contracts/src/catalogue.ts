@@ -172,6 +172,9 @@ export const ADMIN_ROUTES: readonly RouteEntry[] = [
   // Phase 9 step 37 (EX-12): the owner's emergency-position policy (what happens to open paper positions in an emergency; none = no action, D-035)
   r({ id: "admin.emergencyPolicy.get", method: "GET", path: "/admin/emergency-policy", scope: "ADMIN_ROLE", permission: null, query: none, response: "EmergencyPolicyResponse" }),
   r({ id: "admin.emergencyPolicy.approve", method: "POST", path: "/admin/emergency-policy", scope: "ADMIN_ROLE", permission: null, query: none, body: { required: ["actions", "note", "expectedVersion"], optional: [] }, response: "EmergencyPolicyApprovedResponse" }),
+  // Phase 9 step 38 (EX-06, RE-06): the owner's management policy (checkpoint continuation reviews and the actions they permit; none = the fixed rules only)
+  r({ id: "admin.managementPolicy.get", method: "GET", path: "/admin/management-policy", scope: "ADMIN_ROLE", permission: null, query: none, response: "ManagementPolicyResponse" }),
+  r({ id: "admin.managementPolicy.approve", method: "POST", path: "/admin/management-policy", scope: "ADMIN_ROLE", permission: null, query: none, body: { required: ["rules", "note", "expectedVersion"], optional: [] }, response: "ManagementPolicyApprovedResponse" }),
   r({ id: "admin.operations.audit", method: "GET", path: "/admin/operations/audit", scope: "ADMIN_ROLE", permission: null, query: none, response: "OpsAuditResponse" }),
   r({ id: "admin.operations.reconcile", method: "POST", path: "/admin/operations/reservations/reconcile", scope: "ADMIN_ROLE", permission: null, query: none, body: { required: ["kind", "runId", "decision", "evidenceKind", "evidenceRef", "reason", "idempotencyKey", "confirm"], optional: ["amountUsd"] }, response: "OpsReconcileResponse" }),
 ];

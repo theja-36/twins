@@ -53,7 +53,7 @@ const rows = (b: Record<string, unknown>, k: string): Array<Record<string, unkno
 /** The REAL keys of each row, as observed. Declared here so a change in the backend output fails this test. */
 const ORDER_KEYS = ["id", "decisionId", "accountId", "positionId", "purpose", "exitReason", "instrument", "exchange", "side", "orderType", "quantity", "limitPrice", "intendedPrice", "filledQuantity", "avgFillPrice", "status", "stateReason", "createdAt"]; // intendedPrice: Phase 9 step 29 (OL-07, 0095)
 const FILL_KEYS = ["id", "quantity", "price", "costs", "priceSource", "filledAt"];
-const POSITION_KEYS = ["id", "userId", "accountId", "decisionId", "instrument", "exchange", "side", "quantity", "initialQuantity", "avgEntryPrice", "initialStop", "stopLoss", "targets", "rules", "realizedPnl", "realizedCosts", "status", "exitReason", "openedAt", "closedAt", "mark", "unrealizedPnl", "holdUntil"]; // holdUntil: Phase 9 step 34 (CS-03)
+const POSITION_KEYS = ["id", "userId", "accountId", "decisionId", "instrument", "exchange", "side", "quantity", "initialQuantity", "avgEntryPrice", "initialStop", "stopLoss", "targets", "rules", "realizedPnl", "realizedCosts", "status", "exitReason", "openedAt", "closedAt", "mark", "unrealizedPnl", "holdUntil", "managementPolicyVersion"]; // holdUntil: Phase 9 step 34 (CS-03); managementPolicyVersion: Phase 9 step 38 (EX-06)
 const EVENT_KEYS = ["kind", "payload", "at"];
 const PORTFOLIO_KEYS = ["accountId", "mode", "isolation", "facts", "open", "notes"];
 const FACTS_KEYS = ["accountId", "openPositions", "allocatedNotional", "realizedPnl", "totalCapital", "availableCapital", "unallocatedCapital", "capitalProfileVersion"];

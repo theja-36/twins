@@ -206,6 +206,10 @@
   "/admin/emergency-policy": {
    "TRADER": false,
    "ADMIN": true
+  },
+  "/admin/management-policy": {
+   "TRADER": false,
+   "ADMIN": true
   }
  }
 }

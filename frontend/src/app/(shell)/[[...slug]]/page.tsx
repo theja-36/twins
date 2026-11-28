@@ -16,6 +16,7 @@ import { AdminObservabilityScreen } from "@/components/admin/AdminObservabilityS
 import { OperationsCentreScreen } from "@/components/ops/OperationsCentreScreen";
 import { MessageLabelsScreen } from "@/components/admin/MessageLabelsScreen";
 import { EmergencyPolicyScreen } from "@/components/admin/EmergencyPolicyScreen";
+import { ManagementPolicyScreen } from "@/components/admin/ManagementPolicyScreen";
 import { AlertsScreen } from "@/components/alerts/AlertsScreen";
 import { DataProvidersScreen } from "@/components/providers/DataProvidersScreen";
 import { AdminExpertsScreen } from "@/components/admin/AdminExpertsScreen";
@@ -76,6 +77,7 @@ export default async function ScreenPage({ params }: { params: Promise<{ slug?: 
   if (screen.path === "/admin/operations") return <OperationsCentreScreen />;
   if (screen.path === "/admin/message-labels") return <MessageLabelsScreen />; // Phase 9 step 32 (TG-10)
   if (screen.path === "/admin/emergency-policy") return <EmergencyPolicyScreen />; // Phase 9 step 37 (EX-12)
+  if (screen.path === "/admin/management-policy") return <ManagementPolicyScreen />; // Phase 9 step 38 (EX-06, RE-06)
   if (screen.path === "/admin/audit") return <AdminAuditScreen />;
   if (screen.path === "/admin/data-sources") return <AdminDataSourcesScreen />;
   if (screen.path === "/admin/experts") return <AdminExpertsScreen />;

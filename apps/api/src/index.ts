@@ -127,6 +127,7 @@ import { apiMetrics, instrumentPool, instrumentRedis, registerHttpMetrics } from
 import { registerOpsRoutes } from "./opsApi.js";
 import { registerMessageLabelRoutes } from "./messageLabelsApi.js";
 import { registerEmergencyPolicyRoutes } from "./emergencyPolicyApi.js";
+import { registerManagementPolicyRoutes } from "./managementPolicyApi.js";
 import { registerOpenApiRoute } from "./openapi.js";
 import { registerLiveRoutes } from "./liveApi.js";
 import { createIntakeService, type IntakeEnqueue } from "./intakeService.js";
@@ -599,6 +600,7 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
   // Phase 9 step 32 (TG-10): the human-labelled accuracy check of the message-typing rules (ADMIN session only)
   registerMessageLabelRoutes(app, { auth: authService, db });
   registerEmergencyPolicyRoutes(app, { auth: authService, db }); // Phase 9 step 37 (EX-12): the owner's emergency-position policy
+  registerManagementPolicyRoutes(app, { auth: authService, db }); // Phase 9 step 38 (EX-06, RE-06): the owner's management policy
   app.get("/metrics", async (request, reply) => {
     if (!checkBearerToken(request.headers.authorization)) return reply.code(401).send({ error: "Unauthorized" });
     return reply.header("content-type", "text/plain; version=0.0.4").header("cache-control", "no-store").send(apiMetrics().registry.renderPrometheus());

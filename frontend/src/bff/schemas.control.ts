@@ -23,6 +23,7 @@ export const PaperPosition = z.object({
   realizedPnl: Dec, realizedCosts: Dec, status: z.enum(["OPEN", "CLOSED"]), exitReason: txt(60).nullable(), openedAt: ts, closedAt: ts.nullable(),
   mark: z.object({ price: Dec, asOf: ts, source: z.enum(["FIXTURE", "LIVE", "HISTORICAL"]) }).nullable().default(null), unrealizedPnl: Dec.nullable().default(null),
   /** CS-03 (Phase 9 step 34): the holding deadline its own rules set; absent from a service before step 34 */ holdUntil: z.object({ at: ts, reason: z.enum(["SESSION_CLOSE", "MAX_HOLD", "EXPIRY"]) }).nullable().optional(),
+  /** EX-06 (Phase 9 step 38): the management policy version it is bound to (null: the fixed rules only); absent from a service before step 38 */ managementPolicyVersion: z.number().int().positive().nullable().optional(),
 });
 export const PositionsRelay = z.object({ positions: z.array(PaperPosition).max(200), nextCursor: z.string().regex(/^p1\.(0|[1-9]\d{0,17})\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/).nullable().optional() });
 export const PositionEvent = z.object({ kind: txt(60), at: ts });

@@ -1,0 +1,579 @@
+{
+ "_note": "Captured from the REAL routes /admin/management-policy by tests/integration/trading/managementPolicy.test.ts (R5_CAPTURE=1). TEST data on a throwaway database: synthetic administrators, no real policy. 'none' is the route over an empty policy table.",
+ "configured": {
+  "version": "management-policy-v1",
+  "status": "CONFIGURED",
+  "rules": {
+   "onReviewPass": "NONE",
+   "lockR": null,
+   "onReviewFail": "HOLD_UNDER_RULES",
+   "onInvalidation": "EXIT_REMAINING",
+   "minMinutesLeft": null
+  },
+  "current": {
+   "version": 16,
+   "rules": {
+    "onReviewPass": "NONE",
+    "lockR": null,
+    "onReviewFail": "HOLD_UNDER_RULES",
+    "onInvalidation": "EXIT_REMAINING",
+    "minMinutesLeft": null
+   },
+   "approvedAt": "2026-11-28T12:20:19.347Z",
+   "approvedByMe": true,
+   "note": "test policy NONE/HOLD_UNDER_RULES/EXIT_REMAINING"
+  },
+  "history": [
+   {
+    "version": 16,
+    "rules": {
+     "onReviewPass": "NONE",
+     "lockR": null,
+     "onReviewFail": "HOLD_UNDER_RULES",
+     "onInvalidation": "EXIT_REMAINING",
+     "minMinutesLeft": null
+    },
+    "approvedAt": "2026-11-28T12:20:19.347Z",
+    "approvedByMe": true,
+    "note": "test policy NONE/HOLD_UNDER_RULES/EXIT_REMAINING"
+   },
+   {
+    "version": 15,
+    "rules": {
+     "onReviewPass": "LOCK_R",
+     "lockR": "0.5",
+     "onReviewFail": "EXIT_REMAINING",
+     "onInvalidation": "ALERT_ONLY",
+     "minMinutesLeft": 60
+    },
+    "approvedAt": "2026-11-28T12:20:19.152Z",
+    "approvedByMe": true,
+    "note": "test policy LOCK_R/EXIT_REMAINING/ALERT_ONLY"
+   },
+   {
+    "version": 14,
+    "rules": {
+     "onReviewPass": "LOCK_R",
+     "lockR": "0.5",
+     "onReviewFail": "EXIT_REMAINING",
+     "onInvalidation": "ALERT_ONLY",
+     "minMinutesLeft": 400
+    },
+    "approvedAt": "2026-11-28T12:20:19.082Z",
+    "approvedByMe": true,
+    "note": "test policy LOCK_R/EXIT_REMAINING/ALERT_ONLY"
+   },
+   {
+    "version": 13,
+    "rules": {
+     "onReviewPass": "BREAKEVEN",
+     "lockR": null,
+     "onReviewFail": "HOLD_UNDER_RULES",
+     "onInvalidation": "ALERT_ONLY",
+     "minMinutesLeft": null
+    },
+    "approvedAt": "2026-11-28T12:20:18.949Z",
+    "approvedByMe": true,
+    "note": "test policy BREAKEVEN/HOLD_UNDER_RULES/ALERT_ONLY"
+   },
+   {
+    "version": 12,
+    "rules": {
+     "onReviewPass": "NONE",
+     "lockR": null,
+     "onReviewFail": "HOLD_UNDER_RULES",
+     "onInvalidation": "ALERT_ONLY",
+     "minMinutesLeft": null
+    },
+    "approvedAt": "2026-11-28T12:15:25.812Z",
+    "approvedByMe": false,
+    "note": "test teardown: no management action"
+   },
+   {
+    "version": 11,
+    "rules": {
+     "onReviewPass": "LOCK_R",
+     "lockR": "0.25",
+     "onReviewFail": "HOLD_UNDER_RULES",
+     "onInvalidation": "ALERT_ONLY",
+     "minMinutesLeft": 30
+    },
+    "approvedAt": "2026-11-28T12:15:25.794Z",
+    "approvedByMe": false,
+    "note": "lock a quarter risk at each checkpoint"
+   },
+   {
+    "version": 10,
+    "rules": {
+     "onReviewPass": "NONE",
+     "lockR": null,
+     "onReviewFail": "HOLD_UNDER_RULES",
+     "onInvalidation": "EXIT_REMAINING",
+     "minMinutesLeft": null
+    },
+    "approvedAt": "2026-11-28T12:15:25.537Z",
+    "approvedByMe": false,
+    "note": "test policy NONE/HOLD_UNDER_RULES/EXIT_REMAINING"
+   },
+   {
+    "version": 9,
+    "rules": {
+     "onReviewPass": "LOCK_R",
+     "lockR": "0.5",
+     "onReviewFail": "EXIT_REMAINING",
+     "onInvalidation": "ALERT_ONLY",
+     "minMinutesLeft": 60
+    },
+    "approvedAt": "2026-11-28T12:15:25.364Z",
+    "approvedByMe": false,
+    "note": "test policy LOCK_R/EXIT_REMAINING/ALERT_ONLY"
+   },
+   {
+    "version": 8,
+    "rules": {
+     "onReviewPass": "LOCK_R",
+     "lockR": "0.5",
+     "onReviewFail": "EXIT_REMAINING",
+     "onInvalidation": "ALERT_ONLY",
+     "minMinutesLeft": 400
+    },
+    "approvedAt": "2026-11-28T12:15:25.286Z",
+    "approvedByMe": false,
+    "note": "test policy LOCK_R/EXIT_REMAINING/ALERT_ONLY"
+   },
+   {
+    "version": 7,
+    "rules": {
+     "onReviewPass": "BREAKEVEN",
+     "lockR": null,
+     "onReviewFail": "HOLD_UNDER_RULES",
+     "onInvalidation": "ALERT_ONLY",
+     "minMinutesLeft": null
+    },
+    "approvedAt": "2026-11-28T12:15:25.140Z",
+    "approvedByMe": false,
+    "note": "test policy BREAKEVEN/HOLD_UNDER_RULES/ALERT_ONLY"
+   },
+   {
+    "version": 6,
+    "rules": {
+     "onReviewPass": "NONE",
+     "lockR": null,
+     "onReviewFail": "HOLD_UNDER_RULES",
+     "onInvalidation": "ALERT_ONLY",
+     "minMinutesLeft": null
+    },
+    "approvedAt": "2026-11-28T12:15:00.988Z",
+    "approvedByMe": false,
+    "note": "test teardown: no management action"
+   },
+   {
+    "version": 5,
+    "rules": {
+     "onReviewPass": "LOCK_R",
+     "lockR": "0.25",
+     "onReviewFail": "HOLD_UNDER_RULES",
+     "onInvalidation": "ALERT_ONLY",
+     "minMinutesLeft": 30
+    },
+    "approvedAt": "2026-11-28T12:15:00.980Z",
+    "approvedByMe": false,
+    "note": "lock a quarter risk at each checkpoint"
+   },
+   {
+    "version": 4,
+    "rules": {
+     "onReviewPass": "NONE",
+     "lockR": null,
+     "onReviewFail": "HOLD_UNDER_RULES",
+     "onInvalidation": "EXIT_REMAINING",
+     "minMinutesLeft": null
+    },
+    "approvedAt": "2026-11-28T12:15:00.771Z",
+    "approvedByMe": false,
+    "note": "test policy NONE/HOLD_UNDER_RULES/EXIT_REMAINING"
+   },
+   {
+    "version": 3,
+    "rules": {
+     "onReviewPass": "LOCK_R",
+     "lockR": "0.5",
+     "onReviewFail": "EXIT_REMAINING",
+     "onInvalidation": "ALERT_ONLY",
+     "minMinutesLeft": 60
+    },
+    "approvedAt": "2026-11-28T12:15:00.605Z",
+    "approvedByMe": false,
+    "note": "test policy LOCK_R/EXIT_REMAINING/ALERT_ONLY"
+   },
+   {
+    "version": 2,
+    "rules": {
+     "onReviewPass": "LOCK_R",
+     "lockR": "0.5",
+     "onReviewFail": "EXIT_REMAINING",
+     "onInvalidation": "ALERT_ONLY",
+     "minMinutesLeft": 400
+    },
+    "approvedAt": "2026-11-28T12:15:00.533Z",
+    "approvedByMe": false,
+    "note": "test policy LOCK_R/EXIT_REMAINING/ALERT_ONLY"
+   },
+   {
+    "version": 1,
+    "rules": {
+     "onReviewPass": "BREAKEVEN",
+     "lockR": null,
+     "onReviewFail": "HOLD_UNDER_RULES",
+     "onInvalidation": "ALERT_ONLY",
+     "minMinutesLeft": null
+    },
+    "approvedAt": "2026-11-28T12:15:00.396Z",
+    "approvedByMe": false,
+    "note": "test policy BREAKEVEN/HOLD_UNDER_RULES/ALERT_ONLY"
+   }
+  ],
+  "meaning": {
+   "onReviewPass": {
+    "NONE": "Keep the fixed rules (breakeven after the first target, a one-risk trail).",
+    "BREAKEVEN": "Move the stop to the entry at once.",
+    "LOCK_R": "Move the stop to the entry plus the stated share of the initial risk."
+   },
+   "onReviewFail": {
+    "HOLD_UNDER_RULES": "Keep the fixed rules.",
+    "EXIT_REMAINING": "Exit what remains of the position."
+   },
+   "onInvalidation": {
+    "ALERT_ONLY": "Alert once; the stop still decides.",
+    "EXIT_REMAINING": "Exit what remains of the position."
+   },
+   "checks": {
+    "THESIS_INTACT": "The price is not at or beyond the thesis invalidation level the candidate recorded.",
+    "TIME_LEFT": "At least the stated minutes remain to the position's holding deadline."
+   }
+  },
+  "notes": [
+   "A new version applies to positions opened after it; an open position keeps the version it was opened under.",
+   "With no version, positions are managed by the fixed rules alone.",
+   "At each target other than the last, a continuation review is stored with its checks; only the action this policy permits follows. A stop only ever tightens."
+  ]
+ },
+ "approved": {
+  "policy": {
+   "version": 17,
+   "rules": {
+    "onReviewPass": "LOCK_R",
+    "lockR": "0.25",
+    "onReviewFail": "HOLD_UNDER_RULES",
+    "onInvalidation": "ALERT_ONLY",
+    "minMinutesLeft": 30
+   },
+   "approvedAt": "2026-11-28T12:20:19.538Z",
+   "approvedByMe": true,
+   "note": "lock a quarter risk at each checkpoint"
+  },
+  "policyVersion": "management-policy-v1"
+ },
+ "after": {
+  "version": "management-policy-v1",
+  "status": "CONFIGURED",
+  "rules": {
+   "onReviewPass": "LOCK_R",
+   "lockR": "0.25",
+   "onReviewFail": "HOLD_UNDER_RULES",
+   "onInvalidation": "ALERT_ONLY",
+   "minMinutesLeft": 30
+  },
+  "current": {
+   "version": 17,
+   "rules": {
+    "onReviewPass": "LOCK_R",
+    "lockR": "0.25",
+    "onReviewFail": "HOLD_UNDER_RULES",
+    "onInvalidation": "ALERT_ONLY",
+    "minMinutesLeft": 30
+   },
+   "approvedAt": "2026-11-28T12:20:19.538Z",
+   "approvedByMe": true,
+   "note": "lock a quarter risk at each checkpoint"
+  },
+  "history": [
+   {
+    "version": 17,
+    "rules": {
+     "onReviewPass": "LOCK_R",
+     "lockR": "0.25",
+     "onReviewFail": "HOLD_UNDER_RULES",
+     "onInvalidation": "ALERT_ONLY",
+     "minMinutesLeft": 30
+    },
+    "approvedAt": "2026-11-28T12:20:19.538Z",
+    "approvedByMe": true,
+    "note": "lock a quarter risk at each checkpoint"
+   },
+   {
+    "version": 16,
+    "rules": {
+     "onReviewPass": "NONE",
+     "lockR": null,
+     "onReviewFail": "HOLD_UNDER_RULES",
+     "onInvalidation": "EXIT_REMAINING",
+     "minMinutesLeft": null
+    },
+    "approvedAt": "2026-11-28T12:20:19.347Z",
+    "approvedByMe": true,
+    "note": "test policy NONE/HOLD_UNDER_RULES/EXIT_REMAINING"
+   },
+   {
+    "version": 15,
+    "rules": {
+     "onReviewPass": "LOCK_R",
+     "lockR": "0.5",
+     "onReviewFail": "EXIT_REMAINING",
+     "onInvalidation": "ALERT_ONLY",
+     "minMinutesLeft": 60
+    },
+    "approvedAt": "2026-11-28T12:20:19.152Z",
+    "approvedByMe": true,
+    "note": "test policy LOCK_R/EXIT_REMAINING/ALERT_ONLY"
+   },
+   {
+    "version": 14,
+    "rules": {
+     "onReviewPass": "LOCK_R",
+     "lockR": "0.5",
+     "onReviewFail": "EXIT_REMAINING",
+     "onInvalidation": "ALERT_ONLY",
+     "minMinutesLeft": 400
+    },
+    "approvedAt": "2026-11-28T12:20:19.082Z",
+    "approvedByMe": true,
+    "note": "test policy LOCK_R/EXIT_REMAINING/ALERT_ONLY"
+   },
+   {
+    "version": 13,
+    "rules": {
+     "onReviewPass": "BREAKEVEN",
+     "lockR": null,
+     "onReviewFail": "HOLD_UNDER_RULES",
+     "onInvalidation": "ALERT_ONLY",
+     "minMinutesLeft": null
+    },
+    "approvedAt": "2026-11-28T12:20:18.949Z",
+    "approvedByMe": true,
+    "note": "test policy BREAKEVEN/HOLD_UNDER_RULES/ALERT_ONLY"
+   },
+   {
+    "version": 12,
+    "rules": {
+     "onReviewPass": "NONE",
+     "lockR": null,
+     "onReviewFail": "HOLD_UNDER_RULES",
+     "onInvalidation": "ALERT_ONLY",
+     "minMinutesLeft": null
+    },
+    "approvedAt": "2026-11-28T12:15:25.812Z",
+    "approvedByMe": false,
+    "note": "test teardown: no management action"
+   },
+   {
+    "version": 11,
+    "rules": {
+     "onReviewPass": "LOCK_R",
+     "lockR": "0.25",
+     "onReviewFail": "HOLD_UNDER_RULES",
+     "onInvalidation": "ALERT_ONLY",
+     "minMinutesLeft": 30
+    },
+    "approvedAt": "2026-11-28T12:15:25.794Z",
+    "approvedByMe": false,
+    "note": "lock a quarter risk at each checkpoint"
+   },
+   {
+    "version": 10,
+    "rules": {
+     "onReviewPass": "NONE",
+     "lockR": null,
+     "onReviewFail": "HOLD_UNDER_RULES",
+     "onInvalidation": "EXIT_REMAINING",
+     "minMinutesLeft": null
+    },
+    "approvedAt": "2026-11-28T12:15:25.537Z",
+    "approvedByMe": false,
+    "note": "test policy NONE/HOLD_UNDER_RULES/EXIT_REMAINING"
+   },
+   {
+    "version": 9,
+    "rules": {
+     "onReviewPass": "LOCK_R",
+     "lockR": "0.5",
+     "onReviewFail": "EXIT_REMAINING",
+     "onInvalidation": "ALERT_ONLY",
+     "minMinutesLeft": 60
+    },
+    "approvedAt": "2026-11-28T12:15:25.364Z",
+    "approvedByMe": false,
+    "note": "test policy LOCK_R/EXIT_REMAINING/ALERT_ONLY"
+   },
+   {
+    "version": 8,
+    "rules": {
+     "onReviewPass": "LOCK_R",
+     "lockR": "0.5",
+     "onReviewFail": "EXIT_REMAINING",
+     "onInvalidation": "ALERT_ONLY",
+     "minMinutesLeft": 400
+    },
+    "approvedAt": "2026-11-28T12:15:25.286Z",
+    "approvedByMe": false,
+    "note": "test policy LOCK_R/EXIT_REMAINING/ALERT_ONLY"
+   },
+   {
+    "version": 7,
+    "rules": {
+     "onReviewPass": "BREAKEVEN",
+     "lockR": null,
+     "onReviewFail": "HOLD_UNDER_RULES",
+     "onInvalidation": "ALERT_ONLY",
+     "minMinutesLeft": null
+    },
+    "approvedAt": "2026-11-28T12:15:25.140Z",
+    "approvedByMe": false,
+    "note": "test policy BREAKEVEN/HOLD_UNDER_RULES/ALERT_ONLY"
+   },
+   {
+    "version": 6,
+    "rules": {
+     "onReviewPass": "NONE",
+     "lockR": null,
+     "onReviewFail": "HOLD_UNDER_RULES",
+     "onInvalidation": "ALERT_ONLY",
+     "minMinutesLeft": null
+    },
+    "approvedAt": "2026-11-28T12:15:00.988Z",
+    "approvedByMe": false,
+    "note": "test teardown: no management action"
+   },
+   {
+    "version": 5,
+    "rules": {
+     "onReviewPass": "LOCK_R",
+     "lockR": "0.25",
+     "onReviewFail": "HOLD_UNDER_RULES",
+     "onInvalidation": "ALERT_ONLY",
+     "minMinutesLeft": 30
+    },
+    "approvedAt": "2026-11-28T12:15:00.980Z",
+    "approvedByMe": false,
+    "note": "lock a quarter risk at each checkpoint"
+   },
+   {
+    "version": 4,
+    "rules": {
+     "onReviewPass": "NONE",
+     "lockR": null,
+     "onReviewFail": "HOLD_UNDER_RULES",
+     "onInvalidation": "EXIT_REMAINING",
+     "minMinutesLeft": null
+    },
+    "approvedAt": "2026-11-28T12:15:00.771Z",
+    "approvedByMe": false,
+    "note": "test policy NONE/HOLD_UNDER_RULES/EXIT_REMAINING"
+   },
+   {
+    "version": 3,
+    "rules": {
+     "onReviewPass": "LOCK_R",
+     "lockR": "0.5",
+     "onReviewFail": "EXIT_REMAINING",
+     "onInvalidation": "ALERT_ONLY",
+     "minMinutesLeft": 60
+    },
+    "approvedAt": "2026-11-28T12:15:00.605Z",
+    "approvedByMe": false,
+    "note": "test policy LOCK_R/EXIT_REMAINING/ALERT_ONLY"
+   },
+   {
+    "version": 2,
+    "rules": {
+     "onReviewPass": "LOCK_R",
+     "lockR": "0.5",
+     "onReviewFail": "EXIT_REMAINING",
+     "onInvalidation": "ALERT_ONLY",
+     "minMinutesLeft": 400
+    },
+    "approvedAt": "2026-11-28T12:15:00.533Z",
+    "approvedByMe": false,
+    "note": "test policy LOCK_R/EXIT_REMAINING/ALERT_ONLY"
+   },
+   {
+    "version": 1,
+    "rules": {
+     "onReviewPass": "BREAKEVEN",
+     "lockR": null,
+     "onReviewFail": "HOLD_UNDER_RULES",
+     "onInvalidation": "ALERT_ONLY",
+     "minMinutesLeft": null
+    },
+    "approvedAt": "2026-11-28T12:15:00.396Z",
+    "approvedByMe": false,
+    "note": "test policy BREAKEVEN/HOLD_UNDER_RULES/ALERT_ONLY"
+   }
+  ],
+  "meaning": {
+   "onReviewPass": {
+    "NONE": "Keep the fixed rules (breakeven after the first target, a one-risk trail).",
+    "BREAKEVEN": "Move the stop to the entry at once.",
+    "LOCK_R": "Move the stop to the entry plus the stated share of the initial risk."
+   },
+   "onReviewFail": {
+    "HOLD_UNDER_RULES": "Keep the fixed rules.",
+    "EXIT_REMAINING": "Exit what remains of the position."
+   },
+   "onInvalidation": {
+    "ALERT_ONLY": "Alert once; the stop still decides.",
+    "EXIT_REMAINING": "Exit what remains of the position."
+   },
+   "checks": {
+    "THESIS_INTACT": "The price is not at or beyond the thesis invalidation level the candidate recorded.",
+    "TIME_LEFT": "At least the stated minutes remain to the position's holding deadline."
+   }
+  },
+  "notes": [
+   "A new version applies to positions opened after it; an open position keeps the version it was opened under.",
+   "With no version, positions are managed by the fixed rules alone.",
+   "At each target other than the last, a continuation review is stored with its checks; only the action this policy permits follows. A stop only ever tightens."
+  ]
+ },
+ "none": {
+  "version": "management-policy-v1",
+  "status": "FIXED_RULES_ONLY",
+  "rules": null,
+  "current": null,
+  "history": [],
+  "meaning": {
+   "onReviewPass": {
+    "NONE": "Keep the fixed rules (breakeven after the first target, a one-risk trail).",
+    "BREAKEVEN": "Move the stop to the entry at once.",
+    "LOCK_R": "Move the stop to the entry plus the stated share of the initial risk."
+   },
+   "onReviewFail": {
+    "HOLD_UNDER_RULES": "Keep the fixed rules.",
+    "EXIT_REMAINING": "Exit what remains of the position."
+   },
+   "onInvalidation": {
+    "ALERT_ONLY": "Alert once; the stop still decides.",
+    "EXIT_REMAINING": "Exit what remains of the position."
+   },
+   "checks": {
+    "THESIS_INTACT": "The price is not at or beyond the thesis invalidation level the candidate recorded.",
+    "TIME_LEFT": "At least the stated minutes remain to the position's holding deadline."
+   }
+  },
+  "notes": [
+   "A new version applies to positions opened after it; an open position keeps the version it was opened under.",
+   "With no version, positions are managed by the fixed rules alone.",
+   "At each target other than the last, a continuation review is stored with its checks; only the action this policy permits follows. A stop only ever tightens."
+  ]
+ }
+}

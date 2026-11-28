@@ -33,3 +33,4 @@ export * from "./captureCoverageStore";
 export * from "./counterfactualStore";
 export * from "./messageLabelStore";
 export * from "./emergencyPolicyStore";
+export * from "./managementPolicyStore";

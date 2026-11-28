@@ -48,7 +48,18 @@ export const REPLAY_FOLDS = 4;
  *                Not modelled for this policy: the stop-loss validator's refusal of a move (moves are taken as valid), and the monitor's per-price-observation timing (bars stand in for observations).
  */
 export const POLICY_VERSION = "replay-policy-v1";
-export type ReplayPolicy = { kind: "SOURCE" } | { kind: "TWINS_FIXED"; rulesVersion: string; ladder: readonly string[]; breakevenAfterTarget: number | null; trailAfterR: string | null };
+/** OL-06 (step 38): the owner's management policy (management-policy-v1, packages/execution/src/management.ts), mirrored for bars. */
+export interface AdaptiveRules { version: number; onReviewPass: "NONE" | "BREAKEVEN" | "LOCK_R"; lockR: string | null; onReviewFail: "HOLD_UNDER_RULES" | "EXIT_REMAINING"; onInvalidation: "ALERT_ONLY" | "EXIT_REMAINING"; minMinutesLeft: number | null }
+export type ReplayPolicy = { kind: "SOURCE" } | { kind: "TWINS_FIXED"; rulesVersion: string; ladder: readonly string[]; breakevenAfterTarget: number | null; trailAfterR: string | null }
+  | { kind: "TWINS_ADAPTIVE"; rulesVersion: string; ladder: readonly string[]; breakevenAfterTarget: number | null; trailAfterR: string | null; management: AdaptiveRules };
+/**
+ * OL-06 (step 38): TWINS_FIXED plus the owner's approved management policy, as the paper monitor applies it (EX-06): once the first rung has exited, at that bar's close, the CONTINUATION REVIEW
+ *   THESIS_INTACT  NOT_RECORDED (a replayed signal carries no thesis invalidation level)
+ *   TIME_LEFT      the minutes from that close to the horizon (the session's last bar close when squaring off intraday; the maximum hold) against minMinutesLeft (NOT_RECORDED when either is absent)
+ * PASS -> BREAKEVEN or LOCK_R (the entry fill plus lockR initial risks), only tighter and on the safe side of the close, effective from the next bar; FAIL + EXIT_REMAINING -> what remains exits at
+ * the close (leg REVIEW_EXIT). Mirrored, and held equal to the monitor's review by tests/unit/quant/policyComparison.test.ts.
+ */
+export const adaptivePolicy = (management: AdaptiveRules): ReplayPolicy => ({ ...(TWINS_FIXED_POLICY as Extract<ReplayPolicy, { kind: "TWINS_FIXED" }>), kind: "TWINS_ADAPTIVE", management });
 export const SOURCE_POLICY: ReplayPolicy = { kind: "SOURCE" };
 /** The paper monitor's management rules (`position-rules-v1`), mirrored: tests/unit/quant/policyComparison.test.ts fails if they ever differ from packages/execution/src/position.ts. */
 export const TWINS_FIXED_POLICY: ReplayPolicy = { kind: "TWINS_FIXED", rulesVersion: "position-rules-v1", ladder: ["0.5"], breakevenAfterTarget: 0, trailAfterR: "1" };
@@ -61,7 +72,7 @@ export interface ReplayParams { entryValidBars: number; minConfidence: number }
 const NOT_MODELLED = ["market impact and order-book depth", "the order of touches inside one bar (the stop is taken and the outcome is AMBIGUOUS)", "margin requirements and overnight financing", "interaction between overlapping signals (each is replayed alone on constant capital)", "adding to a position (averaging)"];
 const money4 = (d: Dec): string => str(d, 4), GAP_LIMIT_MS = 4 * 86_400_000;
 type EntryMode = "OPEN" | "LIMIT" | "STOP";
-type Leg = { idx: number; price: Dec; qty: number; reason: "STOP" | "TARGET" | "TIME_EXIT" | "SESSION_END" | "GAP_STOP" | "GAP_TARGET" | "SIGNAL_EXIT" | "PARTIAL_BOOKING" };
+type Leg = { idx: number; price: Dec; qty: number; reason: "STOP" | "TARGET" | "TIME_EXIT" | "SESSION_END" | "GAP_STOP" | "GAP_TARGET" | "SIGNAL_EXIT" | "PARTIAL_BOOKING" | "REVIEW_EXIT" };
 
 export function resolveReplayParams(p: Record<string, number>): { ok: true; params: ReplayParams } | { ok: false; problems: string[] } {
   const out: Record<string, number> = {}, problems: string[] = [];
@@ -105,7 +116,8 @@ function replayOne(sig: ReplaySignal, s: Series | undefined, terms: InstrumentTe
   let ui = 0, pos: { entryIdx: number; price: Dec; qty: number; initialStop: Dec; fee: FeeSchedule; alloc: Array<{ level: Dec; lots: number; n?: number }>; movedToCost: boolean } | null = null, ambiguous = false, targetsHit = 0; const legs: Leg[] = [], notes: string[] = [];
   const day = (j: number): string => istDay(s.t[j] as number), remaining = (): number => (pos ? pos.qty - legs.reduce((a, l) => a + l.qty, 0) : 0);
   const allocate = (lots: number, ts: Dec[]): Array<{ level: Dec; lots: number }> => { if (ts.length === 0 || lots < 1) return []; if (lots < ts.length) { notes.push("FEWER_LOTS_THAN_TARGETS"); return ts.slice(0, lots).map((level) => ({ level, lots: 1 })); } const b = Math.floor(lots / ts.length); return ts.map((level, k) => ({ level, lots: k === ts.length - 1 ? lots - b * (ts.length - 1) : b })); };
-  const twins = policy.kind === "TWINS_FIXED" ? policy : null;
+  const twins = policy.kind === "TWINS_FIXED" || policy.kind === "TWINS_ADAPTIVE" ? policy : null, adaptive = policy.kind === "TWINS_ADAPTIVE" ? policy.management : null;
+  let review: Record<string, unknown> | null = null; // OL-06: the one continuation review (the first rung's checkpoint), when the adaptive policy ran it
   /** TWINS_FIXED: the ladder, cumulative on the initial lots (position.ts `cumTarget`): rung k takes floor(lots x the ladder's sum to k) less what earlier rungs took; the last target takes the rest. A rung of 0 lots is skipped. */
   const ladderAlloc = (lots: number, ts: Dec[], ladder: readonly string[]): Array<{ level: Dec; lots: number; n: number }> => { const n2 = ts.length, cum = (i: number): number => { if (i >= n2 - 1) return lots; let f = 0; for (let k = 0; k <= i; k++) f += Number(ladder[k] ?? "0"); return Math.floor(lots * f + 1e-9); }; const a: Array<{ level: Dec; lots: number; n: number }> = []; for (let i = 0; i < n2; i++) { const q = cum(i) - (i > 0 ? cum(i - 1) : 0); if (q > 0) a.push({ level: ts[i] as Dec, lots: q, n: i + 1 }); } return a; }; // n = the target's number: a skipped rung must not under-count the target reached
   let firstRungLots = 0; // TWINS_FIXED: the lots of the first rung; once exited, the stop moves to breakeven
@@ -114,13 +126,13 @@ function replayOne(sig: ReplaySignal, s: Series | undefined, terms: InstrumentTe
     const p = pos as NonNullable<typeof pos>, q = BigInt(p.qty), last = legs[legs.length - 1] as Leg; let gross = 0n, exitValue = 0n, costs = legCosts(p.fee, side, p.price, q), total = costs.total;
     const sum = { brokerage: costs.brokerage, exchange: costs.exchange, sebi: costs.sebi, stampDuty: costs.stampDuty, stt: costs.stt, gst: costs.gst, other: costs.other };
     for (const l of legs) { const lq = BigInt(l.qty), c = legCosts(p.fee, exitSide, l.price, lq); gross += (long ? l.price - p.price : p.price - l.price) * lq; exitValue += l.price * lq; total += c.total; for (const k of Object.keys(sum) as Array<keyof typeof sum>) sum[k] += c[k]; }
-    const net = gross - total, risk = (long ? p.price - p.initialStop : p.initialStop - p.price) * q, exitPrice = exitValue / q, rowReason = last.reason === "SIGNAL_EXIT" || last.reason === "PARTIAL_BOOKING" ? "TIME_EXIT" : last.reason;
+    const net = gross - total, risk = (long ? p.price - p.initialStop : p.initialStop - p.price) * q, exitPrice = exitValue / q, rowReason = last.reason === "SIGNAL_EXIT" || last.reason === "PARTIAL_BOOKING" || last.reason === "REVIEW_EXIT" ? "TIME_EXIT" : last.reason;
     const regime: Regime = p.entryIdx > 0 ? regimeAt(viewAt(s, p.entryIdx - 1)).regime : "INSUFFICIENT_DATA";
     const trade: SimTrade = { instrument: s.instrument, side, signalIdx: i0, entryIdx: p.entryIdx, exitIdx: last.idx, signalAt: sig.messageAt, entryAt: s.t[p.entryIdx] as number, exitAt: s.t[last.idx] as number, entryPrice: p.price, exitPrice, stop: p.initialStop, target: targets[0] ?? null, quantity: p.qty, exitReason: rowReason, ambiguous,
       grossPnl: gross, costs: sum, totalCosts: total, netPnl: net, riskAmount: risk, feeVersion: p.fee.feeVersion, regime, reasons: [`signal:${sig.sourceRef}`, `outcome:${outcome}`, ...legs.map((l) => `exit:${l.reason}`)] };
     const claimAgreement = claims.length === 0 ? "NO_CLAIM" : claims.every((c) => { const cl = c as { claim?: string; index?: number | null }; return cl.claim === "TARGET" ? targetsHit >= (cl.index ?? 1) : cl.claim === "STOP" ? targetsHit === 0 && (last.reason === "STOP" || last.reason === "GAP_STOP") : true; }) ? (claims.some((c) => (c as { claim?: string }).claim === "RESULT") ? "NOT_COMPARABLE" : "AGREES") : "DISAGREES";
     return { outcome, reason, trade, i0, evidence: { ...base, entry: { stated: rec.entry, used: entry, fillPrice: money4(p.price), barAt: new Date(s.t[p.entryIdx] as number).toISOString() }, initialStop: money4(p.initialStop), finalStop: money4(stop), targets: targets.map(money4), targetsHit,
-      legs: legs.map((l) => ({ at: new Date(s.t[l.idx] as number).toISOString(), price: money4(l.price), quantity: l.qty, reason: l.reason })), quantity: p.qty, grossPnl: money4(gross), totalCosts: money4(total), netPnl: money4(net), result: net > 0n ? "WIN" : net < 0n ? "LOSS" : "FLAT", ambiguous, updatesApplied: applied, updatesNotApplied: notApplied, claims, claimAgreement, notes, regime, excursion: excursion(s, p.entryIdx, last.idx, Number(p.price) / 1e8, Number(p.initialStop) / 1e8, long) } }; // Dec is scaled by 10^8, exactly as the series' numeric arrays
+      legs: legs.map((l) => ({ at: new Date(s.t[l.idx] as number).toISOString(), price: money4(l.price), quantity: l.qty, reason: l.reason })), quantity: p.qty, grossPnl: money4(gross), totalCosts: money4(total), netPnl: money4(net), result: net > 0n ? "WIN" : net < 0n ? "LOSS" : "FLAT", ambiguous, updatesApplied: applied, updatesNotApplied: notApplied, claims, claimAgreement, notes, ...(review ? { review } : {}), regime, excursion: excursion(s, p.entryIdx, last.idx, Number(p.price) / 1e8, Number(p.initialStop) / 1e8, long) } }; // Dec is scaled by 10^8, exactly as the series' numeric arrays
   };
   const classify = (): One => {
     const p = pos as NonNullable<typeof pos>, last = legs[legs.length - 1] as Leg, gross = legs.reduce((a, l) => a + (long ? l.price - p.price : p.price - l.price) * BigInt(l.qty), 0n);
@@ -182,6 +194,18 @@ function replayOne(sig: ReplaySignal, s: Series | undefined, terms: InstrumentTe
       const tighter = (x: Dec): boolean => (long ? x > stop : x < stop), exitedLots = (p.qty - remaining()) / lot, risk = long ? p.price - p.initialStop : p.initialStop - p.price;
       if (twins.breakevenAfterTarget !== null && firstRungLots > 0 && exitedLots >= firstRungLots && tighter(p.price)) { stop = p.price; p.movedToCost = true; notes.push(`BREAKEVEN_AFTER_TARGET_1@${new Date(t).toISOString()}`); }
       if (twins.trailAfterR !== null && risk > 0n) { const fav = long ? C - p.price : p.price - C, need = (risk * dec(twins.trailAfterR)) / dec(1); if (fav >= need) { const ns = roundToTick(long ? C - risk : C + risk, tick); if (tighter(ns)) { stop = ns; if (!beyond(p.price, ns)) p.movedToCost = true; notes.push(`TRAIL@${new Date(t).toISOString()}`); } } }
+      if (adaptive && review === null && firstRungLots > 0 && exitedLots >= firstRungLots) { // OL-06: the first checkpoint's continuation review, at this bar's close
+        const iv = s.intervalSeconds * 1000, closeAt = t + iv; let end: number | null = null;
+        if (spec.execution.squareOffIntraday && intraday) { let k = j; while (k + 1 < n && day(k + 1) === day(j)) k++; end = (s.t[k] as number) + iv; }
+        if (spec.execution.maxHoldBars !== null) { const e2 = closeAt + (p.entryIdx + spec.execution.maxHoldBars - 1 - j) * iv; end = end === null ? e2 : Math.min(end, e2); }
+        const left = end === null ? null : Math.floor((end - closeAt) / 60_000), min = adaptive.minMinutesLeft;
+        const time = min === null ? { name: "TIME_LEFT", result: "NOT_RECORDED", detail: "the policy sets no minimum time left" } : left === null ? { name: "TIME_LEFT", result: "NOT_RECORDED", detail: "the replay has no horizon" } : left >= min ? { name: "TIME_LEFT", result: "PASS", detail: `${left} minutes to the horizon (at least ${min})` } : { name: "TIME_LEFT", result: "FAIL", detail: `${Math.max(left, 0)} minutes to the horizon, fewer than ${min}` };
+        const checks = [{ name: "THESIS_INTACT", result: "NOT_RECORDED", detail: "a replayed signal carries no thesis invalidation level" }, time], failed = time.result === "FAIL", at = new Date(t).toISOString();
+        if (failed && adaptive.onReviewFail === "EXIT_REMAINING") { review = { at, policyVersion: adaptive.version, checks, result: "FAIL", action: "EXIT_REMAINING" }; out(j, adverseFill(C, exitSide, mkt, tick), remaining(), "REVIEW_EXIT"); return classify(); }
+        let action = failed ? "HOLD_UNDER_RULES" : "NONE";
+        if (!failed && adaptive.onReviewPass !== "NONE") { const lock = adaptive.onReviewPass === "LOCK_R" ? (risk * dec(adaptive.lockR ?? "0")) / dec(1) : 0n, ns = long ? p.price + lock : p.price - lock; if (tighter(ns) && beyond(C, ns)) { stop = ns; p.movedToCost = true; action = `${adaptive.onReviewPass}:${money4(ns)}`; } else action = "NOT_TIGHTER_OR_NOT_SAFE"; }
+        review = { at, policyVersion: adaptive.version, checks, result: failed ? "FAIL" : "PASS", action };
+      }
     }
     const lastOfDay = intraday && (j === n - 1 || day(j + 1) !== day(j));
     if (spec.execution.maxHoldBars !== null && j - p.entryIdx + 1 >= spec.execution.maxHoldBars) { out(j, adverseFill(C, exitSide, mkt, tick), remaining(), "TIME_EXIT"); return classify(); }
@@ -237,15 +261,17 @@ export async function replaySignals(input: { signals: readonly ReplaySignal[]; p
 export type { Metrics };
 
 /** SV-07 / OL-06 (step 23): one policy's figures over the IDENTICAL cases of a comparison. Money is exact (4 decimals); R is net P&L over the initial risk (entry fill to initial stop, times the quantity). */
-export interface PolicySide { policy: "SOURCE" | "TWINS_FIXED"; cases: number; trades: number; wins: number; winRate: number | null; ambiguous: number; outcomes: Record<string, number>; netPnl: string; meanR: number | null }
+export interface PolicySide { policy: "SOURCE" | "TWINS_FIXED" | "TWINS_ADAPTIVE"; cases: number; trades: number; wins: number; winRate: number | null; ambiguous: number; outcomes: Record<string, number>; netPnl: string; meanR: number | null }
 export interface PolicyComparison {
-  version: string; replay: string; rules: { source: string; twins: string }; cases: number;
+  version: string; replay: string; rules: { source: string; twins: string; /** OL-06 (step 38): the owner's management policy the adaptive side ran, or null when none is approved (the adaptive side is then not run) */ adaptive: string | null }; cases: number;
   /** Signals that one policy (or both) could not score: never compared, counted with their reasons. */
   excluded: { count: number; reasons: Record<string, number> };
-  source: PolicySide; twins: PolicySide;
+  source: PolicySide; twins: PolicySide; /** OL-06 (step 38): TWINS_FIXED plus the approved management policy, on the same cases; null with no policy */ adaptive: PolicySide | null; adaptivePolicyVersion: number | null;
+  /** How the outcome moved from TWINS's fixed rules to the adaptive policy, per case ("TARGET_1_HIT->TARGET_1_HIT"); empty with no policy. */
+  adaptiveTransitions: Record<string, number>;
   /** How the outcome moved from the source plan to TWINS's management, per pair ("STOPLOSS_HIT->BREAKEVEN"). */
   transitions: Record<string, number>;
-  differing: Array<{ signalId: string; sourceRef: string; source: OutcomeClass; twins: OutcomeClass; sourceNet: string | null; twinsNet: string | null }>;
+  differing: Array<{ signalId: string; sourceRef: string; source: OutcomeClass; twins: OutcomeClass; sourceNet: string | null; twinsNet: string | null; adaptive?: OutcomeClass; adaptiveNet?: string | null }>;
   notModelled: string[]; note: string;
 }
 const rOf = (o: SignalOutcome): number | null => {
@@ -258,22 +284,26 @@ function sideOf(policy: PolicySide["policy"], outs: readonly SignalOutcome[]): P
   return { policy, cases: outs.length, trades: traded.length, wins, winRate: traded.length ? (f6(wins / traded.length) as number) : null, ambiguous: counts["AMBIGUOUS"] ?? 0, outcomes: counts, netPnl: money4(net), meanR: rs.length ? (f6(rs.reduce((a, b) => a + b, 0) / rs.length) as number) : null };
 }
 /**
- * SV-07 / OL-06 (step 23): the source's own plan against TWINS's fixed management, on the SAME signals, the same bars, the same cost model, fills, sizing and horizon (one spec). Only the cases BOTH
- * policies can score are compared; the rest are counted as excluded with their reasons. Ambiguous paths (a stop and a target in one bar) are counted separately for each policy. No winner is declared.
- * An adaptive policy (OL-06's third) is not built: TWINS has no adaptive management (EX-06).
+ * SV-07 / OL-06 (steps 23 and 38): the source's own plan, TWINS's fixed management and (with an approved management policy) TWINS's adaptive management, on the SAME signals, the same bars, the same
+ * cost model, fills, sizing and horizon (one spec). Only the cases EVERY policy run can score are compared; the rest are counted as excluded with their reasons. Ambiguous paths (a stop and a target
+ * in one bar) are counted separately for each policy. No winner is declared. With no approved management policy the adaptive side is not run (null), never invented.
  */
-export async function comparePolicies(input: Omit<Parameters<typeof replaySignals>[0], "policy">, hooks: RunHooks = {}): Promise<PolicyComparison> {
-  const a = await replaySignals({ ...input, policy: SOURCE_POLICY }, hooks), b = await replaySignals({ ...input, policy: TWINS_FIXED_POLICY }, hooks);
-  const byId = new Map(b.outcomes.map((o) => [o.signalId, o] as const)), pairs: Array<[SignalOutcome, SignalOutcome]> = [], excluded: Record<string, number> = {};
+export async function comparePolicies(input: Omit<Parameters<typeof replaySignals>[0], "policy">, hooks: RunHooks = {}, management: AdaptiveRules | null = null): Promise<PolicyComparison> {
+  const a = await replaySignals({ ...input, policy: SOURCE_POLICY }, hooks), b = await replaySignals({ ...input, policy: TWINS_FIXED_POLICY }, hooks), c = management ? await replaySignals({ ...input, policy: adaptivePolicy(management) }, hooks) : null;
+  const byB = new Map(b.outcomes.map((o) => [o.signalId, o] as const)), byC = c ? new Map(c.outcomes.map((o) => [o.signalId, o] as const)) : null, rows: Array<[SignalOutcome, SignalOutcome, SignalOutcome | null]> = [], excluded: Record<string, number> = {};
   for (const x of a.outcomes) {
-    const y = byId.get(x.signalId); if (!y) continue;
-    if (x.outcome === "UNVERIFIABLE" || y.outcome === "UNVERIFIABLE") { const r = (x.outcome === "UNVERIFIABLE" ? x.reason : y.reason) ?? "UNVERIFIABLE"; excluded[r] = (excluded[r] ?? 0) + 1; continue; }
-    pairs.push([x, y]);
+    const y = byB.get(x.signalId), z = byC ? byC.get(x.signalId) : null; if (!y || z === undefined) continue;
+    const un = [x, y, z].find((o) => o && o.outcome === "UNVERIFIABLE"); if (un) { const r = un.reason ?? "UNVERIFIABLE"; excluded[r] = (excluded[r] ?? 0) + 1; continue; }
+    rows.push([x, y, z]);
   }
-  const transitions: Record<string, number> = {}; for (const [x, y] of pairs) { const k = `${x.outcome}->${y.outcome}`; transitions[k] = (transitions[k] ?? 0) + 1; }
-  const differing = pairs.filter(([x, y]) => x.outcome !== y.outcome || x.netPnl !== y.netPnl).slice(0, 50).map(([x, y]) => ({ signalId: x.signalId, sourceRef: x.sourceRef, source: x.outcome, twins: y.outcome, sourceNet: x.netPnl, twinsNet: y.netPnl }));
-  return { version: POLICY_VERSION, replay: REPLAY_VERSION, rules: { source: "the source's stated plan, its linked follow-ups applied", twins: `${(TWINS_FIXED_POLICY as { rulesVersion: string }).rulesVersion}: ladder 0.5 at the first target, breakeven after it, a 1R trail at bar closes` }, cases: pairs.length,
-    excluded: { count: Object.values(excluded).reduce((m, v) => m + v, 0), reasons: excluded }, source: sideOf("SOURCE", pairs.map((p) => p[0])), twins: sideOf("TWINS_FIXED", pairs.map((p) => p[1])), transitions, differing,
-    notModelled: [...NOT_MODELLED, "TWINS_FIXED: the stop-loss validator's refusal of a move", "TWINS_FIXED: the monitor's per-observation timing (bars stand in for price observations)", "an adaptive policy (not built)"],
-    note: "The same cases, bars, costs, fills, sizing and horizon for both. A sample, not a verdict: no policy is declared better." };
+  const transitions: Record<string, number> = {}, adaptiveTransitions: Record<string, number> = {};
+  for (const [x, y, z] of rows) { const k = `${x.outcome}->${y.outcome}`; transitions[k] = (transitions[k] ?? 0) + 1; if (z) { const k2 = `${y.outcome}->${z.outcome}`; adaptiveTransitions[k2] = (adaptiveTransitions[k2] ?? 0) + 1; } }
+  const differing = rows.filter(([x, y, z]) => x.outcome !== y.outcome || x.netPnl !== y.netPnl || (z !== null && (z.outcome !== y.outcome || z.netPnl !== y.netPnl))).slice(0, 50)
+    .map(([x, y, z]) => ({ signalId: x.signalId, sourceRef: x.sourceRef, source: x.outcome, twins: y.outcome, sourceNet: x.netPnl, twinsNet: y.netPnl, ...(z ? { adaptive: z.outcome, adaptiveNet: z.netPnl } : {}) }));
+  const m = management, adaptiveText = m ? `management-policy-v1 version ${m.version}: on a passed review ${m.onReviewPass}${m.lockR ? ` ${m.lockR}R` : ""}, on a failed one ${m.onReviewFail}${m.minMinutesLeft !== null ? `, at least ${m.minMinutesLeft} minutes left` : ""}` : null;
+  return { version: POLICY_VERSION, replay: REPLAY_VERSION, rules: { source: "the source's stated plan, its linked follow-ups applied", twins: `${(TWINS_FIXED_POLICY as { rulesVersion: string }).rulesVersion}: ladder 0.5 at the first target, breakeven after it, a 1R trail at bar closes`, adaptive: adaptiveText }, cases: rows.length,
+    excluded: { count: Object.values(excluded).reduce((n2, v) => n2 + v, 0), reasons: excluded }, source: sideOf("SOURCE", rows.map((r) => r[0])), twins: sideOf("TWINS_FIXED", rows.map((r) => r[1])), adaptive: m ? sideOf("TWINS_ADAPTIVE", rows.map((r) => r[2] as SignalOutcome)) : null, adaptivePolicyVersion: m ? m.version : null,
+    transitions, adaptiveTransitions, differing,
+    notModelled: [...NOT_MODELLED, "TWINS_FIXED: the stop-loss validator's refusal of a move", "TWINS_FIXED: the monitor's per-observation timing (bars stand in for price observations)", ...(m ? ["TWINS_ADAPTIVE: the thesis invalidation check (a replayed signal records no level) and the stop-loss validator's refusal of a move"] : ["an adaptive policy: no management policy is approved"])],
+    note: m ? "The same cases, bars, costs, fills, sizing and horizon for all three. A sample, not a verdict: no policy is declared better." : "The same cases, bars, costs, fills, sizing and horizon for both. A sample, not a verdict: no policy is declared better." };
 }

@@ -64,6 +64,11 @@ describe("Portfolio", () => {
 });
 
 describe("Paper Trading", () => {
+  it("EX-06 (step 38): each position shows the management policy it is bound to, or 'fixed rules' (test-only variants of the captured rows)", async () => {
+    const bound = { ...clone(S["positionOpenVariant"]), managementPolicyVersion: 4 }, fixed = { ...clone(S["positionClosed"]), managementPolicyVersion: null };
+    serve({ positions: { positions: [bound, fixed] } }); wrap(<PaperTradingScreen />);
+    const pt = await screen.findByRole("table", { name: "Positions" }); expect(within(pt).getAllByTestId("pos-management").map((c) => c.textContent)).toEqual(["policy v4", "fixed rules"]);
+  });
   it("CS-03 (step 34): each position shows the deadline its own rules set, and why; a position whose rules set none says so (test-only variants of the captured rows)", async () => {
     const open = { ...clone(S["positionOpenVariant"]), holdUntil: { at: "2031-01-06T09:45:00.000Z", reason: "SESSION_CLOSE" } }, free = { ...clone(S["positionClosed"]), holdUntil: null };
     serve({ positions: { positions: [open, free] } }); wrap(<PaperTradingScreen />);

@@ -1,7 +1,8 @@
-import { hasMonitoringNote, latestEmergencyPolicy, listActiveControls, advanceOrderStatus, addMonitoringEvent, addPositionEvent, createPaperOrder, fillTotalsForDecision, listDecisionsNeedingPositionSync, getCandidate, getDecision, getExecutionRequest, eachPaperOrder, eachPaperPosition, getPaperOrder, getPaperPosition, getPositionForDecision, listActiveAccounts, listPaperOrders, moveStopLoss, type PaperPositionRow } from "@twins/database";
+import { getManagementPolicy, hasMonitoringNote, latestEmergencyPolicy, listActiveControls, advanceOrderStatus, addMonitoringEvent, addPositionEvent, createPaperOrder, fillTotalsForDecision, listDecisionsNeedingPositionSync, getCandidate, getDecision, getExecutionRequest, eachPaperOrder, eachPaperPosition, getPaperOrder, getPaperPosition, getPositionForDecision, listActiveAccounts, listPaperOrders, moveStopLoss, type PaperPositionRow } from "@twins/database";
 import { dec, div, str, ZERO, type Dec, type FeeSchedule } from "@twins/planning";
 import { fillOrder, healEntryFill, injectedTime, syncPosition, type AlertEvent, type ExecutionDeps } from "./execute";
-import { evaluatePosition, invalidationBreach, unrealizedPnl, type PositionAction, type PositionRules } from "./position";
+import { evaluatePosition, holdingDeadline, invalidationBreach, unrealizedPnl, type PositionAction, type PositionRules } from "./position";
+import { CONTINUATION_REVIEW, continuationReview, REVIEW_EXIT, THESIS_EXIT, type ManagementPolicy } from "./management";
 import { freshPrice, priceQueryFor } from "./prices";
 import { currentRuntimeState } from "@twins/runtime-state";
 import { EMERGENCY_ACTION_NOTE, EMERGENCY_EXIT, EMERGENCY_POLICY_MISSING, emergencyDirective, emergencyStepFor, type ActiveEmergency, type EmergencyDirective, type EmergencyPolicy } from "./emergency";
@@ -13,7 +14,7 @@ import { EMERGENCY_ACTION_NOTE, EMERGENCY_EXIT, EMERGENCY_POLICY_MISSING, emerge
  */
 /** EX-06 (step 36): the monitoring note and alert kind of a breached thesis invalidation level. */
 export const THESIS_INVALIDATED = "THESIS_INVALIDATED";
-export interface MonitorReport { positions: number; monitored: number; unmonitored: number; exits: number; stopMoves: number; breaches: number; alerts: number; reconciled: number; mismatches: number; closed: number; /** EX-06 (step 36): positions whose thesis invalidation level was breached this run (alerted once each) */ invalidations: number; /** EX-12 (step 37): positions an emergency policy acted on this run (closed, or stop to breakeven) */ emergencyActions: number; /** EX-12: positions in an emergency with NO policy configured (left as they were, alerted) */ emergencyPolicyMissing: number }
+export interface MonitorReport { positions: number; monitored: number; unmonitored: number; exits: number; stopMoves: number; breaches: number; alerts: number; reconciled: number; mismatches: number; closed: number; /** EX-06 (step 36): positions whose thesis invalidation level was breached this run (alerted once each) */ invalidations: number; /** EX-12 (step 37): positions an emergency policy acted on this run (closed, or stop to breakeven) */ emergencyActions: number; /** EX-12: positions in an emergency with NO policy configured (left as they were, alerted) */ emergencyPolicyMissing: number; /** EX-06 (step 38): checkpoint continuation reviews stored this run */ reviews: number; /** EX-06: actions the bound management policy took (a tighter stop, or an exit) */ managementActions: number }
 const rulesOf = (p: PaperPositionRow): PositionRules & { plannedMaxLoss?: string | null } => p.rules as unknown as PositionRules & { plannedMaxLoss?: string | null };
 const MON_KIND: Record<string, string> = { STOP_HIT: "STOP_HIT", TARGET_HIT: "TARGET_HIT", TIME_EXIT: "TIME_EXIT", EXPIRY_EXIT: "EXPIRY_EXIT" };
 
@@ -23,13 +24,15 @@ const MON_KIND: Record<string, string> = { STOP_HIT: "STOP_HIT", TARGET_HIT: "TA
  * (Monitoring every user in ONE pass is the Phase 8 scaling item; this changes nothing for production.)
  */
 export async function monitorPositions(d: ExecutionDeps, scope?: { users?: readonly string[] }): Promise<MonitorReport> {
-  const db = d.eval.db, t = (d.eval.now ?? (() => new Date()))(), r: MonitorReport = { positions: 0, monitored: 0, unmonitored: 0, exits: 0, stopMoves: 0, breaches: 0, alerts: 0, reconciled: 0, mismatches: 0, closed: 0, invalidations: 0, emergencyActions: 0, emergencyPolicyMissing: 0 };
+  const db = d.eval.db, t = (d.eval.now ?? (() => new Date()))(), r: MonitorReport = { positions: 0, monitored: 0, unmonitored: 0, exits: 0, stopMoves: 0, breaches: 0, alerts: 0, reconciled: 0, mismatches: 0, closed: 0, invalidations: 0, emergencyActions: 0, emergencyPolicyMissing: 0, reviews: 0, managementActions: 0 };
   const alert = (a: AlertEvent): void => { r.alerts++; d.alert?.(a); };
   const all = [...new Set((await listActiveAccounts(db)).map((a) => a.userId))], only = scope?.users;
   const users = only ? all.filter((u) => only.includes(u)) : all;
   // EX-12 (step 37): the emergency state, read ONCE per run: the platform kill switch (the same runtime safety state every entry check reads) and the owner's emergency-position policy (an unreadable read is null, and then nothing is done)
   const ks = await currentRuntimeState().snapshot().then((x) => ({ active: x.killSwitchActive, version: x.versions.KILL_SWITCH_ACTIVE }), () => null), readPolicy = d.emergencyPolicy ?? (async (): Promise<EmergencyPolicy | null> => { const p = await latestEmergencyPolicy(db); return p && { version: p.version, actions: p.actions, approvedBy: p.approvedBy, approvedAt: p.approvedAt, note: p.note }; });
   const policy: EmergencyPolicy | null | undefined = await readPolicy().then((p) => p, () => undefined);
+  const mgmt = new Map<number, Promise<ManagementPolicy | null>>(); // EX-06 (step 38): the bound versions, read once per run
+  const boundPolicy = (rules: PositionRules): Promise<ManagementPolicy | null> => { const v = rules.managementPolicyVersion; if (typeof v !== "number") return Promise.resolve(null); if (!mgmt.has(v)) mgmt.set(v, getManagementPolicy(db, v).then((p) => p && { version: p.version, onReviewPass: p.onReviewPass, lockR: p.lockR, onReviewFail: p.onReviewFail, onInvalidation: p.onInvalidation, minMinutesLeft: p.minMinutesLeft, approvedBy: p.approvedBy, approvedAt: p.approvedAt, note: p.note })); return mgmt.get(v) as Promise<ManagementPolicy | null>; };
   for (const userId of users) {
     const halts = await listActiveControls(db, userId, t).then((c) => c, () => null);
     const active: ActiveEmergency[] | null = ks === null || halts === null || policy === undefined ? null : [
@@ -57,11 +60,16 @@ export async function monitorPositions(d: ExecutionDeps, scope?: { users?: reado
         // (the stop exits, and adaptive management is the owner's policy). Not checked: an option position (its price is the premium; the level is on the underlying), or a tick that exits anyway.
         if (rules.instrumentKind !== "option" && !actions.some((a) => a.kind === "EXIT")) {
           const dec0 = await getDecision(db, userId, pos.decisionId), cand = dec0 ? await getCandidate(db, dec0.candidateId) : null, hit = cand ? invalidationBreach(cand.invalidation, price) : null;
+          const bound = hit ? await boundPolicy(rules) : null, exitOnBreach = bound?.onInvalidation === "EXIT_REMAINING"; // EX-06 (step 38): what the bound management policy permits on a breach
           if (hit && !(await hasMonitoringNote(db, userId, pos.decisionId, "ALERT", THESIS_INVALIDATED))) {
-            const detail = `${pos.instrument}: price ${px.price} is ${hit.breachWhen === "BELOW" ? "at or below" : "at or above"} the invalidation level ${hit.price}${hit.condition ? ` (${hit.condition})` : ""}; the stop ${pos.stopLoss} still applies, and nothing was closed`;
-            await addMonitoringEvent(db, userId, { accountId: pos.accountId, decisionId: pos.decisionId, kind: "ALERT", payload: { note: THESIS_INVALIDATED, invalidation: hit, price: px.price, stop: pos.stopLoss } });
+            const detail = `${pos.instrument}: price ${px.price} is ${hit.breachWhen === "BELOW" ? "at or below" : "at or above"} the invalidation level ${hit.price}${hit.condition ? ` (${hit.condition})` : ""}; ${exitOnBreach ? `management policy v${bound?.version} exits what remains` : `the stop ${pos.stopLoss} still applies, and nothing was closed`}`;
+            await addMonitoringEvent(db, userId, { accountId: pos.accountId, decisionId: pos.decisionId, kind: "ALERT", payload: { note: THESIS_INVALIDATED, invalidation: hit, price: px.price, stop: pos.stopLoss, ...(bound ? { managementPolicyVersion: bound.version, onInvalidation: bound.onInvalidation } : {}) } });
             alert({ kind: THESIS_INVALIDATED, severity: "WARNING", userId, accountId: pos.accountId, positionId: pos.id, decisionId: pos.decisionId, dedupeKey: `thesis-invalidated:${pos.id}`, detail: detail.slice(0, 300) });
             r.invalidations++;
+          }
+          if (hit && exitOnBreach) {
+            const res = await exitPosition(d, alert, userId, pos, rules, { reason: THESIS_EXIT, quantity: dec(pos.quantity), intendedPrice: price, targetIndex: null });
+            if (res) { r.exits++; r.managementActions++; if (res.closed) r.closed++; await addMonitoringEvent(db, userId, { accountId: pos.accountId, decisionId: pos.decisionId, kind: "ALERT", payload: { note: "MANAGEMENT_EXIT", reason: THESIS_EXIT, managementPolicyVersion: bound?.version, quantity: pos.quantity, price: px.price, orderStatus: res.status } }); continue; }
           }
         }
         for (const a of actions) {
@@ -77,6 +85,7 @@ export async function monitorPositions(d: ExecutionDeps, scope?: { users?: reado
             else await addPositionEvent(db, userId, pos.id, a.reason === "STOP_HIT" ? "STOP_HIT" : a.reason === "TIME_EXIT" ? "TIME_EXIT" : "EXPIRY_EXIT", { detail: a.detail, price: px.price });
             if (a.reason === "STOP_HIT") alert({ kind: "STOP_HIT", severity: "WARNING", userId, accountId: pos.accountId, positionId: pos.id, decisionId: pos.decisionId, dedupeKey: `stop-hit:${pos.id}`, detail: `${pos.instrument} paper position stopped out near ${px.price}` });
             if (res.closed) r.closed++;
+            else if (a.reason === "TARGET_HIT" && typeof a.targetIndex === "number" && a.targetIndex < pos.targets.length - 1) { const bound = await boundPolicy(rules); if (bound) await checkpointReview(d, r, alert, userId, pos.id, rules, bound, a.targetIndex, price, px.price, t); } // EX-06 (step 38): the checkpoint's continuation review
           }
         }
         const rec = await reconcilePosition(d, userId, pos.id); if (rec) { r.reconciled++; if (!rec.ok) { r.mismatches++; alert({ kind: "RECONCILIATION_MISMATCH", severity: "CRITICAL", userId, accountId: pos.accountId, positionId: pos.id, decisionId: pos.decisionId, dedupeKey: `recon:${pos.id}:${Math.floor(t.getTime() / 600_000)}`, detail: rec.differences.join("; ") }); } }
@@ -147,6 +156,30 @@ async function emergencyStep(d: ExecutionDeps, r: MonitorReport, alert: (a: Aler
   r.exits++; r.emergencyActions++; if (res.closed) r.closed++;
   await note({ detail: step.detail, quantity: str(step.quantity, 8), orderStatus: res.status });
   return "HANDLED";
+}
+
+/**
+ * EX-06 / RE-06 (step 38): the CONTINUATION REVIEW at checkpoint `k` (target k+1 reached, its rung exited, the position still open), under the position's BOUND management policy. Stored once per
+ * checkpoint (a CONTINUATION_REVIEW monitoring note with every check, the result and the action), then the action the policy permits: a tighter stop (validated), an exit of what remains
+ * (REVIEW_EXIT), or nothing. A review is never repeated for its checkpoint, and nothing outside the policy's closed action set can happen here.
+ */
+async function checkpointReview(d: ExecutionDeps, r: MonitorReport, alert: (a: AlertEvent) => void, userId: string, positionId: string, rules: PositionRules, policy: ManagementPolicy, k: number, price: Dec, priceObs: number, t: Date): Promise<void> {
+  const db = d.eval.db, key = `checkpoint-${k}`, fresh = await getPaperPosition(db, userId, positionId);
+  if (!fresh || fresh.status !== "OPEN" || (await hasMonitoringNote(db, userId, fresh.decisionId, "ALERT", CONTINUATION_REVIEW, key))) return;
+  const dec0 = await getDecision(db, userId, fresh.decisionId), cand = dec0 ? await getCandidate(db, dec0.candidateId) : null;
+  const review = continuationReview({ side: fresh.side, avgEntry: dec(fresh.avgEntryPrice), initialStop: dec(fresh.initialStop), stop: dec(fresh.stopLoss), price, checkpoint: k, invalidation: cand?.invalidation ?? null, holdUntil: holdingDeadline(fresh.openedAt, rules)?.at ?? null, now: t }, policy, rules);
+  const act = review.action, ids = { userId, accountId: fresh.accountId, positionId: fresh.id, decisionId: fresh.decisionId };
+  await addMonitoringEvent(db, userId, { accountId: fresh.accountId, decisionId: fresh.decisionId, kind: "ALERT", payload: { note: CONTINUATION_REVIEW, activation: key, checkpoint: k, target: fresh.targets[k] ?? null, managementPolicyVersion: policy.version, policy: review.version, price: priceObs, checks: review.checks, result: review.result,
+    action: act.kind === "MOVE_STOP" ? { kind: act.kind, reason: act.reason, from: fresh.stopLoss, to: str(act.stop, 8), detail: act.detail } : act.kind === "STOP_MOVE_REFUSED" ? { kind: act.kind, proposed: str(act.proposed, 4), reason: act.reason } : { kind: act.kind, detail: act.detail } } });
+  r.reviews++;
+  if (act.kind === "MOVE_STOP") {
+    await moveStopLoss(db, userId, fresh.id, str(act.stop, 8)); r.stopMoves++; r.managementActions++;
+    await addPositionEvent(db, userId, fresh.id, "STOP_MOVED", { from: fresh.stopLoss, to: str(act.stop, 8), reason: `MANAGEMENT_${act.reason}`, price: priceObs, managementPolicyVersion: policy.version, checkpoint: k });
+    await addMonitoringEvent(db, userId, { accountId: fresh.accountId, decisionId: fresh.decisionId, kind: "STOP_MOVED", payload: { from: fresh.stopLoss, to: str(act.stop, 8), reason: `MANAGEMENT_${act.reason}` } });
+  } else if (act.kind === "EXIT_REMAINING") {
+    const res = await exitPosition(d, alert, userId, fresh, rules, { reason: REVIEW_EXIT, quantity: dec(fresh.quantity), intendedPrice: price, targetIndex: null });
+    if (res) { r.exits++; r.managementActions++; if (res.closed) r.closed++; alert({ kind: "REVIEW_EXIT", severity: "WARNING", ...ids, dedupeKey: `review-exit:${fresh.id}:${k}`, detail: `${fresh.instrument}: the continuation review at target ${k + 1} failed (${review.checks.filter((c) => c.result === "FAIL").map((c) => c.name).join(", ")}); management policy v${policy.version} exited what remained` }); }
+  }
 }
 
 /** Compares the position with its fills and orders. A difference is recorded as RECONCILIATION_MISMATCH (and escalated by the caller); an agreement as RECONCILED. With `repair`, the position is re-derived from the fills. */
