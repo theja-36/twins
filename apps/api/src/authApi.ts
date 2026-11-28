@@ -32,7 +32,7 @@ function strict(body: unknown, allowed: readonly string[], required: readonly st
 }
 const str = (v: unknown, name: string, max = 256): string => { if (typeof v !== "string" || v.length === 0 || v.length > max) throw new PlatformError("VALIDATION", "invalid field", [`invalid: ${name}`]); return v; };
 
-export function registerAuthRoutes(app: FastifyInstance, deps: { auth: AuthService; /** Read-only administrator views (Stage 09.5). Absent = the two routes are not registered. */ admin?: { listUsers(): Promise<{ users: unknown[]; total: number }>; status(): Promise<unknown>; /** Stage 09.6 read-only observability views; each route is registered only when its reader is supplied. */ notifications?(limit: number): Promise<unknown>; observability?(): Promise<unknown>; audit?(limit: number): Promise<unknown>; dataSources?(): Promise<unknown> } }): void {
+export function registerAuthRoutes(app: FastifyInstance, deps: { auth: AuthService; /** Read-only administrator views (Stage 09.5). Absent = the two routes are not registered. */ admin?: { listUsers(): Promise<{ users: unknown[]; total: number }>; status(): Promise<unknown>; /** Stage 09.6 read-only observability views; each route is registered only when its reader is supplied. */ notifications?(limit: number): Promise<unknown>; observability?(): Promise<unknown>; audit?(limit: number): Promise<unknown>; dataSources?(): Promise<unknown>; /** Phase 6 step 8: freshness, quality, lineage and reconciliation of the owner feed files (read-only). */ dataQuality?(): Promise<unknown> } }): void {
   const { auth } = deps;
   const send = (reply: FastifyReply, e: unknown): FastifyReply => { const { status, body } = toErrorBody(e); return reply.code(status).send(body); };
   const route = <B = unknown, P = Record<string, string>>(method: "get" | "post", path: string, h: (req: FastifyRequest<{ Body: B; Params: P }>, reply: FastifyReply) => Promise<unknown>): void => {
@@ -120,6 +120,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: { auth: AuthServi
     if (admin.observability) { const f = admin.observability; route("get", "/admin/observability", async (req) => { requireAdmin(await requireSession(auth, req)); return f(); }); }
     if (admin.audit) { const f = admin.audit; route("get", "/admin/audit", async (req) => { requireAdmin(await requireSession(auth, req)); return f(lim((req.query as { limit?: string }).limit, 50)); }); }
     if (admin.dataSources) { const f = admin.dataSources; route("get", "/admin/data-sources", async (req) => { requireAdmin(await requireSession(auth, req)); return f(); }); }
+    if (admin.dataQuality) { const f = admin.dataQuality; route("get", "/admin/data-quality", async (req) => { requireAdmin(await requireSession(auth, req)); return f(); }); }
   }
   route("post", "/admin/users", async (req, reply) => {
     const a = await requireSession(auth, req), actor = requireAdmin(a), b = strict(req.body, ["email", "password", "displayName", "role"], ["email", "password"]);

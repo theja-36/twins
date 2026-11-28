@@ -2,6 +2,7 @@
  * Stage 09.5 (administrator workspace): STRICT relay schemas for the two read-only administrator views, built from the REAL backend output (the administrator list and the API status builder, proved by the backend integration test adminReads.test.ts). Undeclared fields are STRIPPED. The user list carries no password hash, session or private trader data; the status carries no secret, path or host name.
  */
 import { z } from "zod";
+import { AdminDataQualityRelay } from "./schemas.feedAnalytics";
 
 const txt = (n = 400) => z.string().max(n), id = z.string().max(64), ts = z.string().max(40);
 export const AdminUserRow = z.object({ id, email: txt(254), displayName: txt(120).nullable(), role: z.enum(["ADMIN", "TRADER"]), isActive: z.boolean(), createdAt: ts });
@@ -33,4 +34,4 @@ export const AdminDataSourcesRelay = z.object({
   intakeOutbox: Sec({ pending: Cnt, deadLetter: Cnt, oldestPendingAt: ts.nullable(), oldestPendingAgeSeconds: Age }),
   scans: Sec({ recent: z.array(z.object({ id, kind: txt(40), status: txt(30), dataSource: txt(30), startedAt: ts, completedAt: ts.nullable(), candidateCount: Cnt.nullable(), errorKind: txt(60).nullable(), ageSeconds: z.number().int() })).max(50) }),
 });
-export const ADMIN_RELAY_SCHEMAS = { "admin.users.list": AdminUsersRelay, "admin.system.status": AdminSystemRelay, "admin.notifications": AdminNotificationsRelay, "admin.observability": AdminObservabilityRelay, "admin.audit": AdminAuditRelay, "admin.dataSources": AdminDataSourcesRelay } as const;
+export const ADMIN_RELAY_SCHEMAS = { "admin.users.list": AdminUsersRelay, "admin.dataQuality": AdminDataQualityRelay, "admin.system.status": AdminSystemRelay, "admin.notifications": AdminNotificationsRelay, "admin.observability": AdminObservabilityRelay, "admin.audit": AdminAuditRelay, "admin.dataSources": AdminDataSourcesRelay } as const;

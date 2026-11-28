@@ -4,3 +4,4 @@ export * from "./health";
 export * from "./calendar";
 export * from "./schedules";
 export * from "./alertRules";
+export * from "./freshness";

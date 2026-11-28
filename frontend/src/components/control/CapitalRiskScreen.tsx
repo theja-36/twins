@@ -14,6 +14,7 @@ import { LoadedAt, Section } from "@/components/desk/parts";
 import { Facts, Meter } from "@/ui/workstation";
 import { MetricStrip, WorkArea } from "@/ui/trading";
 import { CapitalForm, RiskPolicyForm } from "./CapitalRiskForms";
+import { StressSection } from "./StressSection";
 
 const NOT_SET = <span className="muted">not set</span>;
 const money = (v: string | null, cur = "INR") => (v === null ? NOT_SET : <span className="num">{formatMoney(v, cur)}</span>);
@@ -122,6 +123,7 @@ export function CapitalRiskScreen() {
                     <p className="xs muted m-0 mt-3">Positions are on <Link href="/portfolio">Portfolio</Link> and <Link href="/paper">Paper Trading</Link>.</p>
                   </DataRegion>
                 </Section>
+                <StressSection accountId={sel.account.id} />
                 <Section id="cr-p" title="Risk policy in force" aside={<LoadedAt updatedAt={pol.dataUpdatedAt} />}>
                   <DataRegion state={st(pol)} what="the risk policy" deniedNote="This account is not available to you." onRetry={() => void pol.refetch()}>
                     {policy ? (

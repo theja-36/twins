@@ -4,12 +4,13 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { AuthService } from "@twins/auth";
 import { parseLastPriceFile, parseOhlcFile } from "@twins/agents";
 import { prepareSeries, regimeAt, viewAt, REGIME_VERSION } from "@twins/quant";
-import type { MarketFeedScope } from "@twins/shared";
+import { loadExchangeCalendar, type MarketFeedScope } from "@twins/shared";
 import { PlatformError, authorize, ownerScope, toErrorBody, type Permission } from "@twins/types";
 import { bearerSessionToken } from "./authApi.js";
 import { marketFeedGate } from "./telegramIntelApi.js";
 import { query } from "./userApi.js";
 import { optionChainView, termStructureView } from "./termStructureView.js";
+import { optionsAnalyticsView } from "./feedAnalytics.js";
 
 /**
  * MARKET REGIME (closes G-16 for the market screen). For each series in the market feed's own OHLC snapshot (`<snapshot dir>/ohlc.json`, written by the owner's feed refresh), the CAUSAL regime of
@@ -54,5 +55,7 @@ export function registerMarketRegimeRoute(app: FastifyInstance, deps: { auth: Au
   // Phase 2: the IV term structure of the owner feed's option-chain snapshot (the same feed files the worker reads; the API is given the feed directory by the launcher).
   // Phase 3: one expiry of the same snapshot, strike by strike, with the chain analytics; `key` is MARKET:SYMBOL:YYYY-MM-DD from the list the answer carries
   get("/quant/options-chain", "quant:read", async (req) => { const q = query(req as never, ["key"]) as Record<string, string | undefined>; const k = q["key"]; if (k !== undefined && !/^[A-Z]{2,6}:[A-Z0-9&._-]{1,30}:\d{4}-\d{2}-\d{2}$/.test(k)) throw new PlatformError("VALIDATION", "invalid key", ["key:INVALID"]); const feed = deps.feedDir ?? process.env["TWINS_OWNER_FEED_DIR"]; return optionChainView([...(feed ? [join(feed, "owner-feed.option-chain.json")] : []), join(deps.snapshotDir, "option-chain.json")], (deps.now ?? (() => new Date()))(), k ?? null); });
+  // Phase 6 step 7: calculated options and volatility analytics of the same feed files (historical volatility, liquidity; OI buildup, IV rank and Greeks with their availability)
+  get("/quant/options-analytics", "quant:read", async (req) => { query(req as never, []); return optionsAnalyticsView(deps.feedDir ?? (process.env["TWINS_OWNER_FEED_DIR"] || null), (deps.now ?? (() => new Date()))(), loadExchangeCalendar()); });
   get("/quant/options-term-structure", "quant:read", async (req) => { query(req as never, []); const feed = deps.feedDir ?? process.env["TWINS_OWNER_FEED_DIR"]; return termStructureView([...(feed ? [join(feed, "owner-feed.option-chain.json")] : []), join(deps.snapshotDir, "option-chain.json")], (deps.now ?? (() => new Date()))()); });
 }

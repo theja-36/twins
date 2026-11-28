@@ -5,6 +5,7 @@ export * from "./costs";
 export * from "./stop";
 export * from "./sizing";
 export * from "./risk";
+export * from "./stress";
 export * from "./simulator";
 export * from "./evaluate";
 export * from "./cycle";

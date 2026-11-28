@@ -20,7 +20,7 @@
  *   index) is the backstop.
  */
 
-import { loadMarketFeedScope, manualScanExpired, mayUseMarketData } from "@twins/shared";
+import { loadExchangeCalendar, loadMarketFeedScope, manualScanExpired, mayUseMarketData } from "@twins/shared";
 import { UnrecoverableError, Queue, Worker, type Job } from "bullmq";
 import { assertIntakeEnabled, configureRuntimeState, currentRuntimeState, pgStateSource, SafetyRefusalError } from "@twins/runtime-state";
 import { loadStopLossConfig } from "@twins/stop-loss";
@@ -29,6 +29,7 @@ import { DEFAULT_REDUCE_ONLY_POLICY, getRiskDecision, intelligenceOf, reduceOnly
 import { buildSourceHealth, observeProviderFiles } from "@twins/providers";
 import { recordShadowObservation } from "./shadowStore.js";
 import { loadReduceOnlyShadowFlag, loadShadowPersistFlag, runReduceOnlyShadow, type ShadowDeps, type ShadowInputs } from "./reduceOnlyShadow.js";
+import { shadowVolatilityFromFile } from "./volatilityInput.js";
 import { loadPaperConfig, snapshotPriceSource, startPaperLoop } from "@twins/paper";
 import { alerterFromEnv, observe, recordProcessStart, type Alerter } from "@twins/alerting";
 import { loadOpportunityConfig, runOpportunityCycle } from "@twins/opportunity";
@@ -480,18 +481,21 @@ async function gatherShadowInputs(db: Db | undefined, decisionId: string): Promi
       hoursToHighImpactEvent = hours.length ? Math.min(...hours) : null;
     }
   } catch { /* unknown stays null */ }
-  let thinEvidence = true, unitRisk: number | null = null;
+  let thinEvidence = true, unitRisk: number | null = null, volatilityRatio: number | null = null;
   try {
     const d = db ? await getRiskDecision(db, decisionId) : null;
     if (d) {
+      // B-13 (Phase 6 step 7): the decision's own underlying's short/long volatility ratio, only from FRESH feed bars; otherwise null (the factor stays off)
+      volatilityRatio = shadowVolatilityFromFile(process.env["TWINS_AGENT_OHLC_PROVIDER"], `${d.market ?? process.env["TWINS_AGENT_OHLC_MARKET"] ?? "NSE"}:${d.symbol}`, new Date(), loadExchangeCalendar()).ratio;
       const intel = intelligenceOf(d);
       thinEvidence = intel === null ? true : (intel.confidence.sampleSize ?? 0) < THIN_SAMPLE;
       const entry = d.entryPrice === null ? NaN : Number(d.entryPrice), level = d.stopLoss === null ? NaN : Number(d.stopLoss);
       unitRisk = Number.isFinite(entry) && Number.isFinite(level) ? Math.abs(entry - level) : null;
     }
   } catch { /* defaults stay */ }
-  // drawdown and volatility have no source yet: null (the factor stays off and is listed as unknown)
-  return { drawdownPct: null, volatilityRatio: null, hoursToHighImpactEvent, unusableSources, thinEvidence, unitRisk };
+  // drawdown: these risk decisions are platform-level (signal-derived, no trading account), so there is no account equity to measure; the ENFORCED drawdown limit is per account, in the planning pre-flight,
+  // on the paper realised equity curve (B-13). It stays null: the factor is off and listed as unknown, never guessed. Volatility: see above (null unless the feed's bars are fresh).
+  return { drawdownPct: null, volatilityRatio, hoursToHighImpactEvent, unusableSources, thinEvidence, unitRisk };
 }
 const reduceOnlyShadowDeps = (log: StructuredLogger, db: Db | undefined): ShadowDeps => ({
   enabled: reduceOnlyShadowEnabled, log,

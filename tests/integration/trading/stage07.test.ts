@@ -153,6 +153,30 @@ describe("human approval", () => {
 });
 
 describe("paper execution and trade management", () => {
+  it("B-12 (27 Nov 2026): a price that GAPS through the stop exits at the gap price, never at the stop; the loss is larger than planned and recorded as it happened", async () => {
+    price = { price: 100, asOf: NOW.toISOString() };
+    const p = await pipeline(); await approveDecision(evalDeps(), { userId: p.userId, decisionId: p.decisionId, idempotencyKey: "approve-key-0001" });
+    const qty = (await getDecision(db, p.userId, p.decisionId))!.permittedSize!.quantity;
+    expect((await requestPaperExecution(execDeps(), { userId: p.userId, decisionId: p.decisionId, mode: "PAPER", idempotencyKey: "exec-key-gap01" })).status).toBe("FILLED");
+    const open = (await getPositionForDecision(db, p.userId, p.decisionId))!; const entry = Number(open.avgEntryPrice), stop = Number(open.stopLoss);
+    expect(stop).toBe(98); expect(entry).toBeCloseTo(100.05, 4);
+    // the next observation is already 8 points below the stop (an overnight gap): no price between 100 and 90 was ever seen
+    price = { price: 90, asOf: NOW.toISOString() }; await monitorPositions(execDeps());
+    const cur = (await getPositionForDecision(db, p.userId, p.decisionId))!;
+    expect(cur).toMatchObject({ status: "CLOSED", exitReason: "STOP_HIT" }); expect(Number(cur.quantity)).toBe(0);
+    const exit = (await listPaperOrders(db, p.userId, { decisionId: p.decisionId, limit: 20 })).find((o) => o.purpose === "EXIT")!;
+    expect(exit).toMatchObject({ status: "FILLED", side: "SELL", orderType: "MARKET" });
+    const fills = await listPaperFills(db, p.userId, exit.id); expect(fills.length).toBeGreaterThan(0);
+    for (const f of fills) { expect(Number(f.price)).toBeLessThan(stop); expect(Number(f.price)).toBeCloseTo(90 * (1 - 5 / 10_000), 6); } // the gap price less the 5 bps exit slippage, never the stop
+    const plannedLoss = qty * (entry - stop), actual = -Number(cur.realizedPnl);
+    expect(actual).toBeGreaterThan(plannedLoss * 4); // about 10.1 per unit against the planned 2.05, plus costs: the gap is not hidden
+    // B-13: the realised equity curve now steps down by exactly that result; it starts at the capital profile and is what the drawdown limit reads
+    const curve = (await paperPortfolioProvider(db).portfolioFor({ userId: p.userId, accountId: p.accountId, now: NOW }))!.equityCurve!;
+    expect(curve[0]).toEqual({ at: "2030-01-01T00:00:00.000Z", equity: 1000000 }); expect(curve).toHaveLength(2);
+    const net = Number((await (await owner()).query("select pnl from trade_outcomes where paper_position_id = $1", [cur.id])).rows[0].pnl);
+    expect(net).toBeLessThan(Number(cur.realizedPnl)); // the recorded result is net of the trade's costs
+    expect(curve[1]!.equity).toBeCloseTo(1000000 + net, 2);
+  });
   it("approve -> execute -> manage -> close: orders, fills and positions stay distinct; duplicates cannot create a second order", async () => {
     price = { price: 100, asOf: NOW.toISOString() };
     const p = await pipeline(); await approveDecision(evalDeps(), { userId: p.userId, decisionId: p.decisionId, idempotencyKey: "approve-key-0001" });
@@ -169,7 +193,7 @@ describe("paper execution and trade management", () => {
     expect(pos).toMatchObject({ status: "OPEN", side: "BUY" }); expect(Number(pos.quantity)).toBe(qty); expect(Number(pos.avgEntryPrice)).toBeCloseTo(100.05, 4); expect(Number(pos.stopLoss)).toBe(98);
     expect((await reconcilePosition(execDeps(), p.userId, pos.id))?.ok).toBe(true);
     const pf = (await paperPortfolioProvider(db).portfolioFor({ userId: p.userId, accountId: p.accountId, now: NOW }))!;
-    expect(pf.openPositions).toHaveLength(1); expect(Number(pf.openPositions[0]!.notional)).toBeCloseTo(qty * 100.05, 0); expect(Number(pf.openPositions[0]!.riskAmount)).toBeCloseTo(qty * 2.05, 0); expect(pf.equityCurve).toBeNull();
+    expect(pf.openPositions).toHaveLength(1); expect(Number(pf.openPositions[0]!.notional)).toBeCloseTo(qty * 100.05, 0); expect(Number(pf.openPositions[0]!.riskAmount)).toBeCloseTo(qty * 2.05, 0); expect(pf.equityCurve).toEqual([{ at: "2030-01-01T00:00:00.000Z", equity: 1000000 }]); // B-13: the realised equity curve starts at the profile's capital; nothing closed yet, so one point (drawdown still too short to evaluate)
 
     // 1st target: half is exited, the position stays open
     price = { price: 104.2, asOf: NOW.toISOString() };

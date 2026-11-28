@@ -61,6 +61,18 @@ const controlApplies = (c: ActiveControl, ctx: RiskContext): boolean => {
 };
 
 /** Phase 1: everything that does not need the position size. Returns hard blocks, restrictions, a size multiplier (only ever <= 1) and the risk headroom the sizing engine must stay inside. */
+/**
+ * The drawdown thresholds for a trader's own limit (B-13, Phase 5 step 6). The limit becomes the halt threshold when it is tighter than the platform's. The reduce and caution thresholds keep the platform value
+ * while it still sits below the next threshold up; otherwise they keep their platform PROPORTION of it, so caution < reduce < halt always holds.
+ * Taking the minimum of each threshold and the limit (as before) made them EQUAL for any limit at or under 5%, and the governor refuses equal thresholds: the evaluation threw. That stayed hidden only because no
+ * equity curve was ever supplied.
+ */
+export function drawdownPolicyFor(base: DrawdownPolicy, maxDrawdownPct: string | null): DrawdownPolicy {
+  const lim = maxDrawdownPct === null ? NaN : Number(maxDrawdownPct);
+  if (!(Number.isFinite(lim) && lim > 0) || lim >= base.haltPct) return base;
+  const haltPct = lim, reducePct = base.reducePct < haltPct ? base.reducePct : haltPct * (base.reducePct / base.haltPct), cautionPct = base.cautionPct < reducePct ? base.cautionPct : reducePct * (base.cautionPct / base.reducePct);
+  return { ...base, haltPct, reducePct, cautionPct };
+}
 export function preflightRisk(ctx: RiskContext): Preflight {
   const { limits: L, extras: X, candidate: c } = ctx, blocks: RiskReason[] = [], restr: RiskReason[] = [], infos: RiskReason[] = [];
   let mult = 1;
@@ -126,7 +138,7 @@ export function preflightRisk(ctx: RiskContext): Preflight {
     if (remOpen <= ZERO) blocks.push(R("PORTFOLIO_RISK_BUDGET_EXHAUSTED", "BLOCK", "the risk of open positions has used the portfolio risk limit", { limit: str(openLimit), value: str(openRisk) }));
     if (remGroup !== null && remGroup <= ZERO) blocks.push(R("CORRELATED_EXPOSURE_LIMIT", "BLOCK", `open risk in the correlated ${exposure.groupKey} group has used its limit`, { limit: str(groupLimit), value: str(groupRisk), correctiveAction: "reduce correlated exposure first" }));
     if (P.equityCurve && P.equityCurve.length >= 2) {
-      const policy: DrawdownPolicy = L.maxDrawdownPct ? { ...X.drawdown, haltPct: Math.min(X.drawdown.haltPct, Number(L.maxDrawdownPct)), reducePct: Math.min(X.drawdown.reducePct, Number(L.maxDrawdownPct)), cautionPct: Math.min(X.drawdown.cautionPct, Number(L.maxDrawdownPct)) } : X.drawdown;
+      const policy: DrawdownPolicy = drawdownPolicyFor(X.drawdown, L.maxDrawdownPct);
       const dd = evaluateDrawdown(P.equityCurve, policy, P.previousDrawdownLevel ?? null);
       level = dd.level;
       const m = policy.sizeMultipliers[dd.level];
@@ -178,8 +190,7 @@ export function haltTriggers(p: PortfolioState | null, limits: Pick<RiskPolicyLi
     out.push({ kind: "DAILY_LOSS_HALT", reason: `realised loss ${p.realizedLossToday} reached the daily limit ${limits.maxDailyLoss}`, expiresAt: new Date(nextDay) });
   }
   if (p.equityCurve && p.equityCurve.length >= 2) {
-    const base = extras.drawdown, hp = limits.maxDrawdownPct ? Math.min(base.haltPct, Number(limits.maxDrawdownPct)) : base.haltPct;
-    const dd = evaluateDrawdown(p.equityCurve, { ...base, haltPct: hp, reducePct: Math.min(base.reducePct, hp), cautionPct: Math.min(base.cautionPct, hp) }, p.previousDrawdownLevel ?? null);
+    const dd = evaluateDrawdown(p.equityCurve, drawdownPolicyFor(extras.drawdown, limits.maxDrawdownPct), p.previousDrawdownLevel ?? null);
     if (dd.level === "HALT_NEW_ENTRIES") out.push({ kind: "DRAWDOWN_HALT", reason: `drawdown level ${dd.level} reached`, expiresAt: null });
   }
   return out;

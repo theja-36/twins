@@ -25,7 +25,18 @@ export const RiskControlRow = z.object({ id, userId: id.nullable(), scope: z.enu
 export const RiskControlsRelay = z.object({ controls: z.array(RiskControlRow).max(200) });
 /** The user's "alerts read up to" marker (WS-5): one UTC time or null. Strict: nothing else may come back with it. */
 export const AlertReadMarkerRelay = z.object({ scope: z.literal("TRADER_ALERTS"), seenThrough: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/).nullable() }).strict();
-export const CAPITAL_RELAY_SCHEMAS = { "capital.profile": CapitalProfileRelay, "risk.policy": RiskPolicyRelay, "risk.controls": RiskControlsRelay, "alerts.readMarker": AlertReadMarkerRelay } as const;
+/** B-11: the stress test of the trader's own open paper positions (GET /risk/stress). Numbers are the stress library's money and percent figures; every assumption and left-out position travels with them. */
+const Num = z.number().finite();
+const StressScenario = z.object({ id: txt(40), label: txt(80), pnl: Num, pnlPctOfCapital: Num, worstPosition: z.object({ symbol: txt(80), pnl: Num }).nullable(), breachesLimit: z.boolean() });
+export const RiskStressRelay = z.object({
+  accountId: id, mode: z.literal("PAPER"), asOf: ts, version: z.literal("portfolio-stress-v1"), method: z.literal("scenario-stress-v1"),
+  state: z.enum(["OK", "NO_OPEN_POSITIONS", "NOTHING_STRESSABLE", "UNAVAILABLE"]), reason: txt(200).nullable(), capital: Num.nullable(), maxLossPct: Num.nullable(),
+  report: z.object({ version: z.literal("scenario-stress-v1"), capital: Num, maxLossPct: Num, results: z.array(StressScenario).max(20), worst: StressScenario.nullable(), anyBreach: z.boolean(), limitations: z.array(txt(400)).max(10), grantsApproval: z.literal(false) }).nullable(),
+  stressed: z.array(z.object({ instrument: txt(80), exchange: txt(20), side: z.enum(["BUY", "SELL"]), quantity: Num, price: Num, priceAsOf: ts, priceSource: txt(80), stop: Num.nullable() })).max(500),
+  excluded: z.array(z.object({ instrument: txt(80), exchange: txt(20), reason: z.enum(["NO_FRESH_MARK", "OPTION_NEEDS_RATE", "UNKNOWN_INSTRUMENT_KIND", "INVALID_POSITION"]) })).max(500),
+  assumptions: z.array(txt(300)).max(10),
+});
+export const CAPITAL_RELAY_SCHEMAS = { "capital.profile": CapitalProfileRelay, "risk.policy": RiskPolicyRelay, "risk.controls": RiskControlsRelay, "risk.stress": RiskStressRelay, "alerts.readMarker": AlertReadMarkerRelay } as const;
 
 /**
  * D5: the trader's OWN capital profile and risk policy, saved from the screen. Strict bodies (an unknown field is refused here and again upstream); every amount is a plain decimal string.

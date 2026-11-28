@@ -15,6 +15,7 @@
 import { randomUUID } from "node:crypto";
 import Fastify from "fastify";
 import pg from "pg";
+import { RiskStressRelay } from "../../../frontend/src/bff/schemas.capital";
 import { afterAll, describe, expect, it } from "vitest";
 import { AuthService, hashSessionToken, newSessionToken, sqlAuditSink, sqlAuthStore } from "../../../packages/auth/src/index";
 import { ingestOutcomes } from "../../../packages/outcomes/src/index";
@@ -287,6 +288,27 @@ describe("G. risk controls (real rows written by the real setRiskControl)", () =
   it("the control read filters by owner EXPLICITLY (risk-control hardening, defence in depth beside forced RLS): another trader's control is invisible both under the restricted role and on the superuser connection where RLS is bypassed", async () => {
     await withControls(); const asX = (await listActiveControls(dbRls, X.userId, NOW)).filter((c) => c.userId === A.p.userId); expect(asX).toEqual([]);
     const asSuper = (await listActiveControls(db, X.userId, NOW)).filter((c) => c.userId === A.p.userId); expect(asSuper).toEqual([]); // before the explicit filter this returned 2 rows on a superuser connection: isolation then rested on row-level security alone
+  });
+});
+
+describe("G2. stress test of the trader's own open paper positions (B-11, Phase 5 step 6)", () => {
+  it("the REAL output passes the BFF's strict relay schema; with only closed positions the answer is NO_OPEN_POSITIONS with the trader's own limit", async () => {
+    await ready(); const r = await get(`/risk/stress?accountId=${A.p.accountId}`, A.token); expect(r.status).toBe(200);
+    const parsed = RiskStressRelay.safeParse(r.body); expect(parsed.success, JSON.stringify(parsed.success ? null : parsed.error.issues).slice(0, 600)).toBe(true);
+    expect(r.body).toMatchObject({ accountId: A.p.accountId, mode: "PAPER", version: "portfolio-stress-v1", method: "scenario-stress-v1" });
+    expect((r.body["assumptions"] as string[]).length).toBe(5); expect(isIso(r.body["asOf"])).toBe(true);
+    // this test's operations carry no price provider, so every open position is unmarked: listed, not stressed (never valued by guesswork)
+    // A has a capital profile and a policy, and its positions in this fixture are all CLOSED (entry, target exit, stop exit): nothing open, so nothing is stressed and nothing invented
+    expect(r.body).toMatchObject({ state: "NO_OPEN_POSITIONS", report: null, stressed: [], excluded: [] }); expect(typeof r.body["capital"]).toBe("number"); expect(typeof r.body["maxLossPct"]).toBe("number");
+  });
+  it("a trader with no capital profile gets UNAVAILABLE with the reason, not a zero result", async () => {
+    await ready(); const b = (await get(`/risk/stress?accountId=${X.accountId}`, X.token)).body;
+    expect(RiskStressRelay.safeParse(b).success).toBe(true); expect(b).toMatchObject({ state: "UNAVAILABLE", report: null, capital: null }); expect(String(b["reason"])).toMatch(/capital profile/);
+  });
+  it("another trader's account and an ADMIN are 404; a missing accountId is a validation error; no session is 401", async () => {
+    await ready(); expect((await get(`/risk/stress?accountId=${A.p.accountId}`, X.token)).status).toBe(404); expect((await get(`/risk/stress?accountId=${A.p.accountId}`, ADMIN_TOKEN)).status).toBe(404);
+    expect((await get("/risk/stress", A.token)).status).toBe(422); expect((await app.inject({ method: "GET", url: `/risk/stress?accountId=${A.p.accountId}` })).statusCode).toBe(401);
+    expect(JSON.stringify((await get(`/risk/stress?accountId=${X.accountId}`, X.token)).body)).not.toContain(A.p.accountId);
   });
 });
 

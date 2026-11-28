@@ -2,6 +2,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useAdminDataSources } from "@/api/adminHooks";
+import { FeedQualityPanel } from "./FeedQualityPanel";
 import { deriveState } from "@/state/dataState";
 import { formatIst } from "@/lib/format";
 import { AvailabilityBadge } from "@/ui/badges";
@@ -111,9 +112,10 @@ export function AdminDataSourcesScreen() {
             </>
           )}
         </DataRegion>
+        <FeedQualityPanel />
         <RSection n={4} icon="lock" className="page-block" folded id="ds-n" title="Not available">
           <ul className="plain rows-gap">
-            <li className="cluster base"><AvailabilityBadge kind="UNAVAILABLE" /> <b>Freshness thresholds and alerts</b> <span className="small muted">The platform defines none, so nothing is graded here.</span></li>
+            <li className="cluster base"><AvailabilityBadge kind="UNAVAILABLE" /> <b>Alerts on stale feeds</b> <span className="small muted">Each feed file is graded against the freshness policy (section 5), but no alert fires on it yet: alerts run in the scheduler, which is off on this instance.</span></li>
           </ul>
         </RSection>
       </div>

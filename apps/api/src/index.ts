@@ -31,7 +31,7 @@
  * section 46 - queue architecture).
  */
 
-import { loadMarketFeedScope } from "@twins/shared";
+import { loadExchangeCalendar, loadMarketFeedScope } from "@twins/shared";
 import { createKiteAdapter } from "./integrations/adapters/kite.js";
 import { createDhanAdapter } from "./integrations/adapters/dhan.js";
 import { createUpstoxAdapter } from "./integrations/adapters/upstox.js";
@@ -66,6 +66,7 @@ import { registerAuthRoutes } from "./authApi.js";
 import { registerSessionCredentialHook } from "./sessionCredential.js";
 import { listUsersForAdmin } from "./adminReads.js";
 import { installGracefulShutdown } from "./shutdown.js";
+import { feedQualityView } from "./feedAnalytics.js";
 import { auditTrail, dataSources, queueHealth } from "./adminObservability.js";
 import { registerUserRoutes } from "./userApi.js";
 import { buildUserOps } from "./userOps.js";
@@ -569,7 +570,7 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
     return platformStatus();
   });
   // Stage 09.5: the same status, but for an ADMIN SESSION (no shared service key leaves the server), plus a read-only user list. Registered after the status helper exists.
-  registerAuthRoutes(app, { auth: authService, admin: { listUsers: () => listUsersForAdmin(db), status: platformStatus, notifications: async (limit) => ({ ...(await collectNotifications(platformDb, limit)), note: "System events from audited tables; not the Telegram alert history." }), observability: async () => ({ asOf: new Date().toISOString(), queues: await queueHealth(ownedRedis), mail: mailStatusView(mailDelivery?.status() ?? null, mailer) }), audit: async (limit) => ({ ...(await auditTrail(db, limit)), verification: readAuditVerification(process.env["TWINS_STATUS_DIR"] ? `${process.env["TWINS_STATUS_DIR"]}/audit-verify.json` : undefined, new Date()) }), dataSources: () => dataSources(db) } });
+  registerAuthRoutes(app, { auth: authService, admin: { listUsers: () => listUsersForAdmin(db), status: platformStatus, notifications: async (limit) => ({ ...(await collectNotifications(platformDb, limit)), note: "System events from audited tables; not the Telegram alert history." }), observability: async () => ({ asOf: new Date().toISOString(), queues: await queueHealth(ownedRedis), mail: mailStatusView(mailDelivery?.status() ?? null, mailer) }), audit: async (limit) => ({ ...(await auditTrail(db, limit)), verification: readAuditVerification(process.env["TWINS_STATUS_DIR"] ? `${process.env["TWINS_STATUS_DIR"]}/audit-verify.json` : undefined, new Date()) }), dataSources: () => dataSources(db), dataQuality: async () => feedQualityView(process.env["TWINS_OWNER_FEED_DIR"] || null, new Date(), loadExchangeCalendar()) } });
   // R3: the Operations Centre API (ADMIN session only) and the Prometheus text endpoint (shared service key only; no secret, URL, body or user id is in any metric)
   registerOpsRoutes(app, { auth: authService, db, redis: ownedRedis, rateLimitRedis: () => rateLimitRedis, statusDir: readEnv("TWINS_STATUS_DIR"),
     pools: () => [{ label: "runtime", db }, ...(authDb !== db ? [{ label: "auth", db: authDb }] : []), ...(platformDb !== db ? [{ label: "platform", db: platformDb }] : [])] });

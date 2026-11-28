@@ -247,6 +247,11 @@ export async function fillTotalsForDecision(db: Pick<Db, "transaction">, userId:
 }
 
 /** The PAPER portfolio of one account, derived from the paper tables only (open positions at their average entry and CURRENT stop; net realised result of positions closed since `since`). Paper figures never include real broker state. */
+/** B-13 (Phase 5 step 6): the realised results of an account's closed PAPER trades since a moment, oldest first (the equity curve's steps). Bounded; the same `pnl` the daily-loss limit sums. */
+export async function paperClosedResultsSince(db: Pick<Db, "transaction">, userId: string, accountId: string, since: Date, limit = 5000): Promise<Array<{ closedAt: Date; pnl: string }>> {
+  return withUser(db, userId, async (tx) => (await x(tx).execute(sql`select closed_at, pnl from trade_outcomes where user_id = ${userId}::uuid and account_id = ${accountId}::uuid and mode = 'PAPER' and closed_at >= ${since.toISOString()}::timestamptz order by closed_at, id limit ${Math.min(Math.max(limit, 1), 20000)}`)).rows
+    .map((q) => { const w = row(q); return { closedAt: new Date(w["closed_at"] as string | Date), pnl: String(w["pnl"]) }; }));
+}
 export async function paperPortfolioFacts(db: Pick<Db, "transaction">, userId: string, accountId: string, since: Date): Promise<{ open: Array<{ instrument: string; side: "BUY" | "SELL"; quantity: string; avgEntryPrice: string; stopLoss: string }>; realizedNetSince: string }> {
   return withUser(db, userId, async (tx) => {
     const o = await x(tx).execute(sql`select instrument, side, quantity, avg_entry_price, stop_loss from paper_positions where user_id = ${userId}::uuid and account_id = ${accountId}::uuid and status = 'OPEN'`);

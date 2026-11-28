@@ -95,6 +95,7 @@ export const ADMIN_ROUTES: readonly RouteEntry[] = [
   r({ id: "admin.observability", method: "GET", path: "/admin/observability", scope: "ADMIN_ROLE", permission: null, query: none, response: "AdminObservabilityResponse" }),
   r({ id: "admin.audit", method: "GET", path: "/admin/audit", scope: "ADMIN_ROLE", permission: null, query: q([], ["limit"]), response: "AdminAuditResponse" }),
   r({ id: "admin.dataSources", method: "GET", path: "/admin/data-sources", scope: "ADMIN_ROLE", permission: null, query: none, response: "AdminDataSourcesResponse" }),
+  r({ id: "admin.dataQuality", method: "GET", path: "/admin/data-quality", scope: "ADMIN_ROLE", permission: null, query: none, response: "AdminDataQualityResponse" }),
   r({ id: "admin.newsApprovals.list", method: "GET", path: "/admin/news-approvals", scope: "ADMIN_ROLE", permission: null, query: none, response: "AdminNewsApprovalsResponse", unverified: true }),
   r({ id: "admin.quant.platform", method: "GET", path: "/admin/quant/platform", scope: "ADMIN_ROLE", permission: null, query: none, response: "AdminQuantPlatformResponse", unverified: true }),
   r({ id: "admin.quant.platformIngest", method: "POST", path: "/admin/quant/platform", scope: "ADMIN_ROLE", permission: null, query: none, body: { required: ["kind", "payload"], optional: [] }, response: "AdminQuantPlatformIngestResponse", unverified: true }),
@@ -169,6 +170,7 @@ export const PRIVATE_ROUTES: readonly RouteEntry[] = [
   r({ id: "risk.policySet", method: "POST", path: "/risk/policy", scope: "PRIVATE", permission: "risk-policy:write", query: none, body: { required: ["accountId", "riskPercent", "maxDailyLoss", "maxConcurrentPositions", "maxLots", "minRewardToRisk"], optional: ["maxRiskPerTrade", "allowedUnderlyings", "maxDrawdownPct", "maxPortfolioExposurePct", "maxCorrelatedRiskPct"] }, response: "SettingSavedResponse" }),
   r({ id: "portfolio.get", method: "GET", path: "/portfolio", scope: "PRIVATE", permission: "positions:read", query: q(["accountId"]), response: "PortfolioResponse" }),
   r({ id: "risk.controls", method: "GET", path: "/risk/controls", scope: "PRIVATE", permission: "risk:read", query: none, response: "RiskControlsResponse" }),
+  r({ id: "risk.stress", method: "GET", path: "/risk/stress", scope: "PRIVATE", permission: "risk:read", query: q(["accountId"]), response: "RiskStressResponse" }),
   r({ id: "decisions.list", method: "GET", path: "/decisions", scope: "PRIVATE", permission: "decisions:read", query: q([], ["state", "accountId", "limit", "cursor"]), response: "DecisionsResponse" }),
   r({ id: "decisions.get", method: "GET", path: "/decisions/:id", scope: "PRIVATE", permission: "decisions:read", query: none, response: "DecisionDetailResponse" }),
   r({ id: "approvals.list", method: "GET", path: "/approvals", scope: "PRIVATE", permission: "decisions:read", query: none, response: "ApprovalsResponse" }),
@@ -255,6 +257,7 @@ export const PRIVATE_ROUTES: readonly RouteEntry[] = [
   // G-16: the causal regime of each instrument in the market feed's own snapshot (administrator intelligence; behind the feed licence gate)
   r({ id: "quant.marketRegime", method: "GET", path: "/quant/market-regime", scope: "PRIVATE", permission: "quant:read", query: none, response: "MarketRegimeResponse" }),
   r({ id: "quant.optionChain", method: "GET", path: "/quant/options-chain", scope: "PRIVATE", permission: "quant:read", query: q([], ["key"]), response: "QuantOptionChainResponse", unverified: true }),
+  r({ id: "quant.optionsAnalytics", method: "GET", path: "/quant/options-analytics", scope: "PRIVATE", permission: "quant:read", query: none, response: "QuantOptionsAnalyticsResponse", unverified: true }),
   r({ id: "quant.termStructure", method: "GET", path: "/quant/options-term-structure", scope: "PRIVATE", permission: "quant:read", query: none, response: "QuantTermStructureResponse", unverified: true }),
   // D32: historical signal intelligence. A learned model from the administrator's own replayed signal histories; publishing it lets the research agents cite it (evidence only).
   r({ id: "quant.knowledge", method: "GET", path: "/quant/knowledge", scope: "PRIVATE", permission: "quant:read", query: none, response: "QuantKnowledgeResponse" }),

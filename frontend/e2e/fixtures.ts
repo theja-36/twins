@@ -46,3 +46,12 @@ export async function openRailGroup(page: Page, group: string): Promise<void> {
 }
 /** The theme a page opens in (26 Nov 2026: light by default, dark by choice). The choice lives in the `twins_theme` cookie, which the server reads, exactly as the top-bar switch leaves it. */
 export async function setTheme(page: Page, theme: "light" | "dark"): Promise<void> { await page.context().addCookies([{ name: "twins_theme", value: theme, url: WEB_ORIGIN }]); }
+/**
+ * Waits until every FINITE animation on the page has finished, so axe measures the settled colours in the DEFAULT motion setting. A fold or a page fades in from opacity 0 over 0.2 s
+ * (desk.css `fade-in`, `page-in`); axe caught mid-fade reads a transient contrast that no reader sees once it settles. A spinner or a loading skeleton loops forever and is ignored.
+ * (27 Nov 2026: replaces `emulateMedia({ reducedMotion: "reduce" })` in the specs written for Phase 5–7, which measured the reduced-motion presentation instead of the default one.)
+ */
+export async function settled(page: Page): Promise<void> {
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getComputedTiming().iterations === Infinity), undefined, { timeout: 5_000 });
+}
+

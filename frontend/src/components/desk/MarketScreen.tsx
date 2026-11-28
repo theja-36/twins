@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useCandidates, useChannels, useScans } from "@/api/hooks";
 import { useMarketRegime, useTermStructure } from "@/api/providerHooks";
+import { OptionsAnalyticsPanel } from "./OptionsAnalyticsPanel";
 import { OptionChainPanel } from "./OptionChainPanel";
 import { deriveState } from "@/state/dataState";
 import { formatIst } from "@/lib/format";
@@ -94,6 +95,7 @@ export function MarketScreen() {
           <RegimePanel />
           <div className="span2"><OptionChainPanel /></div>
           <TermStructurePanel />
+          <OptionsAnalyticsPanel />
           <RSection n={4} icon="target" id="ev-h" title="Candidates found" className="page-block" aside={<LoadedAt updatedAt={cands.dataUpdatedAt} />}>
             <DataRegion state={cState} what="candidates" emptyHint="No candidates yet." onRetry={() => void cands.refetch()}>
               <SplitBar label="Candidates by origin" parts={[{ name: SOURCE_LABEL["TELEGRAM"] ?? "Telegram", count: by("TELEGRAM"), tone: "a" }, { name: SOURCE_LABEL["INDEPENDENT"] ?? "Independent", count: by("INDEPENDENT"), tone: "b" }]} />

@@ -1,5 +1,6 @@
 /** Stage 10: STRICT relay schema for GET /data-providers. Undeclared fields are stripped; a declared field that breaks the contract refuses the whole response. Labels are the four allowed words only. */
 import { z } from "zod";
+import { OptionsAnalyticsRelay } from "./schemas.feedAnalytics";
 
 const txt = (n = 300) => z.string().max(n), ts = z.string().max(40);
 const Label = z.enum(["LIVE", "DELAYED", "FIXTURE", "UNAVAILABLE"]);
@@ -47,4 +48,4 @@ export const OptionChainRelay = z.object({
   rows: z.array(z.object({ strike: z.number(), ce: ChainSide, pe: ChainSide })).max(400),
 });
 export type OptionChainT = z.infer<typeof OptionChainRelay>;
-export const PROVIDER_RELAY_SCHEMAS = { "dataProviders.status": DataProvidersRelay, "quant.marketRegime": MarketRegimeRelay, "quant.termStructure": TermStructureRelay, "quant.optionChain": OptionChainRelay } as const;
+export const PROVIDER_RELAY_SCHEMAS = { "dataProviders.status": DataProvidersRelay, "quant.marketRegime": MarketRegimeRelay, "quant.optionsAnalytics": OptionsAnalyticsRelay, "quant.termStructure": TermStructureRelay, "quant.optionChain": OptionChainRelay } as const;

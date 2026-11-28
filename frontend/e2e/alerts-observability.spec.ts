@@ -69,7 +69,10 @@ test.describe("Administrator observability (read-only)", () => {
     await signIn(page, ADMIN); await page.goto("/admin/data-sources");
     await expect(page.getByRole("heading", { name: "Data Sources", level: 1 })).toBeVisible(); await expect(page.getByText("Telegram capture")).toBeVisible(); await expect(page.getByText("Intake outbox")).toBeVisible(); await expect(page.getByText("3,335 s ago")).toBeVisible();
     await expect(page.getByRole("table", { name: "Newest opportunity scans" })).toBeVisible(); await expect(page.getByText("FIXTURE").first()).toBeVisible(); await openDetails(page); await expect(page.getByText(/Market-data providers/)).toBeVisible();
-    await expect(page.getByText(/^(fresh|stale)$/i)).toHaveCount(0);
+    // the observability sections invent no fresh/stale verdict; since Phase 6 step 8 the ONLY verdicts on this page are the feed-quality panel's, computed by the SERVER (freshness-policy-v1) and tagged with their state
+    const verdicts = page.getByText(/^(fresh|stale)$/i);
+    expect(await verdicts.evaluateAll((els) => els.filter((e) => !e.closest("[data-testid='feed-quality']")).length)).toBe(0);
+    expect(await verdicts.evaluateAll((els) => els.every((e) => e.hasAttribute("data-freshness")))).toBe(true);
   });
   test("a trader opening any administrator observability page is told it is not available (no data)", async ({ page }) => {
     await signIn(page, TRADER);

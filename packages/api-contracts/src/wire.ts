@@ -31,6 +31,16 @@ export interface SettingSavedResponse { accountId: Uuid; version: number }
 /** `ActiveControlRow` (planningStore.ts:124; `ControlRef` at :112). GET /risk/controls (userApi.ts:98). */
 export interface ActiveControlView { id: Uuid; userId: string | null; scope: "USER" | "MARKET" | "SOURCE" | "STRATEGY"; scopeKey: string | null; kind: "RESTRICTION" | "DAILY_LOSS_HALT" | "DRAWDOWN_HALT" | "KILL_SWITCH"; reason: string; setAt: string; expiresAt: string | null }
 export interface RiskControlsResponse { controls: ActiveControlView[] }
+/** B-11: GET /risk/stress?accountId (userApi.ts). `portfolioStress` (packages/risk/src/stress/portfolio.ts) on THIS account's open paper positions; a what-if, never an approval. */
+export interface StressScenarioView { id: string; label: string; pnl: number; pnlPctOfCapital: number; worstPosition: { symbol: string; pnl: number } | null; breachesLimit: boolean }
+export interface RiskStressResponse {
+  accountId: Uuid; mode: "PAPER"; asOf: IsoTimestamp; version: "portfolio-stress-v1"; method: "scenario-stress-v1";
+  state: "OK" | "NO_OPEN_POSITIONS" | "NOTHING_STRESSABLE" | "UNAVAILABLE"; reason: string | null; capital: number | null; maxLossPct: number | null;
+  report: { version: "scenario-stress-v1"; capital: number; maxLossPct: number; results: StressScenarioView[]; worst: StressScenarioView | null; anyBreach: boolean; limitations: string[]; grantsApproval: false } | null;
+  stressed: Array<{ instrument: string; exchange: string; side: "BUY" | "SELL"; quantity: number; price: number; priceAsOf: IsoTimestamp; priceSource: string; stop: number | null }>;
+  excluded: Array<{ instrument: string; exchange: string; reason: "NO_FRESH_MARK" | "OPTION_NEEDS_RATE" | "UNKNOWN_INSTRUMENT_KIND" | "INVALID_POSITION" }>;
+  assumptions: string[];
+}
 
 /** `AccountPortfolioFacts` (planningStore.ts:144). Contains NO unrealised P&L, mark price or live balance: none exists in the backend. */
 export interface PortfolioFacts { accountId: Uuid; openPositions: number; allocatedNotional: DecimalString; realizedPnl: DecimalString; totalCapital: DecimalString | null; availableCapital: DecimalString | null; unallocatedCapital: DecimalString | null; capitalProfileVersion: number | null }

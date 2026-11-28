@@ -4,7 +4,7 @@ import type { AuthService } from "@twins/auth";
 import { ANALYTICS_ENDPOINTS, envelope, parseListQuery, sectionOf, type AnalyticsSection } from "@twins/outcomes";
 import { bearerSessionToken } from "./authApi.js";
 import type { UserOps } from "./userOps.js";
-import { dec, str } from "@twins/planning";
+import { dec, portfolioStress, str, type OpenPositionForStress } from "@twins/planning";
 import { decodeCursor, encodeCursor, InvalidCursorError, type CursorKind, type KeysetCursor } from "@twins/database";
 
 /**
@@ -148,6 +148,19 @@ export function registerUserRoutes(app: FastifyInstance, deps: { auth: AuthServi
     return { accountId, mode: "PAPER", isolation: "PER_USER_ACCOUNT", facts, open, notes: ["Allocated notional is paper notional at entry price; margin is not modelled and no live portfolio source is connected, so no live balance is shown.", "The unrealised result covers only open positions with a fresh price from the configured source; positions without one are counted, never valued."] };
   });
   get("/risk/controls", "risk:read", async (u, req) => { query(req, []); return { controls: await ops.controls(u, now()) }; });
+  // B-11: the stress test of THIS account's own open paper positions (scenario-stress-v1 on fresh marks; options and unmarked positions are listed as left out, never valued by guesswork)
+  get("/risk/stress", "risk:read", async (u, req) => {
+    const q = query(req, ["accountId"]), accountId = uuid(q["accountId"], "accountId");
+    if (!(await ops.accounts(u)).some((a) => a.id === accountId)) throw new PlatformError("NOT_FOUND", "not found");
+    const at = now(); let after: KeysetCursor | null = null; const open: OpenPositionForStress[] = [];
+    for (let page = 0; page < 20; page++) {
+      const pg = await ops.positions(u, { status: "OPEN", limit: 200, after });
+      for (const p of pg.rows) if (p.accountId === accountId) { const k = (p.rules as { instrumentKind?: unknown } | null)?.instrumentKind; open.push({ instrument: p.instrument, exchange: p.exchange, side: p.side, quantity: p.quantity, stopLoss: p.stopLoss, instrumentKind: k === "equity" || k === "option" ? k : "unknown", mark: p.mark }); }
+      if (!pg.next) break; after = pg.next;
+    }
+    const capital = (await ops.capital(u, accountId, at)).effective, policy = await ops.riskPolicy(u, accountId, at);
+    return { accountId, mode: "PAPER", asOf: at.toISOString(), ...portfolioStress({ positions: open, availableCapital: capital?.availableCapital ?? null, maxDailyLoss: policy?.maxDailyLoss ?? null }) };
+  });
 
   // ── decisions ─────────────────────────────────────────────────────────────
   get("/decisions", "decisions:read", async (u, req) => {

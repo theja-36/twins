@@ -57,9 +57,32 @@ async function build() {
   const call = (method: "GET" | "POST", url: string, token?: string, payload?: unknown) => app.inject({ method, url, headers: token ? { authorization: `Bearer ${token}` } : {}, ...(payload !== undefined ? { payload: payload as object } : {}) });
   return { app, auth, store, call, mk, calls, ...f };
 }
-const GETS = ["/accounts", `/portfolio?accountId=${ID(1)}`, `/capital/profile?accountId=${ID(1)}`, `/risk/policy?accountId=${ID(1)}`, "/risk/controls", "/decisions", `/decisions/${ID(1)}`, "/approvals", "/execution/orders", `/execution/orders/${ID(1)}/fills`, "/execution/positions", `/execution/positions/${ID(1)}/events`,
+const GETS = ["/accounts", `/portfolio?accountId=${ID(1)}`, `/capital/profile?accountId=${ID(1)}`, `/risk/policy?accountId=${ID(1)}`, "/risk/controls", `/risk/stress?accountId=${ID(1)}`, "/decisions", `/decisions/${ID(1)}`, "/approvals", "/execution/orders", `/execution/orders/${ID(1)}/fills`, "/execution/positions", `/execution/positions/${ID(1)}/events`,
   "/analytics/overview", "/analytics/strategies", "/analytics/channels", "/analytics/independent", "/analytics/agents", "/analytics/decisions", "/analytics/outcomes", "/analytics/insights", "/analytics/drift", "/analytics/data-quality", "/analytics/calibration"];
 const POSTS = [`/decisions/${ID(1)}/approve`, `/decisions/${ID(1)}/reject`, `/decisions/${ID(1)}/cancel`, `/decisions/${ID(1)}/watch`, `/decisions/${ID(1)}/unwatch`];
+
+describe("B-11: GET /risk/stress (the trader's own open paper positions)", () => {
+  it("stresses only THIS account's marked equity positions; options and unmarked positions are listed as left out; the limit is the trader's own daily loss", async () => {
+    const b = await build(), a = await b.mk("a@example.com");
+    b.accounts.set(a.id, [{ id: ID(1), name: "x", tradingMode: "PAPER", baseCurrency: "INR", isActive: true }, { id: ID(2), name: "y", tradingMode: "PAPER", baseCurrency: "INR", isActive: true }]);
+    const mark = { price: "3000", asOf: NOW.toISOString(), source: "memory-fixture" };
+    const row = (n: number, o: Record<string, unknown>) => ({ id: ID(700 + n), userId: a.id, accountId: ID(1), decisionId: ID(800 + n), instrument: `S${n}`, exchange: "NSE", side: "BUY", quantity: "30", initialQuantity: "30", avgEntryPrice: "2990", initialStop: "2850", stopLoss: "2850", targets: [], rules: { instrumentKind: "equity" }, status: "OPEN", mark, unrealizedPnl: "300.00", ...o });
+    const rows = [row(1, {}), row(2, { mark: null }), row(3, { exchange: "NFO", rules: { instrumentKind: "option" } }), row(4, { accountId: ID(2) })];
+    const ops = { ...b.ops, positions: async () => ({ rows, next: null }) as never, riskPolicy: async () => ({ maxDailyLoss: "1800" }) as never };
+    const app2 = Fastify(); registerAuthRoutes(app2, { auth: b.auth }); registerUserRoutes(app2, { auth: b.auth, ops, now: () => NOW });
+    const r = await app2.inject({ method: "GET", url: `/risk/stress?accountId=${ID(1)}`, headers: { authorization: `Bearer ${a.token}` } });
+    expect(r.statusCode).toBe(200); const body = r.json();
+    expect(body).toMatchObject({ accountId: ID(1), mode: "PAPER", state: "OK", capital: 90000, maxLossPct: 2, version: "portfolio-stress-v1" });
+    expect(body.stressed.map((x: { instrument: string }) => x.instrument)).toEqual(["S1"]); // S4 belongs to the other account
+    expect(body.excluded).toEqual([{ instrument: "S2", exchange: "NSE", reason: "NO_FRESH_MARK" }, { instrument: "S3", exchange: "NFO", reason: "OPTION_NEEDS_RATE" }]);
+    expect(body.report.results.map((x: { id: string }) => x.id)).toEqual(["MARKET_DOWN_3", "MARKET_DOWN_7", "MARKET_UP_5", "GAP_DOWN_10", "VOL_SPIKE"]); expect(body.report.grantsApproval).toBe(false);
+  });
+  it("an account the trader does not hold is 404; a missing account is a validation error", async () => {
+    const b = await build(), a = await b.mk("a@example.com"); b.accounts.set(a.id, [{ id: ID(1), name: "x", tradingMode: "PAPER", baseCurrency: "INR", isActive: true }]);
+    expect((await b.call("GET", `/risk/stress?accountId=${ID(9)}`, a.token)).statusCode).toBe(404);
+    expect((await b.call("GET", "/risk/stress", a.token)).statusCode).toBe(422);
+  });
+});
 
 describe("authentication on every user-scoped route", () => {
   it("rejects a missing, malformed, foreign (service-key) and garbage credential on every route with 401", async () => {
