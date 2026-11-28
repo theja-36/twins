@@ -1,0 +1,79 @@
+/**
+ * Phase 10 step 42 (migration 0100): the administrator's AUTO-RELEASE rule (a signal at or above a strength passes the review gate without a manual review) with the record of every release,
+ * and each trader's own AUTO-EXECUTION rule (PAPER only). All append-only. A new version is written only against the version its author saw (optimistic concurrency), with its audit row.
+ */
+import { sql } from "drizzle-orm";
+import type { Db } from "../client";
+import { withUser } from "../withUser";
+
+type Dbx = Pick<Db, "execute">;
+const rowsOf = (r: unknown): Array<Record<string, unknown>> => (Array.isArray(r) ? r : ((r as { rows?: unknown[] }).rows ?? [])) as Array<Record<string, unknown>>;
+const iso = (v: unknown): string => new Date(v as string).toISOString();
+export class AutoRuleError extends Error { constructor(readonly code: "CONCURRENT_CHANGE" | "VALIDATION", m: string) { super(m); this.name = "AutoRuleError"; } }
+
+// ─── the administrator's auto-release rule ─────────────────────────────────
+export interface AutoReleasePolicyRow { id: string; version: number; enabled: boolean; minStrength: number; approvedBy: string; approvedAt: string; note: string }
+const relOf = (r: Record<string, unknown>): AutoReleasePolicyRow => ({ id: String(r["id"]), version: Number(r["version"]), enabled: r["enabled"] === true, minStrength: Number(r["min_strength"]), approvedBy: String(r["approved_by"]), approvedAt: iso(r["created_at"]), note: String(r["note"]) });
+export async function latestAutoReleasePolicy(db: Dbx): Promise<AutoReleasePolicyRow | null> {
+  const r = rowsOf(await db.execute(sql`select * from distribution_auto_release_policies order by version desc limit 1`))[0];
+  return r ? relOf(r) : null;
+}
+export async function listAutoReleasePolicies(db: Dbx, limit: number): Promise<AutoReleasePolicyRow[]> {
+  return rowsOf(await db.execute(sql`select * from distribution_auto_release_policies order by version desc limit ${Math.min(Math.max(Math.trunc(limit), 1), 100)}`)).map(relOf);
+}
+export async function approveAutoReleasePolicy(db: Pick<Db, "transaction">, o: { approvedBy: string; enabled: boolean; minStrength: number; note: string; expectedLatest: number }): Promise<AutoReleasePolicyRow> {
+  const note = o.note.trim();
+  if (note.length < 10 || note.length > 300) throw new AutoRuleError("VALIDATION", "a note of 10 to 300 characters is required");
+  if (!Number.isInteger(o.minStrength) || o.minStrength < 1 || o.minStrength > 100) throw new AutoRuleError("VALIDATION", "the minimum strength is a whole number 1-100");
+  return db.transaction(async (tx) => {
+    const x = tx as unknown as Dbx;
+    await x.execute(sql`select pg_advisory_xact_lock(hashtextextended('distribution_auto_release_policies', 0))`);
+    const cur = Number((rowsOf(await x.execute(sql`select coalesce(max(version), 0) as v from distribution_auto_release_policies`))[0] as { v: unknown }).v);
+    if (cur !== o.expectedLatest) throw new AutoRuleError("CONCURRENT_CHANGE", `the rule is at version ${cur}, not ${o.expectedLatest}: read it again`);
+    const row = rowsOf(await x.execute(sql`insert into distribution_auto_release_policies (version, enabled, min_strength, approved_by, note) values (${cur + 1}, ${o.enabled}, ${o.minStrength}, ${o.approvedBy}::uuid, ${note}) returning *`))[0] as Record<string, unknown>;
+    await x.execute(sql`insert into audit_events (id, event_type, entity_type, entity_id, actor_type, actor_id, metadata) values (gen_random_uuid(), 'auto_release_rule.approved', 'distribution_auto_release_policy', ${row["id"] as string}::uuid, 'user', ${o.approvedBy},
+      ${JSON.stringify({ version: cur + 1, previousVersion: cur === 0 ? null : cur, enabled: o.enabled, minStrength: o.minStrength })}::jsonb)`);
+    return relOf(row);
+  });
+}
+export interface AutoReleaseRow { candidateId: string; policyVersion: number; strength: number; minStrength: number; confidenceModel: string; researchPackageId: string | null; releasedAt: string }
+const arOf = (r: Record<string, unknown>): AutoReleaseRow => ({ candidateId: String(r["candidate_id"]), policyVersion: Number(r["policy_version"]), strength: Number(r["strength"]), minStrength: Number(r["min_strength"]), confidenceModel: String(r["confidence_model"]), researchPackageId: r["research_package_id"] ? String(r["research_package_id"]) : null, releasedAt: iso(r["created_at"]) });
+/** Records ONE automatic release (idempotent: a candidate is released at most once, whoever races). Returns the stored row (this call's, or the earlier one). */
+export async function recordAutoRelease(db: Dbx, o: { candidateId: string; policyVersion: number; strength: number; minStrength: number; confidenceModel: string; researchPackageId: string | null }): Promise<AutoReleaseRow> {
+  await db.execute(sql`insert into candidate_auto_releases (candidate_id, policy_version, strength, min_strength, confidence_model, research_package_id) values (${o.candidateId}::uuid, ${o.policyVersion}, ${o.strength}, ${o.minStrength}, ${o.confidenceModel}, ${o.researchPackageId}::uuid) on conflict (candidate_id) do nothing`);
+  return arOf(rowsOf(await db.execute(sql`select * from candidate_auto_releases where candidate_id = ${o.candidateId}::uuid`))[0] as Record<string, unknown>);
+}
+export async function autoReleasesFor(db: Dbx, candidateIds: readonly string[]): Promise<Map<string, AutoReleaseRow>> {
+  if (candidateIds.length === 0) return new Map();
+  const r = rowsOf(await db.execute(sql`select * from candidate_auto_releases where candidate_id = any(${`{${candidateIds.join(",")}}`}::uuid[])`)).map(arOf);
+  return new Map(r.map((x) => [x.candidateId, x] as const));
+}
+export async function listRecentAutoReleases(db: Dbx, limit: number): Promise<Array<AutoReleaseRow & { underlying: string; source: string; side: string }>> {
+  return rowsOf(await db.execute(sql`select r.*, c.underlying, c.source, c.side from candidate_auto_releases r join opportunity_candidates c on c.id = r.candidate_id order by r.created_at desc limit ${Math.min(Math.max(Math.trunc(limit), 1), 100)}`))
+    .map((r) => ({ ...arOf(r), underlying: String(r["underlying"]), source: String(r["source"]), side: String(r["side"]) }));
+}
+
+// ─── a trader's own auto-execution rule (PAPER only) ───────────────────────
+export interface AutoExecutionRuleRow { id: string; version: number; enabled: boolean; minStrength: number; maxTradesPerDay: number; mode: "PAPER"; createdAt: string }
+const exOf = (r: Record<string, unknown>): AutoExecutionRuleRow => ({ id: String(r["id"]), version: Number(r["version"]), enabled: r["enabled"] === true, minStrength: Number(r["min_strength"]), maxTradesPerDay: Number(r["max_trades_per_day"]), mode: "PAPER", createdAt: iso(r["created_at"]) });
+export async function latestAutoExecutionRule(db: Pick<Db, "transaction">, userId: string): Promise<AutoExecutionRuleRow | null> {
+  return withUser(db, userId, async (tx) => { const r = rowsOf(await (tx as unknown as Dbx).execute(sql`select * from trader_auto_execution_rules where user_id = ${userId}::uuid order by version desc limit 1`))[0]; return r ? exOf(r) : null; });
+}
+export async function setAutoExecutionRule(db: Pick<Db, "transaction">, userId: string, o: { enabled: boolean; minStrength: number; maxTradesPerDay: number; expectedLatest: number }): Promise<AutoExecutionRuleRow> {
+  if (!Number.isInteger(o.minStrength) || o.minStrength < 1 || o.minStrength > 100 || !Number.isInteger(o.maxTradesPerDay) || o.maxTradesPerDay < 1 || o.maxTradesPerDay > 20) throw new AutoRuleError("VALIDATION", "minimum strength 1-100 and at most 1-20 trades a day");
+  return withUser(db, userId, async (tx) => {
+    const x = tx as unknown as Dbx;
+    await x.execute(sql`select pg_advisory_xact_lock(hashtextextended(${"trader_auto_execution_rules:" + userId}, 0))`);
+    const cur = Number((rowsOf(await x.execute(sql`select coalesce(max(version), 0) as v from trader_auto_execution_rules where user_id = ${userId}::uuid`))[0] as { v: unknown }).v);
+    if (cur !== o.expectedLatest) throw new AutoRuleError("CONCURRENT_CHANGE", `your rule is at version ${cur}, not ${o.expectedLatest}: read it again`);
+    const row = rowsOf(await x.execute(sql`insert into trader_auto_execution_rules (user_id, version, enabled, min_strength, max_trades_per_day) values (${userId}::uuid, ${cur + 1}, ${o.enabled}, ${o.minStrength}, ${o.maxTradesPerDay}) returning *`))[0] as Record<string, unknown>;
+    await x.execute(sql`insert into audit_events (id, event_type, entity_type, entity_id, actor_type, actor_id, metadata) values (gen_random_uuid(), 'auto_execution_rule.set', 'trader_auto_execution_rule', ${row["id"] as string}::uuid, 'user', ${userId},
+      ${JSON.stringify({ version: cur + 1, enabled: o.enabled, minStrength: o.minStrength, maxTradesPerDay: o.maxTradesPerDay, mode: "PAPER" })}::jsonb)`);
+    return exOf(row);
+  });
+}
+/** The approval reason that marks an automatic approval under a trader's rule (and the prefix the daily count reads). */
+export const AUTO_RULE_REASON_PREFIX = "AUTO_RULE v";
+export async function autoApprovalsSince(db: Pick<Db, "transaction">, userId: string, since: Date): Promise<number> {
+  return withUser(db, userId, async (tx) => Number((rowsOf(await (tx as unknown as Dbx).execute(sql`select count(*) as n from decision_approvals where user_id = ${userId}::uuid and action = 'APPROVE' and reason like ${AUTO_RULE_REASON_PREFIX + "%"} and created_at >= ${since.toISOString()}::timestamptz`))[0] as { n: unknown }).n));
+}

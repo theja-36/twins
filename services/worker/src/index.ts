@@ -32,7 +32,7 @@ import { loadReduceOnlyShadowFlag, loadShadowPersistFlag, runReduceOnlyShadow, t
 import { shadowVolatilityFromFile } from "./volatilityInput.js";
 import { loadPaperConfig, snapshotPriceSource, startPaperLoop } from "@twins/paper";
 import { alerterFromEnv, observe, recordProcessStart, type Alerter } from "@twins/alerting";
-import { loadOpportunityConfig, runOpportunityCycle } from "@twins/opportunity";
+import { loadOpportunityConfig, runOpportunityCycle, runResearchOnly } from "@twins/opportunity";
 import { databaseSpecProvider, loadEvaluationConfig, fileSpecProvider, runEvaluationCycle, loadDistributionDefault, loadAdminApprovalMode, type SpecProvider } from "@twins/planning";
 import { dispatchApprovalNotifications, loadDecisionConfig, retryInboxDeliveries, runDecisionCycle } from "@twins/decision";
 import { loadOutcomeLearningConfig, runLearningCycle } from "@twins/outcomes";
@@ -40,7 +40,7 @@ import { liveBarsFromCandles, loadBacktestCycleConfig, loadCodeCommit, loadGateC
 import { loadOptionSnapshotConfig, runOptionSnapshotCycle } from "./optionSnapshots";
 import { loadFollowUpConfig, runFollowUpCycle } from "./telegramFollowUps";
 import { loadCounterfactualConfig, runCounterfactualCycle } from "./counterfactuals";
-import { advanceOpenOrders, loadExecutionConfig, monitorPositions, paperPortfolioProvider, priceProviderFrom, type AlertEvent } from "@twins/execution";
+import { advanceOpenOrders, loadExecutionConfig, monitorPositions, runAutoExecutionCycle, paperPortfolioProvider, priceProviderFrom, type AlertEvent } from "@twins/execution";
 import { ohlcRegimeProvider, createDefaultRegistry, createRunObserver, loadObservabilityConfig, logProviderAvailability, observeConfigLoad, createProductionRegistry, historicalDatasetReference, advisoryUntilSourced, loadAgentEngineConfig, loadAgentRulesConfig, resolveCalendarMacroProviders, resolveHistoricalProviders, resolveInstrumentReference, resolveNewsConstituentProviders, resolveOhlcProviders, resolveQuoteProviders, runAgentEngine, runAgentEngineShadow } from "@twins/agents";
 import { createPendingRiskDecisionForOptionsClaim, createPendingRiskDecisionForSignal, recordIntelligenceForOptionsClaim, recordIntelligenceForSignal, RiskDecisionError, sizeLatestRiskDecisionForOptionsClaim, sizeLatestRiskDecisionForSignal, evaluatePortfolioRisk, evaluateMarketRisk, type MarketAlert, type MarketDataProvider } from "@twins/risk";
 import { withIntakeGate } from "./safetyGate.js";
@@ -58,7 +58,7 @@ const PLANNING_HALT_ALERT_AFTER = 2;
 import { parseCapture, processTelegramEventsJob, type CapturePayload, type TelegramEventsJobPayload } from "./telegramEvents.js";
 import { randomUUID } from "node:crypto";
 import { enforceLiveTradingGuard, loadConfig } from "@twins/config";
-import { createBoundedDb, startHeartbeat, distributionPolicies, recordDistribution, withdrawnFrom, candidateVerdicts, type Db } from "@twins/database";
+import { createBoundedDb, startHeartbeat, distributionPolicies, recordDistribution, withdrawnFrom, latestAutoReleasePolicy, recordAutoRelease, candidateVerdicts, type Db } from "@twins/database";
 import { createSecurityMonitor } from "./securityMonitor.js";
 import { annotateNewsEvidence, seedFinancialReference } from "@twins/entities";
 import {
@@ -1047,6 +1047,57 @@ export const marketWorker =
 
 // Independent Opportunity Engine (Stage 05). One job per scheduler slot: scan -> revalidate -> research. Candidates are research evidence only. The live regime source is not wired yet (G-16): the regime provider is null, so
 // rankings record the regime as missing and the Market Context agent reports UNAVAILABLE. The runtime safety state is checked inside the cycle (kill switch / intake off => the slot is skipped, not failed).
+/** The deps of one opportunity cycle (scan, revalidation, research), shared by the opportunity job and the pipeline tick's research stage (Phase 10 step 42). */
+const opportunityCycleDeps = (): Parameters<typeof runOpportunityCycle>[1] => ({
+    db: workerDb.db, config: opportunityConfig, ohlc: opportunityProviders?.ohlcProvider ?? null, lastPrice: opportunityProviders?.lastPriceProvider ?? null, regime: null,
+    registry: agentRegistryFor(workerDb.db), agentConfig: agentRunConfig, log: (event, fields) => defaultWorkerLogger.info(event, fields),
+    // V-1: levels on the tick of the SAME instrument terms the risk engine sizes with (cash terms of the underlying; the feed owner's session reads them when a feed owner is set)
+    ...(specProvider ? { tickSize: async (underlying: string, exchange: string) => {
+      const spec = await specProvider.instrument({ exchange, underlying, instrumentType: "equity", at: new Date(), ...(marketFeedScope.mode === "OWNER_ONLY" ? { userId: marketFeedScope.ownerUserId } : {}) });
+      const t = spec ? Number(spec.tickSize) : NaN; return Number.isFinite(t) && t > 0 ? t : null;
+    } } : {}),
+  });
+/** Paper prices for an automatic execution: the same provider the trade-management loop uses (the research agents' last-price and option-quote sources); none configured: orders wait, nothing is guessed. */
+const paperPrices = () => { const rules = agentRules ?? (() => { try { return loadAgentRulesConfig(); } catch { return null; } })(); return rules ? priceProviderFrom(resolveOhlcProviders(rules).lastPriceProvider ?? { name: "none", price: async () => null }, "FIXTURE", resolveQuoteProviders(rules).optionsQuoteProvider) : null; };
+/** One pipeline run at a time in this process (the opportunity job and the tick share it): a second caller waits for the first. */
+let pipelineLock: Promise<void> = Promise.resolve();
+const withPipelineLock = (f: () => Promise<void>): Promise<void> => { const p = pipelineLock.then(f); pipelineLock = p.then(() => undefined, () => undefined); return p; };
+/**
+ * Phase 10 step 42: the PIPELINE STAGES after research, one function for the opportunity job and the pipeline tick: evaluation (with the administrator's review gate and its auto-release rule), the
+ * decisions and their approval requests, then each trader's own auto-execution rule (PAPER only; every approval and execution check still applies).
+ */
+async function runPipelineStages(): Promise<void> {
+  if (evaluationConfig.enabled) {
+    // the portfolio is the PAPER portfolio (open paper positions and today's paper result); quotes, strategy performance and the live regime have no source yet (G-16, G-23): they are null, so their inputs are reported missing / restricted, never assumed
+    const ev = await runEvaluationCycle({ db: workerDb.db, config: evaluationConfig, distribution: { policies: () => distributionPolicies(workerDb.db), dflt: distributionDefault, record: (userId, x) => recordDistribution(workerDb.db, userId, { candidateId: x.candidateId, outcome: x.outcome, reason: x.reason, policyVersion: x.policyVersion }), withdrawn: (userId, candidateId) => withdrawnFrom(workerDb.db, userId, candidateId), approval: { mode: adminApprovalMode, verdicts: (ids) => candidateVerdicts(workerDb.db, ids), /* Phase 10 step 42: the administrator's auto-release rule (none: manual review as before) */ autoRelease: { policy: () => latestAutoReleasePolicy(workerDb.db), record: async (o) => { await recordAutoRelease(workerDb.db, o); } } } }, marketDataUsers: (u: string) => mayUseMarketData(marketFeedScope, u), specs: specProvider, regime: null, portfolio: paperPortfolioProvider(workerDb.db), quotes: null, strategy: null, log: (event, fields) => defaultWorkerLogger.info(event, fields) });
+    defaultWorkerLogger.info("planning.cycle.done", { distributed: ev.distributed, withheld: ev.withheld, awaitingReview: ev.awaitingReview, adminRejected: ev.adminRejected, evaluated: ev.evaluated, failed: ev.failed, haltCheckFailed: ev.haltCheckFailed, haltConfigFault: ev.haltConfigFault, verdicts: ev.verdicts, skipped: ev.skipped });
+    // Fail-closed escalation (risk-control hardening): accounts whose halt state could not be established were NOT evaluated. A configuration fault (the runtime role cannot call the halt door) alerts at once; a transient one after two consecutive cycles.
+    if (ev.haltCheckFailed > 0) {
+      planningHaltFailureStreak++;
+      defaultWorkerLogger.warn("planning.halt_failure_streak", { accounts: ev.haltCheckFailed, consecutiveCycles: planningHaltFailureStreak, configFault: ev.haltConfigFault });
+      if (ev.haltConfigFault || planningHaltFailureStreak >= PLANNING_HALT_ALERT_AFTER) {
+        try { (marketAlerter ?? alerterFromEnv(process.env, "worker", defaultWorkerLogger)).alert({ event: "planning.halt_write_failed", severity: "CRITICAL", code: ev.haltConfigFault ? "HALT_CONFIG_FAULT" : "HALT_WRITE_FAILED", summary: `risk halt state could not be established for ${ev.haltCheckFailed} account(s); their candidates were not evaluated (fail closed)`.slice(0, 300), details: { accounts: ev.haltCheckFailed, consecutiveCycles: planningHaltFailureStreak, configFault: ev.haltConfigFault }, dedupeKey: "planning.halt_write_failed" }); } catch { defaultWorkerLogger.warn("planning.halt_alert_failed", {}); }
+      }
+    } else planningHaltFailureStreak = 0;
+  }
+  if (decisionConfig.enabled) {
+    // R5: every decision carries the strategy-validation finding for its candidate. ENFORCE (the default) keeps an independent candidate research-only unless a validated or approved strategy version with an unexpired PASS report stands behind its setup.
+    const dr = await runDecisionCycle({ withdrawn: (userId: string, candidateId: string) => withdrawnFrom(workerDb.db, userId, candidateId), db: workerDb.db, config: decisionConfig, marketDataUsers: (u: string) => mayUseMarketData(marketFeedScope, u), specs: specProvider, regime: null, portfolio: paperPortfolioProvider(workerDb.db), quotes: null, strategy: null, ...(quantStrategyGate ? { strategyGate: quantStrategyGate } : {}), log: (event, fields) => defaultWorkerLogger.info(event, fields) });
+    // approval requests go to each trader's own inbox (migration 0086), recorded in that trader's bound transaction; external channels (Telegram bot, WhatsApp, e-mail) have no live adapter,
+    // so each is recorded SKIPPED_NOT_CONFIGURED and nothing is sent outside TWINS
+    for (const n of dr.notifications) defaultWorkerLogger.info("decision.approval_requested", { decisionId: n.decisionId, dedupeKey: n.dedupeKey });
+    if (dr.notifications.length > 0) { const ds = await dispatchApprovalNotifications({ db: workerDb.db, log: (event, fields) => defaultWorkerLogger.info(event, fields) }, dr.notifications); defaultWorkerLogger.info("inbox.dispatch.done", { ...ds }); }
+    { const rs = await retryInboxDeliveries({ db: workerDb.db, log: (event, fields) => defaultWorkerLogger.info(event, fields) }); if (rs.examined > 0) defaultWorkerLogger.info("inbox.retry.done", { ...rs }); } // 0088: due retries; with no live adapter every due one is dead-lettered, nothing is sent
+    defaultWorkerLogger.info("decision.cycle.done", { created: dr.created, superseded: dr.superseded, expired: dr.expired, invalidated: dr.invalidated, outcomes: dr.outcomes, failed: dr.failed });
+  }
+  if (decisionConfig.enabled && executionConfig.enabled) {
+    const ax = await runAutoExecutionCycle({ eval: { db: workerDb.db, specs: specProvider, regime: null, portfolio: paperPortfolioProvider(workerDb.db), quotes: null, strategy: null }, prices: paperPrices(), config: executionConfig,
+      alert: (al: AlertEvent) => { try { (marketAlerter ?? alerterFromEnv(process.env, "worker", defaultWorkerLogger)).alert({ event: `trade.${al.kind.toLowerCase()}`, severity: al.severity, code: al.kind.toLowerCase(), summary: al.detail.slice(0, 300), details: { decisionId: al.decisionId, mode: "PAPER" }, dedupeKey: al.dedupeKey }); } catch { /* an alert never breaks the cycle */ } },
+      log: (event: string, fields: Record<string, unknown>) => defaultWorkerLogger.info(event, fields) });
+    if (ax.traders > 0) defaultWorkerLogger.info("auto_execution.done", { traders: ax.traders, examined: ax.examined, approved: ax.approved, executed: ax.executed, belowStrength: ax.belowStrength, capReached: ax.capReached, refused: ax.refused, refusals: ax.refusals.slice(0, 5) });
+  }
+}
+
 export const opportunityWorker =
   process.env["NODE_ENV"] === "test" || !opportunityConfig.enabled
     ? (null as unknown as Worker<{ jobType: "opportunity_cycle"; slotKey: string }>)
@@ -1055,38 +1106,8 @@ export const opportunityWorker =
         async (job) => {
           // "Scan now" (a slot the feed owner asked for by hand) is a request for that moment: one that waited too long is skipped, never run late. Scheduler slots are not affected.
           if (manualScanExpired(job.data.slotKey, new Date())) { defaultWorkerLogger.warn("opportunity.manual_scan.expired", { slotKey: String(job.data.slotKey).slice(0, 40) }); return; }
-          const report = await runOpportunityCycle(job.data.slotKey, {
-            db: workerDb.db, config: opportunityConfig, ohlc: opportunityProviders?.ohlcProvider ?? null, lastPrice: opportunityProviders?.lastPriceProvider ?? null, regime: null,
-            registry: agentRegistryFor(workerDb.db), agentConfig: agentRunConfig, log: (event, fields) => defaultWorkerLogger.info(event, fields),
-            // V-1: levels on the tick of the SAME instrument terms the risk engine sizes with (cash terms of the underlying; the feed owner's session reads them when a feed owner is set)
-            ...(specProvider ? { tickSize: async (underlying: string, exchange: string) => {
-              const spec = await specProvider.instrument({ exchange, underlying, instrumentType: "equity", at: new Date(), ...(marketFeedScope.mode === "OWNER_ONLY" ? { userId: marketFeedScope.ownerUserId } : {}) });
-              const t = spec ? Number(spec.tickSize) : NaN; return Number.isFinite(t) && t > 0 ? t : null;
-            } } : {}),
-          });
-          if (evaluationConfig.enabled) {
-            // the portfolio is the PAPER portfolio (open paper positions and today's paper result); quotes, strategy performance and the live regime have no source yet (G-16, G-23): they are null, so their inputs are reported missing / restricted, never assumed
-            const ev = await runEvaluationCycle({ db: workerDb.db, config: evaluationConfig, distribution: { policies: () => distributionPolicies(workerDb.db), dflt: distributionDefault, record: (userId, x) => recordDistribution(workerDb.db, userId, { candidateId: x.candidateId, outcome: x.outcome, reason: x.reason, policyVersion: x.policyVersion }), withdrawn: (userId, candidateId) => withdrawnFrom(workerDb.db, userId, candidateId), approval: { mode: adminApprovalMode, verdicts: (ids) => candidateVerdicts(workerDb.db, ids) } }, marketDataUsers: (u: string) => mayUseMarketData(marketFeedScope, u), specs: specProvider, regime: null, portfolio: paperPortfolioProvider(workerDb.db), quotes: null, strategy: null, log: (event, fields) => defaultWorkerLogger.info(event, fields) });
-            defaultWorkerLogger.info("planning.cycle.done", { distributed: ev.distributed, withheld: ev.withheld, awaitingReview: ev.awaitingReview, adminRejected: ev.adminRejected, evaluated: ev.evaluated, failed: ev.failed, haltCheckFailed: ev.haltCheckFailed, haltConfigFault: ev.haltConfigFault, verdicts: ev.verdicts, skipped: ev.skipped });
-            // Fail-closed escalation (risk-control hardening): accounts whose halt state could not be established were NOT evaluated. A configuration fault (the runtime role cannot call the halt door) alerts at once; a transient one after two consecutive cycles.
-            if (ev.haltCheckFailed > 0) {
-              planningHaltFailureStreak++;
-              defaultWorkerLogger.warn("planning.halt_failure_streak", { accounts: ev.haltCheckFailed, consecutiveCycles: planningHaltFailureStreak, configFault: ev.haltConfigFault });
-              if (ev.haltConfigFault || planningHaltFailureStreak >= PLANNING_HALT_ALERT_AFTER) {
-                try { (marketAlerter ?? alerterFromEnv(process.env, "worker", defaultWorkerLogger)).alert({ event: "planning.halt_write_failed", severity: "CRITICAL", code: ev.haltConfigFault ? "HALT_CONFIG_FAULT" : "HALT_WRITE_FAILED", summary: `risk halt state could not be established for ${ev.haltCheckFailed} account(s); their candidates were not evaluated (fail closed)`.slice(0, 300), details: { accounts: ev.haltCheckFailed, consecutiveCycles: planningHaltFailureStreak, configFault: ev.haltConfigFault }, dedupeKey: "planning.halt_write_failed" }); } catch { defaultWorkerLogger.warn("planning.halt_alert_failed", {}); }
-              }
-            } else planningHaltFailureStreak = 0;
-          }
-          if (decisionConfig.enabled) {
-            // R5: every decision carries the strategy-validation finding for its candidate. ENFORCE (the default) keeps an independent candidate research-only unless a validated or approved strategy version with an unexpired PASS report stands behind its setup.
-            const dr = await runDecisionCycle({ withdrawn: (userId: string, candidateId: string) => withdrawnFrom(workerDb.db, userId, candidateId), db: workerDb.db, config: decisionConfig, marketDataUsers: (u: string) => mayUseMarketData(marketFeedScope, u), specs: specProvider, regime: null, portfolio: paperPortfolioProvider(workerDb.db), quotes: null, strategy: null, ...(quantStrategyGate ? { strategyGate: quantStrategyGate } : {}), log: (event, fields) => defaultWorkerLogger.info(event, fields) });
-            // approval requests go to each trader's own inbox (migration 0086), recorded in that trader's bound transaction; external channels (Telegram bot, WhatsApp, e-mail) have no live adapter,
-            // so each is recorded SKIPPED_NOT_CONFIGURED and nothing is sent outside TWINS
-            for (const n of dr.notifications) defaultWorkerLogger.info("decision.approval_requested", { decisionId: n.decisionId, dedupeKey: n.dedupeKey });
-            if (dr.notifications.length > 0) { const ds = await dispatchApprovalNotifications({ db: workerDb.db, log: (event, fields) => defaultWorkerLogger.info(event, fields) }, dr.notifications); defaultWorkerLogger.info("inbox.dispatch.done", { ...ds }); }
-            { const rs = await retryInboxDeliveries({ db: workerDb.db, log: (event, fields) => defaultWorkerLogger.info(event, fields) }); if (rs.examined > 0) defaultWorkerLogger.info("inbox.retry.done", { ...rs }); } // 0088: due retries; with no live adapter every due one is dead-lettered, nothing is sent
-            defaultWorkerLogger.info("decision.cycle.done", { created: dr.created, superseded: dr.superseded, expired: dr.expired, invalidated: dr.invalidated, outcomes: dr.outcomes, failed: dr.failed });
-          }
+          const report = await runOpportunityCycle(job.data.slotKey, opportunityCycleDeps());
+          await withPipelineLock(runPipelineStages); // Phase 10 step 42: the same stages the pipeline tick runs, never two at once
           defaultWorkerLogger.info("opportunity.cycle.done", { slotKey: report.slotKey, skipped: report.skipped, scanStatus: report.scan?.status ?? null, created: report.scan?.created ?? 0, researched: report.research?.researched ?? 0 });
           return report;
         },
@@ -1097,6 +1118,19 @@ if (opportunityWorker) {
   opportunityWorker.on("failed", (job, err) => {
     defaultWorkerLogger.warn("worker.queue.job_failed", { queue: "opportunity_queue", jobId: job?.id, attemptsMade: job?.attemptsMade, maxAttempts: job?.opts?.attempts, ...describeErrorSafely(err) });
   });
+}
+
+// Phase 10 step 42: the PIPELINE TICK. Research, evaluation, decisions and auto-execution for every candidate already created (a channel signal, an administrator's idea, the scanner's), without a scan,
+// so nothing waits for a scan slot that may never come. Runs only while the paper pipeline is on (evaluation, decisions and the opportunity engine enabled). TWINS_PIPELINE_INTERVAL_MS (default 60 s).
+let pipelineTimer: ReturnType<typeof setInterval> | null = null;
+if (process.env["NODE_ENV"] !== "test" && evaluationConfig.enabled && decisionConfig.enabled && opportunityConfig.enabled) {
+  const pipelineIntervalMs = Number(process.env["TWINS_PIPELINE_INTERVAL_MS"] ?? "60000");
+  if (!Number.isInteger(pipelineIntervalMs) || pipelineIntervalMs < 15_000 || pipelineIntervalMs > 3_600_000) throw new Error("TWINS_PIPELINE_INTERVAL_MS must be an integer between 15000 and 3600000");
+  let pipelineRunning = false;
+  pipelineTimer = setInterval(() => { if (pipelineRunning) return; pipelineRunning = true; void workerProgress.tick("pipeline", pipelineIntervalMs, () => withPipelineLock(async () => {
+    const rr = await runResearchOnly(opportunityCycleDeps()); await runPipelineStages();
+    if (rr.research && rr.research.researched + rr.research.failed + rr.research.expired > 0) defaultWorkerLogger.info("pipeline.tick.done", { skipped: rr.skipped, research: rr.research });
+  })).finally(() => { pipelineRunning = false; }); }, pipelineIntervalMs);
 }
 
 // Trade management loop (Stage 07): advances open paper orders and monitors open paper positions at a FRESH price from the explicit provider. Exits are never blocked by the kill switch. Off by default.
@@ -1275,6 +1309,7 @@ export async function shutdown(signal: string): Promise<void> {
   await workerHeartbeat?.beatNow("DRAINING");
   paperLoop?.stop();
   if (managementTimer) clearInterval(managementTimer);
+  if (pipelineTimer) clearInterval(pipelineTimer);
   if (learningTimer) clearInterval(learningTimer);
   if (quantTimer) clearInterval(quantTimer);
   if (quantLearningTimer) clearInterval(quantLearningTimer);

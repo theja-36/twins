@@ -9,3 +9,4 @@ export * from "./live/index";
 export * from "./emergency";
 export * from "./management";
 export * from "./twinsPlan";
+export * from "./autoExecute";

@@ -37,6 +37,22 @@ export interface Computed {
 }
 export type ComputeOutcome = { status: "NOT_CONFIGURED"; reason: "NO_CAPITAL_PROFILE" | "NO_RISK_POLICY" } | { status: "COMPUTED"; computed: Computed };
 /**
+ * The STRENGTH of one candidate (confidence-strength-v1, 0-100, a strength and not a probability), from the candidate, its newest research package, the regime and the strategy evidence. It depends on
+ * no user, so it is the same number every trader's evaluation records. Phase 10 step 42: the review gate's auto-release rule and a trader's auto-execution rule read THIS number.
+ */
+export async function candidateStrength(d: Pick<EvaluationDeps, "db" | "regime" | "strategy">, c: StoredCandidate, now: Date): Promise<{ stored: Awaited<ReturnType<typeof getLatestResearchPackage>>; regimeObj: Awaited<ReturnType<RegimeProvider["regimeFor"]>>; conf: ReturnType<typeof scoreConfidence>; halted: boolean }> {
+  const stored = await getLatestResearchPackage(d.db, c.id);
+  const research = (stored?.agentResults ?? null) as ResearchPackage | null;
+  let regimeObj: Awaited<ReturnType<RegimeProvider["regimeFor"]>> = null;
+  if (d.regime) { try { regimeObj = await d.regime.regimeFor(c.underlying, now); } catch { regimeObj = null; } }
+  let strategy: StrategyEvidence | null = null;
+  if (d.strategy) { try { strategy = await d.strategy.strategyFor({ setup: c.setup, now }); } catch { strategy = null; } }
+  const regimeEv: RegimeEvidence | null = regimeObj ? { underlying: regimeObj.underlying, version: regimeObj.version, asOf: regimeObj.asOf, direction: regimeObj.direction, regime: regimeObj.regime, volatilityRegime: regimeObj.volatilityRegime, eventRisk: regimeObj.eventRisk, riskOff: regimeObj.riskOff, dataSource: regimeObj.dataSource, freshness: { stale: regimeObj.freshness.stale } } : null;
+  const conf = scoreConfidence({ candidate: { id: c.id, side: c.side, dataSource: c.dataSource, rankScore: c.rankScore }, research, regime: regimeEv, strategy });
+  return { stored, regimeObj, conf, halted: !stored || research === null || research.halt === true || stored.haltReason !== null };
+}
+
+/**
  * Everything the evaluation derives, WITHOUT writing anything: the decision engine's approval / execution revalidation calls this to get a fresh, current answer from the same code that produced the stored assessment.
  */
 export async function computeEvaluation(d: EvaluationDeps, o: { userId: string; accountId: string; candidate: StoredCandidate }): Promise<ComputeOutcome> {
@@ -45,15 +61,8 @@ export async function computeEvaluation(d: EvaluationDeps, o: { userId: string; 
   if (!cap) return { status: "NOT_CONFIGURED", reason: "NO_CAPITAL_PROFILE" };
   const pol = await getEffectiveRiskPolicy(d.db, o.userId, o.accountId, now);
   if (!pol) return { status: "NOT_CONFIGURED", reason: "NO_RISK_POLICY" };
-  const stored = await getLatestResearchPackage(d.db, c.id);
   // 1. strength (shared across users: it depends on the candidate and its research, not on a user)
-  const research = (stored?.agentResults ?? null) as ResearchPackage | null;
-  let regimeObj: Awaited<ReturnType<RegimeProvider["regimeFor"]>> = null;
-  if (d.regime) { try { regimeObj = await d.regime.regimeFor(c.underlying, now); } catch { regimeObj = null; } }
-  let strategy: StrategyEvidence | null = null;
-  if (d.strategy) { try { strategy = await d.strategy.strategyFor({ setup: c.setup, now }); } catch { strategy = null; } }
-  const regimeEv: RegimeEvidence | null = regimeObj ? { underlying: regimeObj.underlying, version: regimeObj.version, asOf: regimeObj.asOf, direction: regimeObj.direction, regime: regimeObj.regime, volatilityRegime: regimeObj.volatilityRegime, eventRisk: regimeObj.eventRisk, riskOff: regimeObj.riskOff, dataSource: regimeObj.dataSource, freshness: { stale: regimeObj.freshness.stale } } : null;
-  const conf = scoreConfidence({ candidate: { id: c.id, side: c.side, dataSource: c.dataSource, rankScore: c.rankScore }, research, regime: regimeEv, strategy });
+  const { stored, regimeObj, conf } = await candidateStrength(d, c, now);
   const calib = await latestCalibrationRun(d.db, CONFIDENCE_MODEL_VERSION);
 
   // 2. inputs

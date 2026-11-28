@@ -34,3 +34,4 @@ export * from "./counterfactualStore";
 export * from "./messageLabelStore";
 export * from "./emergencyPolicyStore";
 export * from "./managementPolicyStore";
+export * from "./autoRulesStore";

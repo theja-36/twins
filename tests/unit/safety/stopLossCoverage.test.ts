@@ -50,6 +50,7 @@ describe("no approval-class state is produced outside the audited places", () =>
     "packages/database/src/schema/userDecisions.ts": "master-build schema: the CHECK vocabulary of user_decisions.outcome and the constraint that only a QUALIFIED outcome can be APPROVED (ADR-010/ADR-011); it produces no decision",
     "packages/decision/src/engine.ts": "Stage 07: the single producer of a QUALIFIED per-user decision. It runs the mandatory stop-loss rule (validateStopLoss) unconditionally on the candidate's own levels and its last statement before the only return is assertStopLossAllowsEligibility (pinned by tests/unit/safety/qualifiedProducerStage07.test.ts); the database additionally refuses a QUALIFIED row without a VALID recorded validation (migration 0038)",
     "packages/database/src/schema/tradeExecution.ts": "Stage 07 schema: the CHECK vocabulary of the recorded human APPROVE / REJECT action of decision_approvals; it produces no decision",
+    "packages/database/src/stores/autoRulesStore.ts": "Phase 10 step 42: COUNTS the recorded APPROVE actions of decision_approvals made under a trader's own auto-execution rule (the daily cap); it reads approvals, records none and grants nothing (the approval itself goes through approveDecision and the database door)",
     "packages/risk/src/market/record.ts": "maps the market-gate CONDITIONAL outcome to a PENDING version; APPROVED_FOR_REVIEW additionally needs the database sized/portfolio/market checks",
   };
   it("only the allow-listed files contain APPROVE / QUALIFIED / CONDITIONAL as a state", () => {

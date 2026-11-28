@@ -70,13 +70,27 @@ export async function runOpportunityCycle(slotKey: string, d: CycleDeps): Promis
   }
 
   // 3. research (source-agnostic)
-  const queue = createCandidateQueue(d.db, d.scope);
-  report.research = await dispatchResearch({
+  report.research = await researchStage(d, now);
+  return report;
+}
+
+/** Step 3 alone: research every candidate waiting for it, whatever its source (a channel signal, the scanner's or an administrator's idea). */
+async function researchStage(d: CycleDeps, now: Date): Promise<DispatchResult> {
+  const c = d.config, queue = createCandidateQueue(d.db, d.scope);
+  return dispatchResearch({
     queue, now, enabled: d.agentConfig.enabled, batchSize: c.researchBatchSize, maxAttempts: c.researchMaxAttempts, leaseMs: c.researchLeaseMinutes * 60_000, ...(d.log ? { log: d.log } : {}),
     research: (cand) => runCandidateResearch(cand, {
       registry: d.registry, config: d.agentConfig, deps: { now: () => now, ...(d.research ?? {}) }, ...(d.refuse ? { refuse: d.refuse } : {}),
       sink: { save: (candidateId, build) => storeResearchPackage(d.db, (version) => build(version), candidateId) },
     }),
   });
-  return report;
+}
+/**
+ * Phase 10 step 42: the RESEARCH stage on its own, without a scan, for the worker's pipeline tick. A channel signal or an administrator's idea is created between scan slots (or with no scan at all),
+ * so it is researched on the next tick instead of waiting for a scan that may never come. The same safety refusal applies (kill switch, intake off): then nothing is researched.
+ */
+export async function runResearchOnly(d: CycleDeps): Promise<{ skipped: "DISABLED" | "SAFETY_REFUSED" | null; research: DispatchResult | null }> {
+  if (!d.config.enabled) return { skipped: "DISABLED", research: null };
+  try { await (d.refuse ?? refuseUnlessSafe)("opportunity.research"); } catch (e) { if (refusal(e)) return { skipped: "SAFETY_REFUSED", research: null }; throw e; }
+  return { skipped: null, research: await researchStage(d, (d.now ?? (() => new Date()))()) };
 }
