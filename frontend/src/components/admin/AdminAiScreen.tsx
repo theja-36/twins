@@ -109,9 +109,13 @@ function AiSwitch({ p, owner }: { p: AiPolicyT; owner: boolean }) {
 
 const POLICY_FIELDS: ReadonlyArray<readonly [keyof AiPolicyT, string]> = [["monthlyTotalUsd", "Monthly budget (USD)"], ["warnPct", "Warning at (%)"], ["criticalPct", "Critical warning at (%)"], ["hardLimitPct", "Hard limit (% of budget)"], ["dailyTargetUsd", "Daily budget (USD)"], ["weeklyTargetUsd", "Weekly budget (USD)"],
   ["defaultRequestUsd", "Per request (USD)"], ["complexRequestUsd", "Per complex request (USD)"], ["maxInputTokens", "Max input tokens"], ["maxOutputTokens", "Max output tokens"], ["maxConcurrent", "Requests at once"]];
-/** The budget form, re-created for each policy version (so it always starts from the server's values); the result message lives in the parent and survives that. */
-function PolicyForm({ p, owner, onSaved }: { p: AiPolicyT; owner: boolean; onSaved: (m: string | null) => void }) {
-  const gw = useAiGateway(), [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(POLICY_FIELDS.map(([k]) => [k, String(p[k])]))), [deny, setDeny] = useState(p.dataCollectionDeny), [zdr, setZdr] = useState(p.zeroDataRetention);
+/**
+ * The budget form, re-created for each policy version (so it always starts from the server's values); the result message lives in the parent and survives that.
+ * Step 26: so does the SAVE itself. The mutation belongs to the parent (BudgetTab): since step 25 a save reports success only after the refresh, and that refresh re-creates this form,
+ * so a mutation owned here could lose its "saved" callback when the form it belonged to was gone (TanStack calls mutate() callbacks only for a mounted observer).
+ */
+function PolicyForm({ p, owner, onSaved, gw }: { p: AiPolicyT; owner: boolean; onSaved: (m: string | null) => void; gw: ReturnType<typeof useAiGateway> }) {
+  const [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(POLICY_FIELDS.map(([k]) => [k, String(p[k])]))), [deny, setDeny] = useState(p.dataCollectionDeny), [zdr, setZdr] = useState(p.zeroDataRetention);
   return (
     <form className="grid" data-testid="ai-policy-form" onSubmit={(e) => { e.preventDefault(); onSaved(null); gw.mutate({ path: "policy", body: { version: p.version, ...Object.fromEntries(POLICY_FIELDS.map(([k]) => [k, Number(vals[k])])), dataCollectionDeny: deny, zeroDataRetention: zdr } }, { onSuccess: () => onSaved("Budget saved.") }); }}>
       {!owner && <p className="xs muted m-0">Only the platform owner changes the budget.</p>}
@@ -196,13 +200,13 @@ function History() {
   );
 }
 function BudgetTab({ o, owner }: { o: AiOverviewT; owner: boolean }) {
-  const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null), policyGw = useAiGateway(); // step 26: outlives the form it saves (see PolicyForm)
   return (
     <div className="grid" data-testid="ai-budget-tab">
       <AiSwitch p={o.policy} owner={owner} /> {/* not re-created per version: its confirmation must survive the refresh it causes */}
       <RSection n={7} icon="scale" className="page-block" id="ai-policy" title="Budget settings">
         {msg && <p role="status" className="small" data-testid="ai-policy-done"><b>{msg}</b></p>}
-        <PolicyForm key={o.policy.version} p={o.policy} owner={owner} onSaved={setMsg} />
+        <PolicyForm key={o.policy.version} p={o.policy} owner={owner} onSaved={setMsg} gw={policyGw} />
       </RSection>
       <RSection n={8} icon="clock" className="page-block" id="ai-override-s" title="This month's override"><OverrideForm o={o} owner={owner} /></RSection>
       <AgentBudgets />

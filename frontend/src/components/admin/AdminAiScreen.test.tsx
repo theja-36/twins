@@ -132,6 +132,24 @@ describe("AI control centre (D49 + D50)", () => {
     fireEvent.change(screen.getByLabelText("Warning at (%)"), { target: { value: "95" } }); await new Promise((r) => setTimeout(r, 50));
     expect((screen.getByLabelText("Warning at (%)") as HTMLInputElement).value).toBe("95"); // the next edit survives: no late refresh can rebuild the form under it
   });
+  it("step 26: every save that re-creates the form still says it was saved: three saves in a row, each a new version (the save belongs to the tab, not to the form it replaces)", async () => {
+    let version = 4; const reqs: Req[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init: { method?: string; body?: string } = {}) => {
+      reqs.push({ url, method: init.method ?? "GET", body: JSON.parse(init.body ?? "{}") });
+      if (init.method === "POST") { version += 1; return new Response(JSON.stringify({ policy: { ...POLICY, version } }), { status: 200 }); }
+      if (url.endsWith("/admin/ai/overview")) { await new Promise((r) => setTimeout(r, 30)); return new Response(JSON.stringify(overview({ policy: { version } })), { status: 200 }); } // a refresh that lands a moment later, carrying the new version
+      if (url.endsWith("/admin/ai/agent-budgets")) return new Response(JSON.stringify({ canEdit: true, agents: AGENT_BUDGETS }), { status: 200 }); if (url.includes("/admin/ai/history")) return new Response(JSON.stringify(HISTORY), { status: 200 });
+      return new Response(JSON.stringify({ models: [], routes: [], tasks: [], requests: [] }), { status: 200 });
+    }));
+    wrap(<AdminAiScreen />); await screen.findByTestId("ai-overview"); tab("Budget");
+    for (const v of [5, 6, 7]) {
+      fireEvent.change(await screen.findByLabelText("Daily budget (USD)"), { target: { value: String(0.2 + v / 100) } }); fireEvent.click(screen.getByRole("button", { name: "Save budget" }));
+      await waitFor(() => expect(screen.getByTestId("ai-policy-form").textContent).toMatch(new RegExp(`Version ${v}`))); // the form was re-created from the server's new version
+      expect((await screen.findByTestId("ai-policy-done")).textContent).toBe("Budget saved."); // and the save still says so
+      await waitFor(() => expect((screen.getByRole("button", { name: "Save budget" }) as HTMLButtonElement).disabled).toBe(false));
+    }
+    expect(reqs.filter((x) => x.method === "POST" && x.url.endsWith("/admin/ai/policy")).map((x) => x.body["version"])).toEqual([4, 5, 6]); // each save names the version it was made from
+  });
   it("a paused platform shows who paused and why, and offers only Resume", async () => {
     const reqs = serve({ ov: overview({ policy: { paused: true, pausedReason: "provider incident", pausedAt: T, pausedBy: "aaaaaaaa" }, budget: { state: "PAUSED" }, alerts: [{ level: "STOP", code: "AI_PAUSED", text: "AI is paused by the platform owner: provider incident. No AI request is sent until it is resumed. Trading checks are not affected." }] }), post: () => ({ status: 200, json: { policy: POLICY } }) });
     wrap(<AdminAiScreen />); expect((await screen.findByTestId("ai-alert-AI_PAUSED")).textContent).toMatch(/AI STOPPED.*provider incident/); tab("Budget");
