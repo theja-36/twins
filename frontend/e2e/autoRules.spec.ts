@@ -1,8 +1,10 @@
-import { ADMIN, TRADER, expect, signIn, test } from "./fixtures";
+import { ADMIN, STUB, TRADER, expect, signIn, test } from "./fixtures";
 
 /** Phase 10 step 42 (0100): the two automatic rules, over the REAL captured routes (e2e/fixtures/autoRules.sample.json). The administrator turns automatic release on at 85 on Opportunities;
  * a trader turns automatic PAPER trading on in Capital & Risk and sees it in Settings; a trader never sees the administrator's rule. */
 test.describe("Automatic release and automatic paper trading (step 42)", () => {
+  test.beforeEach(async ({ request }) => { await request.post(`${STUB}/__reset`); });
+  test.afterEach(async ({ request }) => { await request.post(`${STUB}/__reset`); }); // the rules turned on here must not leak into later files (roles.spec.ts counts the save buttons)
   test("an administrator turns automatic release on at strength 85 and above", async ({ page }) => {
     await signIn(page, ADMIN); await page.goto("/opportunities");
     const fold = page.getByTestId("auto-release-fold"); await expect(fold).toContainText("Automatic release: off");

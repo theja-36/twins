@@ -2,6 +2,7 @@ import { STUB, TRADER, expect, signIn, test } from "./fixtures";
 
 /** Phase 10 step 43 (0101): the trader's Telegram link, over the REAL captured routes (e2e/fixtures/telegramLink.sample.json): a one-time code with the bot's link, then (as the bot would record it) linked, then unlinked. */
 test.describe("Telegram signals (step 43)", () => {
+  test.afterEach(async ({ request }) => { await request.post(`${STUB}/__reset`); });
   test("a trader gets a one-time code on Capital & Risk; once linked, Settings shows it; unlinking returns to 'not linked'", async ({ page, request }) => {
     await request.post(`${STUB}/__reset`);
     await signIn(page, TRADER); await page.goto("/capital-risk");

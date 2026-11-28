@@ -15,7 +15,7 @@ test.describe("TRADER and ADMIN are separated", () => {
     await expect(page.getByText("Capital in force")).toBeVisible(); await expect(page.getByText("Max daily loss")).toBeVisible(); await expect(page.getByText(/50,000/).first()).toBeVisible();
     await expect(page.getByText("NO HALT", { exact: true })).toBeVisible(); await openDetails(page); await expect(page.getByText("Current drawdown")).toBeVisible(); await expect(page.getByText("NOT AVAILABLE").first()).toBeVisible();
     await expect(page.getByText("operator:never-shown")).toHaveCount(0); await expect(page.getByRole("button", { name: /edit|update|apply|clear|halt/i })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: /save/i })).toHaveText(["Save capital", "Save risk policy"]); // D5: the trader's own capital and policy; nothing else on this screen writes
+    await expect(page.getByRole("button", { name: /save/i })).toHaveText(["Save capital", "Save risk policy", "Save (off)"]); // D5: the trader's own capital and policy; and (step 42, the owner's request of 28 Nov 2026) the trader's OWN automatic paper trading rule, off until they turn it on. Nothing else on this screen saves; the Telegram link's "get a code" and "unlink" act on the trader's own link only
   });
   test("D5: the trader tightens a limit and it is saved; a looser limit is refused field by field, in words", async ({ page }) => {
     await signIn(page, TRADER); await page.goto("/capital-risk"); await openDetails(page);
