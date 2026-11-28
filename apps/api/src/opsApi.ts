@@ -9,6 +9,7 @@ import type { AuthService } from "@twins/auth";
 import type { Db } from "@twins/database";
 import { aiBudgetUsage, aiPlatformBreakdown, budgetUncertainList, budgetUncertainSummary, firstSlots, integrationSummary, listAlerts, listHeartbeats, platformBudgetUsage, recentScheduleRuns, reconcileBudget, reconciliationLog, captureCoverageRows, type HeartbeatRecord } from "@twins/database";
 import { CAPTURE_COVERAGE_VERSION, CAPTURE_POLICY, captureCoverage, heartbeatVerdict, problemsFirst, loadExchangeCalendar, OPS_ALERT_RULES, queueVerdict, replacedInstances, scheduleStatus, worstState, type HeartbeatRow, type OpsState, type PublishedSchedule, type QueueProgress } from "@twins/shared";
+import { MESSAGE_TYPES, MESSAGE_TYPE_VERSION, liveMessageType } from "@twins/quant";
 import { requireAdmin, requireSession } from "./authApi.js";
 import { apiMetrics } from "./opsMetrics.js";
 import { OBSERVED_QUEUES } from "./adminObservability.js";
@@ -187,12 +188,21 @@ export async function canaryView(statusDir: string | undefined, now: number): Pr
   };
 }
 
+/** CL-01 / TG-10 (Phase 9 step 27): each channel's newest messages of the window, typed by `telegram-message-type-v1`; the UNCLASSIFIED ones are listed for a person, with their reason. */
+const TYPED_PER_CHANNEL = 500, REVIEW_LISTED = 10;
+function messageTypesOf(typed: ReadonlyArray<{ externalId: string; at: string; text: string; isEdit: boolean; replyTo: number | null; parse: "claim" | "ambiguous" | "unsupported" | null }>): Record<string, unknown> {
+  const byType: Record<string, number> = Object.fromEntries(MESSAGE_TYPES.map((t) => [t, 0])), review: Array<Record<string, unknown>> = [];
+  for (const m of typed) { const t = liveMessageType(m); byType[t.type] = (byType[t.type] ?? 0) + 1; if (t.type === "UNCLASSIFIED" && review.length < REVIEW_LISTED) review.push({ externalId: m.externalId.slice(0, 40), at: m.at, reason: t.reason, relation: t.relation, excerpt: m.text.replace(/[\u0000-\u001f\u007f]+/g, " ").slice(0, 140) }); }
+  return { version: MESSAGE_TYPE_VERSION, counted: typed.length, limit: TYPED_PER_CHANNEL, byType, review };
+}
 /** TG-14 / TG-15 (Phase 9 step 22): Telegram capture coverage, capture delay and message-sequence gaps over the last 7 days, from the stored rows only. */
 export const CAPTURE_REPORT_DAYS = 7;
 export async function captureView(db: Db, now: Date): Promise<Record<string, unknown>> {
   const from = new Date(now.getTime() - CAPTURE_REPORT_DAYS * 86_400_000);
   // the 200 most recently active channels are read; the 50 listed put warnings first (a busy database must never push a channel with a gap off the list)
-  const channels = problemsFirst((await captureCoverageRows(db, { from, to: now, perSourceLimit: 20_000, maxSources: 200 })).map((r) => captureCoverage(r)), 50);
+  const rows = await captureCoverageRows(db, { from, to: now, perSourceLimit: 20_000, maxSources: 200, typedPerSource: TYPED_PER_CHANNEL });
+  const typesOf = new Map(rows.map((r) => [`${r.sourceId ?? ""}|${r.channel}`, messageTypesOf(r.typed ?? [])] as const));
+  const channels = problemsFirst(rows.map((r) => captureCoverage(r)), 50).map((c) => ({ ...c, messageTypes: typesOf.get(`${c.sourceId ?? ""}|${c.channel}`) ?? messageTypesOf([]) }));
   return { policyVersion: CAPTURE_COVERAGE_VERSION, window: { from: from.toISOString(), to: now.toISOString(), days: CAPTURE_REPORT_DAYS }, policy: { delayBudgetSeconds: CAPTURE_POLICY.delayBudgetSeconds, gapAlertMinIds: CAPTURE_POLICY.gapAlertMinIds }, channels,
     note: "From the stored messages only. An id that is not stored is shown as not stored, never as no message. The warnings cover the last 24 hours once the scheduler runs." };
 }

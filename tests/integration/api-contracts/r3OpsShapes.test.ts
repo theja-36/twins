@@ -71,6 +71,15 @@ beforeAll(async () => {
     await o.query("insert into telegram_messages (id, telegram_source_id, external_message_id, message_timestamp, received_at, raw_text, origin_message_id, raw_payload, capture_method, observed_at) values ($1, $2, $3, $4, $5, 'FIXTURE message', $3, '{}'::jsonb, 'api_live', $6)",
       [randomUUID(), capSrc, String(ext), ts, new Date(seen.getTime() + 300), seen]);
   }
+  // step 27 (CL-01/TG-10): on the same channel, a parsed call (7000), an ambiguous parse (7001), a reply that cancels 7000 (7034) and an edit of 7002: the route types each
+  const msgId = async (ext: string) => (await o.query("select id from telegram_messages where telegram_source_id = $1 and external_message_id = $2", [capSrc, ext])).rows[0].id as string;
+  await o.query("insert into options_claims (id, telegram_message_id, parser_version, result_kind, claim, detail, reasons, provenance) values ($1, $2, $3, 'claim', $4, null, '[]', '{}')", [randomUUID(), await msgId("7000"), `r3c-${sfx}`, JSON.stringify({ underlying: "NIFTY" })]);
+  await o.query("insert into options_claims (id, telegram_message_id, parser_version, result_kind, claim, detail, reasons, provenance) values ($1, $2, $3, 'ambiguous', null, $4, '[]', '{}')", [randomUUID(), await msgId("7001"), `r3c-${sfx}`, JSON.stringify({ directives: [] })]);
+  for (const [ext, origin, text, replyTo, ago] of [["7034", "7034", "Cancel this call", 7000, 3_000], ["7002_edit_1_r3c", "7002", "FIXTURE message (edited)", null, 2_000]] as const) {
+    const ts = new Date(Date.now() - ago), seen = new Date(ts.getTime() + 500);
+    await o.query("insert into telegram_messages (id, telegram_source_id, external_message_id, message_timestamp, received_at, raw_text, origin_message_id, raw_payload, capture_method, observed_at) values ($1, $2, $3, $4, $5, $6, $7, $8, 'api_live', $9)",
+      [randomUUID(), capSrc, ext, ts, new Date(seen.getTime() + 300), text, origin, JSON.stringify({ message: { id: Number(origin), ...(replyTo ? { replyTo: { messageId: replyTo } } : {}) } }), seen]);
+  }
   app = await buildApp({ apiKey: `k-${randomBytes(16).toString("hex")}`, telegramWebhookSecret: "itest-webhook-secret-0123456789", intakeOutbox: memoryOutbox(), telegramQueue: { add: async () => ({ id: "x" }) } as never, db: appDb.db, authDb: authDb.db, platformDb: platDb.db, rateLimiter: allow, logger: false });
   const login = await app.inject({ method: "POST", url: "/auth/login", headers: { "content-type": "application/json" }, payload: JSON.stringify({ email: `adm-${sfx}@r3c.example`, password: PW }) }); adminToken = login.json().token;
   const rec = await app.inject({ method: "POST", url: "/admin/operations/reservations/reconcile", headers: { authorization: `Bearer ${adminToken}`, "content-type": "application/json" }, payload: JSON.stringify({ kind: "NEWS", runId: nr, decision: "ESCALATE", evidenceKind: "NONE", evidenceRef: "none", reason: "waiting for the provider's usage export", idempotencyKey: `c-${sfx}`, confirm: "RECONCILE" }) });
@@ -104,5 +113,8 @@ describe("R3 Operations Centre: the REAL API output passes the BFF's strict rela
     expect((captured["admin.operations.alerts"] as { alerts: Array<{ deliveryState: string }> }).alerts.some((a) => a.deliveryState === "NOT_CONFIGURED")).toBe(true);
     const cap = (captured["admin.operations.capture"] as { channels: Array<{ sourceId: string | null; state: string; sequence: { unexplained: number; alertGaps: number }; delay: { overBudget: number } }> }).channels.find((c) => c.sourceId === captured["captureSource"]);
     expect(cap).toMatchObject({ state: "GAPS_AND_DELAYED", sequence: { unexplained: 25, alertGaps: 1 }, delay: { overBudget: 1 } }); // step 22: the seeded channel, as the route reports it
+    const types = (cap as unknown as { messageTypes: { version: string; counted: number; byType: Record<string, number>; review: Array<{ externalId: string; reason: string }> } }).messageTypes; // step 27
+    expect(types).toMatchObject({ version: "telegram-message-type-v1", counted: 11, byType: { NEW_SIGNAL: 1, CANCEL: 1, REVISION: 1, UNCLASSIFIED: 1, COMMENTARY: 7, EXIT_UPDATE: 0, TARGET_UPDATE: 0, PERFORMANCE_CLAIM: 0 } });
+    expect(types.review).toEqual([expect.objectContaining({ externalId: "7001", reason: "PARSE_AMBIGUOUS" })]);
   });
 });

@@ -3,8 +3,8 @@
 **What this is.** `REQUIREMENTS_TRACEABILITY.md` holds the detailed requirement IDs with statuses from 24–31 October 2026: 130 at the time, 149 today (later stages added rows, and SZ-14 is used twice). This pass re-checks every one against the code as it stands, and names its evidence.
 
 **Evidence base:**
-- the repository at the chain tip (`.claude/worktrees/p5-step26`: Phase 5 plus steps 6–26, uncommitted), not the running :3180, which serves the Phase 4 build at f3e3b69;
-- every cited file, and every cited phrase inside it, was checked to exist by the generator of this page (`259` citations, 0 missing);
+- the repository at the chain tip (`.claude/worktrees/p5-step27`: Phase 5 plus steps 6–27, uncommitted), not the running :3180, which serves the Phase 4 build at f3e3b69;
+- every cited file, and every cited phrase inside it, was checked to exist by the generator of this page (`261` citations, 0 missing);
 - a status of VERIFIED means the behaviour exists in code and an automated test asserts it. Most tests run on real PostgreSQL. They use synthetic fixtures, not real market data.
 
 **Statuses:**
@@ -18,8 +18,8 @@
 
 | Status | October 2026 | 27 November 2026 |
 |---|---|---|
-| VERIFIED | 10 | 112 |
-| PARTIAL | 66 | 29 |
+| VERIFIED | 10 | 113 |
+| PARTIAL | 66 | 28 |
 | MISSING | 69 | 1 |
 | BLOCKED | 1 | 6 |
 | SUPERSEDED | 0 | 1 |
@@ -48,7 +48,7 @@
 | TG-07 | Duplicate handling | VERIFIED | **VERIFIED** | `packages/ingestion/src/captureEvents.ts`<br>`tests/integration/ingestion/telegram.test.ts` | — |
 | TG-08 | Related messages (revision, cancel, exit update, target update, performance claim, commentary) are linked to the correct claim/case; unlinkable messages stay ex… | MISSING | **PARTIAL** | `packages/quant/src/signals.ts`<br>`services/worker/src/telegramFollowUps.ts`<br>`tests/integration/telegram/followUps.test.ts` | Follow-ups are linked to their claim in signal histories (with a person's review). Live (step 19, OFF by default): a reply that cancels, exits or changes the entry, stop or targets ends its call. A live follow-up is not yet stored as a linked revision of the claim, and an unlinked follow-up (not a reply) is not matched by guess |
 | TG-09 | Timestamps and timezone handling | UNVERIFIED | **VERIFIED** | `packages/shared/src/ops/freshness.ts`<br>`packages/shared/src/ops/calendar.ts`<br>`packages/quant/src/types.ts` | Times are timestamptz; IST session dates and the exchange calendar are derived explicitly (the holiday list itself is owner-supplied) |
-| TG-10 | Parser uncertainty and manual-review handling | PARTIAL | **PARTIAL** | `packages/signals/src/options/parse.ts`<br>`packages/quant/src/review.ts`<br>`tests/integration/quant/r5Intelligence.test.ts` | Ambiguous parses are recorded and refused, and imported histories have a person's review queue; live ambiguous messages are not queued for a person |
+| TG-10 | Parser uncertainty and manual-review handling | PARTIAL | **PARTIAL** | `packages/signals/src/options/parse.ts`<br>`packages/quant/src/review.ts`<br>`tests/integration/quant/r5Intelligence.test.ts`<br>`apps/api/src/opsApi.ts` | Ambiguous parses are recorded and refused; imported histories have a person's review queue; step 27 lists each channel's live messages the rules cannot type, with the reason, for a person (read-only). Still missing: a measured accuracy on a HUMAN-labelled sample (the labeller and sample size are the owner's choice, D-039) |
 | TG-12 | Durable intake: raw event and outbox row persisted in one transaction before acknowledging acceptance; every non-done state has a defined recovery; duplicate re… | PARTIAL | **VERIFIED** | `packages/ingestion/src/intakeOutbox.ts`<br>`tests/integration/outbox/durableIntake.test.ts` | Exactly once, with crash recovery (was PARTIAL in October) |
 | TG-11 | Message content treated as untrusted data, never instructions | VERIFIED | **VERIFIED** | `packages/agents/src/sanitize.ts` | — |
 | TG-13 | Source time, observed time and ingestion time recorded separately | VERIFIED | **VERIFIED** | `packages/database/src/schema/telegram.ts` | — |
@@ -59,7 +59,7 @@
 
 | ID | Requirement | October | Now | Evidence | Gap or note |
 |---|---|---|---|---|---|
-| CL-01 | Each message is classified: NEW_SIGNAL / REVISION / CANCEL / EXIT_UPDATE / TARGET_UPDATE / PERFORMANCE_CLAIM / COMMENTARY | MISSING | **PARTIAL** | `packages/quant/src/signals.ts`<br>`packages/signals/src/classification`<br>`tests/integration/signals/classifyOnIntake.test.ts` | Message TYPE (original, entry, stop or target update, partial booking, exit, cancellation, outcome claim, none) is classified for imported signal histories. The live classifier labels trading STYLE (scalp, intraday, positional); live messages are not typed as new signal, revision or cancel |
+| CL-01 | Each message is classified: NEW_SIGNAL / REVISION / CANCEL / EXIT_UPDATE / TARGET_UPDATE / PERFORMANCE_CLAIM / COMMENTARY | MISSING | **VERIFIED** | `packages/quant/src/messageTypes.ts`<br>`tests/unit/quant/messageTypes.test.ts`<br>`tests/integration/ops/captureCoverage.test.ts`<br>`docs/twins/PHASE9_STEP27_LIVE_MESSAGE_TYPES.md` | Step 27: every live message is typed (NEW_SIGNAL, REVISION, CANCEL, EXIT_UPDATE, TARGET_UPDATE, PERFORMANCE_CLAIM, COMMENTARY, UNCLASSIFIED) by the same follow-up wording as imported histories; labelled fixtures (at least 3 per class, engineering fixtures, not a human-labelled accuracy sample) give a diagonal confusion table; uncertain messages are UNCLASSIFIED with a reason, never NEW_SIGNAL |
 | CL-03 | Extract underlying, strike, option type, expiry, direction, entry semantics, source SL and targets; flag missing/ambiguous information | PARTIAL | **PARTIAL** | `packages/signals/src/options/parse.ts`<br>`tests/unit/signals/parserV4FillerWords.test.ts` | A deterministic parser (telegram-regex-v4); free-form text outside its grammar is refused, not extracted (model extraction is off) |
 | CL-04 | A parsed claim is not an executable order | VERIFIED | **VERIFIED** | `packages/decision/src/engine.ts` | — |
 

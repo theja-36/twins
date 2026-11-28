@@ -110,10 +110,13 @@ describe("Operations Centre: states", () => {
     expect((await within(frame).findByTestId("capture-state")).textContent).toBe("Ids not stored; captured late");
     expect(frame.querySelector("[data-ops-state]")?.getAttribute("data-ops-state")).toBe("DEGRADED");
     const runs = within(frame).getByRole("table", { name: /Runs of message ids not stored/ }); expect(within(runs).getByText("7005 and 7031")).toBeTruthy(); expect(within(runs).getByText("25")).toBeTruthy(); // the captured real run: 7006..7030
-    const ch = within(frame).getByRole("table", { name: "Channels" }); expect(within(ch).getByText(/1\.0 s \/ 15\.0 min \/ 15\.0 min over 9 live message\(s\)/)).toBeTruthy();
+    const ch = within(frame).getByRole("table", { name: "Channels" }); expect(within(ch).getByText(/1\.0 s \/ 15\.0 min \/ 15\.0 min over 10 live message\(s\)/)).toBeTruthy();
     expect(within(frame).getByRole("table", { name: /What each capture method holds, and cannot see/ }).textContent).toMatch(/only while the capture client is connected/);
     expect(within(frame).getByTestId("capture-policy").textContent).toMatch(/20 or more message ids in a row that are not stored.*more than 300 s after its own time/);
     expect(within(frame).getByTestId("capture-notes").textContent).toMatch(/messages without text and service messages are not stored/);
+    // step 27 (CL-01 / TG-10): what the channel posted, by type, from the captured real output, and the one message the rules could not type, for a person
+    const types = within(frame).getByRole("table", { name: "What each channel posted, by type" }); expect(within(types).getByText(/newest 11 of the window/)).toBeTruthy(); expect(within(types).getByTestId("capture-unclassified").textContent).toBe("1");
+    const look = within(frame).getByRole("table", { name: /Messages a person should look at/ }); expect(within(look).getByText("the parser found it ambiguous")).toBeTruthy(); expect(within(look).getAllByRole("row")).toHaveLength(2); // a header and the one message
     const real = F.real["capture"] as { channels: Array<Record<string, unknown>> }, c0 = real.channels[0]!;
     cleanup(); serve({ capture: { ...real, channels: [{ ...c0, sourceId: null, state: "NOTHING_STORED", spans: [], sequence: { stored: 0, lowestId: null, highestId: null, missing: 0, deletedObserved: 0, unexplained: 0, gapCount: 0, alertGaps: 0, gaps: [] }, delay: { ...(c0["delay"] as object), measured: 0, p50Seconds: null, p95Seconds: null, maxSeconds: null, overBudget: 0, queueP95Seconds: null, worst: [] }, notes: ["This ACTIVE channel has never had a message stored. That is not evidence that it posted nothing: capture may not have reached it."] }] } }); mount(); tab("Providers");
     const f2 = (await screen.findByText("Telegram capture coverage")).closest("section")!;

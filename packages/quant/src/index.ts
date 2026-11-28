@@ -21,3 +21,4 @@ export * from "./intelligence";
 export * as chartIndicators from "./chartIndicators";
 export * from "./signalKnowledge";
 export * from "./knowledgeService";
+export * from "./messageTypes";

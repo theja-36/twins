@@ -8,7 +8,7 @@
  *    before the window starts, so the events are bounded by `observed_at >= from`);
  *  - spans: all-time aggregates per capture method (every method, the Bot API path included);
  *  - ACTIVE registry channels with nothing stored in the window are listed too (with no rows), so silence is shown, never hidden.
- * Five set-based reads, whatever the number of sources.
+ * Five set-based reads, whatever the number of sources (six with `typedPerSource`, step 27).
  */
 import { sql } from "drizzle-orm";
 import type { Db } from "../client";
@@ -28,9 +28,11 @@ export interface CaptureCoverageRows {
   messages: Array<{ id: number; at: string; method: CaptureMethodName; observedAt: string | null; receivedAt: string; firstSeenEdited: boolean }>;
   deletedIds: number[];
   spans: Array<{ method: CaptureMethodName; messages: number; firstAt: string | null; lastAt: string | null; lowestId: number | null; highestId: number | null; firstSeenEdited: number }>;
+  /** Step 27 (CL-01), only when `typedPerSource` is asked for: the newest messages of the window (originals AND revision rows, every capture method), with what typing needs. */
+  typed?: Array<{ externalId: string; at: string; text: string; isEdit: boolean; replyTo: number | null; parse: "claim" | "ambiguous" | "unsupported" | null }>;
 }
 
-export async function captureCoverageRows(db: Dbx, o: { from: Date; to: Date; perSourceLimit: number; maxSources: number; sourceIds?: readonly string[] }): Promise<CaptureCoverageRows[]> {
+export async function captureCoverageRows(db: Dbx, o: { from: Date; to: Date; perSourceLimit: number; maxSources: number; sourceIds?: readonly string[]; /** step 27: read this many newest messages per source for typing (0 or absent: none) */ typedPerSource?: number }): Promise<CaptureCoverageRows[]> {
   const scope = o.sourceIds ? sql`and s.id = any(${uuidArray(o.sourceIds)}::uuid[])` : sql``;
   const listed = rowsOf(await db.execute(sql`
     with recent as (select m.telegram_source_id sid, max(m.message_timestamp) last_at from telegram_messages m
@@ -65,19 +67,32 @@ export async function captureCoverageRows(db: Dbx, o: { from: Date; to: Date; pe
     select telegram_source_id sid, count(*)::int n from telegram_messages
      where telegram_source_id = any(${arr}::uuid[]) and message_timestamp >= ${o.from} and message_timestamp < ${o.to} and capture_method = 'bot_webhook' group by telegram_source_id`));
 
+  const typedRows = ids.length === 0 || !o.typedPerSource ? [] : rowsOf(await db.execute(sql`
+    select sid, ext, at, text, is_edit, reply_to, parse from (
+      select m.telegram_source_id sid, m.external_message_id ext, m.message_timestamp at, left(m.raw_text, 1000) text, m.external_message_id !~ '^[0-9]{1,15}$' is_edit,
+             m.raw_payload -> 'message' -> 'replyTo' ->> 'messageId' reply_to,
+             (select c.result_kind from options_claims c where c.telegram_message_id = m.id order by c.created_at desc, c.id desc limit 1) parse,
+             row_number() over (partition by m.telegram_source_id order by m.message_timestamp desc, m.external_message_id desc) rn
+        from telegram_messages m
+       where m.telegram_source_id = any(${arr}::uuid[]) and m.message_timestamp >= ${o.from} and m.message_timestamp < ${o.to}) x
+     where rn <= ${o.typedPerSource}`));
   const group = <T>(rows: Array<Record<string, unknown>>, f: (r: Record<string, unknown>) => T): Map<string, T[]> => { const m = new Map<string, T[]>(); for (const r of rows) { const k = r["sid"] as string; const l = m.get(k) ?? []; l.push(f(r)); m.set(k, l); } return m; };
   const mBy = group(msgs, (m) => ({ id: Number(m["id"]), at: iso(m["at"]) ?? "", method: m["method"] as CaptureMethodName, observedAt: iso(m["observed_at"]), receivedAt: iso(m["received_at"]) ?? "", firstSeenEdited: m["first_seen_edited"] === true, total: Number(m["total"]) })); // both columns are NOT NULL
   const dBy = group(dels, (r) => Number(r["id"])), uBy = group(unchecked, (r) => Number(r["n"]));
+  const PARSE = new Set(["claim", "ambiguous", "unsupported"]);
+  const tBy = group(typedRows, (r) => ({ externalId: String(r["ext"]), at: iso(r["at"]) ?? "", text: String(r["text"] ?? ""), isEdit: r["is_edit"] === true,
+    replyTo: typeof r["reply_to"] === "string" && /^[1-9][0-9]{0,14}$/.test(r["reply_to"]) ? Number(r["reply_to"]) : null, parse: (PARSE.has(String(r["parse"])) ? r["parse"] : null) as "claim" | "ambiguous" | "unsupported" | null }));
   const sBy = group(spans, (r) => ({ method: r["method"] as CaptureMethodName, messages: Number(r["n"]), firstAt: iso(r["first_at"]), lastAt: iso(r["last_at"]), lowestId: num(r["lo"]), highestId: num(r["hi"]), firstSeenEdited: Number(r["fse"]) }));
   return listed.map((s) => {
     const sid = (s["sid"] ?? null) as string | null, base = { sourceId: sid, channel: String(s["label"] ?? "unknown"), from: o.from.toISOString(), to: o.to.toISOString() };
-    if (!sid) return { ...base, truncated: false, uncheckedInWindow: 0, messages: [], deletedIds: [], spans: [] };
+    if (!sid) return { ...base, truncated: false, uncheckedInWindow: 0, messages: [], deletedIds: [], spans: [], ...(o.typedPerSource ? { typed: [] } : {}) };
     const rows = (mBy.get(sid) ?? []).sort((a, b) => a.id - b.id), lo = rows[0]?.id ?? null, hi = rows[rows.length - 1]?.id ?? null;
     return {
       ...base, truncated: (rows[0]?.total ?? 0) > rows.length, uncheckedInWindow: uBy.get(sid)?.[0] ?? 0,
       messages: rows.map(({ total: _t, ...m }) => m),
       deletedIds: lo === null || hi === null ? [] : (dBy.get(sid) ?? []).filter((x) => x > lo && x < hi).sort((a, b) => a - b),
       spans: sBy.get(sid) ?? [],
+      ...(o.typedPerSource ? { typed: tBy.get(sid) ?? [] } : {}),
     };
   });
 }

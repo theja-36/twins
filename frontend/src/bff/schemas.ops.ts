@@ -119,6 +119,10 @@ const CaptureChannel = z.object({
   delay: z.object({ measured: int.nonnegative(), p50Seconds: n.nullable(), p95Seconds: n.nullable(), maxSeconds: n.nullable(), overBudget: int.nonnegative(), clockAhead: int.nonnegative(), queueP95Seconds: n.nullable(), budgetSeconds: int.positive(),
     worst: z.array(z.object({ id: int, at: ts, delaySeconds: n })).max(5) }),
   truncated: z.boolean(), notes: z.array(txt(300)).max(6),
+  /** CL-01 / TG-10 (step 27): the channel's newest messages of the window, typed (telegram-message-type-v1); the UNCLASSIFIED ones listed for a person. Absent before step 27. */
+  messageTypes: z.object({ version: txt(40), counted: int.nonnegative(), limit: int.positive(),
+    byType: z.record(z.enum(["NEW_SIGNAL", "REVISION", "CANCEL", "EXIT_UPDATE", "TARGET_UPDATE", "PERFORMANCE_CLAIM", "COMMENTARY", "UNCLASSIFIED"]), int.nonnegative()),
+    review: z.array(z.object({ externalId: txt(40), at: ts, reason: z.enum(["PARSE_AMBIGUOUS", "PARSE_UNSUPPORTED", "FOLLOW_UP_NOT_A_REPLY", "CLAIM_WITH_FOLLOW_UP_WORDING"]).nullable(), relation: txt(30).nullable(), excerpt: txt(140) })).max(10) }).optional(),
 });
 export const OpsCaptureRelay = z.object({ asOf: ts, policyVersion: txt(40), window: z.object({ from: ts, to: ts, days: int.positive() }), policy: z.object({ delayBudgetSeconds: int.positive(), gapAlertMinIds: int.positive() }), channels: z.array(CaptureChannel).max(50), note: txt(300) });
 export const OPS_RELAY_SCHEMAS = {

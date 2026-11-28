@@ -202,6 +202,10 @@ function ProvidersSection() {
 const CAPTURE_TEXT: Record<string, string> = { OK: "No warning", GAPS: "Ids not stored", DELAYED: "Captured late", GAPS_AND_DELAYED: "Ids not stored; captured late", NOTHING_STORED: "Nothing stored", NOT_CHECKABLE: "Not checked (Bot API only)" };
 const CAPTURE_TONE: Record<string, string> = { OK: "b-ok", GAPS: "b-warn", DELAYED: "b-warn", GAPS_AND_DELAYED: "b-warn", NOTHING_STORED: "b-na", NOT_CHECKABLE: "b-na" };
 const METHOD_TEXT: Record<string, string> = { api_live: "live capture", api_history: "history import", bot_webhook: "Bot API" };
+/** CL-01 (step 27): the message types, in the order a person reads them; the two most telling stay on a phone. */
+type MsgType = "NEW_SIGNAL" | "REVISION" | "CANCEL" | "EXIT_UPDATE" | "TARGET_UPDATE" | "PERFORMANCE_CLAIM" | "COMMENTARY" | "UNCLASSIFIED";
+const TYPE_COLS: ReadonlyArray<readonly [MsgType, string]> = [["NEW_SIGNAL", "New calls"], ["REVISION", "Revisions"], ["CANCEL", "Cancels"], ["EXIT_UPDATE", "Exits"], ["TARGET_UPDATE", "Target changes"], ["PERFORMANCE_CLAIM", "Result claims"], ["COMMENTARY", "Commentary"], ["UNCLASSIFIED", "Not typed"]];
+const REVIEW_TEXT: Record<string, string> = { PARSE_AMBIGUOUS: "the parser found it ambiguous", PARSE_UNSUPPORTED: "a call on an underlying the parser does not read", FOLLOW_UP_NOT_A_REPLY: "follow-up words, but not a reply: not linked to a call by guess", CLAIM_WITH_FOLLOW_UP_WORDING: "a call and a change in one message, not a reply" };
 const secsText = (v: number | null): string => (v === null ? "—" : v < 120 ? `${v.toFixed(1)} s` : `${(v / 60).toFixed(1)} min`); // display formatting only
 const idRange = (lo: number | null, hi: number | null): string => (lo === null || hi === null ? "—" : lo === hi ? `${lo}` : `${lo}–${hi}`);
 /** TG-14 / TG-15 (Phase 9 step 22): Telegram capture coverage, capture delay and message-sequence gaps, from the stored rows only. */
@@ -211,6 +215,8 @@ function CaptureFrame() {
   const gaps = ch.flatMap((c) => c.sequence.gaps.map((g) => ({ ...g, channel: c.channel, key: `${c.sourceId ?? c.channel}-${g.afterId}` }))).sort((a, b) => b.unexplained - a.unexplained).slice(0, 20);
   const spans = ch.flatMap((c) => c.spans.map((s) => ({ ...s, channel: c.channel, key: `${c.sourceId ?? c.channel}-${s.method}` })));
   const notes = ch.flatMap((c) => c.notes.map((n) => ({ channel: c.channel, n })));
+  const typed = ch.flatMap((c) => (c.messageTypes && c.messageTypes.counted > 0 ? [{ channel: c.channel, key: `${c.sourceId ?? c.channel}-types`, t: c.messageTypes }] : []));
+  const review = ch.flatMap((c) => (c.messageTypes?.review ?? []).map((r) => ({ ...r, channel: c.channel, key: `${c.sourceId ?? c.channel}-${r.externalId}` })));
   return (
     <Frame id="ops-capture" title="Telegram capture coverage" q={q} what="the capture coverage report" health={health} empty={!!d && ch.length === 0} emptyHint="No channel has a message stored in the window and no channel is ACTIVE in the registry.">
       {d && ch.length > 0 && <>
@@ -231,6 +237,14 @@ function CaptureFrame() {
           { key: "c", header: "Channel", render: (s) => <b>{s.channel}</b> }, { key: "m", header: "Method", render: (s) => METHOD_TEXT[s.method] ?? s.method },
           { key: "n", header: "Messages", align: "right", render: (s) => <span className="num">{s.messages}</span> }, { key: "r", header: "Range", hideOnMobile: true, render: (s) => <span className="xs">{s.firstAt ? formatIst(s.firstAt) : "—"} to {s.lastAt ? formatIst(s.lastAt) : "—"}{s.firstSeenEdited > 0 ? ` · ${s.firstSeenEdited} first seen edited` : ""}</span> },
           { key: "b", header: "Cannot see", wrap: true, render: (s) => <span className="xs">{s.blindSpots.join("; ")}</span> },
+        ]} />}
+        {typed.length > 0 && <DataTable wide caption="What each channel posted, by type" rowKey={(c) => c.key} rows={typed} columns={[
+          { key: "c", header: "Channel", render: (c) => <><b>{c.channel}</b><div className="xs muted">newest {c.t.counted} of the window{c.t.counted >= c.t.limit ? " (the limit)" : ""}</div></> },
+          ...TYPE_COLS.map(([t, h]) => ({ key: t, header: h, align: "right" as const, hideOnMobile: t !== "NEW_SIGNAL" && t !== "UNCLASSIFIED", render: (c: (typeof typed)[number]) => <span className="num" data-testid={t === "UNCLASSIFIED" ? "capture-unclassified" : undefined}>{c.t.byType[t] ?? 0}</span> })),
+        ]} />}
+        {review.length > 0 && <DataTable wide caption="Messages a person should look at (not typed by the rules)" rowKey={(r) => r.key} rows={review} columns={[
+          { key: "c", header: "Channel", render: (r) => <b>{r.channel}</b> }, { key: "w", header: "When", render: (r) => <span className="xs">{formatIst(r.at)}</span> },
+          { key: "r", header: "Why", render: (r) => <span className="xs">{REVIEW_TEXT[r.reason ?? ""] ?? "uncertain"}</span> }, { key: "x", header: "Message (first 140 characters)", wrap: true, hideOnMobile: true, render: (r) => <span className="xs">{r.excerpt}</span> },
         ]} />}
         {notes.length > 0 && <ul className="xs muted" data-testid="capture-notes">{notes.map((x) => <li key={`${x.channel}-${x.n}`}><b>{x.channel}:</b> {x.n}</li>)}</ul>}
       </>}

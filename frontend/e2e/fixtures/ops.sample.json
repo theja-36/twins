@@ -1478,11 +1478,11 @@
    "note": "A synthetic run of the whole pipeline (scanner to a closed paper trade's outcome) on an ISOLATED database: no market, provider, broker or network. It proves the stages still connect; it says nothing about markets."
   },
   "capture": {
-   "asOf": "2026-11-27T23:26:58.129Z",
+   "asOf": "2026-11-28T02:19:04.785Z",
    "policyVersion": "telegram-capture-coverage-v1",
    "window": {
-    "from": "2026-11-20T23:26:58.109Z",
-    "to": "2026-11-27T23:26:58.109Z",
+    "from": "2026-11-21T02:19:04.779Z",
+    "to": "2026-11-28T02:19:04.779Z",
     "days": 7
    },
    "policy": {
@@ -1491,22 +1491,22 @@
    },
    "channels": [
     {
-     "sourceId": "e39a3746-4cec-470d-8a8e-cca61724caee",
-     "channel": "tg_chat_r3c_e9fff9",
+     "sourceId": "1fe4acbb-2faf-4632-b620-6c4eeeb585bf",
+     "channel": "tg_chat_r3c_d144f2",
      "policyVersion": "telegram-capture-coverage-v1",
      "window": {
-      "from": "2026-11-20T23:26:58.109Z",
-      "to": "2026-11-27T23:26:58.109Z"
+      "from": "2026-11-21T02:19:04.779Z",
+      "to": "2026-11-28T02:19:04.779Z"
      },
      "state": "GAPS_AND_DELAYED",
      "spans": [
       {
        "method": "api_live",
-       "messages": 9,
-       "firstAt": "2026-11-27T22:26:57.498Z",
-       "lastAt": "2026-11-27T23:26:52.508Z",
+       "messages": 11,
+       "firstAt": "2026-11-28T01:19:04.328Z",
+       "lastAt": "2026-11-28T02:19:02.339Z",
        "lowestId": 7000,
-       "highestId": 7033,
+       "highestId": 7034,
        "firstSeenEdited": 0,
        "blindSpots": [
         "only while the capture client is connected",
@@ -1516,9 +1516,9 @@
       }
      ],
      "sequence": {
-      "stored": 9,
+      "stored": 10,
       "lowestId": 7000,
-      "highestId": 7033,
+      "highestId": 7034,
       "missing": 25,
       "deletedObserved": 0,
       "unexplained": 25,
@@ -1531,13 +1531,13 @@
         "missing": 25,
         "deletedObserved": 0,
         "unexplained": 25,
-        "afterAt": "2026-11-27T22:46:57.506Z",
-        "beforeAt": "2026-11-27T22:50:57.507Z"
+        "afterAt": "2026-11-28T01:39:04.334Z",
+        "beforeAt": "2026-11-28T01:43:04.334Z"
        }
       ]
      },
      "delay": {
-      "measured": 9,
+      "measured": 10,
       "p50Seconds": 1,
       "p95Seconds": 900,
       "maxSeconds": 900,
@@ -1548,7 +1548,7 @@
       "worst": [
        {
         "id": 7032,
-        "at": "2026-11-27T22:54:57.507Z",
+        "at": "2026-11-28T01:47:04.335Z",
         "delaySeconds": 900
        }
       ]
@@ -1557,7 +1557,31 @@
      "notes": [
       "Ids before the first and after the last stored message of the window cannot be checked.",
       "An id not stored is not a missed message by itself: messages without text and service messages are not stored. A run of 20 or more unexplained ids raises a warning."
-     ]
+     ],
+     "messageTypes": {
+      "version": "telegram-message-type-v1",
+      "counted": 11,
+      "limit": 500,
+      "byType": {
+       "NEW_SIGNAL": 1,
+       "REVISION": 1,
+       "CANCEL": 1,
+       "EXIT_UPDATE": 0,
+       "TARGET_UPDATE": 0,
+       "PERFORMANCE_CLAIM": 0,
+       "COMMENTARY": 7,
+       "UNCLASSIFIED": 1
+      },
+      "review": [
+       {
+        "externalId": "7001",
+        "at": "2026-11-28T01:23:04.331Z",
+        "reason": "PARSE_AMBIGUOUS",
+        "relation": null,
+        "excerpt": "FIXTURE message"
+       }
+      ]
+     }
     }
    ],
    "note": "From the stored messages only. An id that is not stored is shown as not stored, never as no message. The warnings cover the last 24 hours once the scheduler runs."

@@ -43,6 +43,7 @@ test.describe("Operations Centre: sections and states", () => {
     await page.getByRole("tab", { name: "Providers", exact: true }).click(); // step 22 (TG-14/TG-15): the capture coverage frame, from the captured real output
     await expect(page.getByRole("table", { name: "Channels" })).toBeVisible(); await expect(page.getByTestId("capture-state")).toHaveText("Ids not stored; captured late");
     await expect(page.getByRole("table", { name: /Runs of message ids not stored/ }).getByText("7005 and 7031")).toBeVisible();
+    await expect(page.getByRole("table", { name: "What each channel posted, by type" })).toBeVisible(); await expect(page.getByRole("table", { name: /Messages a person should look at/ }).getByText("the parser found it ambiguous")).toBeVisible(); // step 27
   });
   test("keyboard: the tablist moves with the arrow keys and keeps one tab stop", async ({ page }) => {
     await signIn(page, ADMIN); await page.goto("/admin/operations");

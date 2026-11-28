@@ -13,6 +13,7 @@ import type { SQL } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { captureCoverageRows } from "../../../packages/database/src/stores/captureCoverageStore";
 import { captureCoverage, loadExchangeCalendar } from "../../../packages/shared/src/index";
+import { liveMessageType } from "../../../packages/quant/src/messageTypes";
 import { evaluateOpsAlertsOnce } from "../../../services/scheduler/src/opsAlerts";
 import { requireTestDatabaseUrl } from "../targetConfig";
 import { dbAs, dropRoles, roleFromScripts } from "../support/rolePools";
@@ -74,6 +75,30 @@ describe("Telegram capture coverage on real PostgreSQL (TG-14 / TG-15)", () => {
     expect(await alert("ops.capture.gap", B)).toBeNull(); expect(await alert("ops.capture.delayed", B)).toBeNull();
     await run(new Date(NOW.getTime() + 2 * 86_400_000)); // two days on: nothing of the window is left to judge
     expect((await alert("ops.capture.gap", A))?.state).toBe("RESOLVED"); expect((await alert("ops.capture.delayed", A))?.state).toBe("RESOLVED");
+  });
+  it("step 27 (CL-01): the store returns the window's messages (edits included) with their reply link and stored parse, and each is typed by telegram-message-type-v1", async () => {
+    const C = await source(), at2 = (minAgo: number): Date => at(minAgo);
+    const put = async (ext: string, ts: Date, text: string, opt: { replyTo?: number; parse?: "claim" | "ambiguous"; origin?: string } = {}): Promise<void> => {
+      const id = randomUUID(), observed = new Date(ts.getTime() + 1000);
+      await o.query("insert into telegram_messages (id, telegram_source_id, external_message_id, message_timestamp, received_at, raw_text, origin_message_id, raw_payload, capture_method, observed_at) values ($1, $2, $3, $4, $5, $6, $7, $8, 'api_live', $9)",
+        [id, C, ext, ts, observed, text, opt.origin ?? ext, JSON.stringify({ source: "fixture", message: { id: Number(opt.origin ?? ext), ...(opt.replyTo ? { replyTo: { messageId: opt.replyTo } } : {}) } }), observed]);
+      if (opt.parse) await o.query("insert into options_claims (id, telegram_message_id, parser_version, result_kind, claim, detail, reasons, provenance) values ($1, $2, $3, $4, $5, $6, '[]', '{}')",
+        [randomUUID(), id, `s27-${randomUUID().slice(0, 8)}`, opt.parse, opt.parse === "claim" ? JSON.stringify({ underlying: "NIFTY" }) : null, opt.parse === "ambiguous" ? JSON.stringify({ directives: [] }) : null]);
+    };
+    await put("300", at2(50), "BUY NIFTY 24500 CE ABOVE 118 SL 96 TGT 140 165", { parse: "claim" }); // NEW_SIGNAL
+    await put("301", at2(45), "BUY NIFTY CE or PE above 118?", { parse: "ambiguous" }); // UNCLASSIFIED (ambiguous)
+    await put("302", at2(40), "Cancel this call", { replyTo: 300 }); // CANCEL
+    await put("300_edit_1_s27", at2(39), "BUY NIFTY 24500 CE ABOVE 120 SL 96 TGT 140 165", { origin: "300" }); // REVISION (an edit)
+    await put("303", at2(35), "Trail SL to 110"); // UNCLASSIFIED (follow-up words, not a reply)
+    await put("304", at2(30), "Target 1 hit"); // PERFORMANCE_CLAIM
+    await put("305", at2(25), "good morning all"); // COMMENTARY
+    const row = (await captureCoverageRows(h.db, { from: at(24 * 60), to: NOW, perSourceLimit: 20_000, maxSources: 50, sourceIds: [C], typedPerSource: 500 }))[0]!;
+    const byExt = Object.fromEntries((row.typed ?? []).map((m) => [m.externalId, liveMessageType(m).type]));
+    expect(byExt).toEqual({ "300": "NEW_SIGNAL", "301": "UNCLASSIFIED", "302": "CANCEL", "300_edit_1_s27": "REVISION", "303": "UNCLASSIFIED", "304": "PERFORMANCE_CLAIM", "305": "COMMENTARY" });
+    expect(row.typed?.find((m) => m.externalId === "302")).toMatchObject({ replyTo: 300, isEdit: false, parse: null }); expect(row.typed?.find((m) => m.externalId === "301")?.parse).toBe("ambiguous");
+    expect(row.messages.map((m) => m.id)).toEqual([300, 301, 302, 303, 304, 305]); // the revision row is typed, but it is not part of the id sequence
+    expect((await captureCoverageRows(h.db, { from: at(24 * 60), to: NOW, perSourceLimit: 20_000, maxSources: 50, sourceIds: [C], typedPerSource: 3 }))[0]!.typed?.map((m) => m.externalId)).toEqual(["305", "304", "303"]); // the newest, bounded
+    expect((await captureCoverageRows(h.db, { from: at(24 * 60), to: NOW, perSourceLimit: 20_000, maxSources: 50, sourceIds: [C] }))[0]!.typed).toBeUndefined(); // only when asked (the scheduler's pass does not read texts)
   });
   it("an ACTIVE registry channel with nothing stored is listed as NOTHING_STORED (inside a transaction that is rolled back)", async () => {
     const title = `S22 silent ${randomBytes(3).toString("hex")}`, c = new pg.Client({ connectionString: requireTestDatabaseUrl() }); await c.connect();
