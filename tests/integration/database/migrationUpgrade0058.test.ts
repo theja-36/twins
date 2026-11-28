@@ -33,7 +33,7 @@ async function at0057(): Promise<{ name: string; url: string; c: pg.Client }> {
 const upgrade = async (url: string): Promise<void> => { const db = createDb(url); try { await migrateWithRetry(db, { migrationsFolder: DRIZZLE }); } finally { await (db as unknown as { $client?: { end: () => Promise<void> } }).$client?.end?.().catch(() => undefined); } };
 const recorded = async (c: pg.Client) => (await c.query("select hash, created_at from drizzle.__drizzle_migrations order by created_at")).rows as Array<{ hash: string; created_at: string }>;
 /** Columns later migrations add to these tables (NULL on existing rows): left out of the byte comparison and asserted NULL separately. 0084: the feed answer of a collection run. */
-const LATER: Record<string, string[]> = { news_collection_runs: ["http_status", "response_class", "etag", "last_modified", "retry_after_seconds"] };
+const LATER: Record<string, string[]> = { news_collection_runs: ["http_status", "response_class", "etag", "last_modified", "retry_after_seconds"], paper_orders: ["intended_price"] /* 0095 (Phase 9 step 29): never back-filled, so it stays NULL on legacy rows */ };
 const digest = async (c: pg.Client, t: string) => (await c.query(`select count(*)::int n, md5(coalesce(string_agg((to_jsonb(x) - $1::text[])::text, '|' order by x.id), '')) h from "${t}" x`, [LATER[t] ?? []])).rows[0];
 
 beforeAll(async () => {
@@ -54,7 +54,7 @@ describe("upgrade 0057 -> 0058 (real migrator, scratch databases)", () => {
     const s = await at0057(), c = s.c;
     const want = loadExpectedMigrations(DRIZZLE);
     expect(describeMigrationMismatch(want.slice(0, 58), await recorded(c))).toBeNull();
-    expect(describeMigrationMismatch(want, await recorded(c))).toMatch(/behind: 58 of 96 migrations applied; missing 0058_tenant_list_indexes/);
+    expect(describeMigrationMismatch(want, await recorded(c))).toMatch(/behind: 58 of 97 migrations applied; missing 0058_tenant_list_indexes/);
     // legacy rows written before 0058 (bulk-loaded; triggers and FK checks off for the load only, every CHECK constraint still applies)
     const users = [randomUUID(), randomUUID()], accts = [randomUUID(), randomUUID()], inst = [randomUUID(), randomUUID()];
     await c.query("begin"); await c.query("set local session_replication_role = replica");
