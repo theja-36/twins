@@ -722,6 +722,27 @@
       "when": 1797419831288,
       "tag": "0102_trader_bot_source",
       "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1797423431288,
+      "tag": "0103_stop_entry_orders",
+      "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1797430631288,
+      "tag": "0104_options_contract_master",
+      "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1797434231288,
+      "tag": "0105_security_review_fixes",
+      "breakpoints": true
     }
   ]
 }

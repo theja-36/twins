@@ -245,9 +245,10 @@ export function registerUserRoutes(app: FastifyInstance, deps: { auth: AuthServi
   // PAPER EXECUTION (Stage 09.8): an explicit request for an APPROVED decision. Approval never calls this. The engine re-checks ownership, approval, validity, risk, capital, the market session, the kill switch and the price source, then creates the
   // order and any fill from an explicitly identified price (a missing or stale price leaves the order OPEN; nothing is invented). Idempotent per decision. There is no live path: the mode is fixed to PAPER here.
   post<{ id: string }>("/decisions/:id/execute", "orders:write", async (u, req, reply) => {
-    const b = body(req as never, ["idempotencyKey", "limitPrice"], ["idempotencyKey"]), id = uuid(req.params.id, "id"); // Phase 2: an optional LIMIT entry price (decimal text), checked against the approved plan
+    const b = body(req as never, ["idempotencyKey", "limitPrice", "stopPrice"], ["idempotencyKey"]), id = uuid(req.params.id, "id"); // Phase 2: an optional LIMIT entry price (decimal text), checked against the approved plan; step 45: an optional STOP entry trigger (with limitPrice: a stop-limit entry)
     if (b["limitPrice"] !== undefined && (typeof b["limitPrice"] !== "string" || !/^\d{1,12}(\.\d{1,8})?$/.test(b["limitPrice"]))) throw new PlatformError("VALIDATION", "limitPrice must be a positive decimal string", ["invalid: limitPrice"]);
-    const out = await ops.execute(u, { decisionId: id, idempotencyKey: key(b["idempotencyKey"]), ...(typeof b["limitPrice"] === "string" ? { limitPrice: b["limitPrice"] } : {}) });
+    if (b["stopPrice"] !== undefined && (typeof b["stopPrice"] !== "string" || !/^\d{1,12}(\.\d{1,8})?$/.test(b["stopPrice"]))) throw new PlatformError("VALIDATION", "stopPrice must be a positive decimal string", ["invalid: stopPrice"]);
+    const out = await ops.execute(u, { decisionId: id, idempotencyKey: key(b["idempotencyKey"]), ...(typeof b["limitPrice"] === "string" ? { limitPrice: b["limitPrice"] } : {}), ...(typeof b["stopPrice"] === "string" ? { stopPrice: b["stopPrice"] } : {}) });
     if (out.status === "REFUSED") {
       if (out.reasons.includes("decision_not_found")) throw new PlatformError("NOT_FOUND", "not found");
       const failed = out.checks.filter((c) => !c.ok).map((c) => c.name);

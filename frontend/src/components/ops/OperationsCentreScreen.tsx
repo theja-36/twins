@@ -42,6 +42,13 @@ const Kv = ({ items }: { items: Array<[string, ReactNode]> }) => (
   <dl className="ops-kv">{items.map(([k, v]) => <div key={k}><dt className="xs muted">{k}</dt><dd>{v}</dd></div>)}</dl>
 );
 
+/** display only: one decimal, cut (not rounded) from three, so the figure never reads better than the disk is (the frontend calls no Math helpers) */
+const gib = (bytes: number): string => { const t = (bytes / 1024 ** 3).toFixed(3); return t.slice(0, t.indexOf(".") + 2); };
+const HOST_DISK_NOTE: Record<string, string> = { OK: "", WARN: " · low", CRITICAL: " · critically low", UNKNOWN: "" };
+function hostDiskText(h: { level: string; freeBytes: number | null; totalBytes: number | null; freePercent: number | null }): string {
+  if (h.level === "UNKNOWN" || h.freeBytes === null || h.totalBytes === null || h.freePercent === null) return "Free space could not be read";
+  return `${gib(h.freeBytes)} GiB free of ${gib(h.totalBytes)} GiB (${h.freePercent}%)${HOST_DISK_NOTE[h.level] ?? ""}`;
+}
 function Overview({ go }: { go: (s: OpsSection) => void }) {
   const q = useOpsOverview(), d = q.data;
   const tiles: Array<[OpsSection, string, OpsState, ReactNode]> = d ? [
@@ -49,6 +56,8 @@ function Overview({ go }: { go: (s: OpsSection) => void }) {
     ["redis", "Redis", d.tiles.redis.state, "Connectivity, memory, limiter"], ["workers", "Workers", d.tiles.workers.state, "Heartbeat and job progress"], ["workers", "Queues", d.tiles.queues.state, "Waiting work is moving"],
     ["scheduler", "Scheduler", d.tiles.scheduler.state, "Durable runs, missed slots"], ["reservations", "Uncertain spend", d.tiles.budgets.state, <>{d.tiles.budgets.uncertain} open item(s)</>],
     ["alerts", "Alerts", d.tiles.alerts.state, <>{d.tiles.alerts.open} open · {d.tiles.alerts.critical} critical</>], ["reconciliations", "Backups", d.tiles.backups.state, "See Recovery for evidence"], ["reconciliations", "End-to-end canary", d.tiles.canary.state, "Synthetic run, scanner to outcome"],
+    // Step 45: free disk space of the host (a full disk stopped the platform twice). Shown only when the API sends it; an unreadable reading is UNKNOWN, never healthy.
+    ...(d.tiles.host ? [["alerts", "Host disk", d.tiles.host.state, <span key="h" data-testid="host-disk">{hostDiskText(d.tiles.host)}</span>] as [OpsSection, string, OpsState, ReactNode]] : []),
   ] : [];
   return (
     <Frame id="ops-overview" title="Overview" q={q} what="operations overview" health={d?.overall}>

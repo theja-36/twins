@@ -117,7 +117,7 @@ describe("SMTP client over TLS (a local server with a throwaway certificate made
   let key = "", cert = "", other = "";
   const mk = (cn: string): { key: string; cert: string } => { const d = mkdtempSync(join(tmpdir(), "twins-smtp-tls-")); execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", join(d, "k.pem"), "-out", join(d, "c.pem"), "-subj", `/CN=${cn}`, "-days", "1", "-addext", `subjectAltName=DNS:${cn}`], { stdio: "ignore" }); return { key: readFileSync(join(d, "k.pem"), "utf8"), cert: readFileSync(join(d, "c.pem"), "utf8") }; };
   ({ key, cert } = mk("localhost")); other = mk("localhost").cert; // a second, untrusted certificate for the same name
-  async function server(mode: "starttls" | "implicit"): Promise<{ port: number; secureLines: string[]; plainAuth: boolean; data: string[]; close: () => Promise<void> }> {
+  async function server(mode: "starttls" | "implicit", inject = false): Promise<{ port: number; secureLines: string[]; plainAuth: boolean; data: string[]; close: () => Promise<void> }> {
     const st = { secureLines: [] as string[], plainAuth: false, data: [] as string[] };
     const speak = (s: net.Socket, secure: boolean): void => {
       let buf = "", inData = false, body = "";
@@ -128,7 +128,7 @@ describe("SMTP client over TLS (a local server with a throwaway certificate made
           if (inData) { if (line === ".") { inData = false; st.data.push(body); body = ""; s.write("250 queued\r\n"); } else body += `${line}\r\n`; continue; }
           const verb = line.split(/[ :]/)[0]!.toUpperCase(); if (secure) st.secureLines.push(line); else if (verb === "AUTH") st.plainAuth = true;
           if (verb === "EHLO") s.write(secure ? "250-test\r\n250 AUTH PLAIN\r\n" : "250-test\r\n250 STARTTLS\r\n");
-          else if (verb === "STARTTLS" && !secure) { s.off("data", onData); s.write("220 go ahead\r\n", () => { const t = new tls.TLSSocket(s, { isServer: true, key, cert }); speak(t as unknown as net.Socket, true); }); return; }
+          else if (verb === "STARTTLS" && !secure) { s.off("data", onData); s.write(inject ? "220 go ahead\r\n250-test\r\n250 AUTH PLAIN\r\n235 ok\r\n" : "220 go ahead\r\n", () => { const t = new tls.TLSSocket(s, { isServer: true, key, cert }); speak(t as unknown as net.Socket, true); }); return; }
           else if (verb === "AUTH") s.write(secure ? "235 ok\r\n" : "530 tls first\r\n");
           else if (verb === "MAIL" || verb === "RCPT") s.write("250 ok\r\n");
           else if (verb === "DATA") { inData = true; s.write("354 go\r\n"); }
@@ -156,5 +156,10 @@ describe("SMTP client over TLS (a local server with a throwaway certificate made
     expect(s.secureLines.length).toBe(before); // nothing reached the server over the unverified connection
     const t = await server("starttls"); await expect(smtpSend(tcfg(t.port, "starttls", other), "a@example.com", "x")).rejects.toMatchObject({ step: "tls_handshake" }); await t.close();
     expect(t.plainAuth).toBe(false);
+  });
+  it("STARTTLS reply injection: plaintext replies sent after the 220 are refused, never read as the encrypted session's replies (security review finding 10)", async () => {
+    const s = await server("starttls", true);
+    await expect(smtpSend(tcfg(s.port, "starttls", cert), "a@example.com", "Subject: x\r\n\r\ninjected")).rejects.toMatchObject({ step: "starttls_injection" }); await s.close();
+    expect(s.plainAuth).toBe(false); expect(s.secureLines.some((l) => l.startsWith("AUTH"))).toBe(false); expect(s.data).toEqual([]);
   });
 });

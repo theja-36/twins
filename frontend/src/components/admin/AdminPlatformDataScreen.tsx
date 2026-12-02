@@ -20,6 +20,7 @@ import { LoadedAt, label } from "@/components/desk/parts";
 import { ErrorNote, ProvenanceBadge, timeframe } from "@/components/quant/parts";
 import { Code, Hash, useFileText } from "@/components/quant/QuantNav";
 import { FeeScheduleForm, SizingTermForm, SizingTermsTable } from "./SizingTermsForms";
+import { ContractMasterImportForm, ContractMasterStatus } from "./ContractMasterPanel";
 
 type Kind = "DATASET" | "INSTRUMENTS" | "FEES" | "OPTIONS";
 const KINDS: ReadonlyArray<{ id: Kind; tab: string; option: string; format: string; icon: string; what: string; empty: string; added: string }> = [
@@ -69,6 +70,7 @@ export function AdminPlatformDataScreen() {
           <RSection n={3} icon="download" className="page-block" id="pd-a" title="Add platform data"><AddPlatformData kind={kind} setKind={setKind} formats={d?.formats} licenceRule={d?.licenceRule} /></RSection>
           <RSection n={4} icon="scale" className="page-block" folded id="pd-st-add" title="Add sizing terms"><SizingTermForm /></RSection>
           <RSection n={5} icon="coins" className="page-block" folded id="pd-fee-add" title="Add a fee schedule"><FeeScheduleForm /></RSection>
+          <RSection n={7} icon="download" className="page-block" folded id="pd-cm-add" title="Update the contract master"><ContractMasterImportForm /></RSection>
         </>}>
           <RSection n={1} icon="scale" className="page-block" id="pd-st" title="Terms used for sizing">
             <p className="small">Lot size, tick size and freeze quantity for each instrument a position can be sized in. Sizing reads the row marked &ldquo;Decides today&rdquo;, together with the platform fee schedule of its segment.</p>
@@ -90,6 +92,11 @@ export function AdminPlatformDataScreen() {
             {kind === "OPTIONS" && <DataRegion state={region((d?.options.length ?? 0) === 0)} what="platform option datasets" emptyHint={k.empty} onRetry={() => void q.refetch()}>
               <DataTable caption="Platform option datasets" rows={d?.options ?? []} rowKey={(x) => x.id} columns={[{ key: "k", header: "Dataset", render: (x) => <><b>{x.datasetKey}</b> <span className="xs muted">{x.version}</span></> }, { key: "p", header: "Provenance", render: (x) => <ProvenanceBadge value={x.provenance} /> }, { key: "r", header: "Rows", render: (x) => String(x.descriptor["rows"] ?? "") }, { key: "l", header: "Licence", wrap: true, render: (x) => <span className="xs">{x.provider} · {x.licenceNote}</span> }, { key: "a", header: "Added", hideOnMobile: true, render: (x) => <span className="xs">{formatIst(x.createdAt)}</span> }]} />
             </DataRegion>}
+          </RSection>
+          {/* Step 45 (MD-03): what a provider's instruments file listed, kept beside the sizing terms and never read by sizing */}
+          <RSection n={6} icon="doc" className="page-block" id="pd-cm" title="Contract master (provider-listed)">
+            <p className="small">Every option contract a provider&apos;s instruments file listed, with the day each lot size, tick size or token was first seen. An update adds rows and never rewrites one.</p>
+            {d && <ContractMasterStatus master={d.contractMaster} />}
           </RSection>
         </RefSplit>
       </div>

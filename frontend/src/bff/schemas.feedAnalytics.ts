@@ -29,6 +29,26 @@ export const OptionsAnalyticsRelay = z.object({
   })).max(50),
   methods: z.array(txt(400)).max(10),
 });
+/**
+ * Step 45 (GR-01): the provider reconciliation over STORED observations (provider-reconciliation-v1, packages/dataquality). Each pair carries BOTH sides (provider, where TWINS holds the value, the
+ * data's own time, its freshness): neither is the truth. NOT_AVAILABLE (one provider, nothing stored, unreadable) is never a pass.
+ */
+const price = txt(40).nullable(), PriceFieldName = z.enum(["last", "open", "high", "low", "close"]);
+const ReconciliationSide = z.object({
+  provider: txt(60), instrument: txt(60), provenance: z.object({ class: z.enum(["LIVE", "DELAYED", "HISTORICAL", "FIXTURE", "SIMULATED", "UNSTATED"]), store: txt(60), ref: txt(120).nullable() }),
+  dataTime: ts.nullable(), receivedAt: ts.nullable(), values: z.object({ last: price, open: price, high: price, low: price, close: price }), freshness: Freshness.nullable(),
+});
+export const StoredReconciliation = z.object({
+  policy: z.literal("provider-reconciliation-v1"), freshnessPolicy: z.literal("freshness-policy-v1"), asOf: ts, state: z.enum(["NOT_AVAILABLE", "MATCH", "DIVERGENT", "NOT_COMPARABLE"]), reason: txt(300),
+  store: txt(60), lookbackHours: n, providers: z.array(txt(60)).max(20), toleranceBps: n, toleranceTicks: n,
+  counts: z.object({ pairs: z.number().int().nonnegative(), match: z.number().int().nonnegative(), divergent: z.number().int().nonnegative(), notComparable: z.number().int().nonnegative() }),
+  pairs: z.array(z.object({
+    verdict: z.enum(["MATCH", "DIVERGENT", "NOT_COMPARABLE"]), reasons: z.array(txt(80)).max(40), instrument: txt(60).nullable(), kind: z.enum(["LAST_PRICE", "OPTION_QUOTE", "BAR"]).nullable(), intervalSeconds: n.nullable(),
+    toleranceBps: n, toleranceTicks: n, tickSize: txt(40).nullable(), maxSkewSeconds: n.nullable(), skewSeconds: n.nullable(),
+    fields: z.array(z.object({ field: PriceFieldName, a: txt(40), b: txt(40), differenceAbs: txt(40), differenceBps: txt(40).nullable(), exceedsBps: z.boolean(), exceedsTicks: z.boolean().nullable(), beyondTolerance: z.boolean() })).max(5),
+    a: ReconciliationSide.nullable(), b: ReconciliationSide.nullable(), evaluatedAt: ts,
+  })).max(50),
+});
 export const AdminDataQualityRelay = z.object({
   version: z.literal("feed-quality-v1"), freshnessPolicy: z.literal("freshness-policy-v1"), asOf: ts, feedConfigured: z.boolean(),
   files: z.array(z.object({
@@ -36,5 +56,5 @@ export const AdminDataQualityRelay = z.object({
     checks: z.array(z.object({ id: txt(80), checked: z.number().int().nonnegative(), failed: z.number().int().nonnegative(), detail: txt(200) })).max(500),
     score: n.nullable(), state: z.enum(["GOOD", "FLAGGED", "BAD", "MISSING", "UNREADABLE"]),
   })).max(20),
-  reconciliation: z.object({ state: z.literal("SINGLE_SOURCE"), status: z.literal("BLOCKED_EXTERNAL_DEPENDENCY"), providers: z.array(txt(60)).max(20), reason: txt(300) }),
+  reconciliation: z.object({ state: z.literal("SINGLE_SOURCE"), status: z.literal("BLOCKED_EXTERNAL_DEPENDENCY"), providers: z.array(txt(60)).max(20), reason: txt(300), /** step 45: absent or null on an API without the stored-observation reader */ stored: StoredReconciliation.nullable().optional() }),
 });

@@ -32,7 +32,7 @@ function strict(body: unknown, allowed: readonly string[], required: readonly st
 }
 const str = (v: unknown, name: string, max = 256): string => { if (typeof v !== "string" || v.length === 0 || v.length > max) throw new PlatformError("VALIDATION", "invalid field", [`invalid: ${name}`]); return v; };
 
-export function registerAuthRoutes(app: FastifyInstance, deps: { auth: AuthService; /** Read-only administrator views (Stage 09.5). Absent = the two routes are not registered. */ admin?: { listUsers(): Promise<{ users: unknown[]; total: number }>; status(): Promise<unknown>; /** Stage 09.6 read-only observability views; each route is registered only when its reader is supplied. */ notifications?(limit: number): Promise<unknown>; observability?(): Promise<unknown>; audit?(limit: number): Promise<unknown>; dataSources?(): Promise<unknown>; /** Phase 6 step 8: freshness, quality, lineage and reconciliation of the owner feed files (read-only). */ dataQuality?(): Promise<unknown> } }): void {
+export function registerAuthRoutes(app: FastifyInstance, deps: { auth: AuthService; /** Read-only administrator views (Stage 09.5). Absent = the two routes are not registered. */ admin?: { /** step 45 (finding 3): scoped to the calling administrator (the platform owner sees every account) */ listUsers(adminId: string): Promise<{ users: unknown[]; total: number }>; status(): Promise<unknown>; /** Stage 09.6 read-only observability views; each route is registered only when its reader is supplied. */ notifications?(limit: number): Promise<unknown>; observability?(): Promise<unknown>; audit?(limit: number, adminId: string): Promise<unknown>; dataSources?(): Promise<unknown>; /** Phase 6 step 8: freshness, quality, lineage and reconciliation of the owner feed files (read-only). */ dataQuality?(): Promise<unknown> } }): void {
   const { auth } = deps;
   const send = (reply: FastifyReply, e: unknown): FastifyReply => { const { status, body } = toErrorBody(e); return reply.code(status).send(body); };
   const route = <B = unknown, P = Record<string, string>>(method: "get" | "post", path: string, h: (req: FastifyRequest<{ Body: B; Params: P }>, reply: FastifyReply) => Promise<unknown>): void => {
@@ -113,12 +113,14 @@ export function registerAuthRoutes(app: FastifyInstance, deps: { auth: AuthServi
   // Stage 09.5 read-only views for the administrator workspace. ADMIN session only (a TRADER or anyone else is refused by requireAdmin); no private trader data is in either response.
   if (deps.admin) {
     const admin = deps.admin;
-    route("get", "/admin/users", async (req) => { requireAdmin(await requireSession(auth, req)); const v = await admin.listUsers(); return { users: v.users, total: v.total, truncated: v.total > v.users.length }; });
+    // step 45 (finding 3, D42): the reader is told WHICH administrator asks; another administrator's traders are not listed (the platform owner's view is unchanged)
+    const adminIdOf = (p: ReturnType<typeof requireAdmin>): string => { if (p.kind !== "user") throw new PlatformError("FORBIDDEN", "not permitted"); return p.userId; };
+    route("get", "/admin/users", async (req) => { const who = adminIdOf(requireAdmin(await requireSession(auth, req))); const v = await admin.listUsers(who); return { users: v.users, total: v.total, truncated: v.total > v.users.length }; });
     route("get", "/admin/system", async (req) => { requireAdmin(await requireSession(auth, req)); return admin.status(); });
     const lim = (raw: unknown, def: number): number => { const n = raw === undefined ? def : Number(raw); if (!Number.isInteger(n) || n < 1 || n > 200) throw new PlatformError("VALIDATION", "limit must be a whole number from 1 to 200"); return n; };
     if (admin.notifications) { const f = admin.notifications; route<unknown, Record<string, string>>("get", "/admin/notifications", async (req) => { requireAdmin(await requireSession(auth, req)); return f(lim((req.query as { limit?: string }).limit, 50)); }); }
     if (admin.observability) { const f = admin.observability; route("get", "/admin/observability", async (req) => { requireAdmin(await requireSession(auth, req)); return f(); }); }
-    if (admin.audit) { const f = admin.audit; route("get", "/admin/audit", async (req) => { requireAdmin(await requireSession(auth, req)); return f(lim((req.query as { limit?: string }).limit, 50)); }); }
+    if (admin.audit) { const f = admin.audit; route("get", "/admin/audit", async (req) => { const who = adminIdOf(requireAdmin(await requireSession(auth, req))); return f(lim((req.query as { limit?: string }).limit, 50), who); }); }
     if (admin.dataSources) { const f = admin.dataSources; route("get", "/admin/data-sources", async (req) => { requireAdmin(await requireSession(auth, req)); return f(); }); }
     if (admin.dataQuality) { const f = admin.dataQuality; route("get", "/admin/data-quality", async (req) => { requireAdmin(await requireSession(auth, req)); return f(); }); }
   }

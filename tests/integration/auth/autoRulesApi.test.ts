@@ -23,10 +23,12 @@ const ops = buildUserOps(db, process.env, () => NOW, { name: "memory-fixture", d
 const app = Fastify(); registerAuthRoutes(app, { auth }); registerAutoReleaseRoutes(app, { auth, db }); registerUserRoutes(app, { auth, ops, now: () => NOW });
 const call = (method: "GET" | "POST", url: string, token?: string, payload?: unknown) => app.inject({ method, url, headers: token ? { authorization: `Bearer ${token}` } : {}, ...(payload !== undefined ? { payload: payload as object } : {}) });
 async function sessionFor(userId: string): Promise<string> { const token = newSessionToken(), c = new Date(); await store.createSession({ userId: userId as never, tokenHash: hashSessionToken(token), createdAt: c, expiresAt: new Date(c.getTime() + 3600_000) }); return token; }
-const admin = { id: "" }, captured: Record<string, unknown> = {};
+const admin = { id: "" }, plain = { id: "" }, captured: Record<string, unknown> = {};
 beforeAll(async () => {
   const c = await owner(), id = randomUUID(); await c.query("begin"); await c.query("select set_config('twins.privilege_door', 'open', true)");
-  await c.query("insert into users (id, email, password_hash, role, is_active) values ($1, $2, 'x', 'ADMIN', true)", [id, `ara-${id}@example.invalid`]); await c.query("commit"); admin.id = id;
+  await c.query("insert into users (id, email, password_hash, role, is_active) values ($1, $2, 'x', 'ADMIN', true)", [id, `ara-${id}@example.invalid`]); await c.query("insert into platform_super_admins (user_id, granted_by) values ($1, 'step45-test')", [id]); /* the platform owner (security review finding 1) */
+  const pid = randomUUID(); await c.query("insert into users (id, email, password_hash, role, is_active) values ($1, $2, 'x', 'ADMIN', true)", [pid, `ara-plain-${pid}@example.invalid`]); /* an administrator who is NOT the platform owner */
+  await c.query("commit"); admin.id = id; plain.id = pid;
 });
 afterAll(async () => {
   const cur = await latestAutoReleasePolicy(db); if (cur && cur.enabled) await approveAutoReleasePolicy(db, { approvedBy: admin.id, enabled: false, minStrength: cur.minStrength, note: "test teardown: auto-release off", expectedLatest: cur.version });
@@ -44,6 +46,7 @@ describe("the automatic rules over HTTP (0100)", () => {
     for (const b of [{ ...good, minStrength: 0 }, { ...good, minStrength: 101 }, { ...good, minStrength: 85.5 }, { ...good, enabled: "yes" }, { ...good, note: "short" }, { ...good, expectedVersion: -1 }, { ...good, extra: 1 }, { enabled: true, minStrength: 85, note: "no version given here" }])
       expect((await call("POST", "/admin/auto-release", ta, b)).statusCode, JSON.stringify(b)).toBe(422);
     if (cur > 0) expect((await call("POST", "/admin/auto-release", ta, { ...good, expectedVersion: cur - 1 })).statusCode).toBe(409);
+    const tp = await sessionFor(plain.id); expect((await call("GET", "/admin/auto-release", tp)).statusCode).toBe(200); expect((await call("POST", "/admin/auto-release", tp, good)).statusCode).toBe(403); // any administrator reads; only the platform owner changes it
     const ok = await call("POST", "/admin/auto-release", ta, good); expect(ok.statusCode, ok.body).toBe(201);
     expect(ok.json()).toMatchObject({ version: "auto-release-v1", rule: { version: cur + 1, enabled: true, minStrength: 85, approvedByMe: true, note: "release at 85 and above" } }); expect(Object.keys(ok.json().rule).sort()).toEqual(["approvedAt", "approvedByMe", "enabled", "minStrength", "note", "version"]); captured["releaseApproved"] = ok.json();
     expect((await call("POST", "/admin/auto-release", ta, good)).statusCode).toBe(409); // the same version again: it changed since

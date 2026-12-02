@@ -66,6 +66,7 @@ import { registerAuthRoutes } from "./authApi.js";
 import { registerSessionCredentialHook } from "./sessionCredential.js";
 import { listUsersForAdmin } from "./adminReads.js";
 import { feedQualityView } from "./feedAnalytics.js";
+import { storedProviderReconciliation, storedReconciliationUnreadable } from "@twins/dataquality";
 import { installGracefulShutdown } from "./shutdown.js";
 import { auditTrail, dataSources, queueHealth } from "./adminObservability.js";
 import { registerUserRoutes } from "./userApi.js";
@@ -83,7 +84,7 @@ import { loadAdminApprovalMode } from "@twins/planning";
 import { loadOpportunityConfig } from "@twins/opportunity";
 import { reloadingOhlcProvider } from "@twins/agents";
 import { refuseUnlessSafe } from "@twins/risk";
-import { ACTIVE_CANDIDATE_STATES, auditRefusedAdminIdea, getActiveIntegrationEnvelope, insertAdminIdea, listCandidates, optionIvHistory, optionSnapshotBefore, optionSnapshotCoverage, traderBotSource } from "@twins/database";
+import { ACTIVE_CANDIDATE_STATES, auditRefusedAdminIdea, insertAdminIdea, listCandidates, optionIvHistory, optionSnapshotBefore, optionSnapshotCoverage, traderBotCredential, traderBotSource } from "@twins/database";
 import { registerTraderRoutes } from "./traderApi.js";
 import { buildTraderOps } from "./traderOps.js";
 import { loadMailTransport } from "./mail/transport.js";
@@ -138,8 +139,12 @@ import {
   acceptCorrelationId,
   constantTimeCompare,
   describeErrorSafely,
+  hostDiskReader,
+  installOutageGuard,
+  loadHostDiskConfig,
   newCorrelationId,
   newRequestId,
+  throttledErrorLogger,
   type StructuredLogger,
 } from "@twins/shared";
 
@@ -540,7 +545,8 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
     if (process.env["TWINS_TRADER_BOT"] !== "off") {
       const bot = superviseTraderBot({ db: db as never, ops: { redeemLink: (u, o) => userOps.redeemLink(u, o), execute: (u, o) => userOps.execute(u, o) }, log: (event, fields) => app.log.info({ event, ...fields }),
         source: () => traderBotSource(db as never),
-        openToken: async (src) => { const env = await getActiveIntegrationEnvelope(db as never, src.userId, src.instanceId); if (!env || env.version !== src.version) throw new Error("token_unreadable"); return String(cipher.open(env.envelope, secretAad({ userId: src.userId, instanceId: src.instanceId, version: env.version, providerId: "telegram-signals" }))["bot_token"] ?? ""); } });
+        // step 45 (0105): the bot has no session and the API role may not name a user (F5), so the sealed token of THE bot connection is read through its own definer door, and opened here
+        openToken: async (src) => { const env = await traderBotCredential(db as never); if (!env || env.instanceId !== src.instanceId || env.userId !== src.userId || env.version !== src.version) throw new Error("token_unreadable"); return String(cipher.open(env.envelope, secretAad({ userId: src.userId, instanceId: src.instanceId, version: env.version, providerId: "telegram-signals" }))["bot_token"] ?? ""); } });
       app.addHook("onClose", async () => { await bot.stop(); });
     }
     registerIntegrationRoutes(app, { auth: authService, catalogue, cipher, service: integrations, ownerFeed: { scope: marketFeed, dir: process.env["TWINS_OWNER_FEED_DIR"] || null } });
@@ -548,6 +554,8 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
     // Web Intelligence (Crawlee, 20 Nov 2026): rules, previews, versions, crawl jobs (queued for the worker), holds and monitoring. Administrators only. The queue is optional: without Redis the job rows are durable and the worker's loop queues them.
     const webBull = ownedRedis ? new Queue("web_crawl_queue", { connection: ownedRedis }) : null;
     if (webBull) app.addHook("onClose", async () => { await webBull.close().catch(() => undefined); });
+    // Step 45: this long-lived queue had no `error` listener, so BullMQ printed every Redis reconnect error itself; same safe, throttled line as the intake queue's
+    if (webBull) webBull.on("error", throttledErrorLogger((f) => structuredLog.warn("api.redis.error", { queue: "web_crawl_queue", ...f })));
     const webService = new WebIntelService({ db: db as never, queue: webBull as unknown as WebQueue | null });
     registerWebIntelRoutes(app, { auth: authService, service: webService, news: newsService });
     // ADR-030: Telegram signal and news channels (registry managed here, carried out by the capture client) and the shared source monitoring. Administrators only.
@@ -605,9 +613,10 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
     return platformStatus();
   });
   // Stage 09.5: the same status, but for an ADMIN SESSION (no shared service key leaves the server), plus a read-only user list. Registered after the status helper exists.
-  registerAuthRoutes(app, { auth: authService, admin: { listUsers: () => listUsersForAdmin(db), status: platformStatus, notifications: async (limit) => ({ ...(await collectNotifications(platformDb, limit)), note: "System events from audited tables; not the Telegram alert history." }), observability: async () => ({ asOf: new Date().toISOString(), queues: await queueHealth(ownedRedis), mail: mailStatusView(mailDelivery?.status() ?? null, mailer) }), audit: async (limit) => ({ ...(await auditTrail(db, limit)), verification: readAuditVerification(process.env["TWINS_STATUS_DIR"] ? `${process.env["TWINS_STATUS_DIR"]}/audit-verify.json` : undefined, new Date()) }), dataSources: () => dataSources(db), dataQuality: async () => feedQualityView(process.env["TWINS_OWNER_FEED_DIR"] || null, new Date(), loadExchangeCalendar()) } });
+  registerAuthRoutes(app, { auth: authService, admin: { listUsers: (adminId) => listUsersForAdmin(db, adminId), status: platformStatus, notifications: async (limit) => ({ ...(await collectNotifications(platformDb, limit)), note: "System events from audited tables; not the Telegram alert history." }), observability: async () => ({ asOf: new Date().toISOString(), queues: await queueHealth(ownedRedis), mail: mailStatusView(mailDelivery?.status() ?? null, mailer) }), audit: async (limit, adminId) => ({ ...(await auditTrail(db, limit, adminId)), verification: readAuditVerification(process.env["TWINS_STATUS_DIR"] ? `${process.env["TWINS_STATUS_DIR"]}/audit-verify.json` : undefined, new Date()) }), dataSources: () => dataSources(db), dataQuality: async () => { const at = new Date(), cal = loadExchangeCalendar(); /* step 45 (GR-01): provider reconciliation over STORED observations (read-only, no provider call); an unreadable store is NOT_AVAILABLE, never a pass */ return feedQualityView(process.env["TWINS_OWNER_FEED_DIR"] || null, at, cal, await storedProviderReconciliation(db, { now: at, calendar: cal }).catch(() => storedReconciliationUnreadable(at))); }} });
   // R3: the Operations Centre API (ADMIN session only) and the Prometheus text endpoint (shared service key only; no secret, URL, body or user id is in any metric)
   registerOpsRoutes(app, { auth: authService, db, redis: ownedRedis, rateLimitRedis: () => rateLimitRedis, statusDir: readEnv("TWINS_STATUS_DIR"),
+    hostDisk: hostDiskReader(loadHostDiskConfig(process.env)), // step 45: free disk space of the host (host-disk-policy-v1); an invalid threshold stops the start
     pools: () => [{ label: "runtime", db }, ...(authDb !== db ? [{ label: "auth", db: authDb }] : []), ...(platformDb !== db ? [{ label: "platform", db: platformDb }] : [])] });
   // Phase 9 step 32 (TG-10): the human-labelled accuracy check of the message-typing rules (ADMIN session only)
   registerMessageLabelRoutes(app, { auth: authService, db });
@@ -950,6 +959,9 @@ if (isDirectRun) {
   enforceLiveTradingGuard("api"); // before any configuration or connection (buildApp enforces it again)
   // Runtime safety state for this process (Stage 1 / Task 2). The API reads it through the shared pool; unreadable state fails closed.
   const observedApi = observe("api");
+  // Step 45: a rejection nobody handled that is a lost Redis / PostgreSQL connection is logged and survived (the 30 Nov and 1 Dec 2026 outages ended this process on one); any other
+  // unhandled rejection still ends the process exactly as before (packages/shared/src/ops/outageGuard.ts).
+  installOutageGuard({ service: "api", log: (event, fields) => observedApi.logger.warn(event, fields) });
   configureRuntimeState({ source: pgStateSource(getPool()), logger: observedApi.logger });
   void recordApiStart(observedApi.logger);
   // Role separation (Stage 1 / Task 3): outside local development the API must run as the least-privilege role (cannot update, delete or truncate
@@ -970,8 +982,8 @@ if (isDirectRun) {
     collect: () => ({ http: { requests: m.http.requests.total(), errors5xx: m.http.requests.snapshot().series.filter((x) => x.labels["status_class"] === "5xx").reduce((a, x) => a + (x.value ?? 0), 0) },
       dbPools: Object.fromEntries([...m.pools].map(([k, p]) => [k, { total: p.totalCount, idle: p.idleCount, waiting: p.waitingCount }])) }) });
   server.addHook("onClose", async () => { await apiHeartbeat.stop("STOPPED"); });
-  // HOST defaults to 0.0.0.0 (previous behaviour); set HOST=127.0.0.1 for loopback-only local runs.
-  const host = readEnv("HOST") ?? "0.0.0.0";
+  // HOST defaults to loopback (security review 2 Dec 2026, finding 13: a hand start must not expose the plain-HTTP API on the LAN); a container sets HOST=0.0.0.0 explicitly (staging compose).
+  const host = readEnv("HOST") ?? "127.0.0.1";
   // D-1: SIGTERM/SIGINT close the server, which runs the onClose hooks above, so the heartbeat ends STOPPED instead of staying RUNNING for ever
   installGracefulShutdown({ close: () => server.close(), log: (event, fields) => observedApi.logger.info(event, fields) });
   await server.listen({ port, host });

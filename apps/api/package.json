@@ -17,6 +17,7 @@
     "@twins/config": "*",
     "@twins/confidence": "*",
     "@twins/database": "*",
+    "@twins/dataquality": "*",
     "@twins/decision": "*",
     "@twins/decision-intelligence": "*",
     "@twins/execution": "*",

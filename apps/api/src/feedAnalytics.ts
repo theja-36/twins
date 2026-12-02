@@ -6,6 +6,7 @@ import {
   assessFreshness, chainLiquidity, chainReferenceIv, classifyOiBuildup, historicalVolatility, ivRankPercentile, volatilityRatio, OPTIONS_ANALYTICS_VERSION, FRESHNESS_POLICY_VERSION, FEED_FILE_KINDS,
   type Bar, type Derived, type ExchangeCalendar, type FreshnessVerdict, type SourceKind,
 } from "@twins/shared";
+import type { StoredReconciliationReport } from "@twins/dataquality";
 
 /**
  * Phase 6, plan steps 7 and 8: what TWINS can calculate from the owner feed's files, and how far each file can be trusted. Read-only, with no network access.
@@ -13,6 +14,8 @@ import {
  *   Greeks with their availability. Every value is calculated (options-analytics-v1) and names its inputs; nothing is presented as provider data.
  * - `feedQualityView` (GET /admin/data-quality, administrators): per feed file, its LINEAGE (file, provider, format, the data's own time, size, SHA-256), its FRESHNESS (freshness-policy-v1), its QUALITY
  *   checks (counts of what failed, never repaired), and RECONCILIATION. With one market-data provider, reconciliation is BLOCKED_EXTERNAL_DEPENDENCY: it needs a second provider.
+ *   Step 45 (GR-01): `reconciliation.stored` is the provider-reconciliation-v1 check over the observations TWINS already holds (packages/dataquality, read-only, no provider call). It is NOT_AVAILABLE
+ *   until two providers have stored observations of the same instrument: one provider is never a pass.
  */
 type Doc = Record<string, unknown> & { as_of?: unknown; source?: unknown; format?: unknown };
 export interface FileLineage { file: string; present: boolean; readable: boolean; provider: string | null; format: string | null; asOf: string | null; bytes: number | null; sha256: string | null; modifiedAt: string | null }
@@ -95,7 +98,8 @@ export interface QualityCheck { id: string; checked: number; failed: number; det
 export interface FeedFileQuality { file: string; kind: SourceKind; lineage: FileLineage; freshness: FreshnessVerdict | null; checks: QualityCheck[]; score: number | null; state: "GOOD" | "FLAGGED" | "BAD" | "MISSING" | "UNREADABLE" }
 export interface FeedQualityView {
   version: "feed-quality-v1"; freshnessPolicy: typeof FRESHNESS_POLICY_VERSION; asOf: string; feedConfigured: boolean; files: FeedFileQuality[];
-  reconciliation: { state: "SINGLE_SOURCE"; status: "BLOCKED_EXTERNAL_DEPENDENCY"; providers: string[]; reason: string };
+  /** `state`, `status`, `providers` and `reason` describe the FEED FILES (one provider). `stored` (step 45) is the check over stored observations; null: this caller has no reader for them. */
+  reconciliation: { state: "SINGLE_SOURCE"; status: "BLOCKED_EXTERNAL_DEPENDENCY"; providers: string[]; reason: string; stored: StoredReconciliationReport | null };
 }
 const FEED_FILES = FEED_FILE_KINDS; // one map, shared with the scheduler's feed alert (packages/shared/src/ops/freshness.ts)
 const check = (id: string, items: readonly unknown[], bad: (x: unknown) => boolean, detail: string): QualityCheck => ({ id, checked: items.length, failed: items.filter(bad).length, detail });
@@ -129,7 +133,7 @@ function checksFor(name: string, doc: Doc): QualityCheck[] {
   }
   return out;
 }
-export function feedQualityView(feedDir: string | null, now: Date, calendar: ExchangeCalendar): FeedQualityView {
+export function feedQualityView(feedDir: string | null, now: Date, calendar: ExchangeCalendar, stored: StoredReconciliationReport | null = null): FeedQualityView {
   const files: FeedFileQuality[] = FEED_FILES.map(([name, kind]) => {
     const { lineage, doc } = readFeedFile(feedDir, name);
     if (!lineage.present) return { file: name, kind, lineage, freshness: null, checks: [], score: null, state: "MISSING" };
@@ -140,5 +144,5 @@ export function feedQualityView(feedDir: string | null, now: Date, calendar: Exc
   });
   const providers = [...new Set(files.map((f) => f.lineage.provider).filter((p): p is string => p !== null))];
   return { version: "feed-quality-v1", freshnessPolicy: FRESHNESS_POLICY_VERSION, asOf: now.toISOString(), feedConfigured: feedDir !== null, files,
-    reconciliation: { state: "SINGLE_SOURCE", status: "BLOCKED_EXTERNAL_DEPENDENCY", providers, reason: "every feed file comes from one market-data provider; a reconciliation needs a second provider's data for the same instruments (owner action O7)" } };
+    reconciliation: { state: "SINGLE_SOURCE", status: "BLOCKED_EXTERNAL_DEPENDENCY", providers, reason: "every feed file comes from one market-data provider; a reconciliation needs a second provider's data for the same instruments (owner action O7)", stored } };
 }

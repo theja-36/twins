@@ -5,7 +5,7 @@ import type { Redis } from "ioredis";
 import { Queue } from "bullmq";
 import type { Db } from "@twins/database";
 import { alertsAwaitingDelivery, budgetUncertainSummary, captureCoverageRows, listHeartbeats, markAlertDelivery, raiseAlert, recentScheduleRuns, resolveAlertsExcept, firstSlots } from "@twins/database";
-import { assessFreshness, captureCoverage, captureFactsOf, evaluateOpsAlerts, FEED_FILE_KINDS, heartbeatVerdict, queueVerdict, RULE, scheduleStatus, type CanaryFacts, type ExchangeCalendar, type FeedFacts, type HeartbeatRow, type PublishedSchedule, type QueueProgress, type OpsAlertCandidate } from "@twins/shared";
+import { assessFreshness, captureCoverage, captureFactsOf, evaluateOpsAlerts, FEED_FILE_KINDS, heartbeatVerdict, HOST_DISK_ALERT, hostDiskVerdict, queueVerdict, RULE, scheduleStatus, type CanaryFacts, type ExchangeCalendar, type FeedFacts, type HeartbeatRow, type HostDiskVerdict, type PublishedSchedule, type QueueProgress, type OpsAlertCandidate, type ProviderReconciliationFacts } from "@twins/shared";
 import { buildAlert, type AlertContext, type AlertSender } from "@twins/alerting";
 
 /**
@@ -16,9 +16,11 @@ import { buildAlert, type AlertContext, type AlertSender } from "@twins/alerting
  *  - DELIVERY: an alert whose rule is external goes to the configured AlertSender; DELIVERED is recorded ONLY when the sender confirms (send() === true). No sender configured => NOT_CONFIGURED,
  *    never "sent". Failed deliveries are retried with back-off up to 5 attempts. In-app (the row itself) and external delivery are separate states;
  *  - AUDIT: every OPENED / REOPENED / ESCALATED / RESOLVED transition and every delivery outcome is an audit_events row (codes and ids only).
+ * Step 45: the host disk (host-disk-policy-v1) is one more fact, read by the injected `hostDisk` probe on every evaluation. A reading that cannot be taken raises ops.host.disk_unreadable and keeps an
+ * already OPEN ops.host.disk_low open: an unreadable disk is not evidence that space came back.
  */
 type X = Pick<Db, "execute" | "transaction">;
-export interface OpsAlertDeps { db: X; redis: Redis | null; sender: AlertSender | null; context: AlertContext; statusDir: string | null; /** GR-15: the owner feed directory (TWINS_OWNER_FEED_DIR), read only; null: no feed rule */ feedDir?: string | null; calendar: ExchangeCalendar; schedules: () => PublishedSchedule[]; schedulerStartedAt: Date; expectedComponents: string[]; queues: readonly string[]; now?: () => Date; log: (event: string, fields: Record<string, unknown>) => void }
+export interface OpsAlertDeps { db: X; redis: Redis | null; sender: AlertSender | null; context: AlertContext; statusDir: string | null; /** GR-15: the owner feed directory (TWINS_OWNER_FEED_DIR), read only; null: no feed rule */ feedDir?: string | null; /** Step 45: reads and judges the host's free disk space (never throws); absent: no disk rule */ hostDisk?: () => Promise<HostDiskVerdict>; /** Step 45 (GR-01): the pairs of providers with STORED observations of the same instrument, already judged (packages/dataquality; reads the database only, never a provider); absent: no reconciliation rule */ providerReconciliation?: (now: Date) => Promise<ProviderReconciliationFacts[]>; calendar: ExchangeCalendar; schedules: () => PublishedSchedule[]; schedulerStartedAt: Date; expectedComponents: string[]; queues: readonly string[]; now?: () => Date; log: (event: string, fields: Record<string, unknown>) => void }
 export interface OpsAlertReport { candidates: number; opened: number; touched: number; resolved: number; delivered: number; deliveryFailed: number; notConfigured: number; inputsUnavailable: string[] }
 
 const audit = (db: Pick<Db, "execute">, type: string, alertId: string, meta: Record<string, string | number | boolean | null>): Promise<unknown> =>
@@ -70,6 +72,7 @@ async function readFeeds(feedDir: string | null | undefined, now: Date, calendar
 
 async function liveQueue(redis: Redis, name: string): Promise<{ name: string; available: boolean; waiting?: number; active?: number; workers?: number; oldestWaitingAt?: string | null }> {
   const q = new Queue(name, { connection: redis });
+  q.on("error", () => undefined); // a Redis error while this short-lived handle is open is reported below as "not available", not printed once per reconnect attempt
   try {
     const [c, workers, oldest] = await Promise.all([q.getJobCounts("waiting", "active"), q.getWorkersCount(), q.getJobs(["waiting"], 0, 0, true)]);
     return { name, available: true, waiting: c["waiting"] ?? 0, active: c["active"] ?? 0, workers, oldestWaitingAt: oldest[0]?.timestamp ? new Date(oldest[0].timestamp).toISOString() : null };
@@ -100,7 +103,11 @@ export async function evaluateOpsAlertsOnce(d: OpsAlertDeps): Promise<OpsAlertRe
   // Step 22 (TG-14): capture gaps and delay over the last 24 h, from the stored rows; unreadable = an unavailable input (nothing resolves on it)
   const capture = await captureCoverageRows(d.db, { from: new Date(now.getTime() - 24 * 3600_000), to: now, perSourceLimit: 20_000, maxSources: 200 })
     .then((rows) => rows.map((r) => captureFactsOf(captureCoverage(r)))).catch(() => { unavailable.push("capture_coverage"); return undefined; });
-  const candidates: OpsAlertCandidate[] = evaluateOpsAlerts({ now: now.getTime(), components, queues, schedules, budgets, backup, redisOk: d.redis ? redisOk : true, canary, feeds, ...(capture ? { capture } : {}) });
+  // Step 45: the host disk. The probe never throws by contract; if an injected one does, the reading is UNKNOWN (never OK)
+  const hostDisk = d.hostDisk ? await d.hostDisk().catch(() => hostDiskVerdict({ readable: false, reason: "UNREADABLE" })) : undefined;
+  // Step 45 (GR-01): provider reconciliation over STORED observations (no provider call); unreadable = an unavailable input (nothing resolves on it)
+  const reconciliation = d.providerReconciliation ? await d.providerReconciliation(now).catch(() => { unavailable.push("provider_reconciliation"); return undefined; }) : undefined;
+  const candidates: OpsAlertCandidate[] = evaluateOpsAlerts({ now: now.getTime(), components, queues, schedules, budgets, backup, redisOk: d.redis ? redisOk : true, canary, feeds, ...(capture ? { capture } : {}), ...(hostDisk ? { hostDisk } : {}), ...(reconciliation ? { reconciliation } : {}) });
   const r: OpsAlertReport = { candidates: candidates.length, opened: 0, touched: 0, resolved: 0, delivered: 0, deliveryFailed: 0, notConfigured: 0, inputsUnavailable: unavailable };
 
   for (const c of candidates) {
@@ -113,7 +120,9 @@ export async function evaluateOpsAlertsOnce(d: OpsAlertDeps): Promise<OpsAlertRe
     });
   }
   if (!unavailable.length) { // never resolve on missing inputs: an unreadable fact is not evidence that a condition cleared
-    const resolved = await resolveAlertsExcept(d.db, candidates.map((c) => ({ ruleId: c.ruleId, subject: c.subject })));
+    const stillFiring = candidates.map((c) => ({ ruleId: c.ruleId, subject: c.subject }));
+    if (hostDisk?.level === "UNKNOWN") stillFiring.push({ ...HOST_DISK_ALERT }); // an unreadable disk does not resolve a low-disk alert
+    const resolved = await resolveAlertsExcept(d.db, stillFiring);
     for (const a of resolved) await audit(d.db, "ops.alert.resolved", a.id, { rule: a.ruleId, occurrences: a.occurrences });
     r.resolved = resolved.length;
   }
@@ -127,6 +136,6 @@ export async function evaluateOpsAlertsOnce(d: OpsAlertDeps): Promise<OpsAlertRe
       if (ok) r.delivered += 1; else r.deliveryFailed += 1;
     }
   } else r.notConfigured = candidates.filter((c) => RULE[c.ruleId]!.external).length;
-  d.log("ops.alerts.evaluated", { ...r, inputsUnavailable: unavailable.join(",") });
+  d.log("ops.alerts.evaluated", { ...r, inputsUnavailable: unavailable.join(","), ...(hostDisk ? { hostDisk: hostDisk.level } : {}) });
   return r;
 }

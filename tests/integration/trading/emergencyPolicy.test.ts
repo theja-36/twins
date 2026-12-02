@@ -30,12 +30,12 @@ const appNoPolicy = Fastify(); registerAuthRoutes(appNoPolicy, { auth }); regist
 let base = 0;
 
 let state: InMemoryStateSource;
-const admin = { id: "" };
+const admin = { id: "" }, plain = { id: "" };
 beforeAll(async () => {
   state = inMemoryStateSource(); configureRuntimeState({ source: state, ttlMs: 0, failureTtlMs: 0 });
   base = (await latestEmergencyPolicy(db))?.version ?? 0;
   const a = await owner(); await a.query("begin"); await a.query("select set_config('twins.privilege_door', 'open', true)"); // an administrator is created only through the privilege door, as in the other admin tests
-  admin.id = (await a.query("insert into users (id, email, password_hash, role, is_active) values (gen_random_uuid(), 'emergency-admin-' || gen_random_uuid() || '@example.invalid', 'x', 'ADMIN', true) returning id")).rows[0].id; await a.query("commit");
+  admin.id = (await a.query("insert into users (id, email, password_hash, role, is_active) values (gen_random_uuid(), 'emergency-admin-' || gen_random_uuid() || '@example.invalid', 'x', 'ADMIN', true) returning id")).rows[0].id; await a.query("insert into platform_super_admins (user_id, granted_by) values ($1, 'step45-test')", [admin.id]); /* the platform owner: only they may change a platform-wide rule (security review finding 1) */ plain.id = (await a.query("insert into users (id, email, password_hash, role, is_active) values (gen_random_uuid(), 'emergency-plain-' || gen_random_uuid() || '@example.invalid', 'x', 'ADMIN', true) returning id")).rows[0].id; /* an administrator who is NOT the platform owner */ await a.query("commit");
 });
 afterEach(() => { state.failWith(null); state.set({ KILL_SWITCH_ACTIVE: false }); }); // a failed case never leaves the kill switch on for the next
 afterAll(async () => {
@@ -138,6 +138,7 @@ describe("the emergency-position policy (EX-12)", () => {
     const bad = [{ actions: { KILL_SWITCH: "CLOSE_ALL" }, note: "only one mode is named here", expectedVersion: base + 2 }, { actions: { ...good, KILL_SWITCH: "PANIC" }, note: "an action outside the set", expectedVersion: base + 2 }, { actions: { ...good, OUTAGE: "CLOSE_ALL" }, note: "a mode that does not exist", expectedVersion: base + 2 }, { actions: good, note: "short", expectedVersion: base + 2 }, { actions: good, note: "no version given here" }, { actions: good, note: "a version that is not a number", expectedVersion: "2" }];
     for (const b of bad) expect((await call("POST", "/admin/emergency-policy", ta, b)).statusCode, JSON.stringify(b)).toBe(422);
     const stale = await call("POST", "/admin/emergency-policy", ta, { actions: good, note: "written without reading the newest version", expectedVersion: base + 1 }); expect(stale.statusCode).toBe(409); expect(stale.json()).toMatchObject({ error: "CONFLICT", message: expect.stringContaining("nothing was written") });
+    const tp = await sessionFor(plain.id); expect((await call("GET", "/admin/emergency-policy", tp)).statusCode).toBe(200); expect((await call("POST", "/admin/emergency-policy", tp, { actions: good, note: "close everything on the kill switch", expectedVersion: base + 2 })).statusCode).toBe(403); // any administrator reads; only the platform owner changes it
     const ok = await call("POST", "/admin/emergency-policy", ta, { actions: good, note: "close everything on the kill switch", expectedVersion: base + 2 }); expect(ok.statusCode, ok.body).toBe(201);
     expect(ok.json()).toMatchObject({ policyVersion: "emergency-position-policy-v1", policy: { version: base + 3, actions: good, approvedByMe: true, note: "close everything on the kill switch" } });
     const after = (await call("GET", "/admin/emergency-policy", ta)).json(); expect(after.history.map((h: { version: number }) => h.version).slice(0, 3)).toEqual([base + 3, base + 2, base + 1]); expect(after.modes).toEqual([{ mode: "KILL_SWITCH", action: "CLOSE_ALL" }, { mode: "DAILY_LOSS_HALT", action: "LEAVE_PROTECTION" }, { mode: "DRAWDOWN_HALT", action: "TIGHTEN_TO_BREAKEVEN" }]);

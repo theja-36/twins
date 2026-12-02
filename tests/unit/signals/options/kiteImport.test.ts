@@ -3,7 +3,7 @@
  * dump columns; no request is made to Kite. Provider-listed is not exchange-independent verification.
  */
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -46,5 +46,20 @@ describe("Kite instruments dump → provider snapshot", () => {
     expect(r.stdout).toMatch(/Not enabled anywhere/);
     expect(JSON.parse(readFileSync(out, "utf8")).provider).toBe("kite");
     expect(spawnSync("npx", ["tsx", "scripts/options-import-kite.ts", "--csv", "https://api.kite.trade/instruments"], { encoding: "utf8", env }).status).toBe(2);
+  });
+  it("step 45: --compare-with prints the offline dry-run diff against an older snapshot (changed lot size, added, missing) and writes nothing more", () => {
+    const env = { PATH: process.env["PATH"] ?? "", HOME: process.env["HOME"] ?? "" }, older = join(dir, "older.json"), newer = join(dir, "newer.json"), newerCsv = join(dir, "newer.TEST-FIXTURE.csv");
+    // TEST FIXTURE: the same hand-made rows with the NIFTY lot listed as 65 instead of 75, one new strike, and the SENSEX row removed
+    writeFileSync(newerCsv, csvText.split("\n").filter((l) => !l.includes("SENSEX26DEC82000CE")).map((l) => (l.includes("NIFTY26DEC24500") ? l.replace(",75,", ",65,") : l)).join("\n") + '12345609,48233,NIFTY26DEC24700CE,"NIFTY",0,2026-12-29,24700.0,0.05,65,CE,NFO-OPT,NFO\n');
+    expect(spawnSync("npx", ["tsx", "scripts/options-import-kite.ts", "--csv", CSV_PATH, "--retrieved-at", "2026-11-26T03:50:00Z", "--out", older], { encoding: "utf8", env }).status).toBe(0);
+    const r = spawnSync("npx", ["tsx", "scripts/options-import-kite.ts", "--csv", newerCsv, "--retrieved-at", "2026-11-27T03:50:00Z", "--out", newer, "--compare-with", older], { encoding: "utf8", env });
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout).toMatch(/Dry run against the older snapshot \([0-9a-f]{12}, IST day 2026-11-26\); this file as of 2026-11-27\. Nothing is written\./);
+    expect(r.stdout).toMatch(/added 1, changed 2, unchanged 1, missing but unexpired 1, missing and expired 0 \(of 4 in this file, 4 in the older one\)/);
+    expect(r.stdout).toMatch(/CHANGED NFO NIFTY 2026-12-29 24500 CE: lotSize 75 -> 65/); expect(r.stdout).toMatch(/ADDED \(first 1\): NFO NIFTY 2026-12-29 24700 CE/); expect(r.stdout).toMatch(/MISSING but unexpired \(first 1; kept, never deleted\): BFO SENSEX 2026-12-24 82000 CE/);
+    expect(r.stdout).toMatch(/LISTED NFO NIFTY: lot 65 for 2026-12-29\.\.2026-12-29 \(3 contracts\)/); expect(r.stdout).toMatch(/A lot size seen here sizes nothing/); expect(r.stdout).not.toMatch(/WOULD NOT BE APPLIED/);
+    expect(readdirSync(dir).sort()).toEqual(["kite.json", "newer.TEST-FIXTURE.csv", "newer.json", "older.json"]); // the two snapshots it was asked to write, nothing else
+    const bad = spawnSync("npx", ["tsx", "scripts/options-import-kite.ts", "--csv", newerCsv, "--out", newer, "--compare-with", older, "--data-date", "27-11-2026"], { encoding: "utf8", env }); expect(bad.status).toBe(2);
+    expect(spawnSync("npx", ["tsx", "scripts/options-import-kite.ts", "--csv", newerCsv, "--out", newer, "--data-date", "2026-11-27"], { encoding: "utf8", env }).status).toBe(2); // a data date without a comparison means nothing here
   });
 });

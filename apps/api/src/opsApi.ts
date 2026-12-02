@@ -8,7 +8,7 @@ import { PlatformError, toErrorBody } from "@twins/types";
 import type { AuthService } from "@twins/auth";
 import type { Db } from "@twins/database";
 import { aiBudgetUsage, aiPlatformBreakdown, budgetUncertainList, budgetUncertainSummary, firstSlots, integrationSummary, listAlerts, listHeartbeats, platformBudgetUsage, recentScheduleRuns, reconcileBudget, reconciliationLog, captureCoverageRows, type HeartbeatRecord } from "@twins/database";
-import { CAPTURE_COVERAGE_VERSION, CAPTURE_POLICY, captureCoverage, heartbeatVerdict, problemsFirst, loadExchangeCalendar, OPS_ALERT_RULES, queueVerdict, replacedInstances, scheduleStatus, worstState, type HeartbeatRow, type OpsState, type PublishedSchedule, type QueueProgress } from "@twins/shared";
+import { CAPTURE_COVERAGE_VERSION, CAPTURE_POLICY, captureCoverage, heartbeatVerdict, hostDiskVerdict, problemsFirst, loadExchangeCalendar, OPS_ALERT_RULES, queueVerdict, replacedInstances, scheduleStatus, worstState, type HeartbeatRow, type HostDiskVerdict, type OpsState, type PublishedSchedule, type QueueProgress } from "@twins/shared";
 import { MESSAGE_TYPES, MESSAGE_TYPE_VERSION, liveMessageType } from "@twins/quant";
 import { requireAdmin, requireSession } from "./authApi.js";
 import { apiMetrics } from "./opsMetrics.js";
@@ -20,7 +20,7 @@ import { OBSERVED_QUEUES } from "./adminObservability.js";
  * Every section is read independently with a bounded wait: an unreadable one is reported UNAVAILABLE and the others are still returned; nothing is guessed healthy. No trader-private content is returned:
  * owners appear only as the database's 12-hex pseudonym, and no prompt, message, order or position detail is read.
  */
-export interface OpsDeps { auth: AuthService; db: Db; redis: Redis | undefined; rateLimitRedis: () => Redis | null; statusDir: string | undefined; pools: () => Array<{ label: string; db: Pick<Db, "execute"> }>; now?: () => Date }
+export interface OpsDeps { auth: AuthService; db: Db; redis: Redis | undefined; rateLimitRedis: () => Redis | null; statusDir: string | undefined; pools: () => Array<{ label: string; db: Pick<Db, "execute"> }>; /** Step 45: reads and judges the free disk space of the host (host-disk-policy-v1; never throws). Absent: the overview has no host tile. */ hostDisk?: () => Promise<HostDiskVerdict>; now?: () => Date }
 const within = <T>(p: Promise<T>, ms = 2500): Promise<T> => Promise.race([p, new Promise<never>((_, r) => setTimeout(() => r(new Error("timeout")), ms))]);
 const rowsOf = (r: unknown): Array<Record<string, unknown>> => (Array.isArray(r) ? r : ((r as { rows?: unknown[] }).rows ?? [])) as Array<Record<string, unknown>>;
 type Section<T> = { state: OpsState; data: T | null; reason?: string };
@@ -85,6 +85,7 @@ async function redisView(d: OpsDeps): Promise<Record<string, unknown>> {
 const asRow = (h: HeartbeatRecord): HeartbeatRow => h as unknown as HeartbeatRow;
 async function liveQueue(redis: Redis, name: string): Promise<{ name: string; available: boolean; waiting?: number; active?: number; delayed?: number; failed?: number; completed?: number; workers?: number; oldestWaitingAt?: string | null }> {
   const q = new Queue(name, { connection: redis });
+  q.on("error", () => undefined); // step 45: a Redis error on this short-lived handle is the "not available" answer below (the shared client's own listener logs the outage)
   try {
     const [c, workers, oldest] = await within(Promise.all([q.getJobCounts("waiting", "active", "delayed", "failed", "completed"), q.getWorkersCount(), q.getJobs(["waiting"], 0, 0, true)]));
     return { name, available: true, waiting: c["waiting"] ?? 0, active: c["active"] ?? 0, delayed: c["delayed"] ?? 0, failed: c["failed"] ?? 0, completed: c["completed"] ?? 0, workers, oldestWaitingAt: oldest[0]?.timestamp ? new Date(oldest[0].timestamp).toISOString() : null };
@@ -245,6 +246,8 @@ export function registerOpsRoutes(app: FastifyInstance, d: OpsDeps): void {
   get("/admin/operations/overview", async () => {
     const now = nowD(); const [w, s, db, rd, b, sum, al, cn] = await Promise.all([section(() => workersView(d, now.getTime()), () => "HEALTHY", 5000), section(() => schedulerView(d, now), () => "HEALTHY", 5000), section(() => databaseView(d), () => "HEALTHY", 5000),
       section(() => redisView(d)), section(() => backupsView(d.statusDir, now.getTime())), section(() => budgetUncertainSummary(d.db)), section(() => listAlerts(d.db, { state: "OPEN", limit: 200 })), section(() => canaryView(d.statusDir, now.getTime()))]);
+    // Step 45: the host's free disk space. A reading that cannot be taken is UNKNOWN (never healthy); only numbers and codes are returned, never a path.
+    const disk = d.hostDisk ? await d.hostDisk().catch(() => hostDiskVerdict({ readable: false, reason: "UNREADABLE" })) : null;
     const api = apiView();
     const dbState: OpsState = db.data ? worstState(((db.data["pools"] as Array<{ state: OpsState }>) ?? []).map((p) => p.state)) : "UNAVAILABLE";
     const redisState: OpsState = rd.data ? worstState(((rd.data["clients"] as Array<{ state: OpsState; configured: boolean }>) ?? []).filter((c) => c.configured).map((c) => c.state)) : "UNAVAILABLE";
@@ -257,7 +260,9 @@ export function registerOpsRoutes(app: FastifyInstance, d: OpsDeps): void {
       workers: { state: w.data ? (w.data["workerState"] as OpsState) : "UNAVAILABLE" }, queues: { state: queueState }, scheduler: { state: schedState }, budgets: { state: sum.state === "UNAVAILABLE" ? "UNAVAILABLE" : uncertain ? "DEGRADED" : "HEALTHY", uncertain },
       alerts: { state: al.state === "UNAVAILABLE" ? "UNAVAILABLE" : openAlerts.some((a) => a.severity === "CRITICAL") ? "FAILED" : openAlerts.length ? "DEGRADED" : "HEALTHY", open: openAlerts.length, critical: openAlerts.filter((a) => a.severity === "CRITICAL").length }, backups: { state: backupState },
       canary: { state: cn.data ? (cn.data["opsState"] as OpsState) : "UNAVAILABLE" } };
-    return { overall: worstState(Object.values(tiles).map((t) => t.state as OpsState)), tiles };
+    const states = Object.values(tiles).map((t) => t.state as OpsState);
+    if (!disk) return { overall: worstState(states), tiles };
+    return { overall: worstState([...states, disk.state]), tiles: { ...tiles, host: { state: disk.state, level: disk.level, freeBytes: disk.freeBytes, totalBytes: disk.totalBytes, freePercent: disk.freePercent, policyVersion: disk.version } } };
   });
 
   // the ONE write: an evidenced reconciliation decision through the database door, audited in the same transaction

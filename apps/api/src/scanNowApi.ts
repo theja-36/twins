@@ -27,6 +27,7 @@ export function bullScanQueue(redis: Redis, queueName: string = SCAN_QUEUE_NAME)
   return {
     async request({ slotKey, jobId }) {
       const q = new Queue(queueName, { connection: redis });
+      q.on("error", () => undefined); // step 45: a Redis error on this short-lived handle still rejects the request below (the shared client's own listener logs the outage)
       try {
         if ((await q.getWorkersCount()) < 1) return "NO_SCANNER";
         if (await q.getJob(jobId)) return "ALREADY_REQUESTED";

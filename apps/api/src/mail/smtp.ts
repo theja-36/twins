@@ -31,7 +31,8 @@ function replies(sock: Sock): { next: (step: string, timeoutMs: number) => Promi
   const attach = (s: Sock): void => { s.on("data", onData); s.on("error", onErr); s.on("close", onClose); };
   attach(sock);
   return {
-    rebind(s) { current.off("data", onData); current.off("error", onErr); current.off("close", onClose); current = s; buf = ""; attach(s); },
+    /* security review 2 Dec 2026 (finding 10): anything received before the TLS upgrade is plaintext an attacker could have injected, so it is refused, never kept as a post-TLS reply */
+    rebind(s) { const injected = buf.length > 0 || lines.length > 0 || queue.some((q) => !(q instanceof Error)); current.off("data", onData); current.off("error", onErr); current.off("close", onClose); current = s; buf = ""; lines.length = 0; queue.length = 0; attach(s); if (injected) push(new SmtpError("starttls_injection", null)); },
     next(step, timeoutMs) {
       const q = queue.shift();
       if (q) return q instanceof Error ? Promise.reject(q) : Promise.resolve(q);

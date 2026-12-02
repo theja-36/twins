@@ -1,6 +1,6 @@
 import { getManagementPolicy, hasMonitoringNote, latestEmergencyPolicy, listActiveControls, advanceOrderStatus, addMonitoringEvent, addPositionEvent, createPaperOrder, fillTotalsForDecision, listDecisionsNeedingPositionSync, getCandidate, getDecision, getExecutionRequest, eachPaperOrder, eachPaperPosition, getPaperOrder, getPaperPosition, getPositionForDecision, listActiveAccounts, listPaperOrders, moveStopLoss, type PaperPositionRow } from "@twins/database";
 import { dec, div, str, ZERO, type Dec, type FeeSchedule } from "@twins/planning";
-import { fillOrder, healEntryFill, injectedTime, syncPosition, type AlertEvent, type ExecutionDeps } from "./execute";
+import { fillOrder, healEntryFill, injectedTime, stopEntryHolds, syncPosition, type AlertEvent, type ExecutionDeps } from "./execute";
 import { evaluatePosition, holdingDeadline, invalidationBreach, unrealizedPnl, type PositionAction, type PositionRules } from "./position";
 import { CONTINUATION_REVIEW, continuationReview, REVIEW_EXIT, THESIS_EXIT, type ManagementPolicy } from "./management";
 import { freshPrice, priceQueryFor } from "./prices";
@@ -198,9 +198,15 @@ export async function reconcilePosition(d: ExecutionDeps, userId: string, positi
   return { ok: diffs.length === 0, differences: diffs };
 }
 
-/** Advances open entry orders: fills at a fresh price when one exists, cancels entries whose decision was invalidated, expires orders past their time-to-live (a partial fill keeps the position it created). */
+/**
+ * Advances open entry orders: fills at a fresh price when one exists, cancels entries whose decision was invalidated, expires orders past their time-to-live (a partial fill keeps the position it created).
+ * Step 45: a resting STOP / STOP_LIMIT entry is, by its nature, filled by a LATER move, so before each attempt it is asked whether new entries are allowed right now (`stopEntryHolds` in execute.ts, where
+ * every other entry check lives): while they are not, or that cannot be read, the stop entry is HELD: nothing is filled and nothing is cancelled, it still expires, and the next pass asks again.
+ * (Market and limit entries that rest are advanced exactly as before this step, and nothing here concerns an exit.)
+ */
 export async function advanceOpenOrders(d: ExecutionDeps): Promise<{ examined: number; filled: number; expired: number; cancelled: number; waiting: number; healed: number }> {
   const db = d.eval.db, t = (d.eval.now ?? (() => new Date()))(), r = { examined: 0, filled: 0, expired: 0, cancelled: 0, waiting: 0, healed: 0 };
+  const stopEntryHold = stopEntryHolds(d, t);
   for (const userId of [...new Set((await listActiveAccounts(db)).map((a) => a.userId))]) {
     r.healed += await healCommittedFills(d, userId, t); // first: repair what a worker that died after a fill commit left behind (G-47)
     for await (const order of eachPaperOrder(db, userId, { statuses: ["ACCEPTED", "PARTIALLY_FILLED"] })) { // R2-D01: every working order in bounded pages (was the oldest 200 only)
@@ -216,6 +222,7 @@ export async function advanceOpenOrders(d: ExecutionDeps): Promise<{ examined: n
       const lot = pos ? rulesOf(pos).lotSize : (await d.eval.specs?.instrument({ exchange: cand.exchange, underlying: cand.underlying, instrumentType: cand.strike !== null && cand.optionType !== null ? "option" : "equity", at: t, userId }).catch(() => null))?.lotSize;
       if (!lot) { r.waiting++; continue; }
       const rules = pos ? rulesOf(pos) : ({ ...(await import("./position")).DEFAULT_RULES_BASE, ladder: d.config.ladder, trailAfterR: d.config.trailAfterR, sessionCloseExitMinutes: d.config.sessionCloseExitMinutes, instrumentKind: cand.strike !== null && cand.optionType !== null ? "option" : "equity", stopBasis: cand.strike !== null && cand.optionType !== null ? "premium" : "price", lotSize: lot, expiry: cand.expiry, strike: cand.strike, optionType: cand.optionType, fees } as PositionRules);
+      if (order.purpose === "ENTRY" && (order.orderType === "STOP" || order.orderType === "STOP_LIMIT")) { const hold = await stopEntryHold(userId); if (hold !== null) { r.waiting++; d.log?.("execution.stop_entry_held", { orderId: order.id, reason: hold }); continue; } }
       const res = await fillOrder(d, { userId, orderId: order.id, fees, lotSize: lot, decision: dec1, rules });
       if (res.status === "FILLED") r.filled++; else r.waiting++;
     }

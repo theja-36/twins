@@ -2,6 +2,7 @@ import { Queue } from "bullmq";
 import type { Redis } from "ioredis";
 import { sql } from "drizzle-orm";
 import type { Db } from "@twins/database";
+import { isPlatformOwner } from "./adminReads.js";
 
 /**
  * Read-only administrator observability (Stage 09.6). Four views, each answering only what the platform really records. Nothing here writes, enqueues, retries or removes anything.
@@ -22,6 +23,7 @@ export async function queueHealth(redis: Redis | undefined, names: readonly stri
   if (!redis) return names.map((name) => ({ name, available: false }));
   return Promise.all(names.map(async (name): Promise<QueueHealth> => {
     const q = new Queue(name, { connection: redis });
+    q.on("error", () => undefined); // step 45: a Redis error on this short-lived handle is the "not available" answer below (the shared client's own listener logs the outage)
     try {
       return await within((async () => {
         const [c, workers] = await Promise.all([q.getJobCounts("waiting", "active", "delayed", "failed", "completed"), q.getWorkersCount()]);
@@ -38,9 +40,16 @@ export async function queueHealth(redis: Redis | undefined, names: readonly stri
 }
 
 export interface AuditRow { id: string; at: string; eventType: string; entityType: string; entityId: string | null; actorType: string; actorId: string | null; chainIndex: number | null; hashPrefix: string | null }
-export async function auditTrail(db: Pick<Db, "execute">, limit: number): Promise<{ events: AuditRow[]; limit: number }> {
+/**
+ * Step 45 (finding 3, D42): scoped to the calling administrator. The platform owner reads the whole trail (unchanged); any other administrator reads the events they acted in and the events
+ * acted in by, or about (entity 'user'), the traders they own, the same rule as the database policy audit_events_read (migration 0105). The response shape is unchanged.
+ */
+export async function auditTrail(db: Pick<Db, "execute">, limit: number, adminId: string): Promise<{ events: AuditRow[]; limit: number }> {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(adminId)) throw new TypeError("auditTrail needs the administrator's id");
   const n = Math.min(Math.max(Math.trunc(limit), 1), 200);
-  const r = await db.execute(sql`select id, created_at, event_type, entity_type, entity_id, actor_type, actor_id, chain_index, left(event_hash, 12) as hash_prefix from audit_events order by created_at desc, chain_index desc nulls last limit ${n}`);
+  const scope = (await isPlatformOwner(db, adminId)) ? sql`` : sql`where actor_id = ${adminId} or actor_id in (select t.id::text from users t where t.role = 'TRADER' and t.owner_admin_id = ${adminId}::uuid)
+    or (entity_type = 'user' and entity_id in (select t.id from users t where t.role = 'TRADER' and t.owner_admin_id = ${adminId}::uuid))`;
+  const r = await db.execute(sql`select id, created_at, event_type, entity_type, entity_id, actor_type, actor_id, chain_index, left(event_hash, 12) as hash_prefix from audit_events ${scope} order by created_at desc, chain_index desc nulls last limit ${n}`);
   return { limit: n, events: (r.rows as Array<Record<string, unknown>>).map((x) => ({ id: String(x["id"]), at: new Date(x["created_at"] as string | Date).toISOString(), eventType: String(x["event_type"]), entityType: String(x["entity_type"]), entityId: x["entity_id"] === null ? null : String(x["entity_id"]), actorType: String(x["actor_type"]), actorId: x["actor_id"] === null ? null : String(x["actor_id"]), chainIndex: x["chain_index"] === null ? null : Number(x["chain_index"]), hashPrefix: x["hash_prefix"] === null ? null : String(x["hash_prefix"]) })) };
 }
 

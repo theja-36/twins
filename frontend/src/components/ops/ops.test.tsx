@@ -129,6 +129,25 @@ describe("Operations Centre: states", () => {
     const tile = await screen.findByRole("button", { name: /End-to-end canary/ });
     expect(within(tile).getByText("Failed")).toBeTruthy();
   });
+  it("step 45: the overview has a host-disk tile with the free space and its state; an unreadable reading is UNKNOWN, never healthy; an API from before step 45 has no such tile", async () => {
+    expect((F.real["overview"] as { tiles: Record<string, unknown> }).tiles["host"]).toBeUndefined(); // captured before step 45: the schema must still accept it
+    serve(); mount(); await screen.findByRole("button", { name: /End-to-end canary/ }); expect(screen.queryByRole("button", { name: /Host disk/ })).toBeNull(); cleanup();
+    serve({ overview: F.variants["overviewFailed"] }); mount();
+    const critical = await screen.findByRole("button", { name: /Host disk/ });
+    expect(within(critical).getByTestId("host-disk").textContent).toBe("3.4 GiB free of 228.0 GiB (1.5%) · critically low"); expect(critical.querySelector("[data-ops-state]")?.getAttribute("data-ops-state")).toBe("FAILED"); cleanup();
+    serve({ overview: F.variants["overviewHealthy"] }); mount();
+    const ok = await screen.findByRole("button", { name: /Host disk/ });
+    expect(within(ok).getByTestId("host-disk").textContent).toBe("100.0 GiB free of 228.0 GiB (43.9%)"); expect(ok.querySelector("[data-ops-state]")?.getAttribute("data-ops-state")).toBe("HEALTHY"); cleanup();
+    const healthy = F.variants["overviewHealthy"] as { tiles: Record<string, unknown> };
+    serve({ overview: { ...healthy, overall: "DEGRADED", tiles: { ...healthy.tiles, host: { state: "DEGRADED", level: "WARN", freeBytes: 17179869184, totalBytes: 244813135872, freePercent: 7, policyVersion: "host-disk-policy-v1" } } } }); mount();
+    expect(within(await screen.findByRole("button", { name: /Host disk/ })).getByTestId("host-disk").textContent).toBe("16.0 GiB free of 228.0 GiB (7%) · low"); cleanup();
+    serve({ overview: { ...healthy, overall: "UNKNOWN", tiles: { ...healthy.tiles, host: { state: "UNKNOWN", level: "UNKNOWN", freeBytes: null, totalBytes: null, freePercent: null, policyVersion: "host-disk-policy-v1" } } } }); mount();
+    const unknown = await screen.findByRole("button", { name: /Host disk/ });
+    expect(within(unknown).getByTestId("host-disk").textContent).toBe("Free space could not be read"); expect(unknown.querySelector("[data-ops-state]")?.getAttribute("data-ops-state")).toBe("UNKNOWN");
+    // the relay refuses a host tile that is not the declared shape (a path, a wrong level)
+    expect(() => OPS_RELAY_SCHEMAS["admin.operations.overview"].parse({ ...healthy, tiles: { ...healthy.tiles, host: { state: "HEALTHY", level: "FINE", freeBytes: 1, totalBytes: 2, freePercent: 50, policyVersion: "v" } } })).toThrow();
+    expect((OPS_RELAY_SCHEMAS["admin.operations.overview"].parse({ ...healthy, tiles: { ...healthy.tiles, host: { ...(healthy.tiles["host"] as object), path: "/Users/someone/.twins-local" } } }) as { tiles: { host?: Record<string, unknown> } }).tiles.host?.["path"]).toBeUndefined();
+  });
   it("tabs are a keyboard tablist (arrows, Home, End) with one tab stop", async () => {
     serve(); mount(); const first = screen.getByRole("tab", { name: "Overview" }); first.focus();
     fireEvent.keyDown(first, { key: "ArrowRight" }); expect(screen.getByRole("tab", { name: "API" }).getAttribute("aria-selected")).toBe("true");

@@ -48,7 +48,7 @@ import { ProgressTracker, workerOptionsFor } from "./reliability.js";
 import { processOutboxQueueJob, startOutboxReconciler, type OutboxJobPayload } from "./outbox.js";
 import { loadWebCrawlConfig, processWebCrawlJob, startWebCrawlLoop, WEB_CRAWL_QUEUE, type WebCrawlJobData } from "./webCrawl.js";
 import { Redis } from "ioredis";
-import { describeErrorSafely, type StructuredLogger } from "@twins/shared";
+import { describeErrorSafely, installOutageGuard, throttledErrorLogger, type StructuredLogger } from "@twins/shared";
 import { buildJobLogContext } from "./correlationLog.js";
 import { InvalidJobInputError, ReconciliationRequiredError } from "./jobErrors.js";
 import { parseJobTimestamp } from "./jobTimestamp.js";
@@ -994,11 +994,20 @@ export async function processMarketBarsJob(
 // BullMQ Workers require maxRetriesPerRequest: null. Each worker gets its own
 // explicit ioredis client (native ESM cannot lazy-load ioredis from options).
 const workerRedisClients: Redis[] = [];
+// Step 45: a Redis outage is logged (a safe code, at most one line per 10 s for all the worker's clients together) while ioredis reconnects with its own back-off (maxRetriesPerRequest null: BullMQ's
+// blocking commands wait for the connection instead of failing). Without a listener ioredis and BullMQ printed every reconnect error themselves. Logging is all this does: progress and health still
+// come from the heartbeat (./reliability.ts).
+const onWorkerRedisError = throttledErrorLogger((f) => defaultWorkerLogger.warn("worker.redis.error", f));
+const onWorkerQueueError = throttledErrorLogger((f) => defaultWorkerLogger.warn("worker.queue.error", f)); // a BullMQ worker's or queue's own `error` event (attached below)
 const createWorkerRedis = (): Redis => {
   const client = new Redis(config.redisUrl, { maxRetriesPerRequest: null });
+  client.on("error", onWorkerRedisError);
   workerRedisClients.push(client);
   return client;
 };
+// Step 45: a rejection nobody handled that is a lost Redis / PostgreSQL connection is logged and survived; any other unhandled rejection still ends the process as before
+// (packages/shared/src/ops/outageGuard.ts). Not under NODE_ENV=test.
+if (process.env["NODE_ENV"] !== "test") installOutageGuard({ service: "worker", log: (event, fields) => defaultWorkerLogger.warn(event, fields) });
 
 // Restart-loop detection: the third start inside 10 minutes raises a CRITICAL alert (best effort; needs Redis).
 if (process.env["NODE_ENV"] !== "test") {
@@ -1257,6 +1266,13 @@ const outboxReconciler = outboxQueue
 
 if (signalWorker) workerProgress.attach(signalWorker, "signal_queue");
 if (marketWorker) workerProgress.attach(marketWorker, "market_queue");
+// Step 45: every BullMQ worker and queue re-emits its connection's errors; each gets the same throttled listener (BullMQ otherwise prints them itself, one per reconnect attempt)
+if (signalWorker) signalWorker.on("error", onWorkerQueueError);
+if (marketWorker) marketWorker.on("error", onWorkerQueueError);
+if (opportunityWorker) opportunityWorker.on("error", onWorkerQueueError);
+if (webCrawlWorker) webCrawlWorker.on("error", onWorkerQueueError);
+if (webCrawlQueue) webCrawlQueue.on("error", onWorkerQueueError);
+if (outboxQueue) outboxQueue.on("error", onWorkerQueueError);
 if (signalWorker) {
   // Per-attempt detail is logged by processTelegramQueueJob; this reports the queue-level result
   // without the error message (which may embed row values).

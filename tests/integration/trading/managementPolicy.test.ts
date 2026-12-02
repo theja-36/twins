@@ -23,10 +23,10 @@ const store = sqlAuthStore(db), auth = new AuthService({ store, audit: sqlAuditS
 const app = Fastify(); registerAuthRoutes(app, { auth }); registerManagementPolicyRoutes(app, { auth, db });
 const call = (method: "GET" | "POST", url: string, token?: string, payload?: unknown) => app.inject({ method, url, headers: token ? { authorization: `Bearer ${token}` } : {}, ...(payload !== undefined ? { payload: payload as object } : {}) });
 async function sessionFor(userId: string): Promise<string> { const token = newSessionToken(), c = new Date(); await store.createSession({ userId: userId as never, tokenHash: hashSessionToken(token), createdAt: c, expiresAt: new Date(c.getTime() + 3600_000) }); return token; }
-const admin = { id: "" }; let base = 0; const captured: Record<string, unknown> = {};
+const admin = { id: "" }, plain = { id: "" }; let base = 0; const captured: Record<string, unknown> = {};
 beforeAll(async () => {
   const a = await owner(); await a.query("begin"); await a.query("select set_config('twins.privilege_door', 'open', true)");
-  admin.id = (await a.query("insert into users (id, email, password_hash, role, is_active) values (gen_random_uuid(), 'mgmt-admin-' || gen_random_uuid() || '@example.invalid', 'x', 'ADMIN', true) returning id")).rows[0].id; await a.query("commit");
+  admin.id = (await a.query("insert into users (id, email, password_hash, role, is_active) values (gen_random_uuid(), 'mgmt-admin-' || gen_random_uuid() || '@example.invalid', 'x', 'ADMIN', true) returning id")).rows[0].id; await a.query("insert into platform_super_admins (user_id, granted_by) values ($1, 'step45-test')", [admin.id]); /* the platform owner: only they may change a platform-wide rule (security review finding 1) */ plain.id = (await a.query("insert into users (id, email, password_hash, role, is_active) values (gen_random_uuid(), 'mgmt-plain-' || gen_random_uuid() || '@example.invalid', 'x', 'ADMIN', true) returning id")).rows[0].id; /* an administrator who is NOT the platform owner */ await a.query("commit");
   base = (await latestManagementPolicy(db))?.version ?? 0;
 });
 afterAll(async () => {
@@ -120,6 +120,7 @@ describe("the management policy (EX-06, RE-06)", () => {
       { rules: { ...good, minMinutesLeft: 0 }, note: "zero minutes is not a minimum", expectedVersion: cur }, { rules: { ...good, extra: 1 }, note: "a field that does not exist", expectedVersion: cur }, { rules: good, note: "short", expectedVersion: cur }, { rules: good, note: "no version given here" }];
     for (const b of bad) expect((await call("POST", "/admin/management-policy", ta, b)).statusCode, JSON.stringify(b)).toBe(422);
     expect((await call("POST", "/admin/management-policy", ta, { rules: good, note: "written without reading the newest", expectedVersion: cur - 1 })).statusCode).toBe(409);
+    const tp = await sessionFor(plain.id); expect((await call("GET", "/admin/management-policy", tp)).statusCode).toBe(200); expect((await call("POST", "/admin/management-policy", tp, { rules: good, note: "lock a quarter risk at each checkpoint", expectedVersion: cur })).statusCode).toBe(403); // any administrator reads; only the platform owner changes it
     const ok = await call("POST", "/admin/management-policy", ta, { rules: good, note: "lock a quarter risk at each checkpoint", expectedVersion: cur }); expect(ok.statusCode, ok.body).toBe(201);
     expect(ok.json()).toMatchObject({ policyVersion: "management-policy-v1", policy: { version: cur + 1, rules: good, approvedByMe: true } }); captured["approved"] = ok.json();
     const after = (await call("GET", "/admin/management-policy", ta)).json(); expect(after.history.map((h: { version: number }) => h.version).slice(0, 2)).toEqual([cur + 1, cur]); captured["after"] = after;

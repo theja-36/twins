@@ -23,15 +23,15 @@ const POLICY_EXCEPTIONS: Record<string, string> = {
   "platform_super_admins.platform_super_admins_none": "nobody reads the platform-owner flag directly (USING false); twins_is_super_admin answers one id with a boolean",
   "trader_policies.trader_policies_read": "a trader reads their OWN policy; an ACTIVE ADMIN reads every trader's (the administrator sets them); no insert policy: written only through twins_set_trader_policy",
   // Phase 2 (migration 0088), reviewed: the reassignment history names two traders (no user_id column); written only by its door
-  "distribution_reassignments.distribution_reassignments_read": "the sending and the receiving trader read their own reassignment rows; an ACTIVE ADMIN reads all (the administrator's history); no write policy: only twins_reassign_recommendation writes",
+  "distribution_reassignments.distribution_reassignments_read": "the sending and the receiving trader read their own reassignment rows; the platform owner, or an administrator who manages the sender or the receiver, reads them (0105, D42); no write policy: only twins_reassign_recommendation writes",
   // Phase 8 step 10 (migration 0091, GR-05), reviewed: the administrator's review of a platform-wide candidate has no user_id; written only by its door
   "candidate_admin_reviews.candidate_admin_reviews_read": "an ACTIVE ADMIN reads every review (the approval queue); a trader reads the review of a candidate DISTRIBUTED to them; no write policy: only twins_review_candidate writes",
   // G-19 (migration 0087), reviewed: the audit trail has no user_id column; it is restricted by WHO is bound. Row-level security is enabled (not forced) so the owner's chain trigger and doors see the whole chain
-  "audit_events.audit_events_read": "a bound ACTIVE ADMIN reads every audit row; any other bound user reads only rows they acted in (actor_id); an unbound system transaction reads every row (worker security monitor, AI budget alerts)",
+  "audit_events.audit_events_read": "the platform owner reads every audit row; another ACTIVE ADMIN reads rows by or about the traders they manage (0105, D42); any other bound user reads only rows they acted in (actor_id); an unbound system transaction reads every row (worker security monitor, AI budget alerts)",
   "audit_events.audit_events_insert": "every runtime transaction may APPEND an audit row (each audited action does); the append-only triggers refuse UPDATE, DELETE and TRUNCATE for everyone",
   // approval inbox (migration 0086), reviewed: each table also has the canonical owner policy; an ACTIVE ADMIN may READ delivery state (oversight), never act, never read the link tokens
-  "trader_notifications.trader_notifications_admin_read": "an ACTIVE ADMIN reads every trader's approval-request delivery state (the same rule as distribution_events); writes stay owner-only (canonical policy) and forward-only (trigger)",
-  "trader_notification_deliveries.trader_notification_deliveries_admin_read": "an ACTIVE ADMIN reads delivery attempts (oversight of delivery); the table is append-only and owner-written (canonical policy)",
+  "trader_notifications.trader_notifications_admin_read": "the platform owner, or the administrator who manages the trader (0105, D42), reads that trader's approval-request delivery state; writes stay owner-only (canonical policy) and forward-only (trigger)",
+  "trader_notification_deliveries.trader_notification_deliveries_admin_read": "the platform owner, or the administrator who manages the trader (0105, D42), reads delivery attempts; the table is append-only and owner-written (canonical policy)",
   "distribution_events.distribution_events_read": "a trader reads their OWN distribution rows; an ACTIVE ADMIN reads all (the distribution log is the administrator's view)",
   // D29/D30 (migration 0072), reviewed: groups and memberships are read by an ACTIVE ADMIN only and written only through their doors; invitations are read by nobody (USING false), listed through
   // twins_invitation_list without the token hash, and accepted through twins_invitation_accept by the authentication role.
@@ -91,6 +91,11 @@ const POLICY_EXCEPTIONS: Record<string, string> = {
   "twins_txn_identity.twins_txn_identity_own_transaction": "identity row of the caller's own transaction only",
   "counterfactual_reviews.counterfactual_reviews_shared_or_owner": "R2 closure D-R2-2: a review of a decision is its owner's; a candidate-only review (user_id NULL) is a platform row",
   "backtests.backtests_owner_only": "R2 closure D-R2-3: the owner column of a backtest is created_by (owner-only; owner-less rows are invisible)",
+  // step 45 (0104, MD-03): the options contract master is provider-listed reference data, not personal; append-only; the import is stamped with its importing administrator
+  "options_contract_master_imports.options_contract_master_imports_read": "any bound user reads the import history (provider reference data; no personal data)",
+  "options_contract_master_imports.options_contract_master_imports_insert_admin": "an ACTIVE ADMIN inserts an import, only under their own id",
+  "options_contract_master.options_contract_master_read": "any bound user reads the provider-listed contract rows (reference data)",
+  "options_contract_master.options_contract_master_insert_admin": "an ACTIVE ADMIN inserts rows, only inside their own import's transaction (sealed)",
 };
 const DOOR_ROLES = ["twins_budget_door", "twins_telegram_door", "twins_marketplace_door", "twins_usage_reader", "twins_ai_gateway_door", "twins_web_door"]; // Web Intelligence (0079): the crawl scheduler / reconciler doors read only web-crawler instances, approved rule-version ids, source states and crawl jobs (ids out) // D49 (0077): the gateway door reads ONLY a platform owner's non-disconnected OpenRouter instance and its ACTIVE sealed credential
 const SHARED_NULL = new Set(["ai_usage_records", "performance_snapshots", "risk_control_events", "counterfactual_reviews", "quant_datasets", "quant_instruments", "quant_fee_schedules"]); // the quant tables: PLATFORM rows (user_id NULL) are readable by every bound user
@@ -448,6 +453,9 @@ describe("[DEFINER] privileged functions reachable by the runtime role", () => {
       "twins_invitation_regenerate(uuid,uuid,text,timestamp with time zone)": "retired by migration 0075: returns no row, reads and writes nothing",
       // D50 (0078): retired. The Stage 10.6 env-limit reservation door answers DENIED and reads or writes nothing (kept defined so the role scripts' grants stay valid); every reservation goes through twins_ai_reserve_policy.
       "twins_ai_reserve(uuid,numeric,numeric,numeric,numeric,numeric)": "retired by migration 0078: returns DENIED, reads and writes nothing",
+      // step 45 (0105, security review finding 4): the trader bot runs outside any request; it lists links and reads its own sealed token only through these
+      "twins_telegram_active_link_identities()": "identifier-only cross-user listing for the trader bot (trader, link, chat, Telegram user, linked time; TRADER accounts only); every send then binds the trader through that link (0105)",
+      "twins_trader_bot_credential()": "the ACTIVE sealed envelope (ciphertext) of THE connection twins_trader_bot_source names, and nothing else; opened only in the API process (0105)",
     };
     const unreviewed = fns.filter((f) => !/twins_bound_user_id\s*\(/.test(f.src) && !REVIEWED[f.fn.replace(/ /g, "").replace("timestampwithtimezone", "timestamp with time zone")] && !REVIEWED[f.fn]).map((f) => f.fn);
     expect(unreviewed).toEqual([]);

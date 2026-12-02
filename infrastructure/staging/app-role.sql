@@ -88,6 +88,11 @@ BEGIN
 	IF to_regprocedure('public.twins_trader_bot_source()') IS NOT NULL THEN
 		EXECUTE format('GRANT EXECUTE ON FUNCTION twins_trader_bot_source() TO %I', r);
 	END IF;
+	-- Step 45 security review, finding 4 (migration 0105): the bot runs outside any request, so it binds a trader ONLY through that trader's active Telegram link (chat AND Telegram user; never a
+	-- named user, never an administrator), lists the links with their Telegram user, and reads the sealed credential of THE bot connection only. twins_bind_system_user stays revoked (F5).
+	IF to_regprocedure('public.twins_bind_telegram_link(bigint, bigint)') IS NOT NULL THEN
+		EXECUTE format('GRANT EXECUTE ON FUNCTION twins_bind_telegram_link(bigint, bigint), twins_telegram_active_link_identities(), twins_trader_bot_credential() TO %I', r);
+	END IF;
 	-- Phase 8 step 10 (migration 0091, GR-05): the administrator's review door (refuses unless an ACTIVE ADMIN is bound as themself) and the identifier-only review read the worker's distribution
 	-- step uses. Granted whenever they exist.
 	IF to_regprocedure('public.twins_review_candidate(uuid, uuid, text, text)') IS NOT NULL THEN

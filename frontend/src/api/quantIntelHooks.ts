@@ -8,6 +8,7 @@ import { apiFetch, getSessionRoute } from "./client";
 import type { ApiError } from "@/state/dataState";
 import type { QuantDatasetT, QuantSpecT, QuantStrategyT } from "./quantTypes";
 import type { KnowledgeDetailT, KnowledgeModelT, KnowledgePublicationT, KnowledgeT } from "./quantIntelTypes";
+import type { ContractMasterIngestT } from "./quantIntelTypes";
 import type { DataCentreT, FindingT, LearningT, OpportunityLinksT, OptionCoverageT, PlatformDataT, SensitivityT, SignalOutcomeT, SignalReviewQueueT, SignalReviewT, SignalSetDetailT, SignalSetT, SignalSetsT, SignalT, StrategyLearningT } from "./quantIntelTypes";
 
 const Q = { staleTime: 5_000, retry: false, refetchOnWindowFocus: false } as const;
@@ -41,6 +42,8 @@ export const useSaveFees = () => { const r = useRefresh(["quant-data-centre"]); 
 export const useImportOptions = () => { const r = useRefresh(["quant-option-coverage"]); return useMutation<{ status: "CREATED" | "EXISTS"; datasetId: string; rows: number; instruments: number; created: boolean }, ApiError, { options: unknown }>({ mutationFn: (b) => post("/quant/options", b), onSettled: r }); };
 export const useReviewFinding = () => { const r = useRefresh(["quant-learning", "quant-strategy-learning", "quant-strategies", "quant-strategy", "quant-opportunity-links"]); return useMutation<{ finding: FindingT; applied: { to: string } | null; notApplied: string | null }, ApiError, { id: string; decision: "ACCEPTED" | "DISMISSED"; reason: string }>({ mutationFn: (v) => post(`/quant/learning/findings/${encodeURIComponent(v.id)}/review`, { decision: v.decision, reason: v.reason }), onSettled: r }); };
 export const useRollbackStrategy = () => { const r = useRefresh(["quant-strategies", "quant-strategy", "quant-opportunity-links", "quant-strategy-learning"]); return useMutation<{ newVersion: number; state: string; carriedReportId: string | null }, ApiError, { id: string; toVersion: number; reason: string }>({ mutationFn: (v) => post(`/quant/strategies/${encodeURIComponent(v.id)}/rollback`, { toVersion: v.toVersion, reason: v.reason }), onSettled: r }); };
+/** Step 45 (MD-03): a provider's instruments FILE against the stored contract master. CONTRACT_MASTER_DIFF is the dry run (nothing is written); CONTRACT_MASTER applies the confirmed diff. Nothing is fetched from a provider. */
+export const useContractMasterImport = () => { const r = useRefresh(["quant-platform"]); return useMutation<ContractMasterIngestT, ApiError, { kind: "CONTRACT_MASTER_DIFF" | "CONTRACT_MASTER"; payload: unknown }>({ mutationFn: (b) => post("/admin/quant/platform", b), onSuccess: (d) => { if (d.kind === "CONTRACT_MASTER") r(); } }); };
 export const usePlatformIngest = () => { const r = useRefresh(["quant-platform"]); return useMutation<{ kind: string; status: "CREATED" | "EXISTS"; id: string | null; count: number }, ApiError, { kind: string; payload: unknown }>({ mutationFn: (b) => post("/admin/quant/platform", b), onSettled: r }); };
 
 /** D32: learned historical signal knowledge. Building stores a model; only an explicit publish with a reason reaches the research agents (the server refuses a model not built from REAL histories). */

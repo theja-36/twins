@@ -15,8 +15,8 @@ export const useExecutionPreview = (id: string, enabled: boolean) => useQuery({ 
 
 export function useExecuteRequest() {
   const qc = useQueryClient();
-  return useMutation<ExecuteOutcome, ApiError, { id: string; idempotencyKey: string; limitPrice?: string }>({
-    mutationFn: (r) => apiFetch<ExecuteOutcome>(`/api/session/decisions/${encodeURIComponent(r.id)}/execute`, { method: "POST", body: { idempotencyKey: r.idempotencyKey, ...(r.limitPrice ? { limitPrice: r.limitPrice } : {}) } }),
+  return useMutation<ExecuteOutcome, ApiError, { id: string; idempotencyKey: string; limitPrice?: string; /** step 45: a STOP entry trigger */ stopPrice?: string }>({
+    mutationFn: (r) => apiFetch<ExecuteOutcome>(`/api/session/decisions/${encodeURIComponent(r.id)}/execute`, { method: "POST", body: { idempotencyKey: r.idempotencyKey, ...(r.limitPrice ? { limitPrice: r.limitPrice } : {}), ...(r.stopPrice ? { stopPrice: r.stopPrice } : {}) } }),
     onSettled: (_d, _e, r) => {
       for (const k of [["execution-preview", r.id], ["paper-orders-decision", r.id], ["decision-detail", r.id], ["paper-orders"], ["paper-positions"], ["portfolio"]]) void qc.invalidateQueries({ queryKey: k });
     },

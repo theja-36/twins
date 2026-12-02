@@ -17,6 +17,9 @@ export const OpsOverviewRelay = z.object({
     api: z.object({ state: OpsStateE, requests: int, errorRate: n, p95Ms: n.nullable() }), database: z.object({ state: OpsStateE }), redis: z.object({ state: OpsStateE }), workers: z.object({ state: OpsStateE }), queues: z.object({ state: OpsStateE }),
     scheduler: z.object({ state: OpsStateE }), budgets: z.object({ state: OpsStateE, uncertain: int }), alerts: z.object({ state: OpsStateE, open: int, critical: int }), backups: z.object({ state: OpsStateE }),
     canary: z.object({ state: OpsStateE }),
+    // Step 45 (host-disk-policy-v1): free space of the file system that holds the TWINS data and backups. Numbers and codes only, never a path. UNKNOWN (an unreadable probe) has null numbers.
+    // Optional: an API from before step 45 does not send it.
+    host: z.object({ state: OpsStateE, level: z.enum(["OK", "WARN", "CRITICAL", "UNKNOWN"]), freeBytes: n.nonnegative().nullable(), totalBytes: n.nonnegative().nullable(), freePercent: n.min(0).max(100).nullable(), policyVersion: txt(40) }).optional(),
   }),
 });
 export const OpsApiRelay = z.object({

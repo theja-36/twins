@@ -11,12 +11,20 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
  *  - Inside an API request the caller's own raw session token travels in this request-scoped store (set by the API's onRequest hook). `withUser` hands it to `twins_bind_session`, which finds the live session and
  *    binds ITS user; the id the caller passes must equal that user or the call is refused. The API database role can bind nothing else.
  *  - Outside a request (the worker and scheduler cycles) there is no token: `withUser` calls `twins_bind_system_user`, executable only by the separate system role. Run under the API role it fails closed (42501).
+ *  - The Telegram trader bot (step 45, migration 0105) runs in the API process outside any request. Its calls run inside `runWithTelegramLink({ chatId, telegramUserId }, fn)`: `withUser` then calls
+ *    `twins_bind_telegram_link`, which binds ONLY the trader whose active link is that chat and that Telegram user (never a named user, never an administrator); the id the caller passes must equal it.
  * The token lives only in this store for the request; it is never logged, persisted or sent anywhere but to the database over the existing connection.
  */
-const credential = new AsyncLocalStorage<{ readonly token: string }>();
-export const runWithSessionCredential = <T>(token: string, fn: () => T): T => credential.run({ token }, fn);
+type Credential = { readonly kind: "session"; readonly token: string } | { readonly kind: "telegram"; readonly chatId: number; readonly telegramUserId: number };
+const credential = new AsyncLocalStorage<Credential>();
+export const runWithSessionCredential = <T>(token: string, fn: () => T): T => credential.run({ kind: "session", token }, fn);
+/** Step 45 (0105): the trader bot's proof for one update or one linked trader: the (chat, Telegram user) pair of an active trader-Telegram link. Integers only. */
+export const runWithTelegramLink = <T>(link: { chatId: number; telegramUserId: number }, fn: () => T): T => {
+  if (!Number.isSafeInteger(link.chatId) || link.chatId <= 0 || !Number.isSafeInteger(link.telegramUserId) || link.telegramUserId <= 0) throw new TypeError("runWithTelegramLink needs a positive chat id and Telegram user id");
+  return credential.run({ kind: "telegram", chatId: link.chatId, telegramUserId: link.telegramUserId }, fn);
+};
 /** Test and diagnostics only: whether a request credential is in scope (never exposes the token). */
-export const hasSessionCredential = (): boolean => credential.getStore() !== undefined;
+export const hasSessionCredential = (): boolean => credential.getStore()?.kind === "session";
 
 const boundUser = (result: unknown): string | null => {
   const rows = Array.isArray(result) ? result : (result as { rows?: unknown[] } | null | undefined)?.rows;
@@ -39,9 +47,11 @@ export async function withUser<T>(db: Pick<Db, "transaction">, userId: string, f
   const proof = credential.getStore();
   const attemptOnce = (): Promise<T> => db.transaction(async (tx) => {
     const t = tx as unknown as UserTx;
-    const bound = proof
+    const bound = proof?.kind === "session"
       ? boundUser(await t.execute(sql`select public.twins_bind_session(${proof.token}) as uid`))
-      : boundUser(await t.execute(sql`select public.twins_bind_system_user(${userId}::uuid) as uid`));
+      : proof?.kind === "telegram"
+        ? boundUser(await t.execute(sql`select public.twins_bind_telegram_link(${proof.chatId}::bigint, ${proof.telegramUserId}::bigint) as uid`))
+        : boundUser(await t.execute(sql`select public.twins_bind_system_user(${userId}::uuid) as uid`));
     if (!bound || bound.toLowerCase() !== userId.toLowerCase()) throw new Error("withUser: the database-bound identity does not match the requested user");
     return fn(t);
   }, options.isolationLevel ? { isolationLevel: options.isolationLevel } : undefined);

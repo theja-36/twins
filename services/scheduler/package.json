@@ -20,6 +20,7 @@
     "@twins/risk": "*",
     "@twins/alerting": "*",
     "@twins/audit-chain": "*",
+    "@twins/dataquality": "*",
     "@twins/shared": "*"
   },
   "devDependencies": {

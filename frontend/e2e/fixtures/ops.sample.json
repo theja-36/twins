@@ -1,5 +1,5 @@
 {
- "_note": "R3 Operations Centre fixtures. 'real' = the REAL API output (buildApp, real roles, real sessions, synthetic data) captured by tests/integration/api-contracts/r3OpsShapes.test.ts with R3_CAPTURE and parsed by the strict relay schemas; arrays trimmed. 'variants' = TEST-ONLY edits of that output for states the capture did not contain (healthy, failed, no scheduler heartbeat, empty worklist, degraded worker). 'real.capture' (Phase 9 step 22) keeps only the contract test's own seeded channel.",
+ "_note": "R3 Operations Centre fixtures. 'real' = the REAL API output (buildApp, real roles, real sessions, synthetic data) captured by tests/integration/api-contracts/r3OpsShapes.test.ts with R3_CAPTURE and parsed by the strict relay schemas; arrays trimmed. 'variants' = TEST-ONLY edits of that output for states the capture did not contain (healthy, failed, no scheduler heartbeat, empty worklist, degraded worker; step 45: the two overview variants carry the host-disk tile, which 'real.overview' was captured before). 'real.capture' (Phase 9 step 22) keeps only the contract test's own seeded channel.",
  "real": {
   "overview": {
    "asOf": "2026-11-15T00:46:45.440Z",
@@ -1627,6 +1627,14 @@
     },
     "canary": {
      "state": "HEALTHY"
+    },
+    "host": {
+     "state": "HEALTHY",
+     "level": "OK",
+     "freeBytes": 107374182400,
+     "totalBytes": 244813135872,
+     "freePercent": 43.9,
+     "policyVersion": "host-disk-policy-v1"
     }
    }
   },
@@ -1669,6 +1677,14 @@
     },
     "canary": {
      "state": "FAILED"
+    },
+    "host": {
+     "state": "FAILED",
+     "level": "CRITICAL",
+     "freeBytes": 3650722202,
+     "totalBytes": 244813135872,
+     "freePercent": 1.5,
+     "policyVersion": "host-disk-policy-v1"
     }
    }
   },

@@ -32,9 +32,10 @@ import { configureRuntimeState, createPooledStateSource } from "@twins/runtime-s
 import { createBoundedDb, instanceIdFor, pruneOps, startHeartbeat } from "@twins/database";
 import { enforceRuntimeRoleSeparation } from "@twins/audit-chain";
 import { alertContextFromEnv, alerterFromEnv, senderFromEnv } from "@twins/alerting";
-import { createStructuredLogger, FIXED_ZONES, loadExchangeCalendar, resolveSchedule, SCHEDULE_DEFINITIONS } from "@twins/shared";
+import { createStructuredLogger, FIXED_ZONES, gibText, hostDiskReader, installOutageGuard, loadExchangeCalendar, loadHostDiskConfig, resolveSchedule, SCHEDULE_DEFINITIONS, throttledErrorLogger } from "@twins/shared";
 import { breakerAlert, evaluateCircuitBreakers, expireStaleRiskDecisions, loadBreakerConfig, loadExpiryConfig, loadSizingConfig } from "@twins/risk";
 import { loadOpportunityConfig } from "@twins/opportunity";
+import { reconciliationFactsOf, storedProviderReconciliation } from "@twins/dataquality";
 import { runScheduledJob, type ScheduledJobSpec } from "./scheduledJob.js";
 import { DurableSchedules, opportunityJobId } from "./durable.js";
 import { evaluateOpsAlertsOnce } from "./opsAlerts.js";
@@ -112,6 +113,11 @@ console.log(providerJobs ? `[scheduler] schedule: "${cronExpression}" (provider:
 // Explicit ioredis client: BullMQ cannot lazily load ioredis under native ESM.
 const redis = new Redis(config.redisUrl, { maxRetriesPerRequest: 3 });
 const marketQueue = new Queue("market_queue", { connection: redis });
+// Step 45: a Redis outage is logged (a safe code, at most one line per 10 s) while ioredis reconnects with its own back-off; it must never end the scheduler. Without a listener ioredis and BullMQ
+// print every reconnect error themselves. An enqueue that fails is still that slot's recorded failure (./scheduledJob.ts).
+const onRedisError = throttledErrorLogger((f) => console.warn(`[scheduler] scheduler.redis.error ${JSON.stringify(f)}`));
+redis.on("error", onRedisError);
+marketQueue.on("error", onRedisError);
 
 // ─── R3: durable schedule history, catch-up, heartbeat ──────────────────────
 // Every schedule is registered with the durable registry (./durable.ts): each fire CLAIMS its slot in ops_schedule_runs before running (one claimant per slot, even with two schedulers) and records its
@@ -120,6 +126,8 @@ const marketQueue = new Queue("market_queue", { connection: redis });
 const schedulerTimezone = process.env["TWINS_SCHEDULER_TIMEZONE"] ?? "UTC";
 if (FIXED_ZONES[schedulerTimezone] === undefined) throw new Error(`TWINS_SCHEDULER_TIMEZONE "${schedulerTimezone}" is not supported (use one of: ${Object.keys(FIXED_ZONES).join(", ")})`);
 const schedLog = (event: string, fields: Record<string, unknown>): void => console.warn(`[scheduler] ${event} ${JSON.stringify(fields)}`);
+// Step 45: an unhandled rejection that is a lost Redis / PostgreSQL connection is logged and survived; any other one still ends the process as before (packages/shared/src/ops/outageGuard.ts). Not under NODE_ENV=test.
+if (process.env["NODE_ENV"] !== "test") installOutageGuard({ service: "scheduler", log: schedLog });
 const opsDb = process.env["NODE_ENV"] === "test" ? undefined : createBoundedDb(config.databaseUrl, { max: 2, idleTimeoutMillis: 10_000 });
 const schedulerInstanceId = instanceIdFor("scheduler");
 const durable = new DurableSchedules({ db: opsDb?.db ?? null, instanceId: schedulerInstanceId, calendar: loadExchangeCalendar(), log: schedLog });
@@ -213,6 +221,7 @@ if (riskDb) {
 const opportunityConfig = loadOpportunityConfig();
 const opportunityQueue = opportunityConfig.enabled && process.env["NODE_ENV"] !== "test" ? new Queue("opportunity_queue", { connection: redis }) : null;
 if (opportunityQueue) {
+  opportunityQueue.on("error", onRedisError);
   // R3 FIX: the job id was `opportunity-<YYYY-MM-DDTHH:MMZ>`, which BullMQ 6 refuses ("Custom Id cannot contain :"): every enqueue failed. The id now drops the colons (opportunityJobId); the slot key in the
   // job data is unchanged. SKIP policy: a missed research slot is recorded MISSED and never run late (a stale scan has no value).
   const oppCron = schedule("opportunity_cycle_enqueue", { name: "opportunity_cycle_enqueue", effect: "research_intake" }, async () => {
@@ -235,8 +244,14 @@ if (opsDb) {
   let sender: ReturnType<typeof senderFromEnv> = null;
   try { sender = senderFromEnv(process.env); } catch (e) { console.error(`[scheduler] alert destination misconfigured: ${e instanceof Error ? e.name : "Error"}`); } // NOT_CONFIGURED is recorded, never "sent"
   const alertCtx = alertContextFromEnv(process.env, "scheduler");
+  // Step 45: the host disk guard (host-disk-policy-v1). The directory and the thresholds come from the environment; an invalid value stops the start, like every other setting here.
+  const hostDiskConfig = loadHostDiskConfig(process.env);
+  const hostDisk = hostDiskReader(hostDiskConfig);
+  console.log(`[scheduler] host disk guard: WARNING below ${gibText(hostDiskConfig.policy.warnFreeBytes)} GiB or ${hostDiskConfig.policy.warnFreePercent}% free, CRITICAL below ${gibText(hostDiskConfig.policy.criticalFreeBytes)} GiB or ${hostDiskConfig.policy.criticalFreePercent}% (${hostDiskConfig.policy.version})`);
   schedule("ops_alert_evaluation", { name: "ops_alert_evaluation", effect: "operations" }, async () => {
-    await evaluateOpsAlertsOnce({ db: opsDb.db, redis, sender, context: alertCtx, statusDir: process.env["TWINS_STATUS_DIR"] ?? null, feedDir: process.env["TWINS_OWNER_FEED_DIR"] ?? null, calendar: loadExchangeCalendar(), schedules: () => durable.published(), schedulerStartedAt: durable.startedAt,
+    await evaluateOpsAlertsOnce({ db: opsDb.db, redis, sender, context: alertCtx, statusDir: process.env["TWINS_STATUS_DIR"] ?? null, feedDir: process.env["TWINS_OWNER_FEED_DIR"] ?? null, hostDisk, calendar: loadExchangeCalendar(), schedules: () => durable.published(), schedulerStartedAt: durable.startedAt,
+      // Step 45 (GR-01): provider reconciliation over STORED observations (two bounded SELECTs on market_observations; no provider call). With one provider it yields no pair and raises nothing.
+      providerReconciliation: async (at) => reconciliationFactsOf(await storedProviderReconciliation(opsDb.db, { now: at, calendar: loadExchangeCalendar() })),
       expectedComponents: expected, queues: ["signal_queue", "market_queue", "opportunity_queue"], log: schedLog });
   });
   schedule("ops_retention_prune", { name: "ops_retention_prune", effect: "operations" }, async () => { const r = await pruneOps(opsDb.db, retentionDays); schedLog("ops.retention.pruned", r); });

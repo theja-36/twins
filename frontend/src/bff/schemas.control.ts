@@ -12,7 +12,7 @@ const DecNull = Dec.nullable();
 
 export const PaperOrder = z.object({
   id, decisionId: id, accountId: id, positionId: id.nullable(), purpose: z.enum(["ENTRY", "EXIT"]), exitReason: txt(60).nullable(), instrument: txt(120), exchange: txt(20), side: z.enum(["BUY", "SELL"]), orderType: txt(30),
-  quantity: Dec, limitPrice: DecNull, /** Phase 9 step 29 (0095): the level an exit was meant for; absent from a service before step 29 */ intendedPrice: DecNull.optional(), filledQuantity: Dec, avgFillPrice: DecNull, status: z.enum(PAPER_ORDER_STATES), stateReason: txt(400).nullable(), createdAt: ts,
+  quantity: Dec, limitPrice: DecNull, /** step 45 (0103): the trigger of a stop entry; absent from a service before step 45 */ stopPrice: DecNull.optional(), /** Phase 9 step 29 (0095): the level an exit was meant for; absent from a service before step 29 */ intendedPrice: DecNull.optional(), filledQuantity: Dec, avgFillPrice: DecNull, status: z.enum(PAPER_ORDER_STATES), stateReason: txt(400).nullable(), createdAt: ts,
 });
 /** R2-E keyset cursor of the next page (opaque position; null on the last page; absent from pre-R2 backends). Strict: only the list's own cursor form is relayed. */
 export const OrdersRelay = z.object({ orders: z.array(PaperOrder).max(200), nextCursor: z.string().regex(/^o1\.(0|[1-9]\d{0,17})\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/).nullable().optional() });

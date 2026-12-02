@@ -6,7 +6,7 @@
 import { createHash, randomInt } from "node:crypto";
 import { sql } from "drizzle-orm";
 import type { Db } from "../client";
-import { withUser } from "../withUser";
+import { runWithTelegramLink, withUser } from "../withUser";
 
 type Dbx = Pick<Db, "execute">;
 const rowsOf = (r: unknown): Array<Record<string, unknown>> => (Array.isArray(r) ? r : ((r as { rows?: unknown[] }).rows ?? [])) as Array<Record<string, unknown>>;
@@ -65,7 +65,8 @@ export async function redeemTelegramLinkCode(db: Pick<Db, "execute" | "transacti
   const r = rowsOf(await db.execute(sql`select r_status, r_user, r_link from twins_telegram_link_redeem(${hash}, ${o.chatId}::bigint, ${o.telegramUserId}::bigint, ${username})`))[0];
   if (!r || r["r_status"] !== "LINKED") return { status: "INVALID" };
   const userId = r["r_user"] as string, linkId = r["r_link"] as string;
-  await withUser(db, userId, async (tx) => { await (tx as unknown as Dbx).execute(sql`insert into audit_events (id, event_type, entity_type, entity_id, actor_type, actor_id, metadata) values (gen_random_uuid(), 'telegram_link.linked', 'trader_telegram_link', ${linkId}::uuid, 'user', ${userId}, ${JSON.stringify({ via: "one_time_code", username })}::jsonb)`); });
+  // step 45 (0105): the bot has no session, so the audit row is written in the trader's transaction bound through the link just made (the API role cannot name a user)
+  await runWithTelegramLink({ chatId: o.chatId, telegramUserId: o.telegramUserId }, () => withUser(db, userId, async (tx) => { await (tx as unknown as Dbx).execute(sql`insert into audit_events (id, event_type, entity_type, entity_id, actor_type, actor_id, metadata) values (gen_random_uuid(), 'telegram_link.linked', 'trader_telegram_link', ${linkId}::uuid, 'user', ${userId}, ${JSON.stringify({ via: "one_time_code", username })}::jsonb)`); }));
   return { status: "LINKED", userId, linkId };
 }
 /** The trader a button press or a message belongs to: the active link of that chat, for the Telegram user who linked it (definer door). */
@@ -74,9 +75,10 @@ export async function telegramLinkForChat(db: Pick<Db, "execute">, chatId: numbe
   const r = rowsOf(await db.execute(sql`select r_user, r_link from twins_telegram_link_for_chat(${chatId}::bigint, ${telegramUserId}::bigint)`))[0];
   return r ? { userId: r["r_user"] as string, linkId: r["r_link"] as string } : null;
 }
-export interface ActiveTelegramLink { userId: string; linkId: string; chatId: number; linkedAt: Date }
+export interface ActiveTelegramLink { userId: string; linkId: string; chatId: number; telegramUserId: number; linkedAt: Date }
+/** Step 45 (0105): every active link of an active TRADER with the Telegram user who linked it, so the bot's outbound pass binds each trader through that link (runWithTelegramLink). Identifiers only. */
 export async function activeTelegramLinks(db: Pick<Db, "execute">): Promise<ActiveTelegramLink[]> {
-  return rowsOf(await db.execute(sql`select r_user, r_link, r_chat, r_linked_at from twins_telegram_active_links()`)).map((r) => ({ userId: r["r_user"] as string, linkId: r["r_link"] as string, chatId: Number(r["r_chat"]), linkedAt: new Date(r["r_linked_at"] as string) }));
+  return rowsOf(await db.execute(sql`select r_user, r_link, r_chat, r_tg_user, r_linked_at from twins_telegram_active_link_identities()`)).map((r) => ({ userId: r["r_user"] as string, linkId: r["r_link"] as string, chatId: Number(r["r_chat"]), telegramUserId: Number(r["r_tg_user"]), linkedAt: new Date(r["r_linked_at"] as string) }));
 }
 /** The result messages already recorded for a link (their dedupe keys), so a result is sent at most once. */
 export async function telegramMessageKeys(db: Pick<Db, "transaction">, userId: string, linkId: string): Promise<Set<string>> {
@@ -93,4 +95,9 @@ export async function recordTelegramMessage(db: Pick<Db, "transaction">, userId:
 export async function traderBotSource(db: Pick<Db, "execute">): Promise<{ instanceId: string; userId: string; version: number } | null> {
   const r = rowsOf(await db.execute(sql`select r_instance, r_user, r_version from twins_trader_bot_source()`))[0];
   return r && r["r_version"] !== null ? { instanceId: r["r_instance"] as string, userId: r["r_user"] as string, version: Number(r["r_version"]) } : null;
+}
+/** Step 45 (0105): the ACTIVE sealed credential of THE bot connection named by twins_trader_bot_source, read through its definer door (the bot has no session). Ciphertext only; opened by the caller. */
+export async function traderBotCredential(db: Pick<Db, "execute">): Promise<{ instanceId: string; userId: string; version: number; envelope: string } | null> {
+  const r = rowsOf(await db.execute(sql`select r_instance, r_user, r_version, r_envelope from twins_trader_bot_credential()`))[0];
+  return r && typeof r["r_envelope"] === "string" ? { instanceId: r["r_instance"] as string, userId: r["r_user"] as string, version: Number(r["r_version"]), envelope: r["r_envelope"] as string } : null;
 }

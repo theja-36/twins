@@ -7,6 +7,7 @@ import { CONFIDENCE_FACTORS, CSV_LIMITS, DATASET_FORMAT, DEFAULT_GATE_CONFIG, DE
   addStrategyVersion, createRun, createSignalReplay, createStrategy, reviewSignalMessage, signalReviewQueue, dhanCandleSource, families, importCsvDataset, importDataset, importOptionSnapshots, importProviderDataset, importSignalSet, replayParameters, reviewFinding, rollbackStrategy, runSensitivity, saveFeeSchedules, saveInstrumentTerms, saveSizingTerms, setupEvidence, strategyLearning, transitionStrategy,
   chartIndicators, buildKnowledgeModel, knowledgeModel, knowledgeOverview, publishKnowledgeModel, withdrawKnowledgeModel, type CandleProvider, type GateConfig, type HistoricalCandleSource, type ValidationPolicy } from "@twins/quant";
 import type { SnapshotConfig } from "@twins/agents";
+import { applyContractMaster, contractMasterOverview, INSTRUMENT_MASTER_IMPORT_FORMAT, InstrumentMasterApplyError, InstrumentMasterImportError, previewContractMasterImport } from "@twins/signals";
 import { bearerSessionToken, requireAdmin, requireSession } from "./authApi.js";
 import { body, limit, query, uuid } from "./userApi.js";
 
@@ -16,7 +17,7 @@ import { body, limit, query, uuid } from "./userApi.js";
  * holds neither (they are private permissions), so an administrator receives 404, never another user's research.
  * A backtest is QUEUED here and executed by the worker; no route simulates, and no route can place, size or approve a trade. PAPER research only.
  */
-const REFUSAL: Record<string, "VALIDATION" | "NOT_FOUND" | "CONFLICT"> = { NOT_AWAITING_REVIEW: "CONFLICT", LINK_TARGET_NOT_USABLE: "CONFLICT", ALREADY_REVIEWED: "CONFLICT", NOT_A_PROPOSAL: "CONFLICT", UNKNOWN_VERSION: "CONFLICT", ALREADY_CURRENT: "CONFLICT", NOT_FOUND: "NOT_FOUND", QUOTA: "CONFLICT", VERSION_EXISTS: "CONFLICT", RETIRED: "CONFLICT", ILLEGAL_TRANSITION: "CONFLICT", SYSTEM_ONLY_TRANSITION: "CONFLICT", HUMAN_ONLY_TRANSITION: "CONFLICT", NO_VERSION: "CONFLICT", NO_PASSING_VALIDATION: "CONFLICT", SERIES_NOT_IN_DATASET: "CONFLICT", NO_COMPLETED_REPLAY: "CONFLICT", KNOWLEDGE_EMPTY: "CONFLICT", NOT_REAL_DATA: "CONFLICT", NOT_PUBLISHED: "CONFLICT", SNAPSHOT_WRITE_FAILED: "CONFLICT" };
+const REFUSAL: Record<string, "VALIDATION" | "NOT_FOUND" | "CONFLICT"> = { NOT_AWAITING_REVIEW: "CONFLICT", LINK_TARGET_NOT_USABLE: "CONFLICT", ALREADY_REVIEWED: "CONFLICT", NOT_A_PROPOSAL: "CONFLICT", UNKNOWN_VERSION: "CONFLICT", ALREADY_CURRENT: "CONFLICT", NOT_FOUND: "NOT_FOUND", QUOTA: "CONFLICT", VERSION_EXISTS: "CONFLICT", RETIRED: "CONFLICT", ILLEGAL_TRANSITION: "CONFLICT", SYSTEM_ONLY_TRANSITION: "CONFLICT", HUMAN_ONLY_TRANSITION: "CONFLICT", NO_VERSION: "CONFLICT", NO_PASSING_VALIDATION: "CONFLICT", SERIES_NOT_IN_DATASET: "CONFLICT", NO_COMPLETED_REPLAY: "CONFLICT", KNOWLEDGE_EMPTY: "CONFLICT", NOT_REAL_DATA: "CONFLICT", NOT_PUBLISHED: "CONFLICT", SNAPSHOT_WRITE_FAILED: "CONFLICT", DIFF_MISMATCH: "CONFLICT", DIFF_BLOCKED: "CONFLICT" /* step 45: the contract master changed since the dry run, or the diff has a blocker */ };
 const translate = (e: unknown): unknown => {
   if (!(e instanceof QuantError)) return e;
   const kind = REFUSAL[e.code] ?? "VALIDATION", detail = e.message.includes(": ") ? e.message.slice(e.message.indexOf(": ") + 2).slice(0, 160) : null;
@@ -95,9 +96,19 @@ export const quantApiFromDb = (db: Db, opt: QuantApiOptions = {}): QuantApi => {
     if (kind === "FEES") { const r = await saveFeeSchedules(db, u, payload, { platform: true }); return { kind, status: r.inserted > 0 ? "CREATED" : "EXISTS", id: null, count: r.inserted }; }
     if (kind === "SIZING_TERMS") { const r = await saveSizingTerms(db, u, payload); return { kind, status: r.inserted > 0 ? "CREATED" : "EXISTS", id: null, count: r.inserted }; } // D4: what sizing reads when no specification file is configured
     if (kind === "OPTIONS") { const r = await importOptionSnapshots(db, u, payload, { platform: true }); return { kind, status: r.status, id: r.datasetId, count: r.rows }; }
+    // Step 45 (MD-03, migration 0104): a provider's instruments FILE updates the stored contract master. CONTRACT_MASTER_DIFF is the dry run (writes nothing; `count` = rows an apply would append);
+    // CONTRACT_MASTER applies, and only with the dry run's diffSha256 sent back. Provider-listed data: no sizing term is created or changed. Nothing is fetched from any provider.
+    if (kind === "CONTRACT_MASTER_DIFF" || kind === "CONTRACT_MASTER") {
+      try {
+        if (kind === "CONTRACT_MASTER_DIFF") { const r = await previewContractMasterImport(db, u, payload); return r.status === "EXISTS" ? { kind, status: "EXISTS", id: r.import.id, count: 0, import: r.import } : { kind, status: "DIFF", id: null, count: r.diff.rowsToWrite, carriedAs: r.carriedAs, file: r.file, diff: r.diff }; }
+        const r = await applyContractMaster(db, u, payload); return { kind, status: r.status, id: r.import.id, count: r.status === "CREATED" ? r.rowsWritten : 0, import: r.import };
+      } catch (e) { if (e instanceof InstrumentMasterImportError || e instanceof InstrumentMasterApplyError) throw new QuantError(e.code, e.detail); throw e; }
+    }
     throw new QuantError("VALIDATION", "kind");
   },
-  platformData: async (u) => ({ datasets: (await listQuantDatasets(db, u)).filter((d) => d.visibility === "PLATFORM"), instruments: (await listQuantInstruments(db, u, { limit: 500 })).filter((i) => i.visibility === "PLATFORM"), fees: (await listQuantFeeSchedules(db, u)).filter((f) => f.visibility === "PLATFORM"), sizingTerms: await sizingTermsView(db, u), options: (await quantOptionCoverage(db, u)).datasets.filter((d) => d.visibility === "PLATFORM"), formats: { bars: DATASET_FORMAT, instruments: TERMS_FORMAT, fees: FEES_FORMAT, options: OPTIONS_FORMAT, sizingTerms: SIZING_TERMS_FORMAT }, sizingSource: process.env["TWINS_SPECS_FILE"] ? "FILE" : "DATABASE", licenceRule: "A platform dataset needs a licence note of at least 20 characters and its retrieval time. Simulated data is refused." }),
+  platformData: async (u) => { const sizingTerms = await sizingTermsView(db, u); return ({ datasets: (await listQuantDatasets(db, u)).filter((d) => d.visibility === "PLATFORM"), instruments: (await listQuantInstruments(db, u, { limit: 500 })).filter((i) => i.visibility === "PLATFORM"), fees: (await listQuantFeeSchedules(db, u)).filter((f) => f.visibility === "PLATFORM"), sizingTerms,
+    // step 45: the stored contract master (what a provider's file listed), beside the sizing terms and compared with the ones in force. A report only: sizing reads `sizingTerms`, never this.
+    contractMaster: await contractMasterOverview(db, u, { sizingInForce: sizingTerms.filter((t) => t.inForce) }), options: (await quantOptionCoverage(db, u)).datasets.filter((d) => d.visibility === "PLATFORM"), formats: { bars: DATASET_FORMAT, instruments: TERMS_FORMAT, fees: FEES_FORMAT, options: OPTIONS_FORMAT, sizingTerms: SIZING_TERMS_FORMAT, contractMaster: INSTRUMENT_MASTER_IMPORT_FORMAT }, sizingSource: process.env["TWINS_SPECS_FILE"] ? "FILE" : "DATABASE", licenceRule: "A platform dataset needs a licence note of at least 20 characters and its retrieval time. Simulated data is refused." }); },
 }); };
 /**
  * The sizing terms an administrator entered, each marked with whether it is the row that DECIDES today for its instrument (the latest start on or before today's IST date, and not ended), and whether

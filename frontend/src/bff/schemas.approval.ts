@@ -33,7 +33,7 @@ export const ApproveBody = z.object({ idempotencyKey: IDEMPOTENCY_KEY, reason: R
 export const RejectBody = z.object({ idempotencyKey: IDEMPOTENCY_KEY, reason: Reason }).strict();
 export const CancelBody = z.object({ reason: Reason }).strict();
 /** Stage 09.8: an explicit PAPER execution request carries ONLY an idempotency key. Mode, quantity, price and instrument are decided by the server from the approved decision; a field naming any of them is refused. */
-export const ExecuteBody = z.object({ idempotencyKey: IDEMPOTENCY_KEY, /** Phase 2: an optional LIMIT entry price; the server checks it lies within the approved plan */ limitPrice: z.string().regex(/^\d{1,12}(\.\d{1,8})?$/, "a positive decimal string").optional() }).strict();
+export const ExecuteBody = z.object({ idempotencyKey: IDEMPOTENCY_KEY, /** Phase 2: an optional LIMIT entry price; the server checks it lies within the approved plan */ limitPrice: z.string().regex(/^\d{1,12}(\.\d{1,8})?$/, "a positive decimal string").optional(), /** step 45: an optional STOP entry trigger (with limitPrice as well: a stop-limit entry); the server checks it lies within the approved plan */ stopPrice: z.string().regex(/^\d{1,12}(\.\d{1,8})?$/, "a positive decimal string").optional() }).strict();
 /** Stage 09.9: trade management bodies. Quantity and stop are exact decimal STRINGS (never numbers); nothing here can name a user, a price, a side or a mode. */
 const DecimalText = z.string().regex(/^\d{1,12}(\.\d{1,8})?$/, "a positive decimal string");
 export const ExitBody = z.object({ idempotencyKey: IDEMPOTENCY_KEY, quantity: DecimalText.optional() }).strict();

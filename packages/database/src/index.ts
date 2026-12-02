@@ -12,7 +12,7 @@ export {
   type PoolErrorStats,
   type PoolErrorSink,
 } from "./client";
-export { withUser, runWithSessionCredential, hasSessionCredential, makeTransactionReadOnly, type UserTx, type WithUserOptions } from "./withUser";
+export { withUser, runWithSessionCredential, runWithTelegramLink, hasSessionCredential, makeTransactionReadOnly, type UserTx, type WithUserOptions } from "./withUser";
 export * from "./stores/index";
 export * from "./opsHeartbeat";
 export * from "./evidenceGuards";

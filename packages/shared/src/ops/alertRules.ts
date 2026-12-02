@@ -3,6 +3,7 @@ import type { ScheduleStatus } from "./schedules";
 import type { FreshnessState } from "./freshness";
 import { LATENCY_BUDGET_VERSION } from "./latencyBudget";
 import { CAPTURE_COVERAGE_VERSION, CAPTURE_POLICY, type CaptureFacts } from "./captureCoverage";
+import { gibText, HOST_DISK_DEFAULTS, HOST_DISK_POLICY_VERSION, type HostDiskVerdict } from "./hostDisk";
 
 /**
  * R3: the operational alert rules. Pure: facts in, candidate alerts out; the scheduler's evaluator (services/scheduler/src/opsAlerts.ts) owns deduplication, cooldown, resolution, delivery and audit.
@@ -32,6 +33,11 @@ export const OPS_ALERT_RULES: readonly OpsAlertRule[] = [
   // Phase 9 step 22 (TG-14): Telegram capture gaps and delay, from the stored rows of the last 24 h (telegram-capture-coverage-v1). A channel with nothing stored raises nothing here: a dead capture client is its own heartbeat alert.
   { id: "ops.capture.gap", severity: "WARNING", trigger: "a run of a channel's message ids, between two stored messages of the last 24 h, that TWINS does not hold and no observed deletion explains", threshold: `${CAPTURE_POLICY.gapAlertMinIds} or more such ids in one run`, cooldownMs: 6 * 60 * MIN, resolution: "no such run in the last 24 h (a bounded history import of the range, with the owner's yes, can fill it)", external: true },
   { id: "ops.capture.delayed", severity: "WARNING", trigger: "a live channel message was accepted by TWINS more than the delay budget after its own time, in the last 24 h", threshold: `more than ${CAPTURE_POLICY.delayBudgetSeconds} s`, cooldownMs: 6 * 60 * MIN, resolution: "no such message in the last 24 h", external: true },
+  // Step 45: the host disk (host-disk-policy-v1). Two outages in 24 hours (30 Nov and 1 Dec 2026) came from a full disk that nothing measured. ONE rule, WARNING or CRITICAL by the reading; an unreadable probe is its own alert, never "fine".
+  { id: "ops.host.disk_low", severity: "WARNING", trigger: "the file system that holds the TWINS data and backups directory is running out of free space (a full disk stops Docker, PostgreSQL and Redis)", threshold: `WARNING below ${HOST_DISK_DEFAULTS.warnFreeGb} GiB${HOST_DISK_DEFAULTS.warnFreePercent ? ` or ${HOST_DISK_DEFAULTS.warnFreePercent}%` : ""} free; CRITICAL below ${HOST_DISK_DEFAULTS.criticalFreeGb} GiB${HOST_DISK_DEFAULTS.criticalFreePercent ? ` or ${HOST_DISK_DEFAULTS.criticalFreePercent}%` : ""} (${HOST_DISK_POLICY_VERSION} defaults; a percentage rule can be set per host)`, cooldownMs: 30 * MIN, resolution: "free space is back above the WARNING threshold", external: true },
+  { id: "ops.host.disk_unreadable", severity: "WARNING", trigger: "the host's free disk space cannot be read (the probe failed, timed out or returned unusable numbers), so the disk is UNKNOWN, not healthy", threshold: "the probe fails at evaluation", cooldownMs: 60 * MIN, resolution: "the probe reads the free space again", external: true },
+  // Step 45 (GR-01): two providers' STORED observations of one instrument disagree (provider-reconciliation-v1, packages/dataquality). Only a DIVERGENT pair raises; one provider, or a pair that cannot be compared, raises nothing here.
+  { id: "ops.data.provider_divergence", severity: "WARNING", trigger: "two market-data providers' stored observations of the same instrument, aligned in time and both fresh, differ by more than the reconciliation tolerance (provider-reconciliation-v1)", threshold: "the policy's tolerance: beyond its basis points AND, where the tick size is known, beyond its ticks", cooldownMs: 60 * MIN, resolution: "the newest aligned pair no longer diverges (it matches, or it can no longer be compared)", external: true },
 ];
 export const RULE = Object.fromEntries(OPS_ALERT_RULES.map((r) => [r.id, r])) as Record<string, OpsAlertRule>;
 
@@ -42,6 +48,8 @@ export interface BackupFacts { exported: boolean; lastOkAt: string | null; lastA
 export interface CanaryFacts { present: boolean; readable: boolean; outcome: "PASSED" | "FAILED" | "REFUSED" | null; finishedAt: string | null; failedStage: string | null; /** XC-06 (step 20): stages of the newest run over their stated budget; absent on an older result */ overBudget?: string[] }
 /** GR-15: one feed file this host produces, judged by freshness-policy-v1. */
 export interface FeedFacts { file: string; kind: string; state: FreshnessState; ageSeconds: number | null; thresholdSeconds: number; session: "OPEN" | "CLOSED" }
+/** GR-01 (step 45): one pair of providers' stored observations of one instrument, already judged by provider-reconciliation-v1 (packages/dataquality). Neither provider is the truth: both are named. */
+export interface ProviderReconciliationFacts { instrument: string; kind: string; providerA: string; providerB: string; verdict: "MATCH" | "DIVERGENT" | "NOT_COMPARABLE"; /** the price field with the largest difference beyond the tolerance */ field: string | null; differenceBps: number | null; toleranceBps: number; dataTime: string | null; policy: string }
 export interface OpsAlertInputs {
   now: number;
   components: Array<{ component: string; instanceId: string | null; verdict: Verdict }>;
@@ -55,7 +63,13 @@ export interface OpsAlertInputs {
   feeds?: FeedFacts[];
   /** Step 22: one entry per channel with stored messages in the last 24 h. Absent: no capture rule is evaluated. */
   capture?: CaptureFacts[];
+  /** Step 45: the newest host-disk reading, already judged by host-disk-policy-v1. Absent (an older caller): no disk rule is evaluated. */
+  hostDisk?: HostDiskVerdict;
+  /** Step 45 (GR-01): the pairs of providers with stored observations of the same instrument. Absent or empty (one provider, or nothing stored): no reconciliation rule is evaluated. */
+  reconciliation?: ProviderReconciliationFacts[];
 }
+/** The (rule, subject) of the disk-space alert: the evaluator keeps an OPEN one open while the probe is unreadable (an unreadable disk is not evidence that space came back). */
+export const HOST_DISK_ALERT = { ruleId: "ops.host.disk_low", subject: "disk" } as const;
 
 const c = (ruleId: string, subject: string, summary: string, details: OpsAlertCandidate["details"] = {}, severity?: OpsSeverity): OpsAlertCandidate => ({ ruleId, subject: subject.replace(/[^A-Za-z0-9_.:/-]/g, "_").slice(0, 120) || "platform", severity: severity ?? RULE[ruleId]!.severity, summary, details });
 
@@ -99,6 +113,18 @@ export function evaluateOpsAlerts(i: OpsAlertInputs): OpsAlertCandidate[] {
     if (f.sourceId === null) continue; // nothing stored: no sequence to judge (a dead capture client is the heartbeat rule)
     if (f.alertGaps > 0) out.push(c("ops.capture.gap", `capture:${f.sourceId}`, `Telegram capture: ${f.alertGaps} run(s) of message ids are not stored and no observed deletion explains them (${CAPTURE_COVERAGE_VERSION}).`, { channel: f.channel.slice(0, 60), runs: f.alertGaps, largestRun: f.largestUnexplained }));
     if (f.overBudget > 0) out.push(c("ops.capture.delayed", `capture:${f.sourceId}`, `Telegram capture: ${f.overBudget} live message(s) were accepted more than ${CAPTURE_POLICY.delayBudgetSeconds} s after their own time (${CAPTURE_COVERAGE_VERSION}).`, { channel: f.channel.slice(0, 60), messages: f.overBudget, worstSeconds: f.worstDelaySeconds ?? -1 }));
+  }
+  if (i.hostDisk) {
+    const h = i.hostDisk;
+    if (h.level === "UNKNOWN" || h.freeBytes === null || h.totalBytes === null || h.freePercent === null) out.push(c("ops.host.disk_unreadable", HOST_DISK_ALERT.subject, "The host's free disk space cannot be read: it is unknown, not healthy.", { reason: (h.reasons[0] ?? "PROBE_UNREADABLE").slice(0, 60) }));
+    else if (h.level !== "OK") out.push(c(HOST_DISK_ALERT.ruleId, HOST_DISK_ALERT.subject,
+      `The host disk has ${gibText(h.freeBytes)} GiB free of ${gibText(h.totalBytes)} GiB (${h.freePercent}%): below the ${h.level === "CRITICAL" ? "CRITICAL" : "WARNING"} threshold (${HOST_DISK_POLICY_VERSION}). A full disk stops Docker, PostgreSQL and Redis.`,
+      { freeBytes: h.freeBytes, totalBytes: h.totalBytes, freePercent: h.freePercent, reason: h.reasons.slice(0, 2).join(":").slice(0, 120) }, h.level === "CRITICAL" ? "CRITICAL" : "WARNING"));
+  }
+  for (const p of i.reconciliation ?? []) {
+    if (p.verdict !== "DIVERGENT") continue; // MATCH is agreement; NOT_COMPARABLE is not evidence of a disagreement (a stale feed is ops.data.feed_stale's subject)
+    out.push(c("ops.data.provider_divergence", `${p.instrument}/${p.kind}/${p.providerA}/${p.providerB}`, `Two market-data providers disagree about the same instrument beyond the reconciliation tolerance (${p.policy}). Neither is taken as correct.`,
+      { instrument: p.instrument.slice(0, 60), kind: p.kind.slice(0, 40), providerA: p.providerA.slice(0, 60), providerB: p.providerB.slice(0, 60), field: p.field ?? "unknown", differenceBps: p.differenceBps ?? -1, toleranceBps: p.toleranceBps, dataTime: p.dataTime ?? "unknown" }));
   }
   return out;
 }

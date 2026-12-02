@@ -8,6 +8,7 @@
   "dependencies": {
     "@twins/database": "*",
     "@twins/ingestion": "*",
+    "@twins/shared": "*",
     "drizzle-orm": "^0.45.2"
   }
 }

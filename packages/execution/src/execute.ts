@@ -1,7 +1,7 @@
 import { ACTION_APPROVE, checkExecutionGate, isQualifiedOutcome, type ExecutionMode } from "@twins/types";
 import type { EmergencyPolicy } from "./emergency";
 import { evaluateSafety } from "@twins/runtime-state";
-import { latestManagementPolicy, addMonitoringEvent, addPositionEvent, createExecutionRequest, createPaperOrder, applyPositionEntrySync, applyPositionExitSync, createPaperPositionOnce, fillTotalsForDecision, getApproval, getCandidate, getDecision, getExecutionRequest, getPaperOrder, getPositionForDecision, hasPaperPermission, insertPaperFill, invalidateDecision, listPaperOrders, recordPaperOutcome, advanceOrderStatus, updateExecutionRequest, type PaperOrderRow, type PaperOutcomeInput, type PaperPositionRow, type StoredDecision } from "@twins/database";
+import { latestManagementPolicy, listActiveControls, addMonitoringEvent, addPositionEvent, createExecutionRequest, createPaperOrder, applyPositionEntrySync, applyPositionExitSync, createPaperPositionOnce, fillTotalsForDecision, getApproval, getCandidate, getDecision, getExecutionRequest, getPaperOrder, getPositionForDecision, hasPaperPermission, insertPaperFill, invalidateDecision, listPaperOrders, recordPaperOutcome, advanceOrderStatus, updateExecutionRequest, type PaperOrderRow, type PaperOutcomeInput, type PaperPositionRow, type StoredDecision } from "@twins/database";
 import { revalidateDecision } from "@twins/decision";
 import { ceilTo2, dec, div, floorTo2, legCosts, mul, str, ZERO, type Dec, type EvaluationDeps, type FeeSchedule } from "@twins/planning";
 import type { ExecutionConfig } from "./config";
@@ -44,7 +44,58 @@ export function limitWithinPlan(side: "BUY" | "SELL", limit: string, plan: { ent
   if (side === "BUY" ? !(l > s && l <= w) : !(l < s && l >= w)) return "limit_price_outside_plan";
   return null;
 }
-export async function requestPaperExecution(d: ExecutionDeps, o: { userId: string; decisionId: string; mode: ExecutionMode; idempotencyKey: string; limitPrice?: string | null }): Promise<ExecutionOutcome> {
+/**
+ * Step 45 (GR-09 / PX-02, 1 Dec 2026): a trader may ask for a STOP entry: an entry that may fill only once the observed price has traded THROUGH a trigger (at or above it for a BUY, at or below it
+ * for a SELL). With the trigger alone it is a STOP order: after the trigger it fills as a market order, at the OBSERVED price with the entry slippage, never at the trigger (a gap through the
+ * trigger fills at the gap price). With a limit as well it is a STOP_LIMIT order: after the trigger it fills only at the limit or better, so a gap beyond the limit does not fill.
+ * The trigger obeys the band a limit entry obeys (`limitWithinPlan`): for a BUY above the stop loss and at or below the plan's highest entry; for a SELL below the stop loss and at or above the
+ * plan's lowest entry. So a stop entry can only WAIT for the planned price, never chase beyond it. A STOP_LIMIT's limit lies between the trigger and that same planned entry, and must leave room
+ * for the entry slippage (a fill is the observed price plus slippage, so a limit closer to the trigger than the slippage could never fill; such an order is refused, not left to expire).
+ * A stop entry is placed BEFORE its trigger is reached: when a fresh price is on hand at the request and it is already at or through the trigger, the request is refused (`stopTriggerAlreadyReached`;
+ * check `stop_trigger_not_yet_reached`), because the move the trader meant to wait for has already happened and a market or limit entry is then the honest order. Nothing is created by a refusal, so
+ * the trader can ask again with another trigger. With no usable price the comparison cannot be made and the order rests.
+ * Everything else is the limit entry's path unchanged: the same checks, the same approval, one request and one order per decision (idempotent), the same expiry (order time-to-live or the
+ * decision's validity window, whichever is first), the owner's cancel, and the database re-enforces the trigger on every fill (migration 0103).
+ */
+export function stopEntryWithinPlan(side: "BUY" | "SELL", stop: string, limit: string | null, plan: { entryLow: number | null; entryHigh: number | null; stopLoss: number | null }, entrySlippageBps = 0): string | null {
+  if (!/^\d{1,12}(\.\d{1,8})?$/.test(stop) || !(dec(stop) > dec(0))) return "stop_price_invalid";
+  if (limit !== null && (!/^\d{1,12}(\.\d{1,8})?$/.test(limit) || !(dec(limit) > dec(0)))) return "limit_price_invalid";
+  const worst = side === "BUY" ? plan.entryHigh ?? plan.entryLow : plan.entryLow ?? plan.entryHigh;
+  if (worst === null || plan.stopLoss === null) return "stop_entry_needs_planned_entry_and_stop";
+  const t = dec(stop), w = dec(String(worst)), s = dec(String(plan.stopLoss)), buy = side === "BUY";
+  if (buy ? !(t > s && t <= w) : !(t < s && t >= w)) return "stop_price_outside_plan";
+  if (limit === null) return null;
+  const l = dec(limit);
+  if (buy ? !(l >= t && l <= w) : !(l <= t && l >= w)) return "stop_limit_price_outside_plan";
+  const atTrigger = buy ? mul(t, dec(1) + bps(entrySlippageBps), "up") : mul(t, dec(1) - bps(entrySlippageBps), "down"); // what a fill exactly at the trigger would cost
+  if (buy ? atTrigger > l : atTrigger < l) return "stop_limit_leaves_no_room_for_slippage";
+  return null;
+}
+/** Step 45: whether an observed price is already at or through a stop entry's trigger (BUY: at or above it; SELL: at or below it). Exact decimal comparison; an exact touch counts as reached. */
+export function stopTriggerAlreadyReached(side: "BUY" | "SELL", stop: string, observed: number): boolean {
+  return side === "BUY" ? dec(observed) >= dec(stop) : dec(observed) <= dec(stop);
+}
+/** Step 45: the monitoring note (kind ALERT, as every free-form note is) written for each fill of a stop entry: the trigger, the price that was OBSERVED at or through it and when, and the fill made from it. */
+export const STOP_ENTRY_TRIGGERED = "STOP_ENTRY_TRIGGERED";
+/**
+ * The price rule of ONE fill attempt, as a pure function of the order and one fresh OBSERVED price. The fill price is always the observed price with adverse slippage (never a level named by the
+ * order). A STOP / STOP_LIMIT entry waits until the observed price itself is at or through its trigger; a LIMIT / STOP_LIMIT order waits while the fill price would be worse than its limit.
+ * A stop order without a trigger on record never fills (the database's order-type check makes that impossible; this fails closed anyway).
+ */
+/** Step 45: why a stop entry whose trigger a price has reached still waits when that price was observed before the order was placed. */
+export const STOP_PRICE_PREDATES_ORDER = "the price at the stop trigger was observed before the order was placed";
+export function fillPriceFor(order: { side: "BUY" | "SELL"; purpose: "ENTRY" | "EXIT"; orderType: string; limitPrice: string | null; stopPrice?: string | null }, observed: number, slippageBps: { entry: number; exit: number }): { ok: true; fill: Dec } | { ok: false; reason: string } {
+  const buy = order.side === "BUY", slip = bps(order.purpose === "ENTRY" ? slippageBps.entry : slippageBps.exit), seen = dec(observed);
+  const stopType = order.orderType === "STOP" || order.orderType === "STOP_LIMIT";
+  if (stopType) {
+    if (order.stopPrice === null || order.stopPrice === undefined) return { ok: false, reason: "stop entry has no trigger price on record" };
+    if (buy ? seen < dec(order.stopPrice) : seen > dec(order.stopPrice)) return { ok: false, reason: "price has not reached the stop trigger" };
+  }
+  const fill = buy ? mul(seen, dec(1) + slip, "up") : mul(seen, dec(1) - slip, "down");
+  if ((order.orderType === "LIMIT" || order.orderType === "STOP_LIMIT") && order.limitPrice !== null && (buy ? fill > dec(order.limitPrice) : fill < dec(order.limitPrice))) return { ok: false, reason: stopType ? "the stop was triggered but the price is beyond the limit" : "price has not reached the limit" };
+  return { ok: true, fill };
+}
+export async function requestPaperExecution(d: ExecutionDeps, o: { userId: string; decisionId: string; mode: ExecutionMode; idempotencyKey: string; limitPrice?: string | null; /** step 45: the trigger of a STOP entry (with `limitPrice` as well: a STOP_LIMIT entry) */ stopPrice?: string | null }): Promise<ExecutionOutcome> {
   const t = now(d), checks: Check[] = [], add = (name: string, ok: boolean, detail: string): void => { checks.push({ name, ok, detail }); };
   const dec0 = await getDecision(d.eval.db, o.userId, o.decisionId);
   add("ownership", !!dec0 && dec0.userId === o.userId, dec0 ? "the decision belongs to this user" : "no such decision for this user");
@@ -62,8 +113,11 @@ export async function requestPaperExecution(d: ExecutionDeps, o: { userId: strin
   if (existing && (existing.state === "REJECTED" || existing.state === "FAILED")) return { status: "REFUSED", reasons: ["request_previously_" + existing.state.toLowerCase()], checks };
 
   // a retry after a crash: the entry already FILLED (committed). Executing again is meaningless and re-validating must not undo it, so only the follow-up is repaired (position + request), with no new order or fill.
+  let entryPlaced = false; // step 45: this decision's entry order already exists (a repeat resumes it; what was checked when it was placed is not asked again)
   if (existing) {
-    const prior = (await listPaperOrders(d.eval.db, o.userId, { decisionId: dec0.id, limit: 20 })).find((x) => x.purpose === "ENTRY" && x.status === "FILLED");
+    const placed = (await listPaperOrders(d.eval.db, o.userId, { decisionId: dec0.id, limit: 20 })).filter((x) => x.purpose === "ENTRY");
+    entryPlaced = placed.length > 0;
+    const prior = placed.find((x) => x.status === "FILLED");
     const c0 = prior ? await getCandidate(d.eval.db, dec0.candidateId) : null;
     const s0 = c0 && d.eval.specs ? await d.eval.specs.instrument({ exchange: c0.exchange, underlying: c0.underlying, instrumentType: c0.strike !== null && c0.optionType !== null ? "option" : "equity", at: t, userId: o.userId }).catch(() => null) : null;
     const f0 = s0 && d.eval.specs ? await d.eval.specs.fees({ segment: s0.segment, at: t, userId: o.userId }).catch(() => null) : null;
@@ -87,7 +141,19 @@ export async function requestPaperExecution(d: ExecutionDeps, o: { userId: strin
   const cand = await getCandidate(d.eval.db, dec0.candidateId);
   const spec = cand && d.eval.specs ? await d.eval.specs.instrument({ exchange: cand.exchange, underlying: cand.underlying, instrumentType: cand.strike !== null && cand.optionType !== null ? "option" : "equity", at: t, userId: o.userId }).catch(() => null) : null;
   const fees = spec && d.eval.specs ? await d.eval.specs.fees({ segment: spec.segment, at: t, userId: o.userId }).catch(() => null) : null;
-  if (o.limitPrice !== undefined && o.limitPrice !== null) { const why = cand ? limitWithinPlan(cand.side, o.limitPrice, { entryLow: cand.entryLow, entryHigh: cand.entryHigh, stopLoss: cand.stopLoss }) : "decision_candidate_missing"; add("limit_price_within_plan", why === null, why ?? `limit ${o.limitPrice} lies within the approved plan`); }
+  const stopPx = o.stopPrice !== undefined && o.stopPrice !== null ? o.stopPrice : null;
+  if (stopPx !== null) { // step 45: a stop entry replaces the limit check (its own rule covers the limit of a STOP_LIMIT)
+    const why = cand ? stopEntryWithinPlan(cand.side, stopPx, o.limitPrice ?? null, { entryLow: cand.entryLow, entryHigh: cand.entryHigh, stopLoss: cand.stopLoss }, d.config.slippageBps.entry) : "decision_candidate_missing";
+    add("stop_entry_within_plan", why === null, why ?? `stop trigger ${stopPx}${o.limitPrice ? ` with limit ${o.limitPrice}` : ""} lies within the approved plan`);
+    // a NEW stop entry is compared with the price on hand now (the same source, contract and age rule a fill uses). A repeat whose order already exists is not: that order was checked when it was placed, and it may by now have triggered
+    if (why === null && cand && spec && !entryPlaced) {
+      const seen = await freshPrice(d.prices, priceQueryFor(cand.exchange, cand.underlying, { instrumentKind: spec.instrumentType === "option" ? "option" : "equity", expiry: cand.expiry, strike: cand.strike, optionType: cand.optionType }), t, d.config.maxPriceAgeSeconds);
+      const reached = seen.ok && stopTriggerAlreadyReached(cand.side, stopPx, seen.price);
+      add("stop_trigger_not_yet_reached", !reached, !seen.ok ? `no usable price to compare with (${seen.reason}): the order rests until a price observed after it is at or through the trigger ${stopPx}`
+        : reached ? `the price ${seen.price} is already at or ${cand.side === "BUY" ? "above" : "below"} the trigger ${stopPx}: a stop entry waits for a move that has not happened yet` : `the price ${seen.price} has not reached the trigger ${stopPx}`);
+    }
+  }
+  else if (o.limitPrice !== undefined && o.limitPrice !== null) { const why = cand ? limitWithinPlan(cand.side, o.limitPrice, { entryLow: cand.entryLow, entryHigh: cand.entryHigh, stopLoss: cand.stopLoss }) : "decision_candidate_missing"; add("limit_price_within_plan", why === null, why ?? `limit ${o.limitPrice} lies within the approved plan`); }
   add("instrument_eligibility", !!cand && !!spec && !!fees, spec && fees ? `specification ${spec.specVersion}, fees ${fees.feeVersion}` : "no versioned specification / fee schedule");
   // EX-06 (step 38, D-027): the position is bound to the management policy in force NOW, the trader's execution; an unreadable policy refuses the entry (nothing is assumed)
   const mp = await (d.managementPolicy ?? (() => latestManagementPolicy(d.eval.db)))().then((p) => ({ ok: true as const, p }), () => ({ ok: false as const, p: null }));
@@ -101,12 +167,30 @@ export async function requestPaperExecution(d: ExecutionDeps, o: { userId: strin
   const { request, created } = await createExecutionRequest(d.eval.db, o.userId, { accountId: dec0.accountId, decisionId: dec0.id, mode: "PAPER", idempotencyKey: o.idempotencyKey, state: "REQUESTED", checks, refusalReasons: [] });
   if (request.state === "REQUESTED") await updateExecutionRequest(d.eval.db, o.userId, request.id, "ELIGIBLE", checks, []);
   const qty = String(dec0.permittedSize.quantity);
-  const { order } = await createPaperOrder(d.eval.db, o.userId, { createdAt: injectedTime(d), accountId: dec0.accountId, decisionId: dec0.id, executionRequestId: request.id, positionId: null, purpose: "ENTRY", exitReason: null, instrument: cand.underlying, exchange: cand.exchange, side: cand.side, orderType: o.limitPrice ? "LIMIT" : "MARKET", quantity: qty, limitPrice: o.limitPrice ?? null, idempotencyKey: `entry:${dec0.id}` });
+  const { order } = await createPaperOrder(d.eval.db, o.userId, { createdAt: injectedTime(d), accountId: dec0.accountId, decisionId: dec0.id, executionRequestId: request.id, positionId: null, purpose: "ENTRY", exitReason: null, instrument: cand.underlying, exchange: cand.exchange, side: cand.side, orderType: stopPx !== null ? (o.limitPrice ? "STOP_LIMIT" : "STOP") : o.limitPrice ? "LIMIT" : "MARKET", quantity: qty, limitPrice: o.limitPrice ?? null, ...(stopPx !== null ? { stopPrice: stopPx } : {}), idempotencyKey: `entry:${dec0.id}` });
   if (order.status === "PROPOSED") await advanceOrderStatus(d.eval.db, o.userId, order.id, "PROPOSED", "SUBMITTED", "submitted to the paper broker"); // compare-and-set: a concurrent caller may already have moved this order on
   const fresh = (await getPaperOrder(d.eval.db, o.userId, order.id)) as PaperOrderRow;
   if (fresh.status === "SUBMITTED") await advanceOrderStatus(d.eval.db, o.userId, order.id, "SUBMITTED", "ACCEPTED", "acknowledged by the paper broker (simulated)"); // a rival that already accepted or filled it makes this step a no-op, not an error
   const res = await fillOrder(d, { userId: o.userId, orderId: order.id, fees, lotSize: spec.lotSize, decision: dec0, rules: rulesFor(d, spec.lotSize, cand, fees, dec0, spec.instrumentType, mp.p?.version ?? null) });
   return { status: res.status, requestId: request.id, orderId: order.id, duplicate: !created, filledQuantity: res.filledQuantity, ...(res.reason ? { reason: res.reason } : {}) };
+}
+
+/**
+ * Step 45: whether a resting STOP / STOP_LIMIT ENTRY must be HELD on this pass of the worker, asked before each fill attempt (`advanceOpenOrders`). A stop entry is filled by a later move, possibly long
+ * after its request passed every check, so the two states that refuse a new entry outright are asked again: the platform kill switch and intake control (the same `evaluateSafety` a request passes),
+ * and the trader's own DAILY_LOSS_HALT / DRAWDOWN_HALT (the halts the monitor treats as an emergency). The answer is the reason for the hold, or null. A state that cannot be read holds (fail closed).
+ * The platform state is read at most once per run, and only if a stop entry is about to be attempted. ENTRIES ONLY: nothing here is asked for an exit (reducing risk is never blocked).
+ */
+export function stopEntryHolds(d: ExecutionDeps, t: Date): (userId: string) => Promise<string | null> {
+  let platform: Promise<string | null> | null = null;
+  return async (userId) => {
+    platform ??= evaluateSafety("intake", "paper.execution").then((x) => (x ? "kill switch or intake control" : null), () => "the safety state could not be read");
+    const p = await platform; if (p !== null) return p;
+    const halts = await listActiveControls(d.eval.db, userId, t).then((c) => c, () => null);
+    if (halts === null) return "the trader's halts could not be read";
+    const halt = halts.find((h) => h.scope === "USER" && h.userId === userId && (h.kind === "DAILY_LOSS_HALT" || h.kind === "DRAWDOWN_HALT"));
+    return halt ? halt.kind : null;
+  };
 }
 
 /** EX-06 (step 38): the management-policy version an execution request bound, as its `management_policy` check recorded it (null: none, the fixed rules only; or a request from before step 38). */
@@ -127,9 +211,12 @@ export async function fillOrder(d: ExecutionDeps, o: { userId: string; orderId: 
   if (order.status !== "ACCEPTED" && order.status !== "PARTIALLY_FILLED") return { status: "ORDER_OPEN", filledQuantity: order.filledQuantity, reason: `order is ${order.status}` };
   const px: FreshPrice = await freshPrice(d.prices, priceQueryFor(order.exchange, order.instrument, o.rules), t, d.config.maxPriceAgeSeconds); // an option is filled on its own premium, never on the underlying's price
   if (!px.ok) { d.log?.("execution.no_price", { orderId: order.id, reason: px.reason }); return { status: order.status === "PARTIALLY_FILLED" ? "PARTIALLY_FILLED" : "ORDER_OPEN", filledQuantity: order.filledQuantity, reason: `no usable price: ${px.reason}` }; }
-  const buy = order.side === "BUY", slip = bps(order.purpose === "ENTRY" ? d.config.slippageBps.entry : d.config.slippageBps.exit);
-  const fill = buy ? mul(dec(px.price), dec(1) + slip, "up") : mul(dec(px.price), dec(1) - slip, "down");
-  if (order.orderType === "LIMIT" && order.limitPrice !== null && (buy ? fill > dec(order.limitPrice) : fill < dec(order.limitPrice))) return { status: order.status === "PARTIALLY_FILLED" ? "PARTIALLY_FILLED" : "ORDER_OPEN", filledQuantity: order.filledQuantity, reason: "price has not reached the limit" };
+  const priced = fillPriceFor(order, px.price, d.config.slippageBps); // step 45: one pure rule for market, limit, stop and stop-limit; the fill is always the OBSERVED price with slippage
+  if (!priced.ok) return { status: order.status === "PARTIALLY_FILLED" ? "PARTIALLY_FILLED" : "ORDER_OPEN", filledQuantity: order.filledQuantity, reason: priced.reason };
+  // step 45: a stop entry is triggered only by a price observed while the order existed. A price observed BEFORE the order was placed (still inside the age limit) proves nothing about a move after it, so the order waits for a newer one.
+  const stopEntry = order.orderType === "STOP" || order.orderType === "STOP_LIMIT";
+  if (stopEntry && px.asOf.getTime() < order.createdAt.getTime()) return { status: order.status === "PARTIALLY_FILLED" ? "PARTIALLY_FILLED" : "ORDER_OPEN", filledQuantity: order.filledQuantity, reason: STOP_PRICE_PREDATES_ORDER };
+  const fill = priced.fill;
   const remaining = dec(order.quantity) - dec(order.filledQuantity), lot = dec(o.lotSize);
   let step = remaining;
   if (d.config.fillFraction < 1) { const part = (mul(dec(order.quantity), dec(d.config.fillFraction), "down") / lot) * lot; step = part < lot ? lot : part; if (step > remaining) step = remaining; } // partial fills, in whole lots
@@ -139,6 +226,8 @@ export async function fillOrder(d: ExecutionDeps, o: { userId: string; orderId: 
     const now2 = (await getPaperOrder(d.eval.db, o.userId, order.id)) as PaperOrderRow;
     return { status: now2.status === "FILLED" ? "FILLED" : now2.status === "PARTIALLY_FILLED" ? "PARTIALLY_FILLED" : "ORDER_OPEN", filledQuantity: now2.filledQuantity, reason: "order was filled concurrently" };
   }
+  // step 45: the evidence of a stop entry's fill (the fill row keeps the fill price, not the price that was observed): one note per applied fill, after the fill, so a failure to write it never undoes or repeats a fill
+  if (stopEntry) await addMonitoringEvent(d.eval.db, o.userId, { accountId: order.accountId, decisionId: order.decisionId, kind: "ALERT", payload: { note: STOP_ENTRY_TRIGGERED, orderId: order.id, orderType: order.orderType, side: order.side, stopPrice: order.stopPrice, limitPrice: order.limitPrice, observedPrice: px.price, priceAsOf: px.asOf.toISOString(), priceSource: px.source, provider: px.provider, fillPrice: str(fill, 8), quantity: str(step, 8) } }).catch(() => { d.log?.("execution.stop_entry_note_failed", { orderId: order.id }); });
   const after = await healEntryFill(d, o);
   return { status: after.status === "FILLED" ? "FILLED" : "PARTIALLY_FILLED", filledQuantity: after.filledQuantity };
 }

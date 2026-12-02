@@ -24,16 +24,22 @@ const store = sqlAuthStore(db), auth = new AuthService({ store, audit: sqlAuditS
 const app = Fastify(), QNAME = `obs_test_${randomUUID().slice(0, 8)}`;
 const tokenFor = async (userId: string): Promise<string> => { const t = newSessionToken(); await store.createSession({ userId: userId as never, tokenHash: hashSessionToken(t), createdAt: new Date(), expiresAt: new Date(Date.now() + 3600_000) }); return t; };
 const get = (url: string, token?: string) => app.inject({ method: "GET", url, ...(token ? { headers: { authorization: `Bearer ${token}` } } : {}) });
-let adminToken: string, traderToken: string;
+let adminToken: string, traderToken: string, ownerAdminId = "";
+/** step 45 (finding 3): a plain administrator, their trader, another administrator and that administrator's trader */
+const scoped = { admin: randomUUID(), own: randomUUID(), otherAdmin: randomUUID(), others: randomUUID() };
 const AUDIT_KEYS = ["actorId", "actorType", "at", "chainIndex", "entityId", "entityType", "eventType", "hashPrefix", "id"];
 
 beforeAll(async () => {
   const o = await owner(), adminId = randomUUID(), traderId = randomUUID();
   await o.query("begin"); await o.query("select set_config('twins.privilege_door', 'open', true)");
-  await o.query("insert into users (id, email, password_hash, role, is_active) values ($1, $2, 'x', 'ADMIN', true), ($3, $4, 'x', 'TRADER', true)", [adminId, `${adminId}@example.invalid`, traderId, `${traderId}@example.invalid`]); await o.query("commit");
+  await o.query("insert into users (id, email, password_hash, role, is_active) values ($1, $2, 'x', 'ADMIN', true), ($3, $4, 'x', 'TRADER', true)", [adminId, `${adminId}@example.invalid`, traderId, `${traderId}@example.invalid`]);
+  await o.query("insert into platform_super_admins (user_id, granted_by) values ($1, 'adminObservability.test')", [adminId]); ownerAdminId = adminId; // the platform owner reads the whole trail
+  await o.query("insert into users (id, email, password_hash, role, is_active) values ($1, $2, 'x', 'ADMIN', true), ($3, $4, 'x', 'ADMIN', true)", [scoped.admin, `${scoped.admin}@example.invalid`, scoped.otherAdmin, `${scoped.otherAdmin}@example.invalid`]);
+  await o.query("insert into users (id, email, password_hash, role, is_active, owner_admin_id) values ($1, $2, 'x', 'TRADER', true, $3), ($4, $5, 'x', 'TRADER', true, $6)", [scoped.own, `${scoped.own}@example.invalid`, scoped.admin, scoped.others, `${scoped.others}@example.invalid`, scoped.otherAdmin]);
+  await o.query("commit");
   registerAuthRoutes(app, { auth, admin: {
-    listUsers: () => listUsersForAdmin(db, 1000), status: () => buildStatus({ now: () => new Date(), startedAt: new Date(), statusDir: undefined, pingDatabase: async () => { await db.execute(sql`select 1`); }, pingRedis: undefined, readSafety: async () => ({ tradingEnabled: false, intakeEnabled: true, killSwitchActive: false }) as never, outboxCounts: async () => ({}) }),
-    notifications: (limit) => collectNotifications(db, limit), observability: async () => ({ asOf: new Date().toISOString(), queues: await queueHealth(redis, [QNAME]) }), audit: (limit) => auditTrail(db, limit), dataSources: () => dataSources(db),
+    listUsers: (who) => listUsersForAdmin(db, who, 1000), status: () => buildStatus({ now: () => new Date(), startedAt: new Date(), statusDir: undefined, pingDatabase: async () => { await db.execute(sql`select 1`); }, pingRedis: undefined, readSafety: async () => ({ tradingEnabled: false, intakeEnabled: true, killSwitchActive: false }) as never, outboxCounts: async () => ({}) }),
+    notifications: (limit) => collectNotifications(db, limit), observability: async () => ({ asOf: new Date().toISOString(), queues: await queueHealth(redis, [QNAME]) }), audit: (limit, who) => auditTrail(db, limit, who), dataSources: () => dataSources(db),
   } });
   await app.ready(); [adminToken, traderToken] = [await tokenFor(adminId), await tokenFor(traderId)];
 });
@@ -63,11 +69,22 @@ describe("queueHealth (real BullMQ on real Redis)", () => {
 
 describe("auditTrail and dataSources (real database)", () => {
   it("returns only the declared columns for the newest rows, newest first, and clamps the limit", async () => {
-    const r = await auditTrail(db, 5); expect(r.limit).toBe(5); expect(r.events.length).toBeGreaterThan(0); expect(r.events.length).toBeLessThanOrEqual(5);
+    const r = await auditTrail(db, 5, ownerAdminId); expect(r.limit).toBe(5); expect(r.events.length).toBeGreaterThan(0); expect(r.events.length).toBeLessThanOrEqual(5);
     for (const e of r.events) expect(Object.keys(e).sort()).toEqual(AUDIT_KEYS);
     const times = r.events.map((e) => Date.parse(e.at)); expect([...times].sort((a, b) => b - a)).toEqual(times);
-    expect((await auditTrail(db, 9999)).limit).toBe(200); expect((await auditTrail(db, 0)).limit).toBe(1);
+    expect((await auditTrail(db, 9999, ownerAdminId)).limit).toBe(200); expect((await auditTrail(db, 0, ownerAdminId)).limit).toBe(1);
     expect(JSON.stringify(r)).not.toMatch(/before_state|after_state|beforeState|afterState|metadata|payload_hash|previous_hash/);
+  });
+  it("step 45 (D42): another administrator reads only the events they acted in and those by or about their own traders; the platform owner reads them all", async () => {
+    const o = await owner(); // written just now, so they are among the newest rows
+    for (const [actor, entity] of [[scoped.admin, scoped.own], [scoped.own, scoped.own], [scoped.otherAdmin, scoped.others], [scoped.others, scoped.others], ["scheduler", scoped.others]] as const)
+      await o.query("insert into audit_events (id, event_type, entity_type, entity_id, actor_type, actor_id) values (gen_random_uuid(), 'test.audit_scope', 'user', $1, $2, $3)", [entity, actor === "scheduler" ? "system" : "user", actor]);
+    const mine = (await auditTrail(db, 200, scoped.admin)).events.filter((e) => e.eventType === "test.audit_scope");
+    expect(mine.map((e) => `${e.actorId}>${e.entityId}`).sort()).toEqual([`${scoped.admin}>${scoped.own}`, `${scoped.own}>${scoped.own}`].sort());
+    expect(JSON.stringify((await auditTrail(db, 200, scoped.admin)).events)).not.toContain(scoped.others);
+    const all = (await auditTrail(db, 200, ownerAdminId)).events.filter((e) => e.eventType === "test.audit_scope");
+    expect(all).toHaveLength(5);
+    await expect(auditTrail(db, 5, "x")).rejects.toThrow(/administrator's id/);
   });
   it("reports the database's own recorded times: every section available, ages are whole numbers, a missing source is null (not zero)", async () => {
     const d = await dataSources(db); expect(d.asOf).toMatch(/^\d{4}-/);

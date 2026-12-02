@@ -13,11 +13,20 @@ function readEnv(name: string): string | undefined {
   return process.env[name];
 }
 
-function parseAppEnv(raw: string | undefined): AppEnv {
+/**
+ * Security review 2 Dec 2026 (finding 2): "development" switches off the database role-separation checks, so it must never be reached by accident.
+ * Unset keeps the local default (development) EXCEPT under NODE_ENV=production; a value that is set but not one of the three (a typo such as "prod")
+ * is refused instead of silently becoming development.
+ */
+export function parseAppEnv(raw: string | undefined, nodeEnv: string | undefined = process.env["NODE_ENV"]): AppEnv {
   if (raw === "development" || raw === "staging" || raw === "production") {
     return raw;
   }
-  return "development";
+  if (raw === undefined || raw === "") {
+    if (nodeEnv === "production") throw new Error("APP_ENV is required when NODE_ENV=production (development, staging or production).");
+    return "development";
+  }
+  throw new Error("APP_ENV must be development, staging or production.");
 }
 
 function parseTradingMode(raw: string | undefined): TradingMode {

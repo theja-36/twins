@@ -83,6 +83,16 @@ const DEFAULT_POLICY = { monthlyTotalUsd: 10, warnPct: 70, criticalPct: 90, hard
 const ROOMY = { ...DEFAULT_POLICY, monthlyTotalUsd: 10000, weeklyTargetUsd: 9000, dailyTargetUsd: 9000, maxConcurrent: 20 };
 const committedMonth = async () => Number((await q<{ s: string }>("select coalesce(sum(public.twins_ai_committed(r)), 0)::text s from ai_budget_reservations r where created_at >= date_trunc('month', now() at time zone 'UTC') at time zone 'UTC'"))[0]!.s);
 const ceil4 = (n: number) => Math.ceil(n * 1e4 - 1e-9) / 1e4;
+const floor4 = (n: number) => Math.floor(n * 1e4 + 1e-9) / 1e4;
+/** A policy in which ONLY the monthly hard limit binds: hard limit = 50% of a monthly total of twice `usd` (so at most `usd`), with the weekly and daily targets at the full total. The override
+ *  raises only the monthly hard limit (twins_ai_reserve_policy), so a test that lifts the limit with an override needs the weekly and daily targets ABOVE the hard limit; with weekly = monthly
+ *  the override only "works" while this month holds spend from before the current calendar week (never in a week that began on or before the 1st, e.g. 30 Nov - 6 Dec 2026). */
+const monthOnlyAt = (usd: number, o: Record<string, unknown> = {}) => { const total = floor4(2 * usd); return { monthlyTotalUsd: total, hardLimitPct: 50, warnPct: 30, criticalPct: 40, weeklyTargetUsd: total, dailyTargetUsd: total, defaultRequestUsd: 0.02, complexRequestUsd: 0.05, maxConcurrent: 20, ...o }; };
+const UTC_START =(unit: "day" | "week" | "month") => `date_trunc('${unit}', now() at time zone 'UTC')`;
+/** SQL for a moment just before a UTC `unit` boundary, as timestamptz. A moment that would be LAST MONTH but inside the CURRENT calendar week (a week that began last month, e.g. Mon 30 Nov when
+ *  today is Wed 2 Dec) is moved to just before that week instead: the weekly budget counts the calendar week (0077/0078, by design), so such a fixture would silently use up this week's budget
+ *  while the tests that let the MONTH bind (weekly limit = monthly limit) assume it does not. Still last month, still before the boundary; on most dates exactly the boundary minus `gap`. */
+const justBefore = (unit: "day" | "month", gap = "1 minute") => `(case when ${UTC_START(unit)} <= ${UTC_START("month")} then least(${UTC_START(unit)}, ${UTC_START("week")}) else ${UTC_START(unit)} end) at time zone 'UTC' - interval '${gap}'`;
 /** The database's own refusal text (drizzle wraps it as "Failed query: ..." with the PostgreSQL error as the cause). */
 const why = async (p: Promise<unknown>): Promise<string> => { try { await p; return "ok"; } catch (e) { const c = (e as { cause?: { message?: string } }).cause; return String(c?.message ?? (e as Error).message); } };
 
@@ -289,9 +299,9 @@ describe("budget enforcement: policy, limits, atomicity, resets, notifications",
     const T = "MARKET_COMMENTARY", mk = () => startAiRun(db, OWN.id, { task: T, idempotencyKey: key(), inputSha256: "d".repeat(64), inputChars: 3, evidenceRefs: [], agent: "workspace" });
     const past = async (when: string, usd: number) => { const r = await mk(); await q(`insert into ai_budget_reservations (run_id, user_id, reserved_usd, state, actual_usd, created_at, settled_at, task) values ($1, $2, $3, 'SETTLED', $3, ${when}, ${when}, '${T}')`, [r.run.id, OWN.id, usd]); };
     const s0 = await aiSpendSummary(db, OWN.id);
-    await past("date_trunc('day', now() at time zone 'UTC') at time zone 'UTC' - interval '1 minute'", 0.02); const s1 = await aiSpendSummary(db, OWN.id); expect(s1.dayCommittedUsd).toBeCloseTo(s0.dayCommittedUsd, 8); // yesterday is not today's
+    await past(justBefore("day"), 0.02); const s1 = await aiSpendSummary(db, OWN.id); expect(s1.dayCommittedUsd).toBeCloseTo(s0.dayCommittedUsd, 8); // yesterday is not today's
     await past("date_trunc('week', now() at time zone 'UTC') at time zone 'UTC' - interval '1 minute'", 0.02); const s2 = await aiSpendSummary(db, OWN.id); expect(s2.weekCommittedUsd).toBeCloseTo(s1.weekCommittedUsd, 8); // last week is not this week's
-    await past("date_trunc('month', now() at time zone 'UTC') at time zone 'UTC' - interval '1 minute'", 0.5); const s3 = await aiSpendSummary(db, OWN.id); expect(s3.monthCommittedUsd).toBeCloseTo(s2.monthCommittedUsd, 8); // last month is not this month's
+    await past(justBefore("month"), 0.5); const s3 = await aiSpendSummary(db, OWN.id); expect(s3.monthCommittedUsd).toBeCloseTo(s2.monthCommittedUsd, 8); // last month is not this month's
     // limits that leave exactly 0.03 today, 0.04 this week and 0.05 this month: one 0.02 request fits, the second one exceeds TODAY's limit
     await setPolicy({ monthlyTotalUsd: ceil4(Math.max(s3.monthCommittedUsd, s3.weekCommittedUsd) + 0.05), hardLimitPct: 100, weeklyTargetUsd: ceil4(s3.weekCommittedUsd + 0.04), dailyTargetUsd: ceil4(s3.dayCommittedUsd + 0.03), complexRequestUsd: 0.02, defaultRequestUsd: 0.02 });
     const t = await mk(), u = await mk(); expect(await reserveAiBudgetPolicy(db, OWN.id, t.run.id, 0.02, 0.02)).toBe("RESERVED"); expect(await reserveAiBudgetPolicy(db, OWN.id, u.run.id, 0.02, 0.02)).toBe("DAILY");
@@ -412,7 +422,7 @@ describe("D50: TWINS owns the AI budget", () => {
 
   it("budget override: extra USD for THIS calendar month only lets requests through again; one for another month never counts; only the platform owner sets it; audited and kept in the budget history", async () => {
     await route("SENTIMENT", { primary: ref(M.flash), fallback: null, escalation: null, monthlyBudgetUsd: 100 });
-    await hardAt((await aiSpendSummary(db, OWN.id)).monthCommittedUsd);
+    await setPolicy(monthOnlyAt((await aiSpendSummary(db, OWN.id)).monthCommittedUsd)); // nothing left this month; the week and the day keep room, so only the override decides
     expect((await run("SENTIMENT")).json().run).toMatchObject({ status: "BLOCKED", errorCode: "BUDGET_MONTHLY" });
     expect((await call("POST", "/admin/ai/override", ADM2.token, { version: await version(), usd: 0.05, reason: "second admin tries" })).statusCode).toBe(403);
     expect((await call("POST", "/admin/ai/override", TR.token, { version: await version(), usd: 0.05, reason: "trader tries" })).statusCode).toBeGreaterThanOrEqual(403);
@@ -519,7 +529,7 @@ describe("D50: TWINS owns the AI budget", () => {
   it("monthly reset: spend of an earlier calendar month (UTC) never counts against this month; the budget history keeps every month and every policy version", async () => {
     const before = (await aiSpendSummary(db, OWN.id)).monthCommittedUsd;
     const r = await startAiRun(db, OWN.id, { task: "MARKET_COMMENTARY", idempotencyKey: key(), inputSha256: "e".repeat(64), inputChars: 3, evidenceRefs: [], agent: "workspace" });
-    await q("insert into ai_budget_reservations (run_id, user_id, reserved_usd, state, actual_usd, settled_at, created_at, task, agent) values ($1, $2, 5, 'SETTLED', 5, now(), date_trunc('month', now() at time zone 'UTC') at time zone 'UTC' - interval '1 second', 'MARKET_COMMENTARY', 'workspace')", [r.run.id, OWN.id]);
+    await q(`insert into ai_budget_reservations (run_id, user_id, reserved_usd, state, actual_usd, settled_at, created_at, task, agent) values ($1, $2, 5, 'SETTLED', 5, now(), ${justBefore("month", "1 second")}, 'MARKET_COMMENTARY', 'workspace')`, [r.run.id, OWN.id]);
     expect((await aiSpendSummary(db, OWN.id)).monthCommittedUsd).toBeCloseTo(before, 8);
     const h = (await call("GET", "/admin/ai/history?months=3", ADM2.token)).json();
     const lastMonth = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() - 1, 1)).toISOString().slice(0, 10);
@@ -584,17 +594,17 @@ describe("D50: TWINS owns the AI budget", () => {
 
   // D50 accounting policy at the month boundary (UTC calendar months). A request belongs to the month in which its budget was RESERVED (when it started); settling, failing, being released or
   // being reconciled later changes its AMOUNT in that month, never its month. One reservation = one month: nothing counts in two months. The tests place reservations in the last minute of the
-  // previous month (the database's own clock decides the months) and then settle / release / reconcile them now, in the current month.
+  // previous month, or just before the current calendar week when that week began last month (justBefore; the database's own clock decides the months) and then settle / release / reconcile them now, in the current month.
   describe("D50: month boundaries (a request counts in the month it was reserved in, once)", () => {
-    const PREV_LAST_MINUTE = "date_trunc('month', now() at time zone 'UTC') at time zone 'UTC' - interval '1 minute'";
+    const TRUE_PREV_LAST_MINUTE = "date_trunc('month', now() at time zone 'UTC') at time zone 'UTC' - interval '1 minute'", PREV_LAST_MINUTE = justBefore("month"); // the second is the first unless this calendar week began last month (see justBefore)
     const curMonth = `${new Date().toISOString().slice(0, 7)}-01`, prevMonth = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() - 1, 1)).toISOString().slice(0, 10);
     /** Both months from the SAME door (budget history), plus the figure the current month's limits are checked against. */
     const totals = async () => { const h = (await call("GET", "/admin/ai/history?months=2", OWN.token)).json() as { months: Array<{ month: string; committedUsd: number }> };
       return { prev: h.months.find((m) => m.month === prevMonth)?.committedUsd ?? 0, cur: h.months.find((m) => m.month === curMonth)?.committedUsd ?? 0, enforcedCur: (await aiSpendSummary(db, OWN.id)).monthCommittedUsd }; };
     /** A run whose reservation was made in the last minute of the previous month (still RESERVED, i.e. in flight across the reset), as the workspace. */
-    const lastMinuteReservation = async (usd: number, state: "RESERVED" | "SETTLED" = "RESERVED", estimated: number | null = null) => {
+    const lastMinuteReservation = async (usd: number, state: "RESERVED" | "SETTLED" = "RESERVED", estimated: number | null = null, at = PREV_LAST_MINUTE) => {
       const r = await startAiRun(db, OWN.id, { task: "MARKET_COMMENTARY", idempotencyKey: key(), inputSha256: "9".repeat(64), inputChars: 3, evidenceRefs: [], agent: "workspace" });
-      await q(`insert into ai_budget_reservations (run_id, user_id, reserved_usd, state, estimated_usd, settled_at, created_at, task, agent) values ($1, $2, $3, $4, $5, ${state === "SETTLED" ? PREV_LAST_MINUTE : "null"}, ${PREV_LAST_MINUTE}, 'MARKET_COMMENTARY', 'workspace')`, [r.run.id, OWN.id, usd, state, estimated]);
+      await q(`insert into ai_budget_reservations (run_id, user_id, reserved_usd, state, estimated_usd, settled_at, created_at, task, agent) values ($1, $2, $3, $4, $5, ${state === "SETTLED" ? at : "null"}, ${at}, 'MARKET_COMMENTARY', 'workspace')`, [r.run.id, OWN.id, usd, state, estimated]);
       return r.run.id;
     };
     const monthOfRun = async (id: string) => (await q<{ m: string; settled: string | null }>("select to_char(created_at at time zone 'UTC', 'YYYY-MM-01') m, to_char(settled_at at time zone 'UTC', 'YYYY-MM-01') settled from ai_budget_reservations where run_id = $1", [id]))[0]!;
@@ -609,7 +619,7 @@ describe("D50: TWINS owns the AI budget", () => {
     });
 
     it("outstanding reservations at the reset count only against the month they were made in: the new month's limit ignores them; released later, the old month gets them back", async () => {
-      const id = await lastMinuteReservation(0.25), t0 = await totals();
+      const id = await lastMinuteReservation(0.25, "RESERVED", null, TRUE_PREV_LAST_MINUTE), t0 = await totals(); // the real last minute (it is released below, so it leaves nothing in any week)
       // a new month's hard limit that only fits its own spend + $0.01: a request this month still fits, although last month holds an outstanding $0.25 reservation
       const room = ceil4(t0.enforcedCur + 0.01); await setPolicy({ monthlyTotalUsd: room, hardLimitPct: 100, weeklyTargetUsd: room, dailyTargetUsd: room, defaultRequestUsd: 0.005, complexRequestUsd: 0.005, maxConcurrent: 20 });
       const weekSpansReset = (await q<{ b: boolean }>("select date_trunc('week', now() at time zone 'UTC') < date_trunc('month', now() at time zone 'UTC') b"))[0]!.b; // a calendar week that began last month still counts last month's days (the weekly budget is the week's, by design)
@@ -647,7 +657,7 @@ describe("D50: TWINS owns the AI budget", () => {
     });
 
     it("an override set for last month never raises this month's limit, and last month's spend never uses this month's override", async () => {
-      const t0 = await totals(); await setPolicy({ monthlyTotalUsd: ceil4(t0.enforcedCur + 0.001), hardLimitPct: 100, weeklyTargetUsd: ceil4(t0.enforcedCur + 0.001), dailyTargetUsd: ceil4(t0.enforcedCur + 0.001), defaultRequestUsd: 0.001, complexRequestUsd: 0.001, maxConcurrent: 20 });
+      const t0 = await totals(); await setPolicy(monthOnlyAt(t0.enforcedCur + 0.001, { defaultRequestUsd: 0.001, complexRequestUsd: 0.001 })); // at most $0.001 left this month; the week and the day keep room
       await setAiOverride(db, OWN.id, await version(), { usd: 1, month: prevMonth, reason: "last month's override" });
       const r = await startAiRun(db, OWN.id, { task: "MARKET_COMMENTARY", idempotencyKey: key(), inputSha256: "9".repeat(64), inputChars: 3, evidenceRefs: [], agent: "workspace" });
       expect(await reserveAiBudgetPolicy(db, OWN.id, r.run.id, 0.005, 0.001)).toBe("MONTHLY"); // $0.005 > the $0.001 left this month: last month's $1 override does not apply

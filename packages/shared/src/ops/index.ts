@@ -7,3 +7,6 @@ export * from "./alertRules";
 export * from "./freshness";
 export * from "./latencyBudget";
 export * from "./captureCoverage";
+export * from "./hostDisk";
+export * from "./hostDiskProbe";
+export * from "./outageGuard";

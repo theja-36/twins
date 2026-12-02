@@ -29,6 +29,7 @@ export interface AlertPayload {
 export const DETAIL_ALLOWLIST = [
   "name", "step", "failure", "count", "attempt", "maxAttempts", "outboxId", "channelId", "messageType", "control", "version", "previousValue", "newValue",
   "changedBy", "chain", "rows", "ageSeconds", "bytes", "sha256", "reason", "action", "unit", "kind", "restarts", "windowSeconds", "oldestAgeSeconds", "firstFailure", "scope", "lossPct", "limitPct",
+  "freeBytes", "totalBytes", "freePercent", // step 45: ops.host.disk_low (numbers only)
 ] as const;
 const ALLOWED = new Set<string>(DETAIL_ALLOWLIST);
 

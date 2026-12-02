@@ -3,6 +3,8 @@ import type { KnowledgeDetailT, KnowledgeModelT, KnowledgePublicationT, Knowledg
 import type { DataCentreT, FeeRowT, FindingT, InstrumentT, LearningT, OpportunityLinkT, OpportunityLinksT, OptionCoverageT, PlatformDataT, RollingT, SensitivityT, SignalOutcomeT, SignalSetDetailT, SignalSetT, SignalSetsT, SignalT, StrategyLearningT } from "@/bff/schemas.quantIntel";
 
 export type { KnowledgeDetailT, KnowledgeModelT, KnowledgePublicationT, KnowledgeStatsT, KnowledgeT };
+/** Step 45 (MD-03): the stored contract master, the dry-run diff of an instruments file against it, and what an import answers. */
+export type { ContractMasterDiffT, ContractMasterIngestT, ContractMasterT } from "@/bff/schemas.quantIntel";
 export type { DataCentreT, FeeRowT, FindingT, InstrumentT, LearningT, OpportunityLinkT, OpportunityLinksT, OptionCoverageT, PlatformDataT, RollingT, SensitivityT, SignalOutcomeT, SignalSetDetailT, SignalSetT, SignalSetsT, SignalT, StrategyLearningT };
 
 /** WS-6: a hand review of one message, and the queue of messages reconstruction left open. */

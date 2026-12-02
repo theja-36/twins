@@ -79,6 +79,7 @@ async function main(): Promise<void> {
     await expect(app, "twins_app", "read password hashes", "select password_hash from users limit 1");
     await expect(app, "twins_app", "read sessions", "select 1 from user_sessions limit 1");
     await expect(app, "twins_app", "act as a named user (the system door)", "select twins_bind_system_user(gen_random_uuid())");
+    await expect(app, "twins_app", "bind anyone through an unlinked Telegram chat (0105)", "select twins_bind_telegram_link(1, 1)");
     await expect(app, "twins_app", "create a table", "create table public.probe_x (id int)");
     await expect(app, "twins_app", "delete a stored credential", "delete from integration_credentials");
     await expect(app, "twins_app", "change a runtime safety control", "update system_controls set value = value");

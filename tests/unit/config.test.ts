@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach, afterEach } from "vitest";
-import { loadConfig } from "../../packages/config/src/index";
+import { loadConfig, parseAppEnv } from "../../packages/config/src/index";
 
 const REQUIRED = {
   DATABASE_URL: "postgresql://user:pass@localhost:5432/twins_test",
@@ -54,11 +54,22 @@ describe("loadConfig safety defaults", () => {
     expect(() => loadConfig()).toThrow(/REDIS_URL/);
   });
 
-  it("falls back to development/paper for unrecognized values", () => {
-    process.env.APP_ENV = "not-a-real-env";
+  it("falls back to paper for an unrecognized trading mode", () => {
     process.env.TRADING_MODE = "yolo";
-    const config = loadConfig();
-    expect(config.appEnv).toBe("development");
-    expect(config.tradingMode).toBe("paper");
+    expect(loadConfig().tradingMode).toBe("paper");
+  });
+
+  it("refuses an unrecognized APP_ENV instead of silently becoming development (security review finding 2)", () => {
+    process.env.APP_ENV = "not-a-real-env";
+    expect(() => loadConfig()).toThrow(/APP_ENV must be/);
+    process.env.APP_ENV = "prod";
+    expect(() => loadConfig()).toThrow(/APP_ENV must be/);
+  });
+
+  it("an unset APP_ENV is development locally but refused under NODE_ENV=production", () => {
+    expect(parseAppEnv(undefined, "test")).toBe("development");
+    expect(parseAppEnv("", undefined)).toBe("development");
+    expect(() => parseAppEnv(undefined, "production")).toThrow(/APP_ENV is required/);
+    expect(parseAppEnv("staging", "production")).toBe("staging");
   });
 });

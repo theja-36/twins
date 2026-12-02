@@ -13,8 +13,12 @@
  * RESULTS. Each paper position of a linked trader opened after the link is reported once when it opens and once when it closes (realised P&L after costs), recorded in trader_telegram_messages.
  *
  * The token is part of every Bot API URL, so no URL, request or response body is ever logged or put into an error: errors carry the method and a numeric code only. Messages are plain text.
+ *
+ * IDENTITY (step 45, migration 0105). The bot runs outside any request, so it holds no session token, and the API role may not name a user (F5). Every per-trader read or write therefore runs inside
+ * `runWithTelegramLink` with the (chat, Telegram user) pair of that trader's ACTIVE link: the database binds that trader and nobody else (twins_bind_telegram_link). For an incoming update the pair is
+ * the update's own chat and sender; for the outbound pass it is the link's own pair. An unlinked or revoked chat binds nobody.
  */
-import { activeTelegramLinks, addApprovalLink, listIntegrationInstances, getConfidenceAssessment, listInbox, listPaperPositions, recordInboxDelivery, recordTelegramMessage, redeemTelegramLinkCode, revokeTelegramLink, telegramLinkForChat, telegramMessageKeys, type Db, type InboxItem } from "@twins/database";
+import { activeTelegramLinks, addApprovalLink, listIntegrationInstances, getConfidenceAssessment, listInbox, listPaperPositions, recordInboxDelivery, recordTelegramMessage, redeemTelegramLinkCode, revokeTelegramLink, runWithTelegramLink, telegramLinkForChat, telegramMessageKeys, type Db, type InboxItem } from "@twins/database";
 import { CONFIDENCE_MODEL_VERSION } from "@twins/confidence";
 import { issueLinkToken } from "@twins/decision";
 import { readBoundedText } from "@twins/shared";
@@ -119,7 +123,7 @@ export function createTraderBot(d: TraderBotDeps) {
     }
     const link = await telegramLinkForChat(d.db, chat, from);
     if (/^\/stop\b/i.test(text)) {
-      if (link && await revokeTelegramLink(d.db, link.userId, "CHAT_STOPPED")) { log("trader_bot.unlinked", { linkId: link.linkId }); await safeSend(chat, "Unlinked. You will receive nothing more here. You can link again from TWINS at any time."); }
+      if (link && await runWithTelegramLink({ chatId: chat, telegramUserId: from }, () => revokeTelegramLink(d.db, link.userId, "CHAT_STOPPED"))) { log("trader_bot.unlinked", { linkId: link.linkId }); await safeSend(chat, "Unlinked. You will receive nothing more here. You can link again from TWINS at any time."); }
       else await safeSend(chat, HELP_UNLINKED);
       return;
     }
@@ -133,14 +137,15 @@ export function createTraderBot(d: TraderBotDeps) {
     const link = await telegramLinkForChat(d.db, chat, from);
     if (!link) { r.refused++; await answer("This chat is not linked to a TWINS account."); return; }
     const action = m[1] === "ap" ? ACTION_APPROVE : ACTION_REJECT;
-    const out = await d.ops.redeemLink(link.userId, { token: m[2]!, action, ...(action === ACTION_REJECT ? { reason: REJECT_REASON } : {}) });
+    const asLinked = <T>(fn: () => Promise<T>): Promise<T> => runWithTelegramLink({ chatId: chat, telegramUserId: from }, fn); // the database binds the linked trader only (0105)
+    const out = await asLinked(() => d.ops.redeemLink(link.userId, { token: m[2]!, action, ...(action === ACTION_REJECT ? { reason: REJECT_REASON } : {}) }));
     let verdict: string;
     if (!out.ok) {
       r.refused++; verdict = `Not recorded. ${REFUSAL_TEXT[out.refusal] ?? "TWINS refused it."}${out.refusal === "APPROVAL_REFUSED" && out.approvalCode ? ` (${out.approvalCode.toLowerCase().replaceAll("_", " ")}).` : ""}`;
     } else if (out.status === "REJECTED") { r.rejected++; verdict = "Rejected. Nothing will be traded for this signal."; }
     else {
       r.approved++;
-      const ex = await d.ops.execute(link.userId, { decisionId: out.decisionId, idempotencyKey: `telegram-exec-${out.decisionId}` }).catch(() => ({ status: "REFUSED", reasons: ["error"] }));
+      const ex = await asLinked(() => d.ops.execute(link.userId, { decisionId: out.decisionId, idempotencyKey: `telegram-exec-${out.decisionId}` })).catch(() => ({ status: "REFUSED", reasons: ["error"] }));
       verdict = ex.status === "REFUSED" ? `Approved, but the paper order was refused on re-checking (${(ex.reasons?.[0] ?? "refused").slice(0, 80)}). Open TWINS for details.` : `Approved and paper order placed (${ex.status.toLowerCase().replaceAll("_", " ")}). Simulated: nothing reached a broker.`;
     }
     log("trader_bot.action", { linkId: link.linkId, action, ok: out.ok, ...(out.ok ? {} : { refusal: out.refusal }) });
@@ -173,7 +178,8 @@ export function createTraderBot(d: TraderBotDeps) {
     const r: DeliverReport = { links: 0, signalsSent: 0, signalsFailed: 0, resultsSent: 0, resultsFailed: 0 };
     for (const l of (await activeTelegramLinks(d.db)).filter((x) => !scope?.users || scope.users.includes(x.userId))) {
       r.links++;
-      try {
+      // every read and write of this pass binds the trader through this link's own (chat, Telegram user) pair (0105)
+      try { await runWithTelegramLink({ chatId: l.chatId, telegramUserId: l.telegramUserId }, async () => {
         for (const i of await listInbox(d.db, l.userId, { limit: 20, open: true })) {
           if (new Date(i.createdAt).getTime() < l.linkedAt.getTime() || new Date(i.expiresAt).getTime() <= now().getTime()) continue;
           const tg = i.deliveries.filter((x) => x.channel === "TELEGRAM_BOT");
@@ -199,7 +205,7 @@ export function createTraderBot(d: TraderBotDeps) {
             catch (e) { await recordTelegramMessage(d.db, l.userId, { linkId: l.linkId, kind: m.kind, dedupeKey: m.key, positionId: p.id, outcome: "FAILED", errorCode: e instanceof BotCallError ? `TELEGRAM_${e.code === 0 ? "NETWORK" : e.code}` : "ADAPTER_ERROR" }); r.resultsFailed++; }
           }
         }
-      } catch (e) { log("trader_bot.deliver_failed", { linkId: l.linkId, error: e instanceof Error ? e.name : "error" }); }
+      }); } catch (e) { log("trader_bot.deliver_failed", { linkId: l.linkId, error: e instanceof Error ? e.name : "error" }); }
     }
     return r;
   }

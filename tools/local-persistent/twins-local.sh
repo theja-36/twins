@@ -23,7 +23,10 @@
 #   bash tools/local-persistent/twins-local.sh build-backend   pin ONE COMMITTED state of the API, worker, scheduler, migrations and role scripts into ~/.twins-local/backend (refused with uncommitted runtime changes); the next `up` / restart-api runs it
 #   bash tools/local-persistent/twins-local.sh verify-db | vault-check | build-frontend | restart-frontend | restart-api | restore-drop
 #   bash tools/local-persistent/twins-local.sh pg-tools        the host PostgreSQL client tools: where they are, their versions against the server, and a readiness check (no credential used)
+#   bash tools/local-persistent/twins-local.sh disk            free disk space against the host disk guard's thresholds (reads only; the same line `status` prints)
 #
+# Host disk guard (step 45, docs/twins/STEP45_HOST_DISK_GUARD.md): `up`, `backup`, `build-frontend`, `build-backend` and `restore-check` first print the free disk space. Below the CRITICAL
+# threshold (5 GiB or 5% free by default) they REFUSE with exit 3; below WARN (10 GiB or 10%) they warn and go on. For an emergency restore only: TWINS_DISK_GUARD_OVERRIDE=yes.
 # Secrets (database passwords, Redis password, service keys, the credential-vault key ring) are generated on this machine and kept ONLY in the macOS
 # login Keychain (service "twins-<instance>"). They are never written to the repository, a file, a Docker image, a process argument or this script's
 # output: they travel on standard input or in the environment of the process that needs them. Everything listens on 127.0.0.1 only.
@@ -57,6 +60,52 @@ PGC="twins-pg-$INSTANCE"; RDC="twins-redis-$INSTANCE"; PGV="twins_${INSTANCE}_pg
 DB="twins_$INSTANCE"; OWNER=twins_owner; KC="twins-$INSTANCE"; SCRATCH="${DB}_restore_check"
 TSX="$ROOT/node_modules/.bin/tsx"; MARK="--twins-instance=$INSTANCE"
 RUNTIME_ROLES=(app auth platform system)
+
+# ── host disk guard (step 45; policy host-disk-policy-v1) ───────────────────────────────────────────────────────────────────────────────────────────────
+# Twice in 24 hours (30 Nov 2026 21:44 UTC, 1 Dec 2026 07:49 UTC) the host disk filled up: Docker's virtual machine stopped, PostgreSQL and Redis went with it, and nothing had warned anybody.
+# The four numbers below are the SAME defaults as packages/shared/src/ops/hostDisk.ts (WARN below 10 GiB or 10% free, CRITICAL below 5 GiB or 5%; either condition is enough; GiB = 2^30 bytes,
+# what `df -h` shows). Each can be overridden with the same environment variable the services read; the launcher passes ITS values to the API and the scheduler (disk_env), so the preflight
+# here and the ops.host.disk_low alert there always use one set of numbers. Measured: the file system holding ~/.twins-local (state, backups, logs, the frontend and backend copies). On this
+# Mac Docker's disk image is on the same volume. A reading that cannot be taken is UNKNOWN, never OK.
+DISK_WARN_GB="${TWINS_DISK_WARN_FREE_GB:-10}"; DISK_WARN_PCT="${TWINS_DISK_WARN_FREE_PERCENT:-0}"; DISK_CRIT_GB="${TWINS_DISK_CRITICAL_FREE_GB:-5}"; DISK_CRIT_PCT="${TWINS_DISK_CRITICAL_FREE_PERCENT:-0}"
+DISK_OVERRIDE="${TWINS_DISK_GUARD_OVERRIDE:-}"
+DISK_GB_RE='^[1-9][0-9]{0,5}$'; DISK_PCT_RE='^(0|[1-9][0-9]?)$'   # no leading zero: the shell would read "010" as octal
+[[ "$DISK_WARN_GB" =~ $DISK_GB_RE && "$DISK_CRIT_GB" =~ $DISK_GB_RE ]] && [ "$DISK_WARN_GB" -le 100000 ] && [ "$DISK_CRIT_GB" -le "$DISK_WARN_GB" ] \
+  || die "TWINS_DISK_WARN_FREE_GB and TWINS_DISK_CRITICAL_FREE_GB must be whole numbers from 1 to 100000 (no leading zero), the critical one not above the warning one"
+[[ "$DISK_WARN_PCT" =~ $DISK_PCT_RE && "$DISK_CRIT_PCT" =~ $DISK_PCT_RE ]] && [ "$DISK_WARN_PCT" -le 90 ] && [ "$DISK_CRIT_PCT" -le "$DISK_WARN_PCT" ] \
+  || die "TWINS_DISK_WARN_FREE_PERCENT and TWINS_DISK_CRITICAL_FREE_PERCENT must be whole numbers from 0 to 90 (no leading zero), the critical one not above the warning one"
+# Prints "<size in KiB> <available KiB>" of the file system holding ~/.twins-local (or the home directory before the first run); prints nothing when it cannot be read.
+disk_probe() { local d="$HOME/.twins-local"; [ -d "$d" ] || d="$HOME"; df -Pk "$d" 2>/dev/null | awk 'NR == 2 && $2 ~ /^[0-9]+$/ && $4 ~ /^[0-9]+$/ && $2 > 0 && $4 <= $2 { print $2, $4 }' || true; }
+disk_gib() { printf '%d.%d' "$(( $1 / 1048576 ))" "$(( ($1 % 1048576) * 10 / 1048576 ))"; }   # KiB -> GiB with one decimal, rounded down (a figure never reads better than the disk is)
+# disk_level <size KiB> <available KiB> -> OK | WARN | CRITICAL. "Below" is strict; the percentage is compared as a product, so no rounding moves a reading across a threshold.
+disk_level() {
+  if [ "$2" -lt $(( DISK_CRIT_GB * 1048576 )) ] || [ $(( $2 * 100 )) -lt $(( DISK_CRIT_PCT * $1 )) ]; then echo CRITICAL
+  elif [ "$2" -lt $(( DISK_WARN_GB * 1048576 )) ] || [ $(( $2 * 100 )) -lt $(( DISK_WARN_PCT * $1 )) ]; then echo WARN
+  else echo OK; fi
+}
+# One line: the free space and its level. Sets DISK_LEVEL (OK | WARN | CRITICAL | UNKNOWN) for the caller.
+disk_line() {
+  local total="" avail=""; read -r total avail <<<"$(disk_probe)" || true
+  if [ -z "$total" ] || [ -z "$avail" ]; then DISK_LEVEL=UNKNOWN; echo "free disk space: UNKNOWN (it could not be measured; this is not an OK)"; return 0; fi
+  DISK_LEVEL="$(disk_level "$total" "$avail")"
+  echo "free disk space: $(disk_gib "$avail") GiB of $(disk_gib "$total") GiB ($(( avail * 100 / total ))%)  $DISK_LEVEL  (WARN below $DISK_WARN_GB GiB or $DISK_WARN_PCT%, CRITICAL below $DISK_CRIT_GB GiB or $DISK_CRIT_PCT%)"
+}
+# disk_preflight <command>: prints the line; refuses below CRITICAL (exit 3) unless TWINS_DISK_GUARD_OVERRIDE=yes; warns below WARN and when the reading is UNKNOWN.
+disk_preflight() {
+  local DISK_LEVEL=UNKNOWN; disk_line
+  case "$DISK_LEVEL" in
+    CRITICAL)
+      if [ "$DISK_OVERRIDE" = yes ]; then echo "twins-local: WARNING: free disk space is CRITICAL and TWINS_DISK_GUARD_OVERRIDE=yes was given: '$1' goes on. A full disk stops Docker, PostgreSQL and Redis." >&2; return 0; fi
+      echo "twins-local: REFUSED: '$1' needs disk space and the free space is below the CRITICAL threshold ($DISK_CRIT_GB GiB or $DISK_CRIT_PCT%)." >&2
+      echo "  A full disk stopped Docker, PostgreSQL and Redis twice (30 Nov and 1 Dec 2026). Free some space first, then run '$1' again; nothing was started or changed." >&2
+      echo "  For an emergency restore only: TWINS_DISK_GUARD_OVERRIDE=yes bash tools/local-persistent/twins-local.sh $1 ...   (see docs/twins/STEP45_HOST_DISK_GUARD.md)" >&2
+      exit 3;;
+    WARN) echo "twins-local: WARNING: free disk space is below the WARN threshold ($DISK_WARN_GB GiB or $DISK_WARN_PCT%); '$1' goes on. Free some space soon." >&2;;
+    UNKNOWN) echo "twins-local: WARNING: free disk space could not be measured; '$1' goes on WITHOUT the disk check (unknown is not OK)." >&2;;
+  esac
+}
+# Call only inside a service subshell, after clean_env: where the services measure, and the launcher's own thresholds.
+disk_env() { export TWINS_HOST_DISK_PATH="$STATE" TWINS_DISK_WARN_FREE_GB="$DISK_WARN_GB" TWINS_DISK_WARN_FREE_PERCENT="$DISK_WARN_PCT" TWINS_DISK_CRITICAL_FREE_GB="$DISK_CRIT_GB" TWINS_DISK_CRITICAL_FREE_PERCENT="$DISK_CRIT_PCT"; }
 
 # ── Keychain ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 kc_has() { security find-generic-password -s "$KC" -a "$1" >/dev/null 2>&1; }
@@ -460,6 +509,7 @@ start_api() {
     [ "$ag" != true ] || export TWINS_AGENT_ENGINE_ENABLED=true   # approval's research check; must agree with the database control, which was just read
     export PORT="$API_PORT" HOST=127.0.0.1 DATABASE_URL TWINS_AUTH_DATABASE_URL TWINS_PLATFORM_DATABASE_URL REDIS_URL TWINS_API_KEY TELEGRAM_WEBHOOK_SECRET
     export TWINS_STATUS_DIR="$STATE/status"   # GR-11: the canary's result (and any other exported status file) for Operations; read only
+    disk_env   # step 45: the Operations overview's host-disk tile
     export TWINS_PROVIDER_CALLBACK_URL="$CALLBACK_URL" TWINS_PUBLIC_ORIGIN="http://localhost:$FE_PORT"   # the callback receiver (loopback only) and where it sends the browser on to
     DATABASE_URL="$(db_url app)"; TWINS_AUTH_DATABASE_URL="$(db_url auth)"; TWINS_PLATFORM_DATABASE_URL="$(db_url platform)"; REDIS_URL="$(redis_url)"
     TWINS_API_KEY="$(kc_get api-service-key)"; TELEGRAM_WEBHOOK_SECRET="$(kc_get telegram-webhook-secret)"
@@ -482,6 +532,7 @@ start_scheduler() {
   rotate_log scheduler
   # GR-11/GR-15: the alert evaluator reads the canary's result and the owner feed files' own times (read only; nothing is fetched)
   ( clean_env; base_env; export DATABASE_URL REDIS_URL TWINS_SCHEDULER_PROVIDER_JOBS=off MARKET_WATCHLIST="" TWINS_OPPORTUNITY_ENABLED=false TWINS_STATUS_DIR="$STATE/status" TWINS_OWNER_FEED_DIR="$FEED_DIR"; DATABASE_URL="$(db_url system)"; REDIS_URL="$(redis_url)"
+    disk_env   # step 45: the ops.host.disk_low alert uses the launcher's thresholds
     cd "$(be_root)"; exec nohup "$(be_root)/node_modules/.bin/tsx" services/scheduler/src/./index.ts "$MARK" >>"$LOGS/scheduler.log" 2>&1 ) &
   wait_for "the scheduler (provider-free)" grep -q "provider-free mode" "$LOGS/scheduler.log"
 }
@@ -500,6 +551,7 @@ next_dev_here() { local p d; for p in $(pgrep -f "next dev" 2>/dev/null); do d="
 # The web app only: stops the running frontend and starts the build copy again (after 'build-frontend'). The API, worker, database and Redis are not touched, so nothing in flight is interrupted.
 restart_frontend() { [ -f "$FE_BUILD/frontend/server.js" ] || die "no frontend build yet: run 'build-frontend' first"; local f n=0; for f in $(frontend_pids); do kill "$f" 2>/dev/null || true; done; while [ -n "$(frontend_pids)" ]; do n=$((n + 1)); [ "$n" -lt 20 ] || { for f in $(frontend_pids); do kill -9 "$f" 2>/dev/null || true; done; break; }; sleep 1; done; start_frontend; echo "frontend restarted on http://localhost:$FE_PORT ($(cat "$FE_BUILD/BUILD_INFO" 2>/dev/null))"; }
 build_frontend() {
+  disk_preflight build-frontend
   next_dev_here && die "a 'next dev' server is running from frontend/ (the demo?) and shares its build directory: stop it first, build, then start it again"
   mkdir -p "$FE_BUILD"; ( cd frontend && npm run build && npm run prepare:standalone ) >"$HOME/.twins-local/frontend-build.log" 2>&1 || die "frontend build failed (see ~/.twins-local/frontend-build.log)"
   rsync -a --delete frontend/.next/standalone/ "$FE_BUILD/"
@@ -508,6 +560,7 @@ build_frontend() {
 }
 
 up() {
+  disk_preflight up   # step 45: before anything is started or changed
   docker info >/dev/null 2>&1 || die "Docker is not running"
   umask 077; mkdir -p "$LOGS" "$BACKUPS"
   echo "TWINS persistent local instance '$INSTANCE'"
@@ -523,6 +576,7 @@ up() {
 down() { stop_services; docker stop "$PGC" "$RDC" >/dev/null 2>&1 || true; echo "stopped (data is kept in volumes $PGV and $RDV)"; }
 
 status() {
+  echo "── host"; echo "  $(disk_line)"
   echo "── containers"
   local c; for c in "$PGC" "$RDC"; do
     if docker inspect "$c" >/dev/null 2>&1; then echo "  $c  $(docker inspect -f '{{.State.Status}} / {{if .State.Health}}{{.State.Health.Status}}{{else}}no healthcheck{{end}} / restart={{.HostConfig.RestartPolicy.Name}}' "$c")  $(docker port "$c" | tr '\n' ' ')"; else echo "  $c  not created"; fi
@@ -606,6 +660,7 @@ user_add() { ( clean_env; base_env; export TWINS_LOCAL_API_URL="http://127.0.0.1
 # working tree), and the repository's installed node_modules are copied in (their workspace links are relative, so they resolve inside the copy). The previous copy is kept as
 # backend.prev for a rollback (`mv`). Nothing restarts here: the copy is used at the next `up` or restart-api, which needs the owner's yes like any restart.
 build_backend() {
+  disk_preflight build-backend
   local dirty; dirty="$(git -C "$ROOT" status --porcelain -- "${BACKEND_PATHS[@]}" 2>/dev/null | grep -v '^??' || true)"
   [ -z "$dirty" ] || die "the runtime code has uncommitted changes ($(printf '%s\n' "$dirty" | wc -l | tr -d ' ') files): commit them first, then build (a pinned backend is one commit)"
   local head tmp="$BE_BUILD.new"; head="$(git -C "$ROOT" rev-parse --short HEAD)"
@@ -622,6 +677,7 @@ verify_db() { ( clean_env; base_env; cd "$(be_root)"; export V_OWNER V_APP V_AUT
 # ONLY_KEY=<id> opens with that single key instead of the whole ring (used to prove that a credential needs the key it was sealed with).
 vault_check() { local db="${1:-$DB}" only="${ONLY_KEY:-}"; ( clean_env; base_env; export V_OWNER; V_OWNER="$(db_url owner "$db")"; vault_env; [ -z "$only" ] || { TWINS_SECRET_KEYS="{\"$only\":\"$(kc_get "vault-key.$only")\"}"; TWINS_SECRET_ACTIVE_KEY="$only"; }; exec "$TSX" scripts/ops/local-persistent/vault-check.ts "$db" ); }
 backup() {
+  disk_preflight backup
   umask 077; mkdir -p "$BACKUPS"; local out; out="$BACKUPS/twins-$INSTANCE-$(date -u +%Y%m%dT%H%M%SZ).dump"
   docker exec "$PGC" pg_dump -Fc -U "$OWNER" -d "$DB" >"$out.partial"; mv "$out.partial" "$out"
   ( cd "$BACKUPS" && shasum -a 256 "$(basename "$out")" >"$(basename "$out").sha256" )
@@ -631,6 +687,7 @@ backup() {
 }
 restore_check() {
   local file="${1:-}"; [ -f "$file" ] || die "usage: restore-check <file.dump>"
+  disk_preflight restore-check   # the scratch copy needs about as much space as the database itself; for an emergency restore on a nearly full disk: TWINS_DISK_GUARD_OVERRIDE=yes
   [ ! -f "$file.sha256" ] || ( cd "$(dirname "$file")" && shasum -a 256 -c "$(basename "$file").sha256" >/dev/null ) || die "checksum mismatch"
   # The target is ALWAYS the scratch database (a fixed name that can never be the live one); the live database is only read.
   docker exec "$PGC" dropdb -U "$OWNER" --if-exists "$SCRATCH"; docker exec "$PGC" createdb -U "$OWNER" "$SCRATCH"
@@ -698,5 +755,6 @@ case "${1:-}" in
   feed-owner) feed_owner_cmd "${2:-}";; feed-coholders) feed_coholders_cmd "${2:-}";; pending-migrations) pending_migrations;; agents) agents_cmd "${2:-}" "${3:-}" "${4:-}";; pipeline) pipeline_cmd "${2:-}" "${3:-}" "${4:-}";; scheduler) scheduler_cmd "${2:-}" "${3:-}" "${4:-}";; web-crawl) web_crawl_cmd "${2:-}" "${3:-}" "${4:-}";; ledger-export) ledger_export_cmd "${2:-}" "${3:-}" "${4:-}";; telegram-capture) telegram_capture_cmd "${2:-}";;
   backup) backup;; restore-check) restore_check "${2:-}";; restore-drop) restore_drop;; destroy) destroy;;
   setup-code) setup_code;; outbox) outbox_cmd "${2:-3}";; pg-tools) pg_tools_cmd;; canary) canary_cmd;;
+  disk) DISK_LEVEL=UNKNOWN; disk_line;;
   *) awk 'NR > 1 && /^#$/ && ++n == 2 { exit } NR > 1 { sub(/^# ?/, ""); print }' "${BASH_SOURCE[0]}"; exit 2;;   # the title and the whole command list (up to the second bare "#")
 esac

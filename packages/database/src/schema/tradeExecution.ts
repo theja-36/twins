@@ -93,6 +93,8 @@ export const paperOrders = pgTable("paper_orders", {
   orderType: text("order_type").notNull(),
   quantity: numeric("quantity").notNull(),
   limitPrice: numeric("limit_price"),
+  /** migration 0103 (step 45, GR-09): the trigger of a STOP / STOP_LIMIT ENTRY: it may fill only on an observed price at or through it (BUY: at or above; SELL: at or below); set once */
+  stopPrice: numeric("stop_price"),
   /** migration 0095 (Phase 9 step 29, OL-07): the level an EXIT was meant to achieve (the stop in force, the target reached, or the observed price for a time, expiry or manual exit); set once */
   intendedPrice: numeric("intended_price"),
   filledQuantity: numeric("filled_quantity").notNull().default("0"),
@@ -114,7 +116,7 @@ export const paperOrders = pgTable("paper_orders", {
   modeCheck: check("paper_orders_mode_check", sql`${t.mode} = 'PAPER'`),
   purposeCheck: check("paper_orders_purpose_check", sql`(${t.purpose} = 'ENTRY' and ${t.exitReason} is null) or (${t.purpose} = 'EXIT' and ${t.exitReason} is not null and ${t.positionId} is not null)`),
   sideCheck: check("paper_orders_side_check", oneOf(t.side, ["BUY", "SELL"])),
-  typeCheck: check("paper_orders_type_check", sql`(${t.orderType} = 'MARKET' and ${t.limitPrice} is null) or (${t.orderType} = 'LIMIT' and ${t.limitPrice} > 0)`),
+  typeCheck: check("paper_orders_type_check", sql`(${t.orderType} = 'MARKET' and ${t.limitPrice} is null and ${t.stopPrice} is null) or (${t.orderType} = 'LIMIT' and ${t.limitPrice} is not null and ${t.limitPrice} > 0 and ${t.stopPrice} is null) or (${t.orderType} = 'STOP' and ${t.purpose} = 'ENTRY' and ${t.stopPrice} is not null and ${t.stopPrice} > 0 and ${t.limitPrice} is null) or (${t.orderType} = 'STOP_LIMIT' and ${t.purpose} = 'ENTRY' and ${t.stopPrice} is not null and ${t.stopPrice} > 0 and ${t.limitPrice} is not null and ${t.limitPrice} > 0 and ((${t.side} = 'BUY' and ${t.limitPrice} >= ${t.stopPrice}) or (${t.side} = 'SELL' and ${t.limitPrice} <= ${t.stopPrice})))`), // widened by migration 0103 (stop entries)
   qtyCheck: check("paper_orders_qty_check", sql`${t.quantity} > 0 and ${t.filledQuantity} >= 0 and ${t.filledQuantity} <= ${t.quantity}`),
   fillStateCheck: check("paper_orders_fill_state_check", sql`(${t.status} <> 'FILLED' or ${t.filledQuantity} = ${t.quantity}) and (${t.status} <> 'PARTIALLY_FILLED' or (${t.filledQuantity} > 0 and ${t.filledQuantity} < ${t.quantity})) and (${t.status} not in ('PROPOSED', 'SUBMITTED', 'ACCEPTED') or ${t.filledQuantity} = 0)`),
 }));

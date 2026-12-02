@@ -36,7 +36,7 @@ export interface UserOps extends InboxOps {
   reject(userId: string, o: { decisionId: string; idempotencyKey: string; reason?: string }): Promise<unknown>;
   cancel(userId: string, o: { decisionId: string; reason: string }): Promise<string>;
   /** Explicit PAPER execution request for an approved decision: the existing engine re-checks everything and is idempotent per decision. Never called by approval. */
-  execute(userId: string, o: { decisionId: string; idempotencyKey: string; limitPrice?: string }): Promise<ExecutionOutcome>;
+  execute(userId: string, o: { decisionId: string; idempotencyKey: string; limitPrice?: string; /** step 45: a STOP entry trigger */ stopPrice?: string }): Promise<ExecutionOutcome>;
   /** Stage 09.9: trader-initiated paper trade management, composed from the engine's primitives (see packages/execution/src/manual.ts). */
   exitPosition(userId: string, o: { positionId: string; quantity: string | null; idempotencyKey: string }): Promise<ManualResult<ExitResult>>;
   moveStop(userId: string, o: { positionId: string; stopLoss: string }): Promise<ManualResult<StopResult>>;
@@ -134,7 +134,7 @@ export function buildUserOps(db: Db, env: NodeJS.ProcessEnv = process.env, clock
     approve: (u, o) => approveDecision(evalDeps, { userId: u, ...o }),
     reject: (u, o) => rejectDecision(evalDeps, { userId: u, ...o }),
     cancel: (u, o) => cancelDecision(evalDeps, { userId: u, decisionId: o.decisionId, reason: o.reason, actor: "user" }),
-    execute: (u, o) => requestPaperExecution({ eval: evalDeps, prices, config: execConfig }, { userId: u, decisionId: o.decisionId, mode: "PAPER", idempotencyKey: o.idempotencyKey, ...(o.limitPrice ? { limitPrice: o.limitPrice } : {}) }),
+    execute: (u, o) => requestPaperExecution({ eval: evalDeps, prices, config: execConfig }, { userId: u, decisionId: o.decisionId, mode: "PAPER", idempotencyKey: o.idempotencyKey, ...(o.limitPrice ? { limitPrice: o.limitPrice } : {}), ...(o.stopPrice ? { stopPrice: o.stopPrice } : {}) }),
     probabilityEvent: async (u, id) => {
       const d = await getDecision(db, u, id); if (!d) return null;
       const c = await getCandidate(db, d.candidateId); if (!c) return null;
