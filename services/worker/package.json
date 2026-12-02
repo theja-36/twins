@@ -19,6 +19,7 @@
     "@twins/config": "*",
     "@twins/database": "*",
     "@twins/decision-intelligence": "*",
+    "@twins/entities": "*",
     "@twins/ingestion": "*",
     "@twins/shared": "*",
     "@twins/signals": "*",

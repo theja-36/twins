@@ -5,6 +5,7 @@
  */
 import { sql } from "drizzle-orm";
 import type { Db } from "../client";
+import { withUser } from "../withUser";
 
 type Dbx = Pick<Db, "execute">;
 const rowsOf = (r: unknown): Array<Record<string, unknown>> => (Array.isArray(r) ? r : ((r as { rows?: unknown[] }).rows ?? [])) as Array<Record<string, unknown>>;
@@ -29,7 +30,8 @@ export async function listEmergencyPolicies(db: Dbx, limit: number): Promise<Eme
 export async function approveEmergencyPolicy(db: Pick<Db, "transaction">, o: { approvedBy: string; actions: Record<EmergencyModeName, EmergencyActionName>; note: string; expectedLatest: number }): Promise<EmergencyPolicyRow> {
   const note = o.note.trim();
   if (note.length < 10 || note.length > 300) throw new EmergencyPolicyError("VALIDATION", "a note of 10 to 300 characters is required");
-  return db.transaction(async (tx) => {
+  // Phase C SE-08 (migration 0106): the database refuses a version unless the transaction is bound to the platform owner and approved_by is that same user, so the approver is bound here (their session in a request)
+  return withUser(db, o.approvedBy, async (tx) => {
     const x = tx as unknown as Dbx;
     await x.execute(sql`select pg_advisory_xact_lock(hashtextextended('emergency_position_policies', 0))`);
     const cur = Number((rowsOf(await x.execute(sql`select coalesce(max(version), 0) as v from emergency_position_policies`))[0] as { v: unknown }).v);

@@ -6,6 +6,7 @@
 -- Roles: the OWNER (schema + migrations + the safety-control / audit-verify jobs) is separate from this RUNTIME role and from the approval bot (twins_bot).
 -- R2 closure: the API process opens THREE pools - this runtime role for every trader and admin session route, the authentication role for the AuthService store (auth-role.sql, TWINS_AUTH_DATABASE_URL) and the
 -- platform role for the shared-service-key routes over the legacy operator book (platform-role.sql, TWINS_PLATFORM_DATABASE_URL). This role holds neither the credential doors nor the operator book.
+-- Phase C SE-13: a FOURTH pool runs the trader Telegram bot on its own role (this script, then trader-bot-role.sql; TWINS_TRADER_BOT_DATABASE_URL). The bot's doors are revoked from every role this script is run for.
 -- The runtime role can read and append, but it can NOT: UPDATE/DELETE/TRUNCATE any protected audit table, change a runtime safety control, write the
 -- audit chain heads, own or alter any table, disable a trigger (needs ownership or the TRIGGER privilege, which it lacks), or create objects.
 -- Protected (append-only, hash-chained): audit_events, signal_validations, telegram_messages, options_claims, system_control_events, stop_loss_validations.
@@ -79,10 +80,11 @@ BEGIN
 	IF to_regprocedure('public.twins_reassign_recommendation(uuid, uuid, uuid, uuid, text)') IS NOT NULL THEN
 		EXECUTE format('GRANT EXECUTE ON FUNCTION twins_due_inbox_retries(integer), twins_reassign_recommendation(uuid, uuid, uuid, uuid, text) TO %I', r);
 	END IF;
-	-- Phase 10 step 43 (migration 0101): the trader Telegram doors (redeem a one-time link code from a private chat; the active link of a chat for its own Telegram user; the active links). Each returns
-	-- identifiers only; everything else the bot does runs in the trader's own bound transaction. Granted whenever they exist.
+	-- Phase 10 step 43 (migration 0101): the trader Telegram doors (redeem a one-time link code from a private chat; the active link of a chat for its own Telegram user; the active links). Phase C SE-13
+	-- (migration 0106): only the trader bot calls them, and it runs on its OWN role (trader-bot-role.sql grants them there). REVOKED from the role this script is run for, whenever they exist; earlier
+	-- versions of this script granted them here.
 	IF to_regprocedure('public.twins_telegram_link_redeem(text, bigint, bigint, text)') IS NOT NULL THEN
-		EXECUTE format('GRANT EXECUTE ON FUNCTION twins_telegram_link_redeem(text, bigint, bigint, text), twins_telegram_link_for_chat(bigint, bigint), twins_telegram_active_links() TO %I', r);
+		EXECUTE format('REVOKE EXECUTE ON FUNCTION twins_telegram_link_redeem(text, bigint, bigint, text), twins_telegram_link_for_chat(bigint, bigint), twins_telegram_active_links() FROM %I', r);
 	END IF;
 	-- Phase 10 step 44 (migration 0102): which hub connection runs the trader Telegram bot (identifiers only: instance, owner, credential version). Granted whenever it exists.
 	IF to_regprocedure('public.twins_trader_bot_source()') IS NOT NULL THEN
@@ -90,8 +92,10 @@ BEGIN
 	END IF;
 	-- Step 45 security review, finding 4 (migration 0105): the bot runs outside any request, so it binds a trader ONLY through that trader's active Telegram link (chat AND Telegram user; never a
 	-- named user, never an administrator), lists the links with their Telegram user, and reads the sealed credential of THE bot connection only. twins_bind_system_user stays revoked (F5).
+	-- Phase C SE-13 (migration 0106): the two identifiers are not secret and the list door enumerates them, so a role holding these doors could act as ANY linked trader without a session. They
+	-- belong to the trader bot's own role only (trader-bot-role.sql, run AFTER this script for that role); this script REVOKES them from the role it is run for (the API role and the system role).
 	IF to_regprocedure('public.twins_bind_telegram_link(bigint, bigint)') IS NOT NULL THEN
-		EXECUTE format('GRANT EXECUTE ON FUNCTION twins_bind_telegram_link(bigint, bigint), twins_telegram_active_link_identities(), twins_trader_bot_credential() TO %I', r);
+		EXECUTE format('REVOKE EXECUTE ON FUNCTION twins_bind_telegram_link(bigint, bigint), twins_telegram_active_link_identities(), twins_trader_bot_credential() FROM %I', r);
 	END IF;
 	-- Phase 8 step 10 (migration 0091, GR-05): the administrator's review door (refuses unless an ACTIVE ADMIN is bound as themself) and the identifier-only review read the worker's distribution
 	-- step uses. Granted whenever they exist.

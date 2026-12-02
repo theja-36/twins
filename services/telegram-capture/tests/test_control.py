@@ -177,6 +177,69 @@ class Backfill(unittest.TestCase):
         finally:
             e.close()
 
+    # TG-02b (Phase C): a failed import names its cause with a fixed code, never a bare "ERROR".
+    def _failed_import(self, setup):
+        e = Env()
+        try:
+            now = int(e.clock())
+            e.transport.history = [tdmsg(OTHER_CHAT, i, "headline %d" % i, date=now - i * 600) for i in range(1, 6)]
+            setup(e)
+            s = ready_session(e)
+            ctl = FakeControl([{"watch": [], "tasks": [{"channelId": CH2, "kind": "BACKFILL", "chatId": str(OTHER_CHAT), "maxMessages": 10, "maxDays": 1}]}])
+            Controller(ctl, e.poster, e.cfg, e.log, e.clock, "capture-2").tick(s, force=True)
+            return ctl.reports[-1]
+        finally:
+            e.close()
+
+    def test_telegram_errors_get_specific_codes(self):
+        for code, expected in ((400, "TELEGRAM_BAD_REQUEST"), (403, "TELEGRAM_ACCESS_DENIED"), (404, "CHAT_NOT_FOUND"), (500, "TELEGRAM_ERROR")):
+            def setup(e, code=code):
+                e.transport.errors["getChatHistory"] = (code, "CHANNEL_PRIVATE")
+            last = self._failed_import(setup)
+            self.assertEqual(last["state"], "FAILED")
+            self.assertEqual(last["code"], expected)
+
+    def test_an_unreachable_ingest_endpoint_is_named(self):
+        last = self._failed_import(lambda e: e.poster.statuses.append(OSError("connection refused")))
+        self.assertEqual((last["state"], last["code"], last["sent"]), ("FAILED", "INGEST_UNREACHABLE", 0))
+
+    def test_an_ingest_refusal_keeps_its_http_status(self):
+        last = self._failed_import(lambda e: e.poster.statuses.append(503))
+        self.assertEqual(last["code"], "INGEST_HTTP_503")
+
+    def test_every_mapped_code_is_a_fixed_identifier_the_api_accepts(self):
+        import re
+        from twins_capture.control import BACKFILL_ERROR_CODES, backfill_error_code
+        from twins_capture.session import AuthFailure, ChatUnavailable, Recoverable
+        for code in BACKFILL_ERROR_CODES:
+            self.assertRegex(code, r"^[A-Z0-9_]{2,60}$")
+        cases = [
+            (FloodWait(30), "FLOOD_WAIT"), (AuthFailure("session_unauthorized"), "AUTH_FAILED"), (ChatUnavailable("not_a_member"), "NOT_A_MEMBER"),
+            (ChatUnavailable("protected_content"), "PROTECTED_CONTENT"), (Recoverable("t", reason="telegram_timeout"), "TELEGRAM_TIMEOUT"),
+            (Recoverable("s", reason="connection_stale"), "CONNECTION_STALE"), (CaptureError("x", reason="chat_not_approved"), "CHAT_NOT_APPROVED"),
+            (CaptureError("x", reason="request_not_allowed"), "REQUEST_NOT_ALLOWED"), (CaptureError("internal error: history window exceeds the hard bounds"), "WINDOW_OUT_OF_BOUNDS"),
+            (CaptureError("other"), "CAPTURE_ERROR"), (OSError("x"), "INGEST_UNREACHABLE"), (ValueError("x"), "UNEXPECTED_ERROR"),
+        ]
+        for error, expected in cases:
+            got = backfill_error_code(error)
+            self.assertEqual(got, expected)
+            self.assertIn(got, BACKFILL_ERROR_CODES)
+            self.assertNotEqual(got, "ERROR")
+
+    def test_an_unexpected_exception_is_reported_then_raised_never_left_running(self):
+        e = Env()
+        try:
+            now = int(e.clock())
+            e.transport.history = [tdmsg(OTHER_CHAT, 1, "headline", date=now - 60)]
+            e.poster.statuses.append(ValueError("boom"))
+            s = ready_session(e)
+            ctl = FakeControl([{"watch": [], "tasks": [{"channelId": CH2, "kind": "BACKFILL", "chatId": str(OTHER_CHAT), "maxMessages": 10, "maxDays": 1}]}])
+            with self.assertRaises(ValueError):
+                Controller(ctl, e.poster, e.cfg, e.log, e.clock, "capture-2").tick(s, force=True)
+            self.assertEqual(ctl.reports[-1], {"kind": "BACKFILL", "channelId": CH2, "state": "FAILED", "code": "UNEXPECTED_ERROR"})
+        finally:
+            e.close()
+
 
 class SupervisorStatus(unittest.TestCase):
     def test_flood_wait_and_missing_login_are_reported_to_twins(self):

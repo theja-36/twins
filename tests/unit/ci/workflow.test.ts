@@ -26,12 +26,12 @@ describe("hosted CI workflow", () => {
     expect(job("ci-gate")).toContain("if: always()");
     expect(job("ci-gate")).toMatch(/!= "success"/);
   });
-  it("pins Node (22 via .nvmrc, matrix 20 and 22 for the engines range), caches npm, installs with npm ci, and does not persist the checkout credentials", () => {
+  it("pins Node (22 via .nvmrc, matrix 22 and 26 for the engines range; Node 20 is end of life), caches npm, installs with npm ci, and does not persist the checkout credentials", () => {
     expect(readFileSync(".nvmrc", "utf8").trim()).toBe("22");
-    expect(readFileSync("package.json", "utf8")).toMatch(/"node": ">=20"/);
+    expect(readFileSync("package.json", "utf8")).toMatch(/"node": ">=22"/);
     expect(text).toMatch(/node-version-file: \.nvmrc/);
-    expect(job("unit")).toContain("node: [20, 22]");
-    expect(job("integration")).toContain("node: [20, 22]");
+    expect(job("unit")).toContain("node: [22, 26]");
+    expect(job("integration")).toContain("node: [22, 26]");
     for (const j of ["static", "unit", "integration", "crash-recovery"]) {
       const b = job(j);
       expect(b, j).toContain("cache: npm");
@@ -62,6 +62,11 @@ describe("hosted CI workflow", () => {
     expect(b).toContain("REDIS_URL: redis://127.0.0.1:16379");
     expect(b).toContain('TWINS_CRASH_TEST: "1"');
     expect(b).toContain("crashRecovery.test.ts");
+    // Phase C: the outage-survival test stops and starts only this job's OWN service containers, by id
+    expect(b).toContain('TWINS_OUTAGE_TEST: "1"');
+    expect(b).toContain("TWINS_OUTAGE_PG_CONTAINER: ${{ job.services.postgres.id }}");
+    expect(b).toContain("TWINS_OUTAGE_REDIS_CONTAINER: ${{ job.services.redis.id }}");
+    expect(b).toContain("outageSurvival.test.ts");
   });
   it("uploads reports and logs only when something failed", () => {
     for (const j of ["unit", "integration", "crash-recovery"]) {

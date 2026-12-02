@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Phase C: launchd TIMER TEMPLATE: the daily local backup (backup-scheduled: pg_dump in the container, sha256, the status file backup.json the ops.backup rules read, the retention prune ONLY if TWINS_BACKUP_KEEP_DAYS is set, and the off-host copy ONLY if the owner configured a destination). 19:05 local is after the Indian market close. NOT INSTALLED by anything automatic: `up` never installs it.
+  Installed ONLY when the owner names it:  bash tools/local-persistent/twins-local.sh supervise-install --yes backup   (without --yes it prints what it would do and changes nothing)
+  Runs once a day at 19:05 LOCAL time (StartCalendarInterval; a run missed while the Mac slept runs once when it wakes). Output: @LOGS@/launchd-backup.log.
+  Remove: bash tools/local-persistent/twins-local.sh supervise-uninstall backup
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>@LABEL@</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>@ROOT@/tools/local-persistent/twins-local.sh</string>
+    <string>backup-scheduled</string>
+  </array>
+  <key>WorkingDirectory</key><string>@ROOT@</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>TWINS_LOCAL_INSTANCE</key><string>@INSTANCE@</string>@EXTRAENV@
+  </dict>
+  <key>StartCalendarInterval</key>
+  <dict><key>Hour</key><integer>19</integer><key>Minute</key><integer>5</integer></dict>
+  <key>RunAtLoad</key><false/>
+  <key>LowPriorityIO</key><true/>
+  <key>StandardOutPath</key><string>@LOGS@/launchd-backup.log</string>
+  <key>StandardErrorPath</key><string>@LOGS@/launchd-backup.log</string>
+</dict>
+</plist>

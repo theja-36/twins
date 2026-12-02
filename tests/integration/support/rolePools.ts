@@ -7,13 +7,14 @@ import pg from "pg";
 import { createDb, type Db } from "../../../packages/database/src/index";
 import { requireTestDatabaseUrl } from "../targetConfig";
 
-export type RoleScript = "app" | "system" | "auth" | "platform" | "bot";
+export type RoleScript = "app" | "system" | "auth" | "platform" | "bot" | "traderBot";
 const FILE: Record<RoleScript, { file: string; vars: string[] }> = {
   app: { file: "app-role.sql", vars: ["app_role"] },
   system: { file: "system-role.sql", vars: ["system_role"] },
   auth: { file: "auth-role.sql", vars: ["auth_role"] },
   platform: { file: "platform-role.sql", vars: ["platform_role"] },
   bot: { file: "approval-bot-role.sql", vars: ["bot_role"] },
+  traderBot: { file: "trader-bot-role.sql", vars: ["trader_bot_role"] }, // Phase C SE-13: run AFTER "app" for the same role
 };
 const sqlFor = (script: RoleScript, role: string): string => FILE[script].vars.reduce((s, v) => s.replaceAll(`:"${v}"`, `"${role}"`).replaceAll(`:'${v}'`, `'${role}'`), readFileSync(`infrastructure/staging/${FILE[script].file}`, "utf8"));
 

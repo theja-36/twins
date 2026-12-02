@@ -15,15 +15,17 @@ function readEnv(name: string): string | undefined {
 
 /**
  * Security review 2 Dec 2026 (finding 2): "development" switches off the database role-separation checks, so it must never be reached by accident.
- * Unset keeps the local default (development) EXCEPT under NODE_ENV=production; a value that is set but not one of the three (a typo such as "prod")
- * is refused instead of silently becoming development.
+ * A value that is set but not one of the three (a typo such as "prod") is refused instead of silently becoming development.
+ * Phase C SE-09 (2 Dec 2026): an unset APP_ENV means development ONLY when NODE_ENV says so explicitly ("development" or "test", as `npm run dev`, vitest and CI set it). With NODE_ENV unset, or
+ * any other value (production included), an unset APP_ENV is refused: development is never the result of two variables both being missing.
  */
+export const APP_ENV_DEFAULT_NODE_ENVS: readonly string[] = ["development", "test"];
 export function parseAppEnv(raw: string | undefined, nodeEnv: string | undefined = process.env["NODE_ENV"]): AppEnv {
   if (raw === "development" || raw === "staging" || raw === "production") {
     return raw;
   }
   if (raw === undefined || raw === "") {
-    if (nodeEnv === "production") throw new Error("APP_ENV is required when NODE_ENV=production (development, staging or production).");
+    if (nodeEnv === undefined || !APP_ENV_DEFAULT_NODE_ENVS.includes(nodeEnv)) throw new Error(`APP_ENV is required when NODE_ENV is ${nodeEnv === undefined || nodeEnv === "" ? "not set" : nodeEnv === "production" ? "production" : "not development or test"} (development, staging or production).`);
     return "development";
   }
   throw new Error("APP_ENV must be development, staging or production.");

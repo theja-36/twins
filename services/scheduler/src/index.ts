@@ -149,6 +149,9 @@ function schedule(id: string, job: ScheduledJobSpec, run: () => Promise<void>, e
 
 // ─── Enqueue helpers ────────────────────────────────────────────────────────
 
+/** Phase C (BE-15): the same counts as the outbox producers. The job id still deduplicates a day's fetch while the job is kept (the newest 1000). */
+export const MARKET_JOB_RETENTION = { removeOnComplete: { count: 1000 }, removeOnFail: { count: 5000 } } as const;
+
 async function enqueueMarketBarsForWatchlist(): Promise<void> {
   const now = new Date();
   const from = new Date(now.getTime() - lookbackDays * 24 * 60 * 60 * 1000);
@@ -180,6 +183,8 @@ async function enqueueMarketBarsForWatchlist(): Promise<void> {
         jobId,
         attempts: 3,
         backoff: { type: "exponential", delay: 2000 },
+        // Phase C (BE-15, queue-retention-v1): bounded finished-job retention (Redis runs with noeviction, so unbounded history would end in OOM refusals)
+        ...MARKET_JOB_RETENTION,
       },
     );
     console.log(`[scheduler] enqueued market_bars job jobId=${jobId}`);
@@ -235,6 +240,8 @@ if (opportunityQueue) {
 // ─── R3: operational alerts, retention, heartbeat, catch-up ─────────────────
 // ops_alert_evaluation (default every minute) evaluates the operational alert rules and delivers new alerts through the configured sender (DELIVERED only on its confirmation); ops_retention_prune (default
 // daily 21:17 UTC) prunes finished schedule runs and resolved alerts older than TWINS_OPS_RETENTION_DAYS (default 30). Expected processes: TWINS_OPS_EXPECTED_COMPONENTS (default api,worker,scheduler).
+/** The queues the ops alert rule watches. Phase C (BE-19): web_crawl_queue was missing, so a stuck crawl queue raised nothing. */
+export const OPS_ALERT_QUEUES = ["signal_queue", "market_queue", "opportunity_queue", "web_crawl_queue"] as const;
 let heartbeat: ReturnType<typeof startHeartbeat> | null = null;
 let catchUpTimer: ReturnType<typeof setInterval> | null = null;
 if (opsDb) {
@@ -252,7 +259,7 @@ if (opsDb) {
     await evaluateOpsAlertsOnce({ db: opsDb.db, redis, sender, context: alertCtx, statusDir: process.env["TWINS_STATUS_DIR"] ?? null, feedDir: process.env["TWINS_OWNER_FEED_DIR"] ?? null, hostDisk, calendar: loadExchangeCalendar(), schedules: () => durable.published(), schedulerStartedAt: durable.startedAt,
       // Step 45 (GR-01): provider reconciliation over STORED observations (two bounded SELECTs on market_observations; no provider call). With one provider it yields no pair and raises nothing.
       providerReconciliation: async (at) => reconciliationFactsOf(await storedProviderReconciliation(opsDb.db, { now: at, calendar: loadExchangeCalendar() })),
-      expectedComponents: expected, queues: ["signal_queue", "market_queue", "opportunity_queue"], log: schedLog });
+      expectedComponents: expected, queues: OPS_ALERT_QUEUES, log: schedLog });
   });
   schedule("ops_retention_prune", { name: "ops_retention_prune", effect: "operations" }, async () => { const r = await pruneOps(opsDb.db, retentionDays); schedLog("ops.retention.pruned", r); });
   heartbeat = startHeartbeat({ db: opsDb.db, component: "scheduler", instanceId: schedulerInstanceId, intervalMs: 15_000, version: process.env["TWINS_BUILD"] ?? process.env["TWINS_IMAGE_TAG"] ?? null,

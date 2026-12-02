@@ -74,7 +74,7 @@ function ApproveCard({ d, approve }: { d: ManagementPolicyT; approve: ReturnType
         <Choice name="mp-inv" legend="When the thesis is invalidated" value={inv} options={ON_INVALIDATION_CHOICES} text={INVALIDATION_TEXT} onChange={setInv} meaning={d.meaning.onInvalidation} />
         <Field id="mp-min" label="Minimum minutes left to the holding deadline (blank: not checked)" inputMode="numeric" value={minutes} onChange={(e) => setMinutes(e.target.value)} error={minOk ? null : "whole minutes from 1 to 1440"} />
         <Field id="mp-note" label="Why (10-300 characters)" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
-        <label className="small row g8"><input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} data-testid="mgmt-confirm" />I approve this as the management policy for paper positions opened from now on.</label>
+        <label className="small row g8"><input type="checkbox" className="confirm-box" checked={sure} onChange={(e) => setSure(e.target.checked)} data-testid="mgmt-confirm" />I approve this as the management policy for paper positions opened from now on.</label>
         <div><Button type="submit" variant="primary" disabled={!ok}>{seen ? `Approve version ${seen + 1}` : "Approve version 1"}</Button></div>
         {approve.error && <p className="small m-0" role="alert" data-testid="mgmt-error">{approve.error.status === 409 ? "Not approved: the policy changed since this page loaded. Reload it and decide again." : `Not approved: ${approve.error.message}`}</p>}
       </form>

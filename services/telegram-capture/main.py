@@ -20,7 +20,7 @@ from twins_capture.config import ConfigError, load_config  # noqa: E402
 from twins_capture.control import Controller, HttpControl  # noqa: E402
 from twins_capture.history import run_history  # noqa: E402
 from twins_capture.liveguard import enforce_live_trading_guard  # noqa: E402
-from twins_capture.ingest import HttpPoster, Sink, egress_is_restricted  # noqa: E402
+from twins_capture.ingest import HttpPoster, Sink, egress_check_for  # noqa: E402
 from twins_capture.safelog import SafeLogger  # noqa: E402
 from twins_capture.service import EXIT_AUTH, EXIT_BLOCKED, EXIT_CONFIG, EXIT_OK, alert_fields, check_setup, exit_code_for, run_service, setup_fault  # noqa: E402
 from twins_capture.session import Session, check_session_dir, check_state_dir  # noqa: E402
@@ -112,7 +112,7 @@ def history_main(argv, env, log):
         transport = TdTransport(cfg.tdjson)
         poster = HttpPoster(cfg.ingest[0], cfg.ingest[1], cfg.ingest[2], cfg.ingest[3], cfg.token)
         return run_history({"chat": args.chat, "dry_run": args.dry_run, "from_ts": args.from_ts, "to_id": args.to_id, "expect_count": args.expect_count},
-                           cfg, transport, poster, log, State(cfg.state_dir), time.time, time.sleep, egress_check=egress_is_restricted)
+                           cfg, transport, poster, log, State(cfg.state_dir), time.time, time.sleep, egress_check=egress_check_for(cfg))
     except CaptureError as error:
         log.alert(error.reason, **alert_fields(error))
         return exit_code_for(error)
@@ -155,7 +155,7 @@ def main(argv, env):
                 transport = TdTransport(cfg.tdjson)
             except CaptureError as error:  # a missing or unloadable library holds and tells the Hub, like every setup fault (never a tight restart loop)
                 return setup_fault(error, log, controller, time.time, time.sleep, lambda: stop["flag"])
-            return run_service(cfg, transport, sink, log, state, time.time, time.sleep, lambda: stop["flag"], egress_check=egress_is_restricted, controller=controller)
+            return run_service(cfg, transport, sink, log, state, time.time, time.sleep, lambda: stop["flag"], egress_check=egress_check_for(cfg), controller=controller)
         return owner_session(command, cfg, TdTransport(cfg.tdjson), sink, log, state, TerminalIO(), time.time, time.sleep)
     except FloodWait as error:
         state.set_blocked(error.seconds)

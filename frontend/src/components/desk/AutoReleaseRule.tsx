@@ -24,7 +24,7 @@ function RuleForm({ d, onSaved }: { d: AutoReleaseT; onSaved: (text: string) => 
       <label className="small row g8"><input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} data-testid="auto-release-on" />Release strong signals to traders automatically, without my review</label>
       <Field id="ar-min" label="Minimum strength (1-100)" inputMode="numeric" value={min} onChange={(e) => setMin(e.target.value)} error={m === null ? "a whole number from 1 to 100" : null} hint="A signal at or above this strength is released; below it, it waits for you." />
       <Field id="ar-note" label="Why (10-300 characters)" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
-      <label className="small row g8"><input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} data-testid="auto-release-confirm" />{on ? `I approve that signals at strength ${m ?? "…"} and above reach traders without my review.` : "I approve that every signal waits for my review."}</label>
+      <label className="small row g8"><input type="checkbox" className="confirm-box" checked={sure} onChange={(e) => setSure(e.target.checked)} data-testid="auto-release-confirm" />{on ? `I approve that signals at strength ${m ?? "…"} and above reach traders without my review.` : "I approve that every signal waits for my review."}</label>
       <div><Button type="submit" variant="primary" disabled={!ok}>{`Save as version ${seen + 1}`}</Button></div>
       {approve.error && <p className="small m-0" role="alert" data-testid="auto-release-error">{approve.error.status === 409 ? "Not saved: the rule changed since this page loaded. Reload it and decide again." : `Not saved: ${approve.error.message}`}</p>}
     </form>

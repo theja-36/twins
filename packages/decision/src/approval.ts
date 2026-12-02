@@ -1,6 +1,6 @@
 import { endDecision, getApproval, getDecision, invalidateDecision, recordDecisionApproval, type StoredDecision } from "@twins/database";
 import { ACTION_APPROVE, ACTION_REJECT, mayEnterApproval, type ApprovalAction, type DecisionOutcome } from "@twins/types";
-import type { EvaluationDeps } from "@twins/planning";
+import { worstPermittedEntry, type EvaluationDeps } from "@twins/planning";
 import { revalidateDecision, type Revalidation } from "./revalidate";
 
 /**
@@ -16,11 +16,13 @@ export interface ApprovalCard {
 export interface ApprovalNotification { kind: "APPROVAL_REQUEST"; userId: string; accountId: string; decisionId: string; dedupeKey: string; card: ApprovalCard }
 /** The card shown to the owner: what is proposed, the exact permitted size, the stop and targets, when it expires, that it is a PAPER trade, and that approving is not a profit claim. */
 export function buildApprovalCard(d: StoredDecision, c: { underlying: string; side: "BUY" | "SELL"; entryLow: number | null; entryHigh: number | null; stopLoss: number | null; targets: number[] }): ApprovalCard {
-  const entry = c.entryLow !== null && c.entryHigh !== null ? (c.entryLow + c.entryHigh) / 2 : c.entryLow ?? c.entryHigh;
+  // TR-09 / RK-21 (Phase C): the card states the plan's range and the WORST permitted entry, which is the entry the size and the maximum loss at the stop were computed at (never the midpoint)
+  const worst = worstPermittedEntry(c.side, c.entryLow, c.entryHigh);
+  const range = c.entryLow !== null && c.entryHigh !== null && c.entryLow !== c.entryHigh ? `entry ${Math.min(c.entryLow, c.entryHigh)} to ${Math.max(c.entryLow, c.entryHigh)} (sized at the worst permitted entry ${worst})` : `entry ${worst ?? "n/a"}`;
   const ex = d.explanation as { headline?: string; supporting?: string[]; missing?: string[]; riskRestrictions?: string[]; sizeRestriction?: string | null; expiry?: string } | null;
   return {
     contractVersion: "approval-card-v1", decisionId: d.id, candidateId: d.candidateId, title: `${c.side} ${c.underlying} (PAPER)`, permittedSize: d.permittedSize, stopLoss: c.stopLoss, targets: c.targets, validUntil: d.validUntil.toISOString(), actions: [ACTION_APPROVE, ACTION_REJECT], mode: "PAPER", evidenceRefs: d.evidenceRefs,
-    lines: [ex?.headline ?? "", `entry ${entry ?? "n/a"}, stop ${c.stopLoss ?? "n/a"}, targets ${c.targets.join(", ") || "n/a"}`, ...(d.permittedSize ? [`size ${d.permittedSize.lots} lot(s) / ${d.permittedSize.quantity} units, maximum loss at the stop ${d.permittedSize.maxLossAtStop}`] : []), ...(ex?.riskRestrictions ?? []), ...(ex?.sizeRestriction ? [ex.sizeRestriction] : []), ...(ex?.missing?.length ? [`missing: ${ex.missing.join("; ")}`] : []), ex?.expiry ?? ""].filter(Boolean),
+    lines: [ex?.headline ?? "", `${range}, stop ${c.stopLoss ?? "n/a"}, targets ${c.targets.join(", ") || "n/a"}`, ...(d.permittedSize ? [`size ${d.permittedSize.lots} lot(s) / ${d.permittedSize.quantity} units, maximum loss at the stop ${d.permittedSize.maxLossAtStop}${worst !== null ? ` (computed at the worst permitted entry ${worst} plus slippage; a stop entry without a limit can gap beyond it)` : ""}`] : []), ...(ex?.riskRestrictions ?? []), ...(ex?.sizeRestriction ? [ex.sizeRestriction] : []), ...(ex?.missing?.length ? [`missing: ${ex.missing.join("; ")}`] : []), ex?.expiry ?? ""].filter(Boolean),
     notice: "Simulated paper trade. Approval records your decision to paper-trade; it does not claim any expected profit and does not override risk checks, which are repeated before execution.",
   };
 }

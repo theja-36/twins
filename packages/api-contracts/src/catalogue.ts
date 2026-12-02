@@ -438,5 +438,5 @@ export const BROWSER_ROUTES: readonly RouteEntry[] = SESSION_ROUTE_CATALOGUE.fil
  * Verified in the backend: they are registered with the shared key, not a session (apps/api/src/index.ts, intelligenceApi.ts `registerIntelligenceRoutes`).
  * The list is documentation plus a test fixture; it is not exhaustive of every legacy path.
  */
-export const EXCLUDED_PLATFORM_ROUTES: readonly string[] = ["/health", "/health/status", "/system/config", "/agents/status", "/intake/status", "/intelligence/source", "/intelligence/estimate", "/risk/decisions/:id/intelligence", "/admin/paper/switch", "/metrics"]; // /metrics (R3): Prometheus text, shared service key only
+export const EXCLUDED_PLATFORM_ROUTES: readonly string[] = ["/health", "/health/ready", "/health/status", "/system/config", "/agents/status", "/intake/status", "/intelligence/source", "/intelligence/estimate", "/risk/decisions/:id/intelligence", "/admin/paper/switch", "/metrics"]; // /metrics (R3): Prometheus text, shared service key only
 export const EXCLUDED_PLATFORM_PREFIXES: readonly string[] = ["/paper/", "/notifications", "/market/", "/news/telegram", "/telegram/"];

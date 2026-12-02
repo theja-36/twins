@@ -24,6 +24,8 @@ const DENIED = "42501";
 async function main(): Promise<void> {
   const open = async (k: string): Promise<pg.Client> => { const c = new pg.Client({ connectionString: env(k) }); await c.connect(); return c; };
   const owner = await open("V_OWNER"), app = await open("V_APP"), auth = await open("V_AUTH"), platform = await open("V_PLATFORM"), system = await open("V_SYSTEM");
+  // Phase C SE-13 (0106): the trader bot's own role; checked when the launcher provides it (an instance set up before 0106 has no such role until its next `up`)
+  const bot = process.env["V_TRADER_BOT"] ? await open("V_TRADER_BOT") : null;
   const one = async (c: pg.Client, sql: string): Promise<Record<string, unknown>> => (await c.query(sql)).rows[0] as Record<string, unknown>;
   try {
     // 1. migrations
@@ -33,7 +35,7 @@ async function main(): Promise<void> {
 
     // 2. role attributes
     const roles = (await owner.query("select rolname, rolcanlogin, rolsuper, rolcreaterole, rolcreatedb, rolreplication, rolbypassrls from pg_roles where rolname like 'twins\\_%' order by 1")).rows as Record<string, unknown>[];
-    for (const name of ["twins_app", "twins_auth", "twins_platform", "twins_system"]) {
+    for (const name of ["twins_app", "twins_auth", "twins_platform", "twins_system", ...(bot ? ["twins_trader_bot"] : [])]) {
       const r = roles.find((x) => x["rolname"] === name);
       line(!!r && r["rolcanlogin"] === true && !r["rolsuper"] && !r["rolcreaterole"] && !r["rolcreatedb"] && !r["rolreplication"] && !r["rolbypassrls"], `${name}: login only, not superuser, cannot create roles or databases, cannot bypass row security`);
     }
@@ -80,6 +82,16 @@ async function main(): Promise<void> {
     await expect(app, "twins_app", "read sessions", "select 1 from user_sessions limit 1");
     await expect(app, "twins_app", "act as a named user (the system door)", "select twins_bind_system_user(gen_random_uuid())");
     await expect(app, "twins_app", "bind anyone through an unlinked Telegram chat (0105)", "select twins_bind_telegram_link(1, 1)");
+    // Phase C SE-13 (0106): the API role holds none of the trader bot's doors; the bot role holds them and nothing that names or session-binds a user, and no stored credential
+    await expect(app, "twins_app", "list the Telegram-linked traders (the bot's door, 0106)", "select * from twins_telegram_active_link_identities()");
+    await expect(app, "twins_app", "read the trader bot's sealed credential (the bot's door, 0106)", "select * from twins_trader_bot_credential()");
+    if (bot) {
+      { const p = await checkApiRoleBoundary(bot, "trader_bot"); line(p.length === 0, "twins_trader_bot: holds the bot doors and exactly its boundary", show(p)); }
+      await expect(bot, "twins_trader_bot", "bind a session token", "select twins_bind_session('tws_probe')");
+      await expect(bot, "twins_trader_bot", "act as a named user (the system door)", "select twins_bind_system_user(gen_random_uuid())");
+      await expect(bot, "twins_trader_bot", "read stored credentials", "select 1 from integration_credentials limit 1");
+      await expect(bot, "twins_trader_bot", "read password hashes", "select password_hash from users limit 1");
+    } else console.log("SKIP  twins_trader_bot checks (no V_TRADER_BOT: the bot role is created at the next 'up')");
     await expect(app, "twins_app", "create a table", "create table public.probe_x (id int)");
     await expect(app, "twins_app", "delete a stored credential", "delete from integration_credentials");
     await expect(app, "twins_app", "change a runtime safety control", "update system_controls set value = value");
@@ -125,7 +137,7 @@ async function main(): Promise<void> {
       const upd = await refusal(owner, "update news_evidence set headline = headline || ' ' where id = (select id from news_evidence limit 1)");
       line(upd !== "allowed", "a news evidence row refuses a content change even from the database owner", `update: ${upd}`);
     }
-  } finally { await Promise.all([owner, app, auth, platform, system].map((c) => c.end().catch(() => undefined))); }
+  } finally { await Promise.all([owner, app, auth, platform, system, ...(bot ? [bot] : [])].map((c) => c.end().catch(() => undefined))); }
   console.log(failed === 0 ? "ALL CHECKS PASSED" : `${failed} CHECK(S) FAILED`);
   process.exit(failed === 0 ? 0 : 1);
 }

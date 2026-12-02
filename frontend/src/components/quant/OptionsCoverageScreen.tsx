@@ -16,7 +16,7 @@ import { Banner, PageHead } from "@/ui/primitives";
 import { DataTable } from "@/ui/table";
 import { DataRegion } from "@/ui/state";
 import { Meter, StepTrack } from "@/ui/workstation";
-import { SplitBar } from "@/ui/viz";
+import { SplitBar, cssVars } from "@/ui/viz";
 import { Figures, Note, RSection, RefSplit } from "@/ui/reference";
 import { LoadedAt, label } from "@/components/desk/parts";
 import { ErrorNote, ProvenanceBadge } from "./parts";
@@ -91,7 +91,7 @@ export function OptionsCoverageScreen() {
                     { key: "r", header: "Rows", align: "right", render: (x) => <span className="num">{String(x.descriptor["rows"] ?? "")}</span> }, { key: "s", header: "Source and licence", wrap: true, hideOnMobile: true, render: (x) => <span className="xs">{x.provider} · {x.licenceNote}{x.retrievedAt ? ` · retrieved ${formatIst(x.retrievedAt)}` : ""}</span> }]} />
                   <div className="tablewrap" role="region" aria-label="Field coverage by dataset" tabIndex={0}><table className="covmatrix"><caption className="small">Field coverage by dataset: the share of each dataset&apos;s rows that carry the field</caption>
                     <thead><tr><th scope="col">Field</th>{d.datasets.map((x) => <th key={x.id} scope="col">{x.datasetKey} <span className="xs muted">{x.version}</span></th>)}</tr></thead>
-                    <tbody>{FIELDS.map(([k, t]) => <tr key={k}><th scope="row">{t}</th>{d.datasets.map((x) => { const c = share(x, k); return <td key={x.id} className="num"><span className="cov" aria-hidden="true"><i style={{ width: `${c === null ? 0 : c * 100}%` }} /></span>{pctText(c)}</td>; })}</tr>)}</tbody>
+                    <tbody>{FIELDS.map(([k, t]) => <tr key={k}><th scope="row">{t}</th>{d.datasets.map((x) => { const c = share(x, k); return <td key={x.id} className="num"><span className="cov" aria-hidden="true"><i style={cssVars({ "--v": c ?? 0 })} /></span>{pctText(c)}</td>; })}</tr>)}</tbody>
                   </table></div>
                 </>}
               </RSection>

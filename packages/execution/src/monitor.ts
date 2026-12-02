@@ -1,6 +1,6 @@
-import { getManagementPolicy, hasMonitoringNote, latestEmergencyPolicy, listActiveControls, advanceOrderStatus, addMonitoringEvent, addPositionEvent, createPaperOrder, fillTotalsForDecision, listDecisionsNeedingPositionSync, getCandidate, getDecision, getExecutionRequest, eachPaperOrder, eachPaperPosition, getPaperOrder, getPaperPosition, getPositionForDecision, listActiveAccounts, listPaperOrders, moveStopLoss, type PaperPositionRow } from "@twins/database";
-import { dec, div, str, ZERO, type Dec, type FeeSchedule } from "@twins/planning";
-import { fillOrder, healEntryFill, injectedTime, stopEntryHolds, syncPosition, type AlertEvent, type ExecutionDeps } from "./execute";
+import { ExitCapacityError, getPaperOrderByKey, getManagementPolicy, hasMonitoringNote, latestEmergencyPolicy, listActiveControls, advanceOrderStatus, addMonitoringEvent, addPositionEvent, createPaperOrder, fillTotalsForDecision, listDecisionsNeedingPositionSync, getCandidate, getDecision, getExecutionRequest, eachPaperOrder, eachPaperPosition, getPaperOrder, getPaperPosition, getPositionForDecision, listActiveAccounts, listPaperOrders, moveStopLoss, type PaperPositionRow } from "@twins/database";
+import { DEFAULT_RISK_EXTRAS, dec, div, entryWindowClosed, str, ZERO, type Dec, type FeeSchedule } from "@twins/planning";
+import { entryHolds, fillOrder, healEntryFill, injectedTime, syncPosition, type AlertEvent, type ExecutionDeps } from "./execute";
 import { evaluatePosition, holdingDeadline, invalidationBreach, unrealizedPnl, type PositionAction, type PositionRules } from "./position";
 import { CONTINUATION_REVIEW, continuationReview, REVIEW_EXIT, THESIS_EXIT, type ManagementPolicy } from "./management";
 import { freshPrice, priceQueryFor } from "./prices";
@@ -16,7 +16,10 @@ import { EMERGENCY_ACTION_NOTE, EMERGENCY_EXIT, EMERGENCY_POLICY_MISSING, emerge
 export const THESIS_INVALIDATED = "THESIS_INVALIDATED";
 export interface MonitorReport { positions: number; monitored: number; unmonitored: number; exits: number; stopMoves: number; breaches: number; alerts: number; reconciled: number; mismatches: number; closed: number; /** EX-06 (step 36): positions whose thesis invalidation level was breached this run (alerted once each) */ invalidations: number; /** EX-12 (step 37): positions an emergency policy acted on this run (closed, or stop to breakeven) */ emergencyActions: number; /** EX-12: positions in an emergency with NO policy configured (left as they were, alerted) */ emergencyPolicyMissing: number; /** EX-06 (step 38): checkpoint continuation reviews stored this run */ reviews: number; /** EX-06: actions the bound management policy took (a tighter stop, or an exit) */ managementActions: number }
 const rulesOf = (p: PaperPositionRow): PositionRules & { plannedMaxLoss?: string | null } => p.rules as unknown as PositionRules & { plannedMaxLoss?: string | null };
-const MON_KIND: Record<string, string> = { STOP_HIT: "STOP_HIT", TARGET_HIT: "TARGET_HIT", TIME_EXIT: "TIME_EXIT", EXPIRY_EXIT: "EXPIRY_EXIT" };
+/** TR-16: the terminal order states in which an exit ended without filling (its key is then not reused), and a bound on the attempt keys tried for one exit. */
+const EXIT_ENDED_UNFILLED: ReadonlySet<string> = new Set(["EXPIRED", "CANCELLED", "REJECTED"]);
+const MAX_EXIT_ATTEMPT_KEYS = 50;
+const MON_KIND: Record<string, string> ={ STOP_HIT: "STOP_HIT", TARGET_HIT: "TARGET_HIT", TIME_EXIT: "TIME_EXIT", EXPIRY_EXIT: "EXPIRY_EXIT" };
 
 /**
  * `scope.users` (27 Nov 2026): isolation for tests, as for the planning and decision cycles (CycleScope); production leaves it unset and every active user's positions are monitored.
@@ -103,8 +106,23 @@ async function exitPosition(d: ExecutionDeps, alert: (a: AlertEvent) => void, us
   const db = d.eval.db, fees = rules.fees as FeeSchedule | null;
   if (!fees) { alert({ kind: "EXIT_BLOCKED_NO_FEES", severity: "CRITICAL", userId, accountId: pos.accountId, positionId: pos.id, decisionId: pos.decisionId, dedupeKey: `exit-nofees:${pos.id}`, detail: "an exit is required but the position carries no fee schedule" }); return null; }
   const rq = await getExecutionRequest(db, userId, pos.decisionId, "PAPER"); if (!rq) return null;
-  const key = `exit:${pos.id}:${o.reason}:${o.targetIndex ?? "all"}:${str(dec(pos.quantity), 8)}`;
-  const { order } = await createPaperOrder(db, userId, { createdAt: injectedTime(d), accountId: pos.accountId, decisionId: pos.decisionId, executionRequestId: rq.id, positionId: pos.id, purpose: "EXIT", exitReason: o.reason, instrument: pos.instrument, exchange: pos.exchange, side: pos.side === "BUY" ? "SELL" : "BUY", orderType: "MARKET", quantity: str(o.quantity, 8), limitPrice: null, intendedPrice: str(o.intendedPrice, 8), idempotencyKey: key }); // OL-07: what this exit was meant to achieve
+  // TR-16 (Phase C): the key names the exit (position, reason, rung, open quantity). Exits no longer expire, but an order for this key that ended WITHOUT filling everything (an exit that expired
+  // before Phase C, or was cancelled or rejected) must not stand in for the exit for ever: the next free attempt key is used, so the required exit is raised again. A live or FILLED order is reused.
+  const base = `exit:${pos.id}:${o.reason}:${o.targetIndex ?? "all"}:${str(dec(pos.quantity), 8)}`;
+  let key = base;
+  for (let attempt = 1; attempt <= MAX_EXIT_ATTEMPT_KEYS; attempt++) { const prior = await getPaperOrderByKey(db, userId, key); if (!prior || !EXIT_ENDED_UNFILLED.has(prior.status)) break; key = `${base}:retry-${attempt}`; }
+  let made: Awaited<ReturnType<typeof createPaperOrder>>;
+  // TR-17 (Phase C): the SAME exclusive capacity check a trader's manual exit passes: serialised per position, and refused (ExitCapacityError) when this quantity exceeds what the FILLS leave open
+  // after the exit orders already pending. A pending exit (manual or an earlier rung) is then left to fill first, and this exit is raised again on a later pass for what is still open, so the
+  // quantity sold can never exceed the quantity bought.
+  try { made = await createPaperOrder(db, userId, { createdAt: injectedTime(d), accountId: pos.accountId, decisionId: pos.decisionId, executionRequestId: rq.id, positionId: pos.id, purpose: "EXIT", exitReason: o.reason, instrument: pos.instrument, exchange: pos.exchange, side: pos.side === "BUY" ? "SELL" : "BUY", orderType: "MARKET", quantity: str(o.quantity, 8), limitPrice: null, intendedPrice: str(o.intendedPrice, 8), idempotencyKey: key, exclusiveExit: true }); } // OL-07: what this exit was meant to achieve
+  catch (e) {
+    if (!(e instanceof ExitCapacityError || (e as Error)?.name === "ExitCapacityError")) throw e;
+    d.log?.("management.exit_waits_for_pending_exit", { positionId: pos.id, reason: o.reason });
+    alert({ kind: "EXIT_WAITING_FOR_PENDING_EXIT", severity: "WARNING", userId, accountId: pos.accountId, positionId: pos.id, decisionId: pos.decisionId, dedupeKey: `exit-waits:${pos.id}:${o.reason}`, detail: `${pos.instrument}: a ${o.reason} exit of ${str(o.quantity, 8)} waits: another exit order for this position is still pending, and together they would sell more than is open` });
+    return null;
+  }
+  const { order } = made;
   if (order.status === "PROPOSED") await advanceOrderStatus(db, userId, order.id, "PROPOSED", "SUBMITTED", "exit submitted (simulated)");
   if ((await getPaperOrder(db, userId, order.id))?.status === "SUBMITTED") await advanceOrderStatus(db, userId, order.id, "SUBMITTED", "ACCEPTED", "exit acknowledged (simulated)");
   const dec1 = await getDecision(db, userId, pos.decisionId); if (!dec1) return null;
@@ -199,14 +217,16 @@ export async function reconcilePosition(d: ExecutionDeps, userId: string, positi
 }
 
 /**
- * Advances open entry orders: fills at a fresh price when one exists, cancels entries whose decision was invalidated, expires orders past their time-to-live (a partial fill keeps the position it created).
- * Step 45: a resting STOP / STOP_LIMIT entry is, by its nature, filled by a LATER move, so before each attempt it is asked whether new entries are allowed right now (`stopEntryHolds` in execute.ts, where
- * every other entry check lives): while they are not, or that cannot be read, the stop entry is HELD: nothing is filled and nothing is cancelled, it still expires, and the next pass asks again.
- * (Market and limit entries that rest are advanced exactly as before this step, and nothing here concerns an exit.)
+ * Advances open orders: fills at a fresh price when one exists, cancels entries whose decision was invalidated, expires ENTRY orders past their time-to-live (a partial fill keeps the position it created).
+ * Every resting ENTRY (Phase C, TR-13: market, limit, stop, stop-limit and a partial fill's remainder; step 45 did this for stop entries only) is asked before each attempt whether new entries are allowed
+ * right now (`entryHolds` in execute.ts, where every other entry check lives): while they are not, or that cannot be read, the entry is HELD: nothing is filled and nothing is cancelled, it still
+ * expires, and the next pass asks again.
+ * EXIT orders are never held and, Phase C (TR-16), NEVER EXPIRE: a required exit that found no usable price rests and is attempted again on every pass until it fills (reducing risk is never
+ * given up). Before Phase C the 30-minute time-to-live expired exits too, and the exit's idempotency key then resolved to the EXPIRED order for ever, so the same stop exit was never raised again.
  */
 export async function advanceOpenOrders(d: ExecutionDeps): Promise<{ examined: number; filled: number; expired: number; cancelled: number; waiting: number; healed: number }> {
   const db = d.eval.db, t = (d.eval.now ?? (() => new Date()))(), r = { examined: 0, filled: 0, expired: 0, cancelled: 0, waiting: 0, healed: 0 };
-  const stopEntryHold = stopEntryHolds(d, t);
+  const entryHold = entryHolds(d, t);
   for (const userId of [...new Set((await listActiveAccounts(db)).map((a) => a.userId))]) {
     r.healed += await healCommittedFills(d, userId, t); // first: repair what a worker that died after a fill commit left behind (G-47)
     for await (const order of eachPaperOrder(db, userId, { statuses: ["ACCEPTED", "PARTIALLY_FILLED"] })) { // R2-D01: every working order in bounded pages (was the oldest 200 only)
@@ -214,7 +234,7 @@ export async function advanceOpenOrders(d: ExecutionDeps): Promise<{ examined: n
       const dec1 = await getDecision(db, userId, order.decisionId); if (!dec1) continue;
       if (order.purpose === "ENTRY" && dec1.invalidated) { if (await advanceOrderStatus(db, userId, order.id, ["ACCEPTED", "PARTIALLY_FILLED"], "CANCELLED", `decision invalidated: ${dec1.invalidated.reasonCode}`)) r.cancelled++; await syncIfFilled(d, userId, dec1, order.id); continue; }
       if (order.purpose === "ENTRY" && dec1.validUntil instanceof Date && dec1.validUntil.getTime() <= t.getTime()) { if (await advanceOrderStatus(db, userId, order.id, ["ACCEPTED", "PARTIALLY_FILLED"], "EXPIRED", "decision validity window passed")) r.expired++; await syncIfFilled(d, userId, dec1, order.id); continue; } // Phase 2: an entry (a resting limit especially) never outlives its approval
-      if (t.getTime() - order.createdAt.getTime() > d.config.orderTtlMinutes * 60_000) { if (await advanceOrderStatus(db, userId, order.id, ["ACCEPTED", "PARTIALLY_FILLED"], "EXPIRED", "order time-to-live passed")) r.expired++; await syncIfFilled(d, userId, dec1, order.id); continue; }
+      if (order.purpose === "ENTRY" && t.getTime() - order.createdAt.getTime() > d.config.orderTtlMinutes * 60_000) { if (await advanceOrderStatus(db, userId, order.id, ["ACCEPTED", "PARTIALLY_FILLED"], "EXPIRED", "order time-to-live passed")) r.expired++; await syncIfFilled(d, userId, dec1, order.id); continue; } // TR-16: the time-to-live is an ENTRY rule; an exit rests until it fills
       const cand = await getCandidate(db, dec1.candidateId); const rq = await getExecutionRequest(db, userId, dec1.id, "PAPER");
       const pos = await getPositionForDecision(db, userId, dec1.id);
       const fees = (pos ? (rulesOf(pos).fees as FeeSchedule | null) : null) ?? (cand && d.eval.specs ? await (async () => { const sp = await d.eval.specs!.instrument({ exchange: cand.exchange, underlying: cand.underlying, instrumentType: cand.strike !== null && cand.optionType !== null ? "option" : "equity", at: t, userId }).catch(() => null); return sp ? d.eval.specs!.fees({ segment: sp.segment, at: t, userId }).catch(() => null) : null; })() : null);
@@ -222,7 +242,8 @@ export async function advanceOpenOrders(d: ExecutionDeps): Promise<{ examined: n
       const lot = pos ? rulesOf(pos).lotSize : (await d.eval.specs?.instrument({ exchange: cand.exchange, underlying: cand.underlying, instrumentType: cand.strike !== null && cand.optionType !== null ? "option" : "equity", at: t, userId }).catch(() => null))?.lotSize;
       if (!lot) { r.waiting++; continue; }
       const rules = pos ? rulesOf(pos) : ({ ...(await import("./position")).DEFAULT_RULES_BASE, ladder: d.config.ladder, trailAfterR: d.config.trailAfterR, sessionCloseExitMinutes: d.config.sessionCloseExitMinutes, instrumentKind: cand.strike !== null && cand.optionType !== null ? "option" : "equity", stopBasis: cand.strike !== null && cand.optionType !== null ? "premium" : "price", lotSize: lot, expiry: cand.expiry, strike: cand.strike, optionType: cand.optionType, fees } as PositionRules);
-      if (order.purpose === "ENTRY" && (order.orderType === "STOP" || order.orderType === "STOP_LIMIT")) { const hold = await stopEntryHold(userId); if (hold !== null) { r.waiting++; d.log?.("execution.stop_entry_held", { orderId: order.id, reason: hold }); continue; } }
+      if (order.purpose === "ENTRY") { const shut = entryWindowClosed(t, d.eval.extras ?? DEFAULT_RISK_EXTRAS); if (shut !== null) { r.waiting++; d.log?.("execution.entry_outside_window", { orderId: order.id, reason: shut }); continue; } } // TR-27: no entry fills outside the entry window (it waits, and expires as before)
+      if (order.purpose === "ENTRY") { const hold = await entryHold(userId); if (hold !== null) { r.waiting++; d.log?.("execution.entry_held", { orderId: order.id, orderType: order.orderType, reason: hold }); continue; } } // TR-13: every resting entry
       const res = await fillOrder(d, { userId, orderId: order.id, fees, lotSize: lot, decision: dec1, rules });
       if (res.status === "FILLED") r.filled++; else r.waiting++;
     }

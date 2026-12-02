@@ -24,6 +24,10 @@ export const OPS_ALERT_RULES: readonly OpsAlertRule[] = [
   { id: "ops.budget.uncertain_aged", severity: "CRITICAL", trigger: "an uncertain reservation has waited for reconciliation for more than 24 h", threshold: "oldest open item > 24 h", cooldownMs: 12 * 60 * MIN, resolution: "reconciled", external: true },
   { id: "ops.backup.stale", severity: "CRITICAL", trigger: "the last successful backup is older than its window, or the last attempt failed", threshold: "> 26 h since the last successful backup, or ok=false", cooldownMs: 6 * 60 * MIN, resolution: "a successful backup", external: true },
   { id: "ops.backup.status_unavailable", severity: "WARNING", trigger: "the backup status is not exported to this host", threshold: "status file missing or unreadable", cooldownMs: 24 * 60 * MIN, resolution: "the status file appears", external: false },
+  // Phase C (BE-25): the scheduled audit-chain verification (scripts/ops/verify-audit-chain.ts --status-file, written to <TWINS_STATUS_DIR>/audit-verify.json by the launcher's audit-verify command or the
+  // staging timer). Like the canary, it raises nothing until a status file exists (never scheduled on this host); once it exists, a broken chain and a stale verification are alerts.
+  { id: "ops.audit.verification_failed", severity: "CRITICAL", trigger: "the newest audit-chain verification FAILED (a chain is broken or altered, or a protection trigger is missing)", threshold: "the newest result ok=false", cooldownMs: 6 * 60 * MIN, resolution: "a passing verification", external: true },
+  { id: "ops.audit.verification_stale", severity: "WARNING", trigger: "the audit-chain verification ran before but has not passed for more than 26 h, or its status cannot be read", threshold: "> 26 h since the last PASS", cooldownMs: 24 * 60 * MIN, resolution: "a passing verification", external: true },
   { id: "ops.redis.unreachable", severity: "CRITICAL", trigger: "the scheduler cannot ping Redis (queues cannot be fed)", threshold: "ping fails at evaluation", cooldownMs: 15 * MIN, resolution: "ping succeeds", external: true },
   // Phase 9 step 13 (GR-11, GR-15): the end-to-end canary and the market-data feeds. Neither raises anything until it exists here: a canary never run (not yet scheduled) and a feed this host does not produce are silent
   { id: "ops.canary.failed", severity: "CRITICAL", trigger: "the end-to-end canary's newest run FAILED, or was REFUSED (its database is not an isolated canary database)", threshold: "the newest result", cooldownMs: 6 * 60 * MIN, resolution: "a passing run", external: true },
@@ -46,6 +50,8 @@ export interface BudgetSummaryRow { kind: string; category: string; n: number; t
 export interface BackupFacts { exported: boolean; lastOkAt: string | null; lastAttemptOk: boolean | null }
 /** GR-11: the canary's status file (canary.json). `present: false`: the canary has never run on this host (not yet scheduled): no alert. */
 export interface CanaryFacts { present: boolean; readable: boolean; outcome: "PASSED" | "FAILED" | "REFUSED" | null; finishedAt: string | null; failedStage: string | null; /** XC-06 (step 20): stages of the newest run over their stated budget; absent on an older result */ overBudget?: string[] }
+/** Phase C (BE-25): the audit-chain verification's status file (audit-verify.json). `present: false`: never run on this host: no alert. */
+export interface AuditVerifyFacts { present: boolean; readable: boolean; ok: boolean | null; ts: string | null; lastOkAt: string | null; firstFailure: string | null }
 /** GR-15: one feed file this host produces, judged by freshness-policy-v1. */
 export interface FeedFacts { file: string; kind: string; state: FreshnessState; ageSeconds: number | null; thresholdSeconds: number; session: "OPEN" | "CLOSED" }
 /** GR-01 (step 45): one pair of providers' stored observations of one instrument, already judged by provider-reconciliation-v1 (packages/dataquality). Neither provider is the truth: both are named. */
@@ -60,6 +66,8 @@ export interface OpsAlertInputs {
   redisOk: boolean;
   /** Absent (an older caller): no canary or feed rule is evaluated. */
   canary?: CanaryFacts;
+  /** Phase C (BE-25). Absent (an older caller): no audit-verification rule is evaluated. */
+  audit?: AuditVerifyFacts;
   feeds?: FeedFacts[];
   /** Step 22: one entry per channel with stored messages in the last 24 h. Absent: no capture rule is evaluated. */
   capture?: CaptureFacts[];
@@ -103,6 +111,11 @@ export function evaluateOpsAlerts(i: OpsAlertInputs): OpsAlertCandidate[] {
     else if (k.outcome === "FAILED" || k.outcome === "REFUSED") out.push(c("ops.canary.failed", "canary", k.outcome === "REFUSED" ? "The end-to-end canary refused to run: its database is not an isolated canary database." : "The end-to-end canary failed: a pipeline stage is broken.", { outcome: k.outcome, stage: k.failedStage ?? "unknown", ageSeconds: age }));
     else if (age > 26 * 3600) out.push(c("ops.canary.stale", "canary", "The end-to-end canary has not run for more than 26 hours.", { ageSeconds: age }));
     else if (k.outcome === "PASSED" && k.overBudget && k.overBudget.length > 0) out.push(c("ops.canary.slow", "canary", `The end-to-end canary passed but went over its latency budget (${LATENCY_BUDGET_VERSION}) in: ${k.overBudget.slice(0, 5).join(", ")}.`, { stages: k.overBudget.slice(0, 5).join(",") }));
+  }
+  if (i.audit?.present) {
+    const a = i.audit, okAge = a.lastOkAt ? Math.round((i.now - Date.parse(a.lastOkAt)) / 1000) : null;
+    if (a.readable && a.ok === false) out.push(c("ops.audit.verification_failed", "audit", "The audit-chain verification FAILED: a chain is broken or altered, or a protection is missing.", { firstFailure: (a.firstFailure ?? "unknown").slice(0, 60), lastOkAgeSeconds: okAge ?? -1 }));
+    else if (!a.readable || okAge === null || okAge > 26 * 3600) out.push(c("ops.audit.verification_stale", "audit", a.readable ? "The audit-chain verification has not passed for more than 26 hours." : "The audit-chain verification's status cannot be read.", { reason: a.readable ? "stale" : "unreadable", lastOkAgeSeconds: okAge ?? -1 }));
   }
   for (const f of i.feeds ?? []) {
     if (f.state === "FRESH") continue;

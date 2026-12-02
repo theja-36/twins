@@ -105,6 +105,51 @@ def _iso(ts):
     return datetime.datetime.fromtimestamp(ts, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+# TG-02b (Phase C): a failed history import names its cause with ONE of these fixed codes instead of a bare "ERROR". Only codes are sent to the API: never text, never
+# TDLib's free-form message. INGEST_HTTP_<status> (the internal API refused a batch) is kept as before.
+BACKFILL_ERROR_CODES = (
+    "FLOOD_WAIT", "TELEGRAM_TIMEOUT", "CONNECTION_STALE", "AUTH_FAILED", "CHAT_NOT_FOUND", "NOT_A_CHANNEL", "NOT_A_MEMBER", "PROTECTED_CONTENT",
+    "CHAT_NOT_APPROVED", "REQUEST_NOT_ALLOWED", "WINDOW_OUT_OF_BOUNDS", "TELEGRAM_BAD_REQUEST", "TELEGRAM_ACCESS_DENIED", "TELEGRAM_ERROR",
+    "INGEST_UNREACHABLE", "CAPTURE_ERROR", "UNEXPECTED_ERROR",
+)
+_CHAT_REASONS = {"chat_not_found": "CHAT_NOT_FOUND", "not_a_channel": "NOT_A_CHANNEL", "not_a_broadcast_channel": "NOT_A_CHANNEL", "not_a_member": "NOT_A_MEMBER", "protected_content": "PROTECTED_CONTENT"}
+
+
+def backfill_error_code(error):
+    """The fixed code for an exception raised while READING the history window (the ingest side is classified where it is posted)."""
+    from .session import AuthFailure  # (session imports this module's siblings; imported lazily like history)
+    if isinstance(error, FloodWait):
+        return "FLOOD_WAIT"
+    if isinstance(error, AuthFailure):
+        return "AUTH_FAILED"
+    if isinstance(error, CaptureError):
+        reason = getattr(error, "reason", None)
+        if reason in _CHAT_REASONS:
+            return _CHAT_REASONS[reason]
+        if reason == "telegram_timeout":
+            return "TELEGRAM_TIMEOUT"
+        if reason == "connection_stale":
+            return "CONNECTION_STALE"
+        if reason == "chat_not_approved":
+            return "CHAT_NOT_APPROVED"
+        if reason == "request_not_allowed":
+            return "REQUEST_NOT_ALLOWED"
+        if reason == "telegram_error":
+            if error.code == 400:
+                return "TELEGRAM_BAD_REQUEST"
+            if error.code == 403:
+                return "TELEGRAM_ACCESS_DENIED"
+            if error.code == 404:
+                return "CHAT_NOT_FOUND"
+            return "TELEGRAM_ERROR"
+        if str(error).startswith("internal error: history window exceeds"):
+            return "WINDOW_OUT_OF_BOUNDS"
+        return "CAPTURE_ERROR"
+    if isinstance(error, (OSError, http.client.HTTPException)):
+        return "INGEST_UNREACHABLE"
+    return "UNEXPECTED_ERROR"
+
+
 class Controller(object):
     """Driven by the session's update loop (`tick`). Holds no secret beyond the internal token inside `client`."""
 
@@ -205,7 +250,11 @@ class Controller(object):
             batch_id, observed = str(uuid.uuid4()), _iso(now)
             for i in range(0, len(importable), IMPORT_BATCH_SIZE):
                 chunk = importable[i:i + IMPORT_BATCH_SIZE]
-                status, _retry, counts = self.poster.post_detail(build_history_payload(chat_id, observed, chunk, batch_id))
+                try:
+                    status, _retry, counts = self.poster.post_detail(build_history_payload(chat_id, observed, chunk, batch_id))
+                except (OSError, http.client.HTTPException):
+                    self._report({"kind": "BACKFILL", "channelId": task["channelId"], "state": "FAILED", "read": report["total"], "sent": sent, "code": "INGEST_UNREACHABLE"})
+                    return
                 if not 200 <= status < 300:
                     self._report({"kind": "BACKFILL", "channelId": task["channelId"], "state": "FAILED", "read": report["total"], "sent": sent, "code": "INGEST_HTTP_%d" % status})
                     return
@@ -215,10 +264,16 @@ class Controller(object):
         except FloodWait:
             self._report({"kind": "BACKFILL", "channelId": task["channelId"], "state": "FAILED", "code": "FLOOD_WAIT"})
             raise
-        except (CaptureError, OSError, http.client.HTTPException):
-            self._report({"kind": "BACKFILL", "channelId": task["channelId"], "state": "FAILED", "code": "ERROR"})
+        except (CaptureError, OSError, http.client.HTTPException) as error:
+            code = backfill_error_code(error)
+            extra = {"tdlib_error": error.tdlib_error} if isinstance(error, CaptureError) and getattr(error, "tdlib_error", None) else {}
+            self.log.log("capture.backfill_failed", level="warn", reason=code, **extra)  # TDLib's own upper-case identifier, when there is one, goes to the log only
+            self._report({"kind": "BACKFILL", "channelId": task["channelId"], "state": "FAILED", "code": code})
+        except Exception:
+            self._report({"kind": "BACKFILL", "channelId": task["channelId"], "state": "FAILED", "code": "UNEXPECTED_ERROR"})  # never left RUNNING
+            raise
         finally:
             session.probe = frozenset()
 
 
-__all__ = ["Controller", "ControlError", "HttpControl", "parse_tasks", "server_message_id", "CONTROL_INTERVAL_SECONDS"]
+__all__ = ["Controller", "ControlError", "HttpControl", "parse_tasks", "server_message_id", "CONTROL_INTERVAL_SECONDS", "BACKFILL_ERROR_CODES", "backfill_error_code"]

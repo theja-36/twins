@@ -168,7 +168,7 @@ describe("capture client: unattended operation under a restart policy", () => {
     expect(runService.indexOf("egress_check()")).toBeGreaterThan(0);
     expect(runService.indexOf("egress_check()")).toBeLessThan(runService.indexOf("prepare_transport(transport, log)")); // the library is first touched after the self-test
     expect(runService.indexOf("egress_check()")).toBeLessThan(runService.indexOf("Session(transport"));
-    expect(sources[MAIN]).toContain("egress_check=egress_is_restricted");
+    expect(sources[MAIN]).toContain("egress_check=egress_check_for(cfg)"); // Phase C TG-18: egress_check_for wraps egress_is_restricted (canary AND, with a proxy, the Telegram data centre)
     expect(ingest).toContain('EGRESS_CANARY = ("1.1.1.1", 443)');
     expect(ingest).toMatch(/return error\.errno in \(errno\.ENETUNREACH, errno\.EHOSTUNREACH\)/); // a refusal/reset is NOT proof of a restriction
   });
@@ -218,7 +218,7 @@ describe("capture client: history pilot (read-only, hard-bounded, two-phase)", (
   it("the history command takes the chat explicitly and requires the three confirmed parameters to import", () => {
     expect(sources[MAIN]).toContain('"--dry-run"');
     expect(sources[MAIN]).toContain("--import needs --from-ts, --to-id and --expect-count from a confirmed dry-run");
-    expect(sources[MAIN]).toContain("egress_check=egress_is_restricted");
+    expect(sources[MAIN]).toContain("egress_check=egress_check_for(cfg)"); // Phase C TG-18: egress_check_for wraps egress_is_restricted (canary AND, with a proxy, the Telegram data centre)
   });
 });
 

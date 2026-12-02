@@ -51,6 +51,12 @@ export interface IntakeOutbox {
  * (the append-only replay log) is part of the id from the first replay on; a row that was never replayed keeps its original ids, so jobs already in the queue are unaffected.
  */
 export const OUTBOX_JOB_ID = (id: string, attemptCount: number, replayCount = 0): string => (replayCount > 0 ? `outbox-${id}-r${replayCount}-${attemptCount}` : `outbox-${id}-${attemptCount}`);
+/**
+ * Phase C (BE-15, queue-retention-v1): finished outbox jobs are no longer kept in Redis for ever. BullMQ keeps the newest N completed and N failed jobs and removes older ones, so Redis memory is
+ * bounded under its noeviction policy. The outbox ROW in PostgreSQL, not the Redis job, is the durable record: a removed job id can only be re-added by the reconciler for a row that is still
+ * PENDING/FAILED, and the worker's lease claim keeps a COMPLETED row from running twice. The counts are kept generous for forensics (failed jobs longer than completed ones).
+ */
+export const OUTBOX_JOB_RETENTION = { removeOnComplete: { count: 1000 }, removeOnFail: { count: 5000 } } as const;
 
 const sha12 = (text: string): string => createHash("sha256").update(text, "utf8").digest("hex").slice(0, 12);
 

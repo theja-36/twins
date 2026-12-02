@@ -29,14 +29,14 @@ describe("OpenAPI document", () => {
   it("describes exactly the routes that the operator route modules register (no undocumented route, no phantom route)", () => {
     const { seen } = appWithAllRoutes();
     const documented = documentedRoutes();
-    for (const r of documented) if (!r.endsWith(" /health") && !r.endsWith(" /health/status")) expect(seen.has(r), `documented but not registered: ${r}`).toBe(true);
+    for (const r of documented) if (!r.endsWith(" /health") && !r.endsWith(" /health/status") && !r.endsWith(" /health/ready")) expect(seen.has(r), `documented but not registered: ${r}`).toBe(true);
     for (const r of seen) expect(documented.has(r), `registered but not documented: ${r}`).toBe(true);
   });
   it("never documents an order route, and marks every operation with a security scheme except /health", () => {
     const paths = openApiDocument["paths"] as Record<string, Record<string, { security?: unknown }>>;
     for (const [p, item] of Object.entries(paths)) {
       expect(p).not.toMatch(/^\/(orders|fills|positions|gtt|portfolio|margins)|\/place|\/cancel|\/modify/); // `/paper/positions` is the SIMULATION; there is no broker position, order or fill route
-      for (const op of Object.values(item)) if (p !== "/health") expect(op.security, p).toBeTruthy();
+      for (const op of Object.values(item)) if (p !== "/health" && p !== "/health/ready") expect(op.security, p).toBeTruthy(); // Phase C: the readiness probe is unauthenticated and detail-free, like /health
     }
   });
   it("is served only with the bearer token", async () => {

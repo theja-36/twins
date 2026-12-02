@@ -743,6 +743,13 @@
       "when": 1797434231288,
       "tag": "0105_security_review_fixes",
       "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1797437831288,
+      "tag": "0106_security_role_and_platform_guards",
+      "breakpoints": true
     }
   ]
 }

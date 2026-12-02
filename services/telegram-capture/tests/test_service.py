@@ -411,6 +411,56 @@ class FatalHoldAndEgress(unittest.TestCase):
         self.assertLessEqual(seen["timeout"], 5)
 
 
+class EgressProxyOnly(unittest.TestCase):
+    """TG-18 (Phase C): with a SOCKS5 proxy configured, a direct route to Telegram also fails the self-test, so TDLib cannot bypass the proxy."""
+
+    def test_without_a_proxy_only_the_public_canary_is_probed(self):
+        import errno
+        from twins_capture.ingest import egress_check_for, EGRESS_CANARY
+        seen = []
+        def connect(target, timeout):
+            seen.append(target)
+            raise OSError(errno.ENETUNREACH, "unreachable")
+        check = egress_check_for(type("C", (), {"socks5": None})(), connect=connect)
+        self.assertTrue(check())
+        self.assertEqual(seen, [EGRESS_CANARY])
+
+    def test_with_a_proxy_a_direct_telegram_route_refuses_start(self):
+        import errno
+        import socket
+        from twins_capture.ingest import egress_check_for, EGRESS_CANARY, TELEGRAM_DIRECT_CANARY
+        class Conn(object):
+            def close(self):
+                pass
+        def connect(target, timeout):
+            if target == TELEGRAM_DIRECT_CANARY:
+                return Conn()  # Telegram reachable WITHOUT the proxy: the restriction is not in force
+            raise OSError(errno.ENETUNREACH, "unreachable")
+        cfg = type("C", (), {"socks5": ("egress", 1080)})()
+        check = egress_check_for(cfg, connect=connect)
+        self.assertEqual(check.targets, (EGRESS_CANARY, TELEGRAM_DIRECT_CANARY))
+        self.assertFalse(check())
+        def none_reachable(target, timeout):
+            raise socket.timeout()
+        self.assertTrue(egress_check_for(cfg, connect=none_reachable)())
+
+    def test_the_direct_canary_is_inside_telegrams_published_ranges(self):
+        import ipaddress
+        import os
+        from twins_capture.ingest import TELEGRAM_DIRECT_CANARY
+        path = os.path.join(os.path.dirname(__file__), "..", "..", "..", "infrastructure", "staging", "telegram-cidr-ipv4.txt")
+        with open(path) as handle:
+            nets = [ipaddress.ip_network(line.strip()) for line in handle if line.strip() and not line.startswith("#")]
+        self.assertTrue(any(ipaddress.ip_address(TELEGRAM_DIRECT_CANARY[0]) in n for n in nets))
+
+    def test_main_uses_the_configuration_aware_check(self):
+        import os
+        with open(os.path.join(os.path.dirname(__file__), "..", "main.py")) as handle:
+            src = handle.read()
+        self.assertEqual(src.count("egress_check=egress_check_for(cfg)"), 2)
+        self.assertNotIn("egress_check=egress_is_restricted", src)
+
+
 def service_with_check(env, check):
     calls = {"n": 0}
 

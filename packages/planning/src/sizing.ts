@@ -9,6 +9,17 @@ import type { FeeSchedule, InstrumentSpec } from "./specs";
  * Invariants are re-checked on the final answer; a violation yields NOT_SIZED, never a larger size.
  */
 export const SIZING_MODEL_VERSION = "position-sizing-v2";
+/**
+ * Phase C (TR-09 / RK-21, 2 Dec 2026): the entry a plan is SIZED at, and the entry its "maximum loss at the stop" is stated for: the WORST entry the plan permits, never the midpoint of the range.
+ * BUY: the highest entry level; SELL: the lowest. One level alone is both. null when the plan names no entry. Every entry the execution path permits fills at or better than this level plus the entry
+ * slippage (a MARKET entry is bounded at it, `marketEntryWithinPlan`; a LIMIT or STOP_LIMIT's limit lies at or inside it), so the approved loss holds for each of them. A STOP entry without a limit can
+ * still fill through a gap beyond it: that is owner decision TR-12 (STEP45 decision 1), not covered here.
+ */
+export function worstPermittedEntry(side: "BUY" | "SELL", entryLow: number | null, entryHigh: number | null): number | null {
+  const lv = [entryLow, entryHigh].filter((x): x is number => x !== null && x !== undefined && Number.isFinite(x));
+  if (lv.length === 0) return null;
+  return side === "BUY" ? Math.max(...lv) : Math.min(...lv);
+}
 export type NotSizedReason = StopProblemCode | "SPEC_UNAVAILABLE" | "FEES_UNAVAILABLE" | "CAPITAL_INVALID" | "BUDGET_NOT_POSITIVE" | "ONE_LOT_EXCEEDS_RISK_BUDGET" | "ONE_LOT_EXCEEDS_CAPITAL" | "ONE_LOT_EXCEEDS_FREEZE_LIMIT" | "MARGIN_MODEL_UNAVAILABLE" | "MULTIPLIER_INVALID" | "INVARIANT_VIOLATION" | "INPUT_INVALID";
 export interface SizingPolicy { riskPercent: string; maxRiskPerTrade: string | null; maxLots: number; maxPositionNotionalPct: string | null }
 export interface SizingInputV2 {

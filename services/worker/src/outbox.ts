@@ -9,6 +9,7 @@ import {
   findRedeliverableOutboxRows,
   findStuckOutboxRows,
   OUTBOX_JOB_ID,
+  OUTBOX_JOB_RETENTION,
   OUTBOX_QUEUE_JOB_NAME,
   PgIntakeOutbox,
   readOutboxRow,
@@ -161,6 +162,7 @@ export async function reconcileOutbox(db: Db, options: ReconcilerOptions): Promi
         jobId: OUTBOX_JOB_ID(row.id, row.attemptCount, row.replayCount),
         attempts: 3,
         backoff: { type: "exponential", delay: 1000 },
+        ...OUTBOX_JOB_RETENTION, // Phase C (BE-15): bounded finished-job retention, the same as the API's producer
       });
       await new PgIntakeOutbox(db).markEnqueued(row.id);
       summary.enqueued += 1;

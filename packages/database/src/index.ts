@@ -17,3 +17,4 @@ export * from "./stores/index";
 export * from "./opsHeartbeat";
 export * from "./evidenceGuards";
 export { MIGRATION_RETRY_CODES, migrateWithRetry } from "./migrateRetry";
+export { checkMigrationPlan, checkMigrationResult, readApplied, readMigrationsFolder, migrationHead, type JournalEntry, type AppliedRow } from "./migrateGuard"; // Phase C (BE finding 5, readiness)

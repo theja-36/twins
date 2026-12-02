@@ -164,13 +164,13 @@ describe("chain A: a Telegram signal, from the message to the learning cycle", (
     A["liveMockOrder"] = `${o!.brokerOrderId} (MOCK)`;
   });
 
-  it("8. the PAPER order is filled on the option's own premium (121), never on the index level (82 150)", async () => {
-    priceQueries.length = 0; premium.current = 121;
+  it("8. the PAPER order is filled on the option's own premium (120), never on the index level (82 150)", async () => {
+    priceQueries.length = 0; premium.current = 120; // Phase C (TR-08): a MARKET entry fills only within the plan (entry 120, stop 90); 121 would be refused as beyond the planned entry
     const r = await requestPaperExecution(execDeps(), { userId: A["userId"] as string, decisionId: A["decisionId"] as string, mode: "PAPER", idempotencyKey: `exec-${A["decisionId"]}` });
     expect(r.status).toBe("FILLED");
     expect(priceQueries.length).toBeGreaterThan(0); expect(priceQueries.every((x) => x.contract?.strike === STRIKE && x.contract.optionType === "CE" && x.contract.expiry === EXPIRY)).toBe(true);
     const fill = await one("select f.price, f.quantity, f.costs, f.price_source from paper_fills f join paper_orders o on o.id = f.order_id where o.decision_id = $1 and o.purpose = 'ENTRY'", [A["decisionId"]]);
-    expect(Number(fill["price"])).toBeGreaterThanOrEqual(121); expect(Number(fill["price"])).toBeLessThan(122); // 121 plus entry slippage
+    expect(Number(fill["price"])).toBeGreaterThanOrEqual(120); expect(Number(fill["price"])).toBeLessThan(121); // 120 plus entry slippage
     expect(fill["price_source"]).toBe("FIXTURE"); expect(Number(fill["costs"])).toBeGreaterThan(0);
     const pos = (await getPositionForDecision(db, A["userId"] as string, A["decisionId"] as string))!;
     expect(pos).toMatchObject({ status: "OPEN", instrument: U, side: "BUY" });
@@ -194,10 +194,10 @@ describe("chain A: a Telegram signal, from the message to the learning cycle", (
     expect(exits.map((e) => e["status"])).toEqual(exits.map(() => "FILLED")); expect(exits.length).toBeGreaterThanOrEqual(2);
     expect(String(exits[0]?.["exit_reason"])).toMatch(/TARGET/); expect(String(exits.at(-1)?.["exit_reason"])).toMatch(/STOP/);
     A["exits"] = exits.map((e) => String(e["exit_reason"])).join(" > "); A["realisedPnl"] = String(pos.realizedPnl); A["realisedCosts"] = String(pos.realizedCosts);
-    // the arithmetic, worked by hand from the fills: 320 bought at 121 + 5 bp = 121.0605; 160 sold at 151 - 5 bp = 150.9245; 160 sold one rupee under the breakeven stop, less 5 bp
+    // the arithmetic, worked by hand from the fills: 320 bought at 120 + 5 bp = 120.06; 160 sold at 151 - 5 bp = 150.9245; 160 sold one rupee under the breakeven stop, less 5 bp
     const fills = await q("select o.purpose, f.quantity, f.price, f.costs from paper_fills f join paper_orders o on o.id = f.order_id where o.decision_id = $1 order by f.filled_at", [A["decisionId"]]);
     expect(fills.map((f) => [f["purpose"], Number(f["quantity"])])).toEqual([["ENTRY", 320], ["EXIT", 160], ["EXIT", 160]]);
-    expect(Number(fills[0]?.["price"])).toBeCloseTo(121 * 1.0005, 6); expect(Number(fills[1]?.["price"])).toBeCloseTo(151 * 0.9995, 6);
+    expect(Number(fills[0]?.["price"])).toBeCloseTo(120 * 1.0005, 6); expect(Number(fills[1]?.["price"])).toBeCloseTo(151 * 0.9995, 6);
     const gross = 160 * (Number(fills[1]?.["price"]) - Number(fills[0]?.["price"])) + 160 * (Number(fills[2]?.["price"]) - Number(fills[0]?.["price"]));
     expect(Math.abs(Number(pos.realizedPnl) - gross)).toBeLessThan(0.01); // stored to the paisa expect(Number(pos.realizedCosts)).toBeCloseTo(fills.reduce((a, f) => a + Number(f["costs"]), 0), 2);
   });
@@ -302,7 +302,7 @@ describe("chain B: an independent opportunity, found without any Telegram input"
     // nothing is ordered before a person approves; then the paper order fills on the PREMIUM, never on the index level
     expect((await requestPaperExecution(execDeps(), { userId, decisionId: d.id, mode: "PAPER", idempotencyKey: `early-${d.id}` })).status).toBe("REFUSED");
     expect((await approveDecision(evalDeps(), { userId, decisionId: d.id, idempotencyKey: `approve-${d.id}` })).status).toBe("APPROVED");
-    premium.current = 121; const r = await requestPaperExecution(execDeps(), { userId, decisionId: d.id, mode: "PAPER", idempotencyKey: `exec-${d.id}` });
+    premium.current = 120; const r = await requestPaperExecution(execDeps(), { userId, decisionId: d.id, mode: "PAPER", idempotencyKey: `exec-${d.id}` });
     expect(r.status).toBe("FILLED"); const entry = await one("select price from paper_fills f join paper_orders o on o.id = f.order_id where o.decision_id = $1 and o.purpose = 'ENTRY'", [d.id]); expect(Number(entry["price"])).toBeLessThan(200);
     // exits on the premium: first target, tightened stop, close
     premium.current = 151; await monitorPositions(execDeps(), { users: [userId] }); premium.current = 152; await monitorPositions(execDeps(), { users: [userId] });

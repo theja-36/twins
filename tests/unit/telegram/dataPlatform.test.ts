@@ -6,7 +6,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { captureStatus, parseChannelRef } from "../../../apps/api/src/telegramChannelsApi";
+import { BACKFILL_ERROR_EXPLANATIONS, backfillErrorOf, captureStatus, parseChannelRef } from "../../../apps/api/src/telegramChannelsApi";
 import { validateIngestBody } from "../../../apps/api/src/internalIngestValidation";
 import { ACCESS_STATUSES, NEWS_SOURCES, sourceById } from "../../../apps/api/src/news/sourceCatalogue";
 import { splitTelegramText, telegramMessageUrl } from "../../../packages/ingestion/src/telegramNews";
@@ -104,5 +104,21 @@ describe("static rules", () => {
   it("the local egress allowlist proxy's own tests pass (Telegram ranges and ports only; host names refused)", () => {
     const out = execFileSync("python3", ["-E", "-s", "-B", "-m", "unittest", "test_telegram_egress_proxy"], { cwd: "infrastructure/local", encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
     expect(out).toBe("");
+  });
+});
+
+describe("TG-02b: a failed history import names its cause", () => {
+  it("every code the capture client can send has a plain explanation; INGEST_HTTP_<status> keeps its status", () => {
+    const py = readFileSync("services/telegram-capture/twins_capture/control.py", "utf8");
+    const tuple = /BACKFILL_ERROR_CODES = \(([\s\S]*?)\)\n/.exec(py)?.[1] ?? "";
+    const codes = [...tuple.matchAll(/"([A-Z0-9_]+)"/g)].map((m) => m[1] as string);
+    expect(codes.length).toBeGreaterThanOrEqual(15);
+    expect(codes).not.toContain("ERROR");
+    for (const c of codes) expect(BACKFILL_ERROR_EXPLANATIONS[c], c).toBeTruthy();
+    expect(backfillErrorOf({ code: "NOT_A_MEMBER", read: 0 })).toEqual({ code: "NOT_A_MEMBER", explanation: BACKFILL_ERROR_EXPLANATIONS["NOT_A_MEMBER"] });
+    expect(backfillErrorOf({ code: "INGEST_HTTP_503" })?.explanation).toContain("HTTP 503");
+    expect(backfillErrorOf({ code: "ERROR" })?.explanation).toContain("older capture client");
+    expect(backfillErrorOf({ read: 3 })).toBeNull();
+    expect(backfillErrorOf({ code: "free text <b>" })).toBeNull();
   });
 });

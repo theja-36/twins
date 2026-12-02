@@ -122,7 +122,7 @@ tr.atm .oc-strike{background:var(--accent-soft2)}
 .oc-tags{display:flex;gap:4px;justify-content:center;margin-top:4px;flex-wrap:wrap}.oc-tags .badge{font-size:10px;padding:1px 5px}
 .oc-oi{position:relative;min-width:120px}
 .oc-oi .num{position:relative}
-.oc-bar{position:absolute;top:7px;bottom:7px;border-radius:3px;opacity:.9}
+.oc-bar{position:absolute;top:7px;bottom:7px;border-radius:3px;opacity:.9;width:calc(clamp(0,var(--pct,0),100) * 1%)} /* FE-14: width from --pct (0-100), set by OptionChainPanel */
 .oc-bar.ce{right:10px;background:var(--loss-soft2)}.oc-bar.pe{left:10px;background:var(--gain-soft2)}
 @media (max-width:640px){table.oc .hide-sm{display:none}}
 

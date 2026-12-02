@@ -106,9 +106,11 @@ describe("NOT_COMPARABLE: never a MATCH", () => {
     for (const bad of [0, -1, "24,150", "1e5", Number.NaN]) expect(reconcileProviders(quote("kite", 24150), quote("upstox", bad), ctx), String(bad)).toMatchObject({ verdict: "NOT_COMPARABLE", reasons: ["b:invalid_last"] });
   });
   it("out of session the freshness rule is the last close, not the age: Saturday, two quotes from Friday's close reconcile; one from Thursday does not", () => {
-    const sat = { now: new Date("2026-11-28T06:00:00Z"), calendar };
+    // Phase C (MD-27): FRESH across a weekend needs the special-session list declared complete for the year; undeclared, an unknown special Saturday session cannot be ruled out (never a MATCH)
+    const sat = { now: new Date("2026-11-28T06:00:00Z"), calendar: { ...calendar, specialSessionYears: new Set(["2026"]) } };
     const close = (p: string, t: string) => quote(p, 24150, { dataTime: t, receivedAt: t });
     expect(reconcileProviders(close("kite", "2026-11-27T09:59:58Z"), close("upstox", "2026-11-27T09:59:59Z"), sat)).toMatchObject({ verdict: "MATCH", skewSeconds: 1 });
+    expect(reconcileProviders(close("kite", "2026-11-27T09:59:58Z"), close("upstox", "2026-11-27T09:59:59Z"), { now: sat.now, calendar }).verdict).toBe("NOT_COMPARABLE");
     expect(reconcileProviders(close("kite", "2026-11-26T09:59:58Z"), close("upstox", "2026-11-27T09:59:59Z"), sat).reasons).toEqual(["data_times_too_far_apart", "a:freshness_stale"]);
   });
 });

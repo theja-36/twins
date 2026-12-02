@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { assessFreshness, nseSession } from "../../../packages/shared/src/ops/freshness";
 
 /** Phase 6, plan step 8 (GR-15): the per-source freshness policy. Session-aware for market data (NSE 09:15–15:30 IST on a trading day); by age alone for the rest. */
-const cal = (holidays: string[] = []) => ({ holidays: new Set(holidays), configured: holidays.length > 0 });
+// Phase C (MD-27): these cases declare the special-session list complete for 2031 (no special session that year); the undeclared, fail-closed case is in tests/unit/marketdata/specialSessions.test.ts.
+const cal = (holidays: string[] = []) => ({ holidays: new Set(holidays), configured: holidays.length > 0, specialSessionYears: new Set(["2031"]) });
 const MON_1030 = new Date("2031-01-06T05:00:00Z"); // Monday 10:30 IST
 const SAT_1000 = new Date("2031-01-11T04:30:00Z"); // Saturday 10:00 IST
 const ago = (now: Date, s: number) => new Date(now.getTime() - s * 1000).toISOString();

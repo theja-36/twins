@@ -76,6 +76,7 @@ import { loadTelegramCandidateConfig, runTelegramCandidateCycle, classifyClaimOn
 import { readFileSync } from "node:fs";
 import { findValidationByKey, validateSignal } from "@twins/decision-intelligence";
 import { loadSignalMarketRefresh, SIGNAL_MARKET_REFRESH_ENV, type SignalMarketRefresh } from "./marketRefresh";
+import { loadMarketIngestionConfig, startMarketIngestion } from "./marketIngestion";
 import {
   marketDataProviders,
   YahooFinanceAdapter,
@@ -1179,6 +1180,9 @@ if (process.env["NODE_ENV"] !== "test" && optionSnapshotConfig.enabled) {
   let snapRunning = false;
   optionSnapshotTimer = setInterval(() => { if (snapRunning) return; snapRunning = true; void workerProgress.tick("option_snapshots", optionSnapshotConfig.intervalMs, () => runOptionSnapshotCycle({ db: workerDb.db, config: optionSnapshotConfig }).then((r) => { if (r.status === "STORED") defaultWorkerLogger.info("option.snapshot.stored", { dataAsOf: r.dataAsOf, contracts: r.contracts }); else if ("reason" in r) defaultWorkerLogger.info("option.snapshot.skipped", { status: r.status, reason: r.reason }); })).finally(() => { snapRunning = false; }); }, optionSnapshotConfig.intervalMs);
 }
+// Phase C (MD-06 / MD-08): stored market-data ingestion (owner-feed bars, Upstox candles). OFF by default; a malformed setting stops the worker at start-up (./marketIngestion.ts).
+const marketIngestionConfig = loadMarketIngestionConfig(process.env);
+const stopMarketIngestion = process.env["NODE_ENV"] !== "test" ? startMarketIngestion(workerDb.db as never, marketIngestionConfig, defaultWorkerLogger) : () => undefined;
 const quantLearningConfig = observeConfigLoad(defaultWorkerLogger, "quant-learning", () => loadLearningCycleConfig());
 // R5 learning: reads attributed paper outcomes and WRITES findings and proposals only. It never moves a strategy, edits a version or touches a decision: a person reviews every proposal.
 let quantLearningTimer: ReturnType<typeof setInterval> | null = null;
@@ -1330,6 +1334,7 @@ export async function shutdown(signal: string): Promise<void> {
   if (quantTimer) clearInterval(quantTimer);
   if (quantLearningTimer) clearInterval(quantLearningTimer);
   if (optionSnapshotTimer) clearInterval(optionSnapshotTimer);
+  stopMarketIngestion();
   if (followUpTimer) clearInterval(followUpTimer);
   if (counterfactualTimer) clearInterval(counterfactualTimer);
   if (telegramCandidateTimer) clearInterval(telegramCandidateTimer);

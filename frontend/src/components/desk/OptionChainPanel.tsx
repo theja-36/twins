@@ -8,6 +8,7 @@ import { DataRegion } from "@/ui/state";
 import { MetricStrip } from "@/ui/trading";
 import { LoadedAt } from "./parts";
 import { RSection } from "@/ui/reference";
+import { cssVars } from "@/ui/viz";
 
 /**
  * OPTION CHAIN (Phase 3, administrators: Market Intelligence). One expiry of the market feed's own chain snapshot, strike by strike: calls on the left, puts on the right, the strike in the
@@ -17,7 +18,7 @@ import { RSection } from "@/ui/reference";
 type Row = OptionChainT["rows"][number];
 const n = (v: number | null | undefined): string => (v === null || v === undefined ? "—" : String(v));
 const big = (v: number | null | undefined): string => (v === null || v === undefined ? "—" : v.toLocaleString("en-IN"));
-function Bar({ pct, side }: { pct: number | null; side: "ce" | "pe" }) { return pct === null ? null : <span className={`oc-bar ${side}`} style={{ width: `${pct > 100 ? 100 : pct < 0 ? 0 : pct}%` }} aria-hidden="true" />; }
+function Bar({ pct, side }: { pct: number | null; side: "ce" | "pe" }) { return pct === null ? null : <span className={`oc-bar ${side}`} style={cssVars({ "--pct": pct })} /* FE-14: the stylesheet clamps and draws the width (v9.css .oc-bar) */ aria-hidden="true" />; }
 
 export function OptionChainPanel() {
   const [key, setKey] = useState<string | null>(null), q = useOptionChain(key), d = q.data, a = d?.analytics ?? null;

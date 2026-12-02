@@ -6,6 +6,8 @@ import type { CSSProperties, ReactNode } from "react";
 
 type Tone = "gain" | "loss" | "flat" | "a" | "b" | "c" | "d";
 const vars = (o: Record<string, number>): CSSProperties => o as unknown as CSSProperties;
+/** CSS custom properties for a mark the stylesheet draws from a value (design rule 2: no inline layout style; the width is computed in CSS from the variable). */
+export const cssVars = vars;
 
 /** Parts of a whole. Each segment is sized by its own count; the counts are never added together. */
 export function SplitBar({ label, parts }: { label: string; parts: ReadonlyArray<{ name: string; count: number; tone: Tone }> }) {

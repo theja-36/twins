@@ -42,7 +42,7 @@ import { MarketScreen } from "@/components/desk/MarketScreen";
 import { ResearchExplorer } from "@/components/research/ResearchExplorer";
 import { OpportunitiesScreen } from "@/components/desk/OpportunitiesScreen";
 import { OverviewScreen } from "@/components/desk/OverviewScreen";
-import { BlockedPanel, ScreenFoundation } from "@/components/ScreenFoundation";
+import { BlockedPanel } from "@/components/ScreenFoundation";
 import { TraderManagementScreen } from "@/components/admin/TraderManagementScreen";
 import { DistributionScreen } from "@/components/admin/DistributionScreen";
 import { SignalsScreen } from "@/components/signals/SignalsScreen";
@@ -105,5 +105,5 @@ export default async function ScreenPage({ params }: { params: Promise<{ slug?: 
   if (screen.path === "/approvals") return <ApprovalCenterScreen />;
   if (screen.path === "/strategies") return <PlaybooksScreen role={role} />;
   if (screen.path === "/opportunities") return <OpportunitiesScreen />;
-  return <ScreenFoundation screen={screen} />;
+  notFound(); // Phase C (FE-16): every registry screen is mapped above (src/nav/registry.test.ts checks it); an unmapped one is a 404, never a placeholder
 }

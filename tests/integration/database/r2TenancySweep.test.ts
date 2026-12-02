@@ -442,10 +442,8 @@ describe("[DEFINER] privileged functions reachable by the runtime role", () => {
       // Phase 8 step 10 (0091, GR-05): reviewed. The worker's read of the administrator's verdict for the candidates it is about to distribute: candidate id, APPROVED/REJECTED and the review id
       // (no reason, no author, no user). Candidates are platform-wide; the review door itself checks the bound ACTIVE ADMIN (twins_bound_user_id).
       "twins_candidate_reviews(uuid[])": "identifier-only verdicts for platform-wide candidates (candidate id, APPROVED/REJECTED, review id); no reason, author or user",
-      "twins_telegram_link_redeem(text,bigint,bigint,text)": "binds a private Telegram chat to the trader whose one-time code (hash, unexpired, unused, active account) it presents; returns the trader and link ids only (0101)",
-      "twins_telegram_link_for_chat(bigint,bigint)": "identifier-only: the trader and link of an active link on that chat, for the Telegram user who linked it (0101)",
       "twins_trader_bot_source()": "identifier-only: which platform owner's enabled, authenticated telegram-signals hub connection runs the trader bot (instance, owner, credential version); the token is then read in the owner's own bound transaction (0102)",
-      "twins_telegram_active_links()": "identifier-only cross-user listing for the trader bot (trader, link, chat, linked time); every send then runs in the trader's own bound transaction (0101)",
+      // Phase C SE-13 (0106): the trader bot's doors (0101 redeem / chat lookup / link lists, 0105 link binding and credential) belong to the trader-bot role only (trader-bot-role.sql); asserted below
       "twins_distribution_policies()": "active traders' ids and the policy an administrator set for each, including its capital CEILING since 0074 (never the trader's own capital, positions, decisions or other private data)",
       // D35 (0074): retired. The D30 link door answers NULL and reads or writes nothing (kept defined so the role scripts' grants stay valid); its replacement twins_invitation_issue acts only for the bound administrator.
       "twins_invitation_create(uuid,text,text,text,timestamp with time zone)": "retired by migration 0074: returns NULL, reads and writes nothing",
@@ -453,13 +451,13 @@ describe("[DEFINER] privileged functions reachable by the runtime role", () => {
       "twins_invitation_regenerate(uuid,uuid,text,timestamp with time zone)": "retired by migration 0075: returns no row, reads and writes nothing",
       // D50 (0078): retired. The Stage 10.6 env-limit reservation door answers DENIED and reads or writes nothing (kept defined so the role scripts' grants stay valid); every reservation goes through twins_ai_reserve_policy.
       "twins_ai_reserve(uuid,numeric,numeric,numeric,numeric,numeric)": "retired by migration 0078: returns DENIED, reads and writes nothing",
-      // step 45 (0105, security review finding 4): the trader bot runs outside any request; it lists links and reads its own sealed token only through these
-      "twins_telegram_active_link_identities()": "identifier-only cross-user listing for the trader bot (trader, link, chat, Telegram user, linked time; TRADER accounts only); every send then binds the trader through that link (0105)",
-      "twins_trader_bot_credential()": "the ACTIVE sealed envelope (ciphertext) of THE connection twins_trader_bot_source names, and nothing else; opened only in the API process (0105)",
     };
     const unreviewed = fns.filter((f) => !/twins_bound_user_id\s*\(/.test(f.src) && !REVIEWED[f.fn.replace(/ /g, "").replace("timestampwithtimezone", "timestamp with time zone")] && !REVIEWED[f.fn]).map((f) => f.fn);
     expect(unreviewed).toEqual([]);
     expect(fns.map((f) => f.fn)).not.toContain("twins_bind_system_user(uuid)");
+    // Phase C SE-13 (0106): the API role can no longer act as a Telegram-linked trader, list the links or read the bot credential
+    for (const d of ["twins_bind_telegram_link(bigint,bigint)", "twins_telegram_active_link_identities()", "twins_trader_bot_credential()", "twins_telegram_link_redeem(text,bigint,bigint,text)", "twins_telegram_link_for_chat(bigint,bigint)", "twins_telegram_active_links()"])
+      expect(fns.map((f) => f.fn.replace(/ /g, "")), d).not.toContain(d);
   });
   it("the admin aggregate doors return no user identifier column", async () => {
     for (const f of ["twins_ai_platform_breakdown", "twins_expert_usage", "twins_marketplace_usage", "twins_marketplace_queue_state", "twins_news_platform_usage", "twins_ai_budget_usage"]) {

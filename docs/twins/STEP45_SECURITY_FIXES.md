@@ -105,6 +105,7 @@ Fixes for three findings of `docs/twins/STEP45_SECURITY_REVIEW.md`. **In the rep
   - `tests/unit/rehearsal/targetConfig.test.ts`
   - `tests/integration/database/migrationUpgrade0057/0058/0059/0063/0064.test.ts`
   - Run to confirm: `intakeOutbox.test.ts` fails 1 of 12 and `targetConfig.test.ts` fails 3 of its tests on these pins. Both already failed with 0103 and 0104 in the journal.
+  - Correction (Phase C, 2 Dec 2026): `intakeOutbox.test.ts` passes 12 of 12 on this branch (re-run 2 Dec 2026); the pin had already been moved. The `targetConfig.test.ts` note is not re-checked here.
 - `tests/integration/database/r2TenancySweep.test.ts`, test "11/12" (the `REVIEWED` list of definer doors): two new entries are needed. Suggested text:
   - `"twins_telegram_active_link_identities()": "identifier-only cross-user listing for the trader bot (trader, link, chat, Telegram user, linked time; TRADER accounts only); every send then binds the trader through that link (0105)"`
   - `"twins_trader_bot_credential()": "the ACTIVE sealed envelope (ciphertext) of THE connection twins_trader_bot_source names, and nothing else; opened only in the API process (0105)"`

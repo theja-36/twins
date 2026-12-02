@@ -82,7 +82,7 @@ describe("role separation in the staging stack", () => {
   });
   it("the API and the worker refuse to start (exit 82) outside development unless they run as the least-privilege role", () => {
     // R2 closure: outside development the API runs BOTH checks before listening - the runtime role separation and the three-pool boundary (auth and platform pools present, each role inside its boundary)
-    expect(read("apps/api/src/index.ts")).toMatch(/appEnv !== "development"\) \{\s*await enforceRuntimeRoleSeparation\("api", getPool\(\)\);[\s\S]{0,400}?await enforceApiRoleBoundaries\(\{ runtime: getPool\(\), auth: rolePool\("auth"\)\?\.pool \?\? null, platform: rolePool\("platform"\)\?\.pool \?\? null \}\);\s*\}/);
+    expect(read("apps/api/src/index.ts")).toMatch(/appEnv !== "development"\) \{\s*await enforceRuntimeRoleSeparation\("api", getPool\(\)\);[\s\S]{0,400}?await enforceApiRoleBoundaries\(\{ runtime: getPool\(\), auth: rolePool\("auth"\)\?\.pool \?\? null, platform: rolePool\("platform"\)\?\.pool \?\? null, traderBot: rolePool\("trader_bot"\)\?\.pool \?\? null \}\);\s*\}/); // Phase C SE-13: the optional trader-bot pool is checked too
     expect(read("services/worker/src/index.ts")).toMatch(/appEnv !== "development"\) await enforceRuntimeRoleSeparation\("worker", workerDb\.pool\)/);
   });
 });

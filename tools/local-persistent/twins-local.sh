@@ -24,6 +24,12 @@
 #   bash tools/local-persistent/twins-local.sh verify-db | vault-check | build-frontend | restart-frontend | restart-api | restore-drop
 #   bash tools/local-persistent/twins-local.sh pg-tools        the host PostgreSQL client tools: where they are, their versions against the server, and a readiness check (no credential used)
 #   bash tools/local-persistent/twins-local.sh disk            free disk space against the host disk guard's thresholds (reads only; the same line `status` prints)
+#   bash tools/local-persistent/twins-local.sh supervise-install [--yes] [--at-login] [api worker scheduler frontend backup audit-verify]   launchd supervision (Phase C; prints the plan, installs ONLY with --yes)
+#   bash tools/local-persistent/twins-local.sh supervise-uninstall [--yes] [components] | supervise-status      remove supervision (dry run without --yes) | what launchd runs
+#   bash tools/local-persistent/twins-local.sh serve api|worker|scheduler|frontend   one service in the foreground (what launchd runs; not for hand use)
+#   bash tools/local-persistent/twins-local.sh backup-scheduled | backup-prune [--apply] | offhost-backup   the daily backup run (status, prune, off-host if configured) | retention (keeps all unless TWINS_BACKUP_KEEP_DAYS) | the off-host copy (only if configured, O4)
+#   bash tools/local-persistent/twins-local.sh restore-rehearsal [<file.dump>]   the newest backup into a THROWAWAY container: verify-db, row counts, vault check, timing; container removed
+#   bash tools/local-persistent/twins-local.sh audit-verify    read-only audit-chain verification; status file for the ops.audit.* alerts
 #
 # Host disk guard (step 45, docs/twins/STEP45_HOST_DISK_GUARD.md): `up`, `backup`, `build-frontend`, `build-backend` and `restore-check` first print the free disk space. Below the CRITICAL
 # threshold (5 GiB or 5% free by default) they REFUSE with exit 3; below WARN (10 GiB or 10%) they warn and go on. For an emergency restore only: TWINS_DISK_GUARD_OVERRIDE=yes.
@@ -59,7 +65,7 @@ BACKEND_PATHS=(apps services packages adapters scripts infrastructure package.js
 PGC="twins-pg-$INSTANCE"; RDC="twins-redis-$INSTANCE"; PGV="twins_${INSTANCE}_pgdata"; RDV="twins_${INSTANCE}_redisdata"
 DB="twins_$INSTANCE"; OWNER=twins_owner; KC="twins-$INSTANCE"; SCRATCH="${DB}_restore_check"
 TSX="$ROOT/node_modules/.bin/tsx"; MARK="--twins-instance=$INSTANCE"
-RUNTIME_ROLES=(app auth platform system)
+RUNTIME_ROLES=(app auth platform system trader_bot)   # Phase C SE-13: twins_trader_bot runs the API's trader Telegram bot loop (infrastructure/staging/trader-bot-role.sql)
 
 # ── host disk guard (step 45; policy host-disk-policy-v1) ───────────────────────────────────────────────────────────────────────────────────────────────
 # Twice in 24 hours (30 Nov 2026 21:44 UTC, 1 Dec 2026 07:49 UTC) the host disk filled up: Docker's virtual machine stopped, PostgreSQL and Redis went with it, and nothing had warned anybody.
@@ -145,7 +151,22 @@ redis_url() { printf 'redis://default:%s@127.0.0.1:%s' "$(kc_get redis)" "$REDIS
 pgq() { docker exec -i "$PGC" psql -U "$OWNER" -d "${PGDB:-$DB}" -v ON_ERROR_STOP=1 -q "$@"; }   # local socket inside the container; statements arrive on standard input
 # A clean environment for a service: nothing inherited from the calling shell except the basics, so a stray provider key or demo switch cannot leak in.
 clean_env() { local v; for v in $(compgen -e); do case "$v" in PATH|HOME|USER|LOGNAME|LANG|LC_ALL|LC_CTYPE|TMPDIR|TZ|TERM|PWD|SHLVL) ;; *) unset "$v" 2>/dev/null || true;; esac; done; }
-base_env() { export NODE_ENV=production APP_ENV=staging TWINS_ENV_NAME="local-$INSTANCE" LIVE_TRADING=false TRADING_MODE=paper; }   # APP_ENV=staging turns ON the start-up privilege checks (exit 82 if a role is too powerful)
+# Phase C (MD-26 / MD-27 / MD-05): exchange-calendar and Kite-ticker settings for every service, read from "$STATE/market-settings" (NAME=VALUE lines, '#' comments). Only the names below are
+# read; any other name or a value outside [A-Za-z0-9,:@._-] stops the launcher. Nothing is set by default: no holidays (D18), no special sessions (MD-27; freshness then fails closed across weekends
+# and holidays), the ticker OFF (D23). The values are the owner's data and decisions; this only passes them through.
+MARKET_SETTINGS_FILE="$STATE/market-settings"
+market_settings_env() {
+  [ -f "$MARKET_SETTINGS_FILE" ] || return 0
+  local line name value
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in ''|'#'*) continue;; esac
+    name="${line%%=*}"; value="${line#*=}"
+    case "$name" in TWINS_KITE_HOLIDAYS|TWINS_EXCHANGE_SPECIAL_SESSIONS|TWINS_EXCHANGE_SPECIAL_SESSIONS_COMPLETE_YEARS|TWINS_KITE_TICKER_ENABLED|TWINS_KITE_EXPORT_INTERVAL_SECONDS|TWINS_KITE_UNDERLYINGS|TWINS_KITE_OPTION_EXPIRIES) ;; *) die "$MARKET_SETTINGS_FILE: '$name' is not a market setting";; esac
+    [[ "$value" =~ ^[A-Za-z0-9,:@._-]*$ ]] || die "$MARKET_SETTINGS_FILE: the value of $name has characters outside A-Z a-z 0-9 , : @ . _ -"
+    export "$name=$value"
+  done <"$MARKET_SETTINGS_FILE"
+}
+base_env() { export NODE_ENV=production APP_ENV=staging TWINS_ENV_NAME="local-$INSTANCE" LIVE_TRADING=false TRADING_MODE=paper; market_settings_env; }   # APP_ENV=staging turns ON the start-up privilege checks (exit 82 if a role is too powerful)
 
 # ── containers ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 wait_for() { local what="$1" n=0; shift; until "$@" >/dev/null 2>&1; do n=$((n + 1)); [ "$n" -lt 90 ] || die "$what did not become ready"; sleep 1; done; }
@@ -154,7 +175,7 @@ pg_up() {
   if ! docker inspect "$PGC" >/dev/null 2>&1; then
     docker volume create "$PGV" >/dev/null
     # The image insists on an initial password. It is a throwaway, replaced below by the Keychain value, so what `docker inspect` shows opens nothing.
-    docker run -d --name "$PGC" --restart unless-stopped --label "twins.instance=$INSTANCE" -p "127.0.0.1:$PG_PORT:5432" -v "$PGV:/var/lib/postgresql/data" \
+    docker run -d --name "$PGC" --restart unless-stopped --label "twins.instance=$INSTANCE" --log-opt max-size=10m --log-opt max-file=3 -p "127.0.0.1:$PG_PORT:5432" -v "$PGV:/var/lib/postgresql/data" \
       -e POSTGRES_USER="$OWNER" -e POSTGRES_DB="$DB" --env-file <(printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)") \
       --health-cmd "pg_isready -q -h 127.0.0.1 -U $OWNER -d $DB" --health-interval 10s --health-timeout 3s --health-retries 6 postgres:16-alpine >/dev/null
     echo "  created PostgreSQL container $PGC with volume $PGV"
@@ -171,12 +192,16 @@ redis_up() {
     docker volume create "$RDV" >/dev/null
     # Only the SHA-256 of the password is stored (Redis ACL file inside the volume); the password itself stays in the Keychain.
     printf 'user default on #%s ~* &* +@all\n' "$(printf %s "$(kc_get redis)" | shasum -a 256 | cut -d' ' -f1)" | docker run --rm -i -v "$RDV:/data" redis:7-alpine sh -c 'umask 077; cat > /data/users.acl; chown redis:redis /data/users.acl'
-    docker run -d --name "$RDC" --restart unless-stopped --label "twins.instance=$INSTANCE" -p "127.0.0.1:$REDIS_PORT:6379" -v "$RDV:/data" \
+    # Phase C SE-27: least capabilities. The image's entrypoint (root) only re-owns /data and drops to the redis user (su-exec), which needs CHOWN, SETUID, SETGID and, on a restart, DAC_READ_SEARCH
+    # (to walk the 0700 append-only directory); verified on redis:7-alpine with the ACL file, the append-only file and a restart. Applies to a NEWLY created container only.
+    docker run -d --name "$RDC" --restart unless-stopped --label "twins.instance=$INSTANCE" --log-opt max-size=10m --log-opt max-file=3 -p "127.0.0.1:$REDIS_PORT:6379" -v "$RDV:/data" \
+      --cap-drop ALL --cap-add CHOWN --cap-add SETUID --cap-add SETGID --cap-add DAC_READ_SEARCH --security-opt no-new-privileges \
       --health-cmd 'redis-cli ping 2>&1 | grep -qE "PONG|NOAUTH"' --health-interval 10s --health-timeout 3s --health-retries 6 \
-      redis:7-alpine redis-server --appendonly yes --appendfsync everysec --aclfile /data/users.acl >/dev/null
+      redis:7-alpine redis-server --appendonly yes --appendfsync everysec --aclfile /data/users.acl --maxmemory "$REDIS_MAXMEMORY" --maxmemory-policy noeviction >/dev/null   # Phase C: BullMQ needs noeviction (twins-local-ops.sh)
     echo "  created Redis container $RDC with volume $RDV (append-only file on, password required)"
   elif [ "$(docker inspect -f '{{.State.Running}}' "$RDC")" != true ]; then docker start "$RDC" >/dev/null; fi
   wait_for "Redis" redis_ready
+  redis_tune   # Phase C: the memory cap and noeviction on an EXISTING container too (twins-local-ops.sh)
 }
 migrate_and_grant() {
   ( clean_env; base_env; cd "$(be_root)"; export DATABASE_URL REDIS_URL; DATABASE_URL="$(db_url owner)"; REDIS_URL="$(redis_url)"; npm run db:migrate -w @twins/database ) >"$LOGS/migrate.log" 2>&1 || die "migration failed (see $LOGS/migrate.log)"
@@ -189,6 +214,9 @@ apply_role_scripts() {   # the repository's own least-privilege scripts, in the 
   pgq -v system_role=twins_system -f - <"$s/system-role.sql" >/dev/null
   pgq -v auth_role=twins_auth -f - <"$s/auth-role.sql" >/dev/null
   pgq -v platform_role=twins_platform -f - <"$s/platform-role.sql" >/dev/null
+  # Phase C SE-13 (0106): the trader bot's own role (the runtime role's grants, then the bot doors); a pinned backend copy older than the script simply skips it
+  if [ -f "$s/trader-bot-role.sql" ]; then pgq -v app_role=twins_trader_bot -f - <"$s/app-role.sql" >/dev/null; pgq -v trader_bot_role=twins_trader_bot -f - <"$s/trader-bot-role.sql" >/dev/null; fi
+  [ ! -f "$s/readiness-role.sql" ] || pgq -v app_role=twins_app -f - <"$s/readiness-role.sql" >/dev/null   # Phase C: the API's /health/ready may read the migration ledger (a pinned copy without the file skips it)
 }
 
 # ── owner feed (owner decisions D3 "staged, mine first" and D13 "on my refresh") ────────────────────────────────────────────────────────
@@ -358,7 +386,8 @@ tg_egress_up() {
   docker image inspect "$TGC_IMAGE" >/dev/null 2>&1 || die "build the capture image first: telegram-capture build"
   docker network inspect "$TGNET" >/dev/null 2>&1 || docker network create --internal --label "twins.instance=$INSTANCE" "$TGNET" >/dev/null
   if ! docker inspect "$TGE" >/dev/null 2>&1; then
-    docker run -d --name "$TGE" --restart unless-stopped --label "twins.instance=$INSTANCE" --add-host host.docker.internal:host-gateway -e "TWINS_API_RELAY_TARGET=host.docker.internal:$API_PORT" \
+    # Phase C SE-27: the proxy runs as the image's non-root user, listens on 1080 and 4100 only and needs no capability at all. Applies to a NEWLY created container only.
+    docker run -d --name "$TGE" --restart unless-stopped --label "twins.instance=$INSTANCE" --cap-drop ALL --security-opt no-new-privileges --add-host host.docker.internal:host-gateway -e "TWINS_API_RELAY_TARGET=host.docker.internal:$API_PORT" \
       -v "$ROOT/infrastructure/local/telegram_egress_proxy.py:/opt/egress/proxy.py:ro" -v "$ROOT/infrastructure/staging/telegram-cidr-ipv4.txt:/etc/twins/telegram-cidr-ipv4.txt:ro" \
       --entrypoint python3 "$TGC_IMAGE" -E -s -B /opt/egress/proxy.py >/dev/null
     docker network connect --alias egress "$TGNET" "$TGE"
@@ -497,15 +526,23 @@ rotate_log() { [ ! -f "$LOGS/$1.log" ] || mv "$LOGS/$1.log" "$LOGS/$1.log.prev";
 # It also looks at the port this instance used before the move to :3180 (local: 3300), so a server left from an older run is stopped too, and only if it runs from this build copy.
 frontend_pids() { local port p d; for port in "$FE_PORT" ${FE_OLD_PORT:-}; do for p in $(lsof -nP -tiTCP:"$port" -sTCP:LISTEN 2>/dev/null); do d="$(lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')"; case "$(ps -o command= -p "$p" 2>/dev/null)" in next-server*|*"server.js $MARK") [ "$port" = "$FE_PORT" ] || [ "$d" = "$FE_BUILD/frontend" ] && echo "$p";; esac; done; done; }
 stop_services() {
+  sup_stop_all   # Phase C: a service supervised by launchd is booted out first, so launchd does not restart what is being stopped (nothing when supervision is not installed)
   pkill -f -- "$MARK\$" 2>/dev/null || true
   local f; for f in $(frontend_pids); do kill "$f" 2>/dev/null || true; done
   local n=0; while pgrep -f -- "$MARK\$" >/dev/null 2>&1 || [ -n "$(frontend_pids)" ]; do n=$((n + 1)); [ "$n" -lt 20 ] || { pkill -9 -f -- "$MARK\$" 2>/dev/null || true; for f in $(frontend_pids); do kill -9 "$f" 2>/dev/null || true; done; break; }; sleep 1; done
 }
 # The entry paths are written with "/./" on purpose: the demo script stops its own API with `pkill -f apps/api/src/index.ts`, which must not match this instance.
+# Phase C: each service's start is split in two. <service>_exec builds the clean environment and EXECs the service; it is called in a background subshell with "nohup" by `up`, and in the
+# foreground with "" by `serve` (launchd). start_<service> under launchd supervision only asks launchd to (re)start it (sup_start in twins-local-ops.sh) and waits as before.
 start_api() {
+  feed_owner_id >/dev/null || exit 1
   rotate_log api
+  if ! sup_start api; then ( api_exec nohup ) & fi
+  wait_for "the API" curl -fs -m 2 "http://127.0.0.1:$API_PORT/health"
+}
+api_exec() {
   local owner ag=false; owner="$(feed_owner_id)" || exit 1; if agents_on; then ag=true; fi
-  ( clean_env; base_env; feed_env api "$owner"; pipeline_env
+  clean_env; base_env; feed_env api "$owner"; pipeline_env
     [ "$ag" != true ] || export TWINS_AGENT_ENGINE_ENABLED=true   # approval's research check; must agree with the database control, which was just read
     export PORT="$API_PORT" HOST=127.0.0.1 DATABASE_URL TWINS_AUTH_DATABASE_URL TWINS_PLATFORM_DATABASE_URL REDIS_URL TWINS_API_KEY TELEGRAM_WEBHOOK_SECRET
     export TWINS_STATUS_DIR="$STATE/status"   # GR-11: the canary's result (and any other exported status file) for Operations; read only
@@ -513,37 +550,49 @@ start_api() {
     export TWINS_PROVIDER_CALLBACK_URL="$CALLBACK_URL" TWINS_PUBLIC_ORIGIN="http://localhost:$FE_PORT"   # the callback receiver (loopback only) and where it sends the browser on to
     DATABASE_URL="$(db_url app)"; TWINS_AUTH_DATABASE_URL="$(db_url auth)"; TWINS_PLATFORM_DATABASE_URL="$(db_url platform)"; REDIS_URL="$(redis_url)"
     TWINS_API_KEY="$(kc_get api-service-key)"; TELEGRAM_WEBHOOK_SECRET="$(kc_get telegram-webhook-secret)"
+    # Phase C SE-13 (0106): the trader bot loop's own pool (built in memory from the Keychain, never printed); without it the bot stays off
+    ! kc_has pg-trader_bot || { export TWINS_TRADER_BOT_DATABASE_URL; TWINS_TRADER_BOT_DATABASE_URL="$(db_url trader_bot)"; }
     vault_env
     case "$INSTANCE" in verify*) export TWINS_INTEGRATIONS_TEST_PROVIDER=true;; esac   # the simulated provider exists ONLY in a verification instance
     mail_env
     ! kc_has capture-ingest-token || export TWINS_CAPTURE_INGEST_TOKEN="$(kc_get capture-ingest-token)"   # ADR-030: the internal capture endpoints exist only once telegram-capture setup ran
-    cd "$(be_root)"; exec nohup "$(be_root)/node_modules/.bin/tsx" apps/api/src/./index.ts "$MARK" >>"$LOGS/api.log" 2>&1 ) &
-  wait_for "the API" curl -fs -m 2 "http://127.0.0.1:$API_PORT/health"
+    cd "$(be_root)"; exec ${1:+"$1"} "$(be_root)/node_modules/.bin/tsx" apps/api/src/./index.ts "$MARK" >>"$LOGS/api.log" 2>&1
 }
 start_worker() {
+  feed_owner_id >/dev/null || exit 1
   rotate_log worker
+  if ! sup_start worker; then ( worker_exec nohup ) & fi
+  wait_for "the worker" grep -q "listening on" "$LOGS/worker.log"
+}
+worker_exec() {
   local owner ag=false cc; owner="$(feed_owner_id)" || exit 1; if agents_on; then ag=true; fi; cc="$(code_commit)"
   # owner decision D18 ("advisory until sourced"): with the agents on, a research agent whose data source is not configured is recorded but not required; it is required again once its source is set
-  ( clean_env; base_env; feed_env worker "$owner"; pipeline_env; web_crawl_env; ledger_agent_env; [ "$ag" != true ] || export TWINS_AGENT_ENGINE_ENABLED=true TWINS_AGENT_UNSOURCED_ADVISORY=true; export DATABASE_URL REDIS_URL TWINS_CODE_COMMIT="$cc"; DATABASE_URL="$(db_url system)"; REDIS_URL="$(redis_url)"
-    cd "$(be_root)"; exec nohup "$(be_root)/node_modules/.bin/tsx" services/worker/src/./index.ts "$MARK" >>"$LOGS/worker.log" 2>&1 ) &
-  wait_for "the worker" grep -q "listening on" "$LOGS/worker.log"
+  clean_env; base_env; feed_env worker "$owner"; pipeline_env; web_crawl_env; ledger_agent_env; [ "$ag" != true ] || export TWINS_AGENT_ENGINE_ENABLED=true TWINS_AGENT_UNSOURCED_ADVISORY=true; export DATABASE_URL REDIS_URL TWINS_CODE_COMMIT="$cc"; DATABASE_URL="$(db_url system)"; REDIS_URL="$(redis_url)"
+  cd "$(be_root)"; exec ${1:+"$1"} "$(be_root)/node_modules/.bin/tsx" services/worker/src/./index.ts "$MARK" >>"$LOGS/worker.log" 2>&1
 }
 start_scheduler() {
   rotate_log scheduler
-  # GR-11/GR-15: the alert evaluator reads the canary's result and the owner feed files' own times (read only; nothing is fetched)
-  ( clean_env; base_env; export DATABASE_URL REDIS_URL TWINS_SCHEDULER_PROVIDER_JOBS=off MARKET_WATCHLIST="" TWINS_OPPORTUNITY_ENABLED=false TWINS_STATUS_DIR="$STATE/status" TWINS_OWNER_FEED_DIR="$FEED_DIR"; DATABASE_URL="$(db_url system)"; REDIS_URL="$(redis_url)"
-    disk_env   # step 45: the ops.host.disk_low alert uses the launcher's thresholds
-    cd "$(be_root)"; exec nohup "$(be_root)/node_modules/.bin/tsx" services/scheduler/src/./index.ts "$MARK" >>"$LOGS/scheduler.log" 2>&1 ) &
+  if ! sup_start scheduler; then ( scheduler_exec nohup ) & fi
   wait_for "the scheduler (provider-free)" grep -q "provider-free mode" "$LOGS/scheduler.log"
+}
+scheduler_exec() {
+  # GR-11/GR-15: the alert evaluator reads the canary's result and the owner feed files' own times (read only; nothing is fetched)
+  clean_env; base_env; export DATABASE_URL REDIS_URL TWINS_SCHEDULER_PROVIDER_JOBS=off MARKET_WATCHLIST="" TWINS_OPPORTUNITY_ENABLED=false TWINS_STATUS_DIR="$STATE/status" TWINS_OWNER_FEED_DIR="$FEED_DIR"; DATABASE_URL="$(db_url system)"; REDIS_URL="$(redis_url)"
+  disk_env   # step 45: the ops.host.disk_low alert uses the launcher's thresholds
+  cd "$(be_root)"; exec ${1:+"$1"} "$(be_root)/node_modules/.bin/tsx" services/scheduler/src/./index.ts "$MARK" >>"$LOGS/scheduler.log" 2>&1
 }
 start_frontend() {
   [ -f "$FE_BUILD/frontend/server.js" ] || die "no frontend build yet: run 'build-frontend' first"
   rotate_log frontend
-  # Plain http on loopback: the insecure cookie mode is allowed explicitly and the origin is pinned, so only http://localhost:$FE_PORT can sign in.
-  ( clean_env; cd "$FE_BUILD/frontend"
-    export NODE_ENV=production PORT="$FE_PORT" HOSTNAME=127.0.0.1 TWINS_API_BASE_URL="http://127.0.0.1:$API_PORT" TWINS_COOKIE_MODE=dev TWINS_ALLOW_INSECURE_COOKIES=true TWINS_PUBLIC_ORIGIN="http://localhost:$FE_PORT"
-    exec nohup node server.js "$MARK" >>"$LOGS/frontend.log" 2>&1 ) &
+  if ! sup_start frontend; then ( frontend_exec nohup ) & fi
   wait_for "the frontend" curl -fs -m 5 -o /dev/null "http://127.0.0.1:$FE_PORT/login"
+}
+frontend_exec() {
+  [ -f "$FE_BUILD/frontend/server.js" ] || die "no frontend build yet: run 'build-frontend' first"
+  # Plain http on loopback: the insecure cookie mode is allowed explicitly and the origin is pinned, so only http://localhost:$FE_PORT can sign in.
+  clean_env; cd "$FE_BUILD/frontend"
+  export NODE_ENV=production PORT="$FE_PORT" HOSTNAME=127.0.0.1 TWINS_API_BASE_URL="http://127.0.0.1:$API_PORT" TWINS_COOKIE_MODE=dev TWINS_ALLOW_INSECURE_COOKIES=true TWINS_PUBLIC_ORIGIN="http://localhost:$FE_PORT"
+  exec ${1:+"$1"} node server.js "$MARK" >>"$LOGS/frontend.log" 2>&1
 }
 restart_api() { pkill -f -- "apps/api/src/./index.ts $MARK\$" 2>/dev/null || true; local n=0; while curl -fs -m 1 "http://127.0.0.1:$API_PORT/health" >/dev/null 2>&1; do n=$((n + 1)); [ "$n" -lt 20 ] || die "the API did not stop"; sleep 1; done; start_api; echo "API restarted"; }
 # Only a 'next dev' started in THIS repository's frontend/ shares the build directory. One belonging to another project is none of this launcher's business; one whose folder cannot be read counts as ours (fail safe).
@@ -565,7 +614,7 @@ up() {
   umask 077; mkdir -p "$LOGS" "$BACKUPS"
   echo "TWINS persistent local instance '$INSTANCE'"
   local owner; owner="$(feed_owner_id)" || exit 1; [ -z "$owner" ] || mkdir -p "$FEED_DIR"   # a malformed feed owner stops here, before anything is touched
-  local a; for a in pg-owner pg-app pg-auth pg-platform pg-system redis api-service-key telegram-webhook-secret; do kc_ensure_hex "$a"; done
+  local a; for a in pg-owner pg-app pg-auth pg-platform pg-system pg-trader_bot redis api-service-key telegram-webhook-secret; do kc_ensure_hex "$a"; done
   vault_init
   pg_up; redis_up; migrate_and_grant
   stop_services
@@ -592,6 +641,8 @@ status() {
   echo "  trader bot  runs inside the API while the platform owner's \"Telegram signals bot\" hub connection is enabled (Integration Hub)"
   echo "  ledger export  $(pgrep -f -- "scripts/ops/ledger-news-export.ts .*$MARK\$" >/dev/null 2>&1 && echo "running ($(ledger_mode))" || echo "not running ($(ledger_mode))")"
   echo "── API"; echo "  $(curl -fs -m 3 "http://127.0.0.1:$API_PORT/health" || echo "not answering")"
+  echo "  readiness (/health/ready): $(curl -s -m 5 "http://127.0.0.1:$API_PORT/health/ready" || echo "not answering")"   # Phase C: database, Redis and migrations at head
+  echo "  supervision: $(c=0; for x in api worker scheduler frontend backup audit-verify; do ! sup_installed "$x" || { c=$((c + 1)); printf '%s ' "$x"; }; done; [ "$c" -gt 0 ] && echo "(launchd; supervise-status for details)" || echo "none (services run under nohup; supervise-install prints the plan)")"
   if docker inspect "$PGC" >/dev/null 2>&1 && pg_ready 2>/dev/null; then
     echo "── database $DB"
     local want; want="$(node -e 'console.log(require("./packages/database/drizzle/meta/_journal.json").entries.length)')"
@@ -673,13 +724,23 @@ build_backend() {
   mv "$tmp" "$BE_BUILD"
   echo "pinned backend: $(cat "$BE_BUILD/BUILD_INFO")"; echo "the services use it from the next 'up' or restart-api (each needs the owner's yes); previous copy: $([ -d "$BE_BUILD.prev" ] && echo "$BE_BUILD.prev" || echo none)"
 }
-verify_db() { ( clean_env; base_env; cd "$(be_root)"; export V_OWNER V_APP V_AUTH V_PLATFORM V_SYSTEM; V_OWNER="$(db_url owner)"; V_APP="$(db_url app)"; V_AUTH="$(db_url auth)"; V_PLATFORM="$(db_url platform)"; V_SYSTEM="$(db_url system)"; exec "$TSX" scripts/ops/local-persistent/verify-db.ts ); }
+verify_db() { ( clean_env; base_env; cd "$(be_root)"; export V_OWNER V_APP V_AUTH V_PLATFORM V_SYSTEM; V_OWNER="$(db_url owner)"; V_APP="$(db_url app)"; V_AUTH="$(db_url auth)"; V_PLATFORM="$(db_url platform)"; V_SYSTEM="$(db_url system)"; ! kc_has pg-trader_bot || { export V_TRADER_BOT; V_TRADER_BOT="$(db_url trader_bot)"; }; exec "$TSX" scripts/ops/local-persistent/verify-db.ts ); }
 # ONLY_KEY=<id> opens with that single key instead of the whole ring (used to prove that a credential needs the key it was sealed with).
 vault_check() { local db="${1:-$DB}" only="${ONLY_KEY:-}"; ( clean_env; base_env; export V_OWNER; V_OWNER="$(db_url owner "$db")"; vault_env; [ -z "$only" ] || { TWINS_SECRET_KEYS="{\"$only\":\"$(kc_get "vault-key.$only")\"}"; TWINS_SECRET_ACTIVE_KEY="$only"; }; exec "$TSX" scripts/ops/local-persistent/vault-check.ts "$db" ); }
+# Phase C (BE-26): every backup, by hand or scheduled, ends by writing $STATE/status/backup.json (ok, epoch, last_ok_epoch: the keys the scheduler's ops.backup.* rules read), a failure too
+# (last_ok_epoch survives it). The dump is also proved READABLE (pg_restore --list) before it counts.
 backup() {
+  local rc=0 out; out="$BACKUPS/twins-$INSTANCE-$(date -u +%Y%m%dT%H%M%SZ).dump"
+  ( backup_run "$out" ) || rc=$?
+  if [ "$rc" -eq 0 ]; then backup_status --ok --file "$(basename "$out")" --bytes "$(wc -c <"$out" | tr -d ' ')"
+  else rm -f "$out.partial"; backup_status --failed --step "$([ "$rc" -eq 3 ] && echo disk_guard || echo "exit_$rc")"; echo "twins-local: BACKUP FAILED (exit $rc); the status file records it" >&2; fi
+  return "$rc"
+}
+backup_run() {
   disk_preflight backup
-  umask 077; mkdir -p "$BACKUPS"; local out; out="$BACKUPS/twins-$INSTANCE-$(date -u +%Y%m%dT%H%M%SZ).dump"
-  docker exec "$PGC" pg_dump -Fc -U "$OWNER" -d "$DB" >"$out.partial"; mv "$out.partial" "$out"
+  umask 077; mkdir -p "$BACKUPS"; local out="$1"
+  docker exec "$PGC" pg_dump -Fc -U "$OWNER" -d "$DB" >"$out.partial"; [ -s "$out.partial" ] || die "the dump is empty"
+  docker exec -i "$PGC" pg_restore --list <"$out.partial" >/dev/null || die "the dump is not readable by pg_restore"; mv "$out.partial" "$out"
   ( cd "$BACKUPS" && shasum -a 256 "$(basename "$out")" >"$(basename "$out").sha256" )
   { echo "instance $INSTANCE, database $DB, taken $(date -u +%Y-%m-%dT%H:%M:%SZ)"; echo "vault keys needed to read the credentials in this backup (they are in the Keychain, NOT in this backup):"; vault_show; } >"$out.keys.txt"
   echo "wrote $out ($(wc -c <"$out" | tr -d ' ') bytes), its .sha256 and .keys.txt"
@@ -705,7 +766,7 @@ canary_cmd() {
   local c="twins-canary-$INSTANCE" pw port rc=0 status_dir="$STATE/status" cc; cc="$(code_commit)"
   pw="$(openssl rand -hex 24)"; mkdir -p "$status_dir"; chmod 700 "$status_dir"
   docker rm -f "$c" >/dev/null 2>&1 || true
-  docker run -d --name "$c" --tmpfs /var/lib/postgresql/data:rw,size=1g -e POSTGRES_USER=twins_canary -e POSTGRES_DB=twins_canary -e POSTGRES_PASSWORD="$pw" -p 127.0.0.1::5432 postgres:16-alpine >/dev/null || die "could not start the canary's throwaway database"
+  docker run -d --name "$c" --tmpfs /var/lib/postgresql/data:rw,size=1g -e POSTGRES_USER=twins_canary -e POSTGRES_DB=twins_canary --env-file <(printf 'POSTGRES_PASSWORD=%s\n' "$pw") -p 127.0.0.1::5432 postgres:16-alpine >/dev/null || die "could not start the canary's throwaway database"
   wait_for "the canary database" docker exec "$c" pg_isready -q -h 127.0.0.1 -U twins_canary -d twins_canary
   port="$(docker port "$c" 5432/tcp | head -1 | sed 's/.*://')"; [ -n "$port" ] || { docker rm -f "$c" >/dev/null 2>&1; die "the canary database has no port"; }
   ( clean_env; export LIVE_TRADING=false NODE_ENV=production TWINS_CANARY_DATABASE_URL="postgresql://twins_canary:${pw}@127.0.0.1:${port}/twins_canary" TWINS_CODE_COMMIT="$cc"
@@ -749,6 +810,10 @@ destroy() {   # verification instances only: it can never be pointed at the real
   echo "verification instance '$INSTANCE' removed (containers, volumes, Keychain items, state directory)"
 }
 
+# Phase C operations (supervision, scheduled backup, retention, off-host copy, restore rehearsal, audit verification, Redis memory cap): tools/local-persistent/twins-local-ops.sh
+# shellcheck source=tools/local-persistent/twins-local-ops.sh
+. "$ROOT/tools/local-persistent/twins-local-ops.sh"
+
 case "${1:-}" in
   up) up;; down) down;; status) status;; restart-api) restart_api;; build-frontend) build_frontend;; build-backend) build_backend;; restart-frontend) restart_frontend;;
   admin-init) admin_init;; user-add) user_add;; rotate-key) rotate_key;; verify-db) verify_db;; vault-check) vault_check "${2:-$DB}";;
@@ -756,5 +821,7 @@ case "${1:-}" in
   backup) backup;; restore-check) restore_check "${2:-}";; restore-drop) restore_drop;; destroy) destroy;;
   setup-code) setup_code;; outbox) outbox_cmd "${2:-3}";; pg-tools) pg_tools_cmd;; canary) canary_cmd;;
   disk) DISK_LEVEL=UNKNOWN; disk_line;;
+  supervise-install) shift; supervise_install_cmd "$@";; supervise-uninstall) shift; supervise_uninstall_cmd "$@";; supervise-status) supervise_status_cmd;; serve) serve_cmd "${2:-}";;
+  backup-scheduled) backup_scheduled_cmd;; backup-prune) backup_prune_cmd "${2:-}";; offhost-backup) offhost_backup_cmd;; restore-rehearsal) restore_rehearsal_cmd "${2:-}";; audit-verify) audit_verify_cmd;;
   *) awk 'NR > 1 && /^#$/ && ++n == 2 { exit } NR > 1 { sub(/^# ?/, ""); print }' "${BASH_SOURCE[0]}"; exit 2;;   # the title and the whole command list (up to the second bare "#")
 esac

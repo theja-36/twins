@@ -1,4 +1,4 @@
-import { ADMIN, STUB, TRADER, expect, signIn, test } from "./fixtures";
+import { A11Y_MATRIX, ADMIN, STUB, TRADER, expect, expectAccessible, setTheme, signIn, test } from "./fixtures";
 
 /** Phase 10 step 42 (0100): the two automatic rules, over the REAL captured routes (e2e/fixtures/autoRules.sample.json). The administrator turns automatic release on at 85 on Opportunities;
  * a trader turns automatic PAPER trading on in Capital & Risk and sees it in Settings; a trader never sees the administrator's rule. */
@@ -28,5 +28,12 @@ test.describe("Automatic release and automatic paper trading (step 42)", () => {
     await page.goto("/settings"); await expect(page.getByTestId("auto-exec-summary")).toContainText("On, strength 85 and above"); await expect(page.getByTestId("set-auto-exec").getByRole("link", { name: "Change", exact: true })).toHaveAttribute("href", "/capital-risk#cr-a");
     const s = await page.evaluate(async () => (await fetch("/api/session/admin/auto-release")).status); expect([403, 404]).toContain(s);
     await page.goto("/opportunities"); await expect(page.getByTestId("auto-release-fold")).toHaveCount(0);
+  });
+  for (const { theme, width } of A11Y_MATRIX) test(`${theme} ${width}px: the open release rule and the trader's auto-execution card pass axe`, async ({ page }) => { // FE-11 (audit: autoRules had no axe)
+    await page.setViewportSize({ width, height: 900 }); await setTheme(page, theme);
+    await signIn(page, ADMIN); await page.goto("/opportunities"); const fold = page.getByTestId("auto-release-fold"); await fold.locator("> summary").click(); await page.getByTestId("auto-release-on").check();
+    await expectAccessible(page, "[data-testid='auto-release-fold']");
+    await page.context().clearCookies(); await setTheme(page, theme); await signIn(page, TRADER); await page.goto("/capital-risk"); await page.getByTestId("auto-exec-on").check();
+    await expectAccessible(page, "[data-testid='auto-exec']");
   });
 });

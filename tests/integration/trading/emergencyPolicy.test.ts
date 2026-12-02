@@ -75,11 +75,26 @@ describe("the emergency-position policy (EX-12)", () => {
     await expect(approveEmergencyPolicy(db, { approvedBy: admin.id, actions: v1.actions, note: "short", expectedLatest: base + 1 })).rejects.toBeInstanceOf(EmergencyPolicyError);
     const a = await owner();
     await expect(a.query("insert into emergency_position_policies (version, policy_version, kill_switch, daily_loss_halt, drawdown_halt, approved_by, note) values ($2, 'emergency-position-policy-v1', 'CLOSE_ALL', 'CLOSE_ALL', 'CLOSE_ALL', $1, 'skipping versions is refused')", [admin.id, base + 5])).rejects.toThrow(/not the next version/);
-    await expect(a.query("insert into emergency_position_policies (version, policy_version, kill_switch, daily_loss_halt, drawdown_halt, approved_by, note) values ($2, 'emergency-position-policy-v1', 'PANIC', 'CLOSE_ALL', 'CLOSE_ALL', $1, 'an action outside the closed set')", [admin.id, base + 2])).rejects.toThrow(/check/);
+    // Phase C SE-08 (0106): the CHECK constraints run after the owner guard, so this direct insert is made bound as the platform owner (rolled back)
+    const asOwnerAdmin = async (who: string, s: string, p: unknown[]) => { await a.query("begin"); try { await a.query("select twins_bind_system_user($1::uuid)", [who]); return await a.query(s, p); } finally { await a.query("rollback"); } };
+    await expect(asOwnerAdmin(admin.id, "insert into emergency_position_policies (version, policy_version, kill_switch, daily_loss_halt, drawdown_halt, approved_by, note) values ($2, 'emergency-position-policy-v1', 'PANIC', 'CLOSE_ALL', 'CLOSE_ALL', $1, 'an action outside the closed set')", [admin.id, base + 2])).rejects.toThrow(/check/);
     await expect(a.query("update emergency_position_policies set kill_switch = 'LEAVE_PROTECTION' where version = $1", [base + 1])).rejects.toThrow();
     await expect(a.query("delete from emergency_position_policies where version = $1", [base + 1])).rejects.toThrow();
     expect((await a.query("select metadata from audit_events where event_type = 'emergency_policy.approved' and entity_id = $1", [v1.id])).rows.map((r) => r.metadata)).toEqual([{ version: base + 1, previousVersion: base === 0 ? null : base, actions: v1.actions, policyVersion: "emergency-position-policy-v1" }]);
     expect((await listEmergencyPolicies(db, 10)).map((x) => x.version)[0]).toBe(base + 1);
+  }, 60_000);
+
+  it("Phase C SE-08 (0106): the DATABASE appends a version only for the platform owner bound to the transaction, under their own id", async () => {
+    const cur = (await latestEmergencyPolicy(db))?.version ?? 0, a = await owner();
+    const ins = "insert into emergency_position_policies (version, policy_version, kill_switch, daily_loss_halt, drawdown_halt, approved_by, note) values ($2, 'emergency-position-policy-v1', 'LEAVE_PROTECTION', 'LEAVE_PROTECTION', 'LEAVE_PROTECTION', $1, 'a direct insert for the guard test')";
+    const bound = async (who: string | null, approvedBy: string) => { await a.query("begin"); try { if (who) await a.query("select twins_bind_system_user($1::uuid)", [who]); return await a.query(ins, [approvedBy, cur + 1]); } finally { await a.query("rollback"); } };
+    await expect(bound(null, admin.id)).rejects.toThrow(/only the platform owner/); // unbound: any runtime transaction used to be able to do this
+    await expect(bound(plain.id, plain.id)).rejects.toThrow(/only the platform owner/); // a plain administrator
+    await expect(bound(admin.id, plain.id)).rejects.toThrow(/approved_by must be the platform owner/); // the owner, naming someone else
+    expect((await bound(admin.id, admin.id)).rowCount).toBe(1); // the owner, under their own id (rolled back)
+    // through the store: a plain administrator is refused by the database even though the API is the first gate
+    await expect(approveEmergencyPolicy(db, { approvedBy: plain.id, actions: { KILL_SWITCH: "LEAVE_PROTECTION", DAILY_LOSS_HALT: "LEAVE_PROTECTION", DRAWDOWN_HALT: "LEAVE_PROTECTION" }, note: "a plain administrator tries the store", expectedLatest: cur })).rejects.toThrow();
+    expect((await latestEmergencyPolicy(db))?.version ?? 0).toBe(cur);
   }, 60_000);
 
   it("CLOSE_ALL on the kill switch: the whole position exits once at the next fresh price (EMERGENCY_EXIT), and the note names the mode, activation, action and policy version", async () => {

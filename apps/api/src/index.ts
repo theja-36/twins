@@ -38,6 +38,8 @@ import { createUpstoxAdapter } from "./integrations/adapters/upstox.js";
 import { createApifyAdapter } from "./integrations/adapters/apify.js";
 import { createNewsFeedAdapter } from "./integrations/adapters/newsFeed.js";
 import { NewsSourceService } from "./news/sourceService.js";
+import { loadFeedScheduleConfig, startFeedSchedule } from "./news/feedSchedule.js";
+import { listCollectionRuns, listIntegrationInstances } from "@twins/database";
 import { createTelegramAdapter } from "./integrations/adapters/telegramBot.js";
 import { createFredAdapter } from "./integrations/adapters/fred.js";
 import { createWhatsAppAdapter } from "./integrations/adapters/whatsapp.js";
@@ -105,12 +107,14 @@ import { getValidationEligibility } from "@twins/signals";
 import { describeUpdateChat, loadTelegramIntakePolicy, normalizeRawUpdate, type TelegramIntakePolicy } from "@twins/adapter-telegram";
 import { registerInternalIngest, resolveCaptureCaps, resolveCaptureIngestToken, type CaptureCaps } from "./internalIngest.js";
 import { ProviderDataError } from "@twins/types";
-import { buildMessageOutboxInput, createRegistryIntakePolicy, OUTBOX_JOB_ID, OUTBOX_QUEUE_JOB_NAME, PgIntakeOutbox, type IntakeOutbox } from "@twins/ingestion";
+import { buildMessageOutboxInput, createRegistryIntakePolicy, OUTBOX_JOB_ID, OUTBOX_JOB_RETENTION, OUTBOX_QUEUE_JOB_NAME, PgIntakeOutbox, type IntakeOutbox } from "@twins/ingestion";
 import { registerInternalCapture } from "./internalCapture.js";
 import { createTelegramChannelService, registerTelegramChannelRoutes } from "./telegramChannelsApi.js";
 import { observe, recordProcessStart } from "@twins/alerting";
 import { currentRuntimeState } from "@twins/runtime-state";
 import { buildStatus } from "./statusSurface.js";
+import { registerReadinessRoute } from "./readiness.js"; // Phase C: GET /health/ready (readiness, distinct from liveness)
+import { migrationHead } from "@twins/database";
 import { registerRiskRoutes } from "./riskApi.js";
 import { registerIntelligenceRoutes } from "./intelligenceApi.js";
 import { buildProviderStatus, registerProviderStatusRoutes } from "./providerStatus.js";
@@ -237,7 +241,8 @@ async function recordApiStart(logger: ReturnType<typeof observe>["logger"]): Pro
  * R2 closure: the API's dedicated database roles, each in its own small pool, opened only when its connection string is configured. auth -> auth-role.sql (the AuthService store), platform ->
  * platform-role.sql (the shared-service-key routes over the legacy operator book). Without the variable the API falls back to its main pool, which only local development may do (see the start-up check).
  */
-const ROLE_POOL_ENV = { auth: "TWINS_AUTH_DATABASE_URL", platform: "TWINS_PLATFORM_DATABASE_URL" } as const;
+// Phase C SE-13 (migration 0106): trader_bot -> trader-bot-role.sql, the trader Telegram bot loop ONLY (the one role holding the Telegram-link binding door; no HTTP route uses it)
+const ROLE_POOL_ENV = { auth: "TWINS_AUTH_DATABASE_URL", platform: "TWINS_PLATFORM_DATABASE_URL", trader_bot: "TWINS_TRADER_BOT_DATABASE_URL" } as const;
 const rolePools: Partial<Record<keyof typeof ROLE_POOL_ENV, BoundedDbHandle>> = {};
 function rolePool(kind: keyof typeof ROLE_POOL_ENV): BoundedDbHandle | null {
   const url = readEnv(ROLE_POOL_ENV[kind]);
@@ -265,6 +270,11 @@ export interface ApiOptions {
   authDb?: Db;
   /** R2 closure D-R2-1: the handle of every shared-service-key / admin-key route and of the admin session's legacy notification feed. Default: the TWINS_PLATFORM_DATABASE_URL pool (platform-role.sql), else `db`. */
   platformDb?: Db;
+  /**
+   * Phase C SE-13 (migration 0106): the trader Telegram bot loop's handle (trader-bot-role.sql: the Telegram-link binding door, the link list and THE bot credential door; the API role holds none of
+   * them). Default: the TWINS_TRADER_BOT_DATABASE_URL pool; with `db` given (tests), `db`; in local development without the variable, `db`. Otherwise, without it the bot stays OFF.
+   */
+  traderBotDb?: Db;
   /** The durable intake outbox. Defaults to the PostgreSQL implementation over `db`; tests may inject a clearly test-owned in-memory one. */
   intakeOutbox?: IntakeOutbox;
   logger?: boolean | object;
@@ -340,6 +350,7 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
   const db = options.db ?? getDb();
   const authDb = options.authDb ?? options.db ?? rolePool("auth")?.db ?? db; // R2 closure D-R2-4
   const platformDb = options.platformDb ?? options.db ?? rolePool("platform")?.db ?? db; // R2 closure D-R2-1
+  const traderBotDb: Db | null = options.traderBotDb ?? options.db ?? rolePool("trader_bot")?.db ?? (config.appEnv === "development" ? db : null); // Phase C SE-13
 
   const app = Fastify({
     logger: options.logger ?? (process.env["NODE_ENV"] === "test" ? false : true),
@@ -355,6 +366,7 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
   instrumentPool(poolOf(db), "runtime");
   if (authDb !== db) instrumentPool(poolOf(authDb), "auth");
   if (platformDb !== db) instrumentPool(poolOf(platformDb), "platform");
+  if (traderBotDb && traderBotDb !== db) instrumentPool(poolOf(traderBotDb), "trader_bot");
   instrumentRedis(ownedRedis, "queue");
   const structuredLog = (options.structuredLogger ?? observe("api").logger).child({ service: "api" });
 
@@ -418,7 +430,7 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
     if (waitForQueueReady && !(await waitForQueueReady(remaining()))) throw new QueueUnavailableError("not_attempted");
     const outcome = await settleWithin(
       Promise.resolve().then(() =>
-        telegramQueue.add(OUTBOX_QUEUE_JOB_NAME, { jobType: OUTBOX_QUEUE_JOB_NAME, outboxId }, { jobId: OUTBOX_JOB_ID(outboxId, attemptCount), attempts: 3, backoff: { type: "exponential", delay: 1000 } }),
+        telegramQueue.add(OUTBOX_QUEUE_JOB_NAME, { jobType: OUTBOX_QUEUE_JOB_NAME, outboxId }, { jobId: OUTBOX_JOB_ID(outboxId, attemptCount), attempts: 3, backoff: { type: "exponential", delay: 1000 }, ...OUTBOX_JOB_RETENTION }),
       ),
       remaining(),
     );
@@ -531,6 +543,15 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
     // Stage 10.1: the Integration Control Plane (session-protected, owner-scoped, write-only credentials). Without a key ring (TWINS_SECRET_KEYS / TWINS_SECRET_ACTIVE_KEY) credentials cannot be stored: the API still starts and says so.
     const catalogue = buildCatalogue(process.env, [createKiteAdapter(), createDhanAdapter(), createApifyAdapter(), createNewsFeedAdapter(), createTelegramAdapter(), createFredAdapter(), createAiAdapter("openrouter"), createUpstoxAdapter(), createWhatsAppAdapter(), createWebCrawlerAdapter(), createTelegramSignalsAdapter()]), cipher = new EnvelopeCipher(loadKeyRing(process.env));
     const newsService = new NewsSourceService({ db: db as never, cipher, webRulesApproved: async (u, id) => (await usableRuleVersion(db as never, u, id)) !== null }); // 0080: approved AND written for the website the connection points at now
+    { // NW-02 (Phase C): scheduled RSS/Atom collection through the same lifecycle; OFF unless TWINS_NEWS_FEED_SCHEDULE=on AND owners are named (./news/feedSchedule.ts)
+      const stopFeeds = startFeedSchedule(loadFeedScheduleConfig(process.env), {
+        listInstances: (owner) => listIntegrationInstances(db as never, owner), listRuns: (owner, id) => listCollectionRuns(db as never, owner, id, 10),
+        collect: (owner, id, key) => newsService.collect(owner, id, { idempotencyKey: key, trigger: "SCHEDULE" }),
+        safety: async () => (await evaluateSafety("intake", "api.news_feed_schedule"))?.reason ?? null,
+        log: (event, fields) => app.log.info({ event, ...fields }, event),
+      });
+      app.addHook("onClose", async () => { stopFeeds(); });
+    }
     // The provider callback receiver (local installations): the ONE address a broker sign-in returns to. A malformed setting stops start-up; a port that cannot be bound does not (sign-in is then refused, with the reason, until it can).
     const callbackConfig = loadCallbackConfig(process.env);
     const callbackReceiver = callbackConfig ? createCallbackReceiver(callbackConfig, { info: (event, fields) => app.log.info({ event, ...fields }, event), warn: (event, fields) => app.log.warn({ event, ...fields }, event) }) : null;
@@ -542,11 +563,15 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
     const integrations = new IntegrationService({ db, catalogue, cipher, enableGuard: newsService.enableGuard, afterConfigure: newsService.afterConfigure, testGuard: webTestGuard, connectGuard: async (u, m, id) => (await aiService.gateway.connectGuard(u, m, id)) ?? (await traderBotConnectGuard(db, u, m.id, id)), ...(callbackReceiver && callbackConfig ? { loginCallback: { url: callbackConfig.url, ready: () => callbackReceiver.ready() } } : {}) });
     // Phase 10 step 44 (0102): the trader Telegram bot runs while the platform owner's "Telegram signals bot" hub connection is enabled; its token is opened here like every hub credential.
     // A button press goes through the same inbox redemption and approval service as the app, then the same paper execution request. The token is never logged.
-    if (process.env["TWINS_TRADER_BOT"] !== "off") {
-      const bot = superviseTraderBot({ db: db as never, ops: { redeemLink: (u, o) => userOps.redeemLink(u, o), execute: (u, o) => userOps.execute(u, o) }, log: (event, fields) => app.log.info({ event, ...fields }),
-        source: () => traderBotSource(db as never),
-        // step 45 (0105): the bot has no session and the API role may not name a user (F5), so the sealed token of THE bot connection is read through its own definer door, and opened here
-        openToken: async (src) => { const env = await traderBotCredential(db as never); if (!env || env.instanceId !== src.instanceId || env.userId !== src.userId || env.version !== src.version) throw new Error("token_unreadable"); return String(cipher.open(env.envelope, secretAad({ userId: src.userId, instanceId: src.instanceId, version: env.version, providerId: "telegram-signals" }))["bot_token"] ?? ""); } });
+    // Phase C SE-13 (migration 0106): the bot runs on its OWN pool and role (traderBotDb, trader-bot-role.sql), the only one holding the Telegram-link doors; its button presses go through user
+    // operations built over that pool. Without that pool (outside local development) the bot stays OFF: the API role can no longer bind a trader through a link.
+    if (process.env["TWINS_TRADER_BOT"] !== "off" && !traderBotDb) app.log.warn({ event: "trader_bot.not_started", reason: "no_trader_bot_pool" }, "trader_bot.not_started");
+    if (process.env["TWINS_TRADER_BOT"] !== "off" && traderBotDb) {
+      const botOps = traderBotDb === db ? userOps : buildUserOps(traderBotDb);
+      const bot = superviseTraderBot({ db: traderBotDb as never, ops: { redeemLink: (u, o) => botOps.redeemLink(u, o), execute: (u, o) => botOps.execute(u, o) }, log: (event, fields) => app.log.info({ event, ...fields }),
+        source: () => traderBotSource(traderBotDb as never),
+        // step 45 (0105): the bot has no session and may not name a user (F5), so the sealed token of THE bot connection is read through its own definer door, and opened here
+        openToken: async (src) => { const env = await traderBotCredential(traderBotDb as never); if (!env || env.instanceId !== src.instanceId || env.userId !== src.userId || env.version !== src.version) throw new Error("token_unreadable"); return String(cipher.open(env.envelope, secretAad({ userId: src.userId, instanceId: src.instanceId, version: env.version, providerId: "telegram-signals" }))["bot_token"] ?? ""); } });
       app.addHook("onClose", async () => { await bot.stop(); });
     }
     registerIntegrationRoutes(app, { auth: authService, catalogue, cipher, service: integrations, ownerFeed: { scope: marketFeed, dir: process.env["TWINS_OWNER_FEED_DIR"] || null } });
@@ -593,6 +618,14 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
     tradingMode: config.tradingMode,
     liveTradingEnabled: config.liveTradingEnabled,
   }));
+  // Phase C: READINESS (database, Redis, migrations at this code's head), unauthenticated and detail-free; /health above stays a pure liveness probe (see ./readiness.ts)
+  registerReadinessRoute(app, {
+    pingDatabase: async () => { await db.execute(sql`select 1`); },
+    pingRedis: ownedRedis ? async () => { await ownedRedis.ping(); } : undefined,
+    appliedMigrations: async () => { const r = await db.execute(sql`select (select count(*)::int from drizzle.__drizzle_migrations) as n, (select hash from drizzle.__drizzle_migrations order by id desc limit 1) as h`); const row = r.rows[0] as { n: number | string; h: string | null } | undefined; return { count: Number(row?.n ?? -1), lastHash: row?.h ?? null }; },
+    head: migrationHead(),
+    log: (event, fields) => app.log.warn({ event, ...fields }),
+  });
 
   // ── Operational status (authenticated: the unauthenticated /health above stays minimal) ──
   const startedAt = new Date();
@@ -617,7 +650,7 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
   // R3: the Operations Centre API (ADMIN session only) and the Prometheus text endpoint (shared service key only; no secret, URL, body or user id is in any metric)
   registerOpsRoutes(app, { auth: authService, db, redis: ownedRedis, rateLimitRedis: () => rateLimitRedis, statusDir: readEnv("TWINS_STATUS_DIR"),
     hostDisk: hostDiskReader(loadHostDiskConfig(process.env)), // step 45: free disk space of the host (host-disk-policy-v1); an invalid threshold stops the start
-    pools: () => [{ label: "runtime", db }, ...(authDb !== db ? [{ label: "auth", db: authDb }] : []), ...(platformDb !== db ? [{ label: "platform", db: platformDb }] : [])] });
+    pools: () => [{ label: "runtime", db }, ...(authDb !== db ? [{ label: "auth", db: authDb }] : []), ...(platformDb !== db ? [{ label: "platform", db: platformDb }] : []), ...(traderBotDb && traderBotDb !== db ? [{ label: "trader_bot", db: traderBotDb }] : [])] });
   // Phase 9 step 32 (TG-10): the human-labelled accuracy check of the message-typing rules (ADMIN session only)
   registerMessageLabelRoutes(app, { auth: authService, db });
   registerEmergencyPolicyRoutes(app, { auth: authService, db }); // Phase 9 step 37 (EX-12): the owner's emergency-position policy
@@ -969,7 +1002,7 @@ if (isDirectRun) {
   if (loadConfig().appEnv !== "development") {
     await enforceRuntimeRoleSeparation("api", getPool());
     // R2 closure D-R2-1 / D-R2-4: the dedicated auth and platform pools must exist and every pool must hold exactly its boundary (exit 82 otherwise)
-    await enforceApiRoleBoundaries({ runtime: getPool(), auth: rolePool("auth")?.pool ?? null, platform: rolePool("platform")?.pool ?? null });
+    await enforceApiRoleBoundaries({ runtime: getPool(), auth: rolePool("auth")?.pool ?? null, platform: rolePool("platform")?.pool ?? null, traderBot: rolePool("trader_bot")?.pool ?? null });
   }
   // P0 hardening (HB-03 / HB-04): same research-eligibility probe as the worker, run as the role that serves the approval routes (the platform role); fatal only when the check applies
   await runResearchProbe(rolePool("platform")?.db ?? getDb(), observedApi.logger);

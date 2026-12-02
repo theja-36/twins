@@ -54,7 +54,7 @@ describe("upgrade 0057 -> 0058 (real migrator, scratch databases)", () => {
     const s = await at0057(), c = s.c;
     const want = loadExpectedMigrations(DRIZZLE);
     expect(describeMigrationMismatch(want.slice(0, 58), await recorded(c))).toBeNull();
-    expect(describeMigrationMismatch(want, await recorded(c))).toMatch(/behind: 58 of 106 migrations applied; missing 0058_tenant_list_indexes/);
+    expect(describeMigrationMismatch(want, await recorded(c))).toMatch(/behind: 58 of 107 migrations applied; missing 0058_tenant_list_indexes/);
     // legacy rows written before 0058 (bulk-loaded; triggers and FK checks off for the load only, every CHECK constraint still applies)
     const users = [randomUUID(), randomUUID()], accts = [randomUUID(), randomUUID()], inst = [randomUUID(), randomUUID()];
     await c.query("begin"); await c.query("set local session_replication_role = replica");

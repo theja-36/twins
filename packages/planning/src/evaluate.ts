@@ -1,9 +1,10 @@
-import { getLatestResearchPackage, getEffectiveCapitalProfile, getEffectiveRiskPolicy, listActiveControls, storeConfidenceAssessment, persistEvaluation, hasRecentRiskAssessment, latestCalibrationRun, type Db, type StoredCandidate } from "@twins/database";
+import { getLatestResearchPackage, getEffectiveCapitalProfile, getEffectiveRiskPolicy, getOwnTraderPolicy, listActiveControls, storeConfidenceAssessment, persistEvaluation, hasRecentRiskAssessment, latestCalibrationRun, type Db, type StoredCandidate } from "@twins/database";
 import type { RegimeProvider, ResearchPackage } from "@twins/agents";
 import { scoreConfidence, CONFIDENCE_MODEL_VERSION, type RegimeEvidence, type StrategyEvidence } from "@twins/confidence";
 import { assessLiquidity, type LiquidityQuote } from "@twins/risk";
 import { assessRisk, preflightRisk, DEFAULT_RISK_EXTRAS, type PortfolioState, type RiskExtras, type RiskDecision, type RiskPolicyLimits } from "./risk";
-import { sizePosition, type SizingResultV2 } from "./sizing";
+import { sizePosition, worstPermittedEntry, type SizingResultV2 } from "./sizing";
+import { applyTraderCeilings } from "./userSettings";
 import { simulate, SIMULATOR_VERSION, type SimulationReport } from "./simulator";
 import { COST_MODEL_VERSION } from "./costs";
 import { dec, str } from "./decimal";
@@ -59,8 +60,11 @@ export async function computeEvaluation(d: EvaluationDeps, o: { userId: string; 
   const now = (d.now ?? (() => new Date()))(), X = d.extras ?? DEFAULT_RISK_EXTRAS, c = o.candidate;
   const cap = await getEffectiveCapitalProfile(d.db, o.userId, o.accountId, now);
   if (!cap) return { status: "NOT_CONFIGURED", reason: "NO_CAPITAL_PROFILE" };
-  const pol = await getEffectiveRiskPolicy(d.db, o.userId, o.accountId, now);
-  if (!pol) return { status: "NOT_CONFIGURED", reason: "NO_RISK_POLICY" };
+  const own = await getEffectiveRiskPolicy(d.db, o.userId, o.accountId, now);
+  if (!own) return { status: "NOT_CONFIGURED", reason: "NO_RISK_POLICY" };
+  // RK-14 (Phase C): the administrator's ceilings for this trader (trader_policies, D27) clamp the trader's own policy HERE, so a later tightening applies at once (an unreadable ceiling throws: fail closed)
+  const tp = await getOwnTraderPolicy(d.db, o.userId);
+  const clamp = applyTraderCeilings(own, tp ? { maxRiskPct: tp.maxRiskPct, maxDailyLoss: tp.maxDailyLoss, maxLots: tp.maxLots } : null), pol = clamp.policy;
   // 1. strength (shared across users: it depends on the candidate and its research, not on a user)
   const { stored, regimeObj, conf } = await candidateStrength(d, c, now);
   const calib = await latestCalibrationRun(d.db, CONFIDENCE_MODEL_VERSION);
@@ -73,10 +77,11 @@ export async function computeEvaluation(d: EvaluationDeps, o: { userId: string; 
   const portfolio = d.portfolio ? await d.portfolio.portfolioFor({ userId: o.userId, accountId: o.accountId, now }).catch(() => null) : null;
   const quote = d.quotes ? await d.quotes.quoteFor({ underlying: c.underlying, now, ...(isOption ? { contract: { expiry: c.expiry, strike: c.strike as number, optionType: c.optionType as "CE" | "PE" } } : {}) }).catch(() => null) : null;
   const controls = (await listActiveControls(d.db, o.userId, now)).map((k) => ({ scope: k.scope, scopeKey: k.scopeKey, kind: k.kind, reason: k.reason, setAt: k.setAt, expiresAt: k.expiresAt, id: k.id }));
-  const entry = c.entryLow !== null && c.entryHigh !== null ? (c.entryLow + c.entryHigh) / 2 : c.entryLow ?? c.entryHigh;
+  // TR-09 / RK-21 (Phase C): sized at the WORST entry the plan permits (BUY the highest, SELL the lowest), never the midpoint, so the approved "maximum loss at the stop" holds for every permitted fill
+  const entry = worstPermittedEntry(c.side, c.entryLow, c.entryHigh);
   const limits: RiskPolicyLimits = { policyVersion: pol.version, riskPercent: pol.riskPercent, maxRiskPerTrade: pol.maxRiskPerTrade, maxDailyLoss: pol.maxDailyLoss, maxConcurrentPositions: pol.maxConcurrentPositions, maxLots: pol.maxLots, minRewardToRisk: pol.minRewardToRisk, allowedUnderlyings: pol.allowedUnderlyings, maxDrawdownPct: pol.maxDrawdownPct, maxPortfolioExposurePct: pol.maxPortfolioExposurePct, maxCorrelatedRiskPct: pol.maxCorrelatedRiskPct, maxPositionNotionalPct: cap.maxPositionNotionalPct };
   const stopBasis = (c as StoredCandidate & { stopBasis?: string }).stopBasis ?? (isOption ? "premium" : "price");
-  const ctx = { now, userId: o.userId, limits, extras: X, capital: { total: cap.totalCapital, available: cap.availableCapital }, spec, fees, portfolio, regime: regimeObj, liquidityQuoteAvailable: quote !== null, controls, evidence: [`research_package:${stored?.id ?? "none"}`, `capital_profile:v${cap.version}`, `risk_policy:v${pol.version}`],
+  const ctx = { now, userId: o.userId, limits, extras: X, capital: { total: cap.totalCapital, available: cap.availableCapital }, spec, fees, portfolio, regime: regimeObj, liquidityQuoteAvailable: quote !== null, controls, evidence: [`research_package:${stored?.id ?? "none"}`, `capital_profile:v${cap.version}`, `risk_policy:v${pol.version}`, ...(tp ? [`trader_ceilings:v${tp.version}${clamp.applied.length ? `:clamped=${clamp.applied.join(",")}` : ""}`] : []), "sizing_entry:worst-permitted-v1"],
     candidate: { id: c.id, source: c.source, underlying: c.underlying, exchange: c.exchange, side: c.side, instrumentType, entry, stop: c.stopLoss, stopBasis, targets: c.targets, expiry: c.expiry, setup: c.setup } };
   const pre = preflightRisk(ctx);
   const slip = d.slippageBps ?? DEFAULT_SLIPPAGE_BPS;

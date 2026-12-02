@@ -82,7 +82,7 @@ function ApproveCard({ d, approve }: { d: EmergencyPolicyT; approve: ReturnType<
           </fieldset>
         ))}
         <Field id="ep-note" label="Why (10-300 characters)" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
-        <label className="small row g8"><input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} data-testid="emergency-confirm" />I approve this as the emergency-position policy for every trader's open paper positions.</label>
+        <label className="small row g8"><input type="checkbox" className="confirm-box" checked={sure} onChange={(e) => setSure(e.target.checked)} data-testid="emergency-confirm" />I approve this as the emergency-position policy for every trader's open paper positions.</label>
         <div><Button type="submit" variant="primary" disabled={!ok}>{seen ? `Approve version ${seen + 1}` : "Approve version 1"}</Button></div>
         {approve.error && <p className="small m-0" role="alert" data-testid="emergency-error">{approve.error.status === 409 ? "Not approved: the policy changed since this page loaded. Reload it and decide again." : `Not approved: ${approve.error.message}`}</p>}
       </form>

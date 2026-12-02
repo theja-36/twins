@@ -1,5 +1,7 @@
 # TWINS Frontend — Design System
 
+> **Current state (corrected 2 Dec 2026, Phase C, FE-15).** Light is the default theme and dark is offered by the user's own choice: the top-bar "Dark theme" switch (`aria-pressed`), kept in the `twins_theme` cookie and rendered by the server (Phase 4.1, 27 Nov 2026; see "Dual theme" below). This reverses the 22 Nov "light only" decision recorded in the older sections, which are kept as history and marked where superseded. The administrator console is marked by a darker sidebar and the "Administration console" label in both themes (`TWINS_DESIGN_SYSTEM.md` rule 7, checked by `frontend/e2e/responsive-a11y.spec.ts`). The token values in the v8 tables are the light theme's; every colour token's light and dark value is in `frontend/src/styles/theme.css`.
+
 ## v8 "Premium light" (current, 26 Nov 2026; owner directive "TWINS — Phase 2", priority 1)
 
 v8 is one layer, `frontend/src/styles/v8.css`, loaded last after `desk.css` (v6) and `v7.css`. It acts only through the shared tokens and the shared components, so every screen uses the same system. No screen has its own styling.
@@ -41,7 +43,7 @@ Owner directive "TWINS — Complete premium UI/UX transformation" (21 Nov 2026),
 (parts 1–3 rewritten, part 10 is the v5 component layer), `frontend/src/components/Shell.tsx`, `frontend/src/ui/` (`art.tsx` and `charts.tsx` are new). Route-by-route status: [SCREEN_COMPLETION_TRACKER.md](SCREEN_COMPLETION_TRACKER.md).
 Everything below replaces the v3 "Ledger" look where it differs; the v3/v4 rules not mentioned here (honest labelling, the eight data states, provenance tags, no browser arithmetic, content design) still hold.
 
-### Tokens (light only; the dark theme was removed on 22 Nov 2026)
+### Tokens (light theme values; the 22 Nov removal of the dark theme was reversed in Phase 4.1: see "Dual theme")
 
 | Token | Value | Use |
 |---|---|---|
@@ -101,14 +103,14 @@ The trader rail is unchanged (D25: Home, Signals, Trading, Portfolio, Performanc
 
 | v3/v4 rule | v5 rule | Why |
 |---|---|---|
-| Dark is the default when nothing is stored and the system does not ask for light | Light only: the dark theme, its switch and its pre-paint script were removed (22 Nov 2026) | Owner: "Do not create a dark theme"; asked to remove the opt-in |
-| Admin console = dark sidebar | Admin console = sidebar on the secondary background (#F8FAFC) + "Administration console" label + "Administrator" role in the account button | Same white design language for both panels |
+| Dark is the default when nothing is stored and the system does not ask for light | Light only: the dark theme, its switch and its pre-paint script were removed (22 Nov 2026). **Superseded 27 Nov 2026 (Phase 4.1):** light by default, dark by the user's own choice in the top bar | Owner: "Do not create a dark theme"; asked to remove the opt-in (later reversed by the owner's Phase 4 directive) |
+| Admin console = dark sidebar | Admin console = sidebar on the secondary background (#F8FAFC) + "Administration console" label + "Administrator" role in the account button. **Superseded:** the administrator's sidebar is darker than the trader's in both themes | Same white design language for both panels |
 | Tags: one 6px shape, no pills | Status and workflow tags are pills; provenance tags keep the mono rectangle | The reference's pill language; the provenance signature is kept |
 | Inter + JetBrains Mono ("Geist is not usable through next/font/google") | Geist + Geist Mono through the `geist` package and `next/font/local` | The directive asks for Geist |
 | Segmented tabs | Underlined tabs | The reference |
 | Safety statement as a full-width strip under the top bar | The same statement as a top-bar pill (full text on hover/focus and for screen readers; a second row on phones); the Home facts line still says "paper trading only" | The reference's "Paper Trading" pill; the statement is still on every page and never dismissible |
 | Market session as a Home key figure | Market session in the top bar, still "by the clock" | The reference |
-| Theme toggle and Account link as top-bar icons | Account link in the account menu; no theme toggle (light only) | The reference; owner removed the dark theme |
+| Theme toggle and Account link as top-bar icons | Account link in the account menu; no theme toggle (light only). **Superseded 27 Nov 2026:** the top bar has a "Dark theme" switch | The reference; owner removed the dark theme (later reversed) |
 | Home titled "Home" | Home titled "Personal overview" (the rail still says Home) | The reference |
 
 ---
@@ -226,7 +228,7 @@ The owner rejected the v5 look as not matching the reference image. v6 was desig
 | Sidebar | A trader keeps the six D25 entries. An administrator's five groups are an accordion: the group that holds the open screen is expanded, the rest are one row each (the icon rail still lists every destination) |
 | Home sections | Overview, Approvals, Activity and Alerts share one tab row (`HomeTabs`); they are links between existing routes |
 
-Things v6 did **not** change: no browser-side financial arithmetic, provenance tags stay on every figure that needs one, eight data states, light theme only, paper trading only.
+Things v6 did **not** change: no browser-side financial arithmetic, provenance tags stay on every figure that needs one, eight data states, light theme only (at the time; dark by choice since Phase 4.1), paper trading only.
 
 ## v9 "Screen layouts" (Phase 3, 26 Nov 2026)
 
@@ -243,7 +245,7 @@ v8 set the tokens; v9 (`frontend/src/styles/v9.css`, components in `frontend/src
 | Lists with filters | `.fbar` filter bar; quick views as a `.seg` segmented control with `aria-pressed` |
 | Rail links | `.linklist` (36 px rows, WCAG 2.5.8) |
 
-Unchanged: the frontend calculates nothing financial (the ladder only places markers), every figure keeps its provenance tag, light theme only, paper trading only.
+Unchanged: the frontend calculates nothing financial (the ladder only places markers), every figure keeps its provenance tag, light theme only (at the time; dark by choice since Phase 4.1), paper trading only.
 
 ## v10 "Signals reference" (Phase 4, 26 Nov 2026)
 

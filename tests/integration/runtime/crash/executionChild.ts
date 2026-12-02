@@ -9,6 +9,7 @@
  * Only --underlying's price is ever available (every other symbol has none), so the cycle can never touch another test's orders. Guarded like the other crash children: refuses anything but the loopback twins_ci database.
  * Synthetic data only; nothing here can reach a broker.
  */
+import { configureRuntimeState, inMemoryStateSource } from "../../../../packages/runtime-state/src/index";
 import { advanceOpenOrders } from "../../../../packages/execution/src/index";
 import { createDb } from "../../../../packages/database/src/index";
 import { holdAfterArmedTransaction } from "../../../support/crashHold";
@@ -23,6 +24,9 @@ function assertSafeTarget(): void {
 
 async function main(): Promise<void> {
   assertSafeTarget();
+  // Phase C TR-13: an entry is held when the safety state cannot be read (fail-closed). A forked child is not a vitest worker, so it gets the same
+  // explicit in-memory seeded state (kill switch off, intake on) that tests/support/runtimeStateSetup.ts gives every test worker.
+  configureRuntimeState({ source: inMemoryStateSource(), ttlMs: 0, failureTtlMs: 0 });
   const mode = arg("mode"), underlying = arg("underlying");
   const raw = createDb(process.env.DATABASE_URL as string);
   let armed = false;

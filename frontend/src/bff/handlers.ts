@@ -26,10 +26,31 @@ function config(d: Deps): BffConfig | NextResponse { if (d.cfg) return d.cfg; tr
 const isResponse = (v: BffConfig | NextResponse): v is NextResponse => "status" in v && "headers" in v;
 const MAX_BODY = 4096;
 
-async function readJson(req: Request, max = MAX_BODY): Promise<unknown | undefined> {
+/**
+ * SE-37: reads at most `maxBytes` of the request body as UTF-8 text. The body is streamed and the read stops (and the stream is cancelled) as soon as the
+ * cap is passed, so a client that omits Content-Length (chunked transfer) cannot make the BFF buffer an unbounded body. Returns undefined when over the cap.
+ */
+export async function readBodyBounded(req: Request, maxBytes: number): Promise<string | undefined> {
+  if (!req.body) return "";
+  const reader = req.body.getReader(), chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read(); if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) { await reader.cancel().catch(() => undefined); return undefined; }
+      chunks.push(value);
+    }
+  } catch { return undefined; } finally { reader.releaseLock(); }
+  const buf = new Uint8Array(total); let at = 0; for (const c of chunks) { buf.set(c, at); at += c.byteLength; }
+  return new TextDecoder("utf-8").decode(buf);
+}
+
+/** Exported for tests. A JSON body of at most `max` characters (and at most `max * 4` bytes, read with a streaming cap); anything else is undefined (the caller answers 422). */
+export async function readJson(req: Request, max = MAX_BODY): Promise<unknown | undefined> {
   if (!(req.headers.get("content-type") ?? "").toLowerCase().startsWith("application/json")) return undefined;
-  const declared = Number(req.headers.get("content-length") ?? "0"); if (Number.isFinite(declared) && declared > max * 4) return undefined; // refuse an oversized body before reading it
-  const text = await req.text(); if (text.length > max) return undefined;
+  const declared = Number(req.headers.get("content-length") ?? "0"); if (Number.isFinite(declared) && declared > max * 4) return undefined; // refuse an oversized declared body before reading it
+  const text = await readBodyBounded(req, max * 4); if (text === undefined || text.length > max) return undefined; // the cap holds even when Content-Length is absent or false
   try { return JSON.parse(text); } catch { return undefined; }
 }
 

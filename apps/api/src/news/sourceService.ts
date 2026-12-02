@@ -376,7 +376,7 @@ export class NewsSourceService {
   }
 
   /** Collect now. `actorId` is required (and must be approved) for Apify; feeds take none. Returns the (possibly pre-existing, for a repeated key) run. */
-  async collect(userId: string, instanceId: string, o: { idempotencyKey: unknown; actorId?: unknown }): Promise<{ run: CollectionRunRow; created: boolean }> {
+  async collect(userId: string, instanceId: string, o: { idempotencyKey: unknown; actorId?: unknown; trigger?: "MANUAL" | "SCHEDULE" }): Promise<{ run: CollectionRunRow; created: boolean }> {
     if (typeof o.idempotencyKey !== "string" || !KEY.test(o.idempotencyKey)) throw bad("idempotencyKey must be 8-128 characters (letters, digits, _ . : -)");
     const { inst, src } = await this.instance(userId, instanceId);
     if (!collectable(src)) throw new PlatformError("CONFLICT", "this source has no permitted collection method", ["not_collectable"]);
@@ -385,11 +385,12 @@ export class NewsSourceService {
     if (inst.adminState !== "ENABLED") throw new PlatformError("CONFLICT", "the connection is disabled", ["disabled"]);
     if (inst.configState !== "CONFIGURED") throw new PlatformError("CONFLICT", "complete the configuration first", ["not_configured"]);
     const apify = src.id === "apify"; let actor: ApprovalRow | null = null;
+    if (o.trigger === "SCHEDULE" && (apify || src.collector !== "RSS_ATOM")) throw new PlatformError("CONFLICT", "only RSS/Atom feeds are collected on a schedule", ["not_schedulable"]); // NW-02: never a paid actor run
     if (apify) {
       if (typeof o.actorId !== "string" || !isActorId(o.actorId)) throw bad("actorId is required");
       actor = await getApprovedApproval(this.d.db, userId, instanceId, "ACTOR", o.actorId);
     }
-    const started = await startCollectionRun(this.d.db, userId, { instanceId, sourceId: src.id, idempotencyKey: o.idempotencyKey, actorId: apify ? String(o.actorId) : null, costCapUsd: actor?.maxCostUsd ?? null });
+    const started = await startCollectionRun(this.d.db, userId, { instanceId, sourceId: src.id, idempotencyKey: o.idempotencyKey, trigger: o.trigger === "SCHEDULE" ? "SCHEDULE" : "MANUAL", actorId: apify ? String(o.actorId) : null, costCapUsd: actor?.maxCostUsd ?? null });
     if (!started) throw new PlatformError("CONFLICT", "could not record the run", ["run_not_recorded"]);
     if (!started.created) return { run: started.run, created: false }; // a retry of the same request: never executes twice
     let run = started.run; await this.audit(userId, "NEWS_COLLECTION_STARTED", instanceId, { sourceId: src.id, apify });

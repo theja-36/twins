@@ -4,6 +4,7 @@ import { loadConfig, parseAppEnv } from "../../packages/config/src/index";
 const REQUIRED = {
   DATABASE_URL: "postgresql://user:pass@localhost:5432/twins_test",
   REDIS_URL: "redis://localhost:6379",
+  NODE_ENV: "test", // Phase C SE-09: an unset APP_ENV is development only when NODE_ENV says development or test
 };
 
 describe("loadConfig safety defaults", () => {
@@ -68,8 +69,23 @@ describe("loadConfig safety defaults", () => {
 
   it("an unset APP_ENV is development locally but refused under NODE_ENV=production", () => {
     expect(parseAppEnv(undefined, "test")).toBe("development");
-    expect(parseAppEnv("", undefined)).toBe("development");
-    expect(() => parseAppEnv(undefined, "production")).toThrow(/APP_ENV is required/);
+    expect(parseAppEnv("", "development")).toBe("development");
+    expect(() => parseAppEnv(undefined, "production")).toThrow(/APP_ENV is required when NODE_ENV is production/);
     expect(parseAppEnv("staging", "production")).toBe("staging");
+  });
+  it("Phase C SE-09: an unset APP_ENV with an unset (or unrecognised) NODE_ENV is refused, never development", () => {
+    delete process.env.NODE_ENV; // (an `undefined` argument would take the default, the process's NODE_ENV)
+    expect(() => parseAppEnv(undefined)).toThrow(/APP_ENV is required when NODE_ENV is not set/);
+    expect(() => parseAppEnv("")).toThrow(/APP_ENV is required/);
+    expect(() => parseAppEnv(undefined, "")).toThrow(/APP_ENV is required/);
+    expect(() => parseAppEnv(undefined, "staging")).toThrow(/APP_ENV is required when NODE_ENV is not development or test/);
+    expect(() => parseAppEnv(undefined, "Production")).toThrow(/APP_ENV is required/);
+    // an explicit value still wins whatever NODE_ENV is, and "development" is reached only when asked for
+    expect(parseAppEnv("development")).toBe("development");
+    expect(parseAppEnv("production")).toBe("production");
+    expect(() => parseAppEnv("dev", "development")).toThrow(/APP_ENV must be/);
+    // through loadConfig: neither variable set is refused
+    delete process.env.NODE_ENV; delete process.env.APP_ENV;
+    expect(() => loadConfig()).toThrow(/APP_ENV is required/);
   });
 });

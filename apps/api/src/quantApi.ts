@@ -187,5 +187,15 @@ export function registerQuantRoutes(app: FastifyInstance, deps: { auth: AuthServ
   // PLATFORM reference data: ADMIN role only (a role check, like every /admin route). The administrator can add shared market reference data; they still cannot read any trader's research.
   const admin = async (req: FastifyRequest): Promise<string> => { const p = requireAdmin(await requireSession(auth, req)); if (p.kind !== "user") throw new PlatformError("FORBIDDEN", "not permitted"); return p.userId; };
   app.get("/admin/quant/platform", async (req, reply) => { try { query(req, []); return reply.code(200).send(await quant.platformData(await admin(req))); } catch (e) { return send(reply, e); } });
-  app.post("/admin/quant/platform", { bodyLimit: BIG }, async (req, reply) => { try { const u = await admin(req), b = body(req, ["kind", "payload"], ["kind", "payload"]); return reply.code(200).send(await quant.platformIngest(u, b["kind"], b["payload"])); } catch (e) { return send(reply, e); } });
+  // Phase C (security audit SE-31, owner decision recorded in docs/twins/PHASEC_SECURITY.md): APPLYING a contract-master file changes platform-wide reference data for every administrator's traders,
+  // so, like the platform-wide policies (finding 1), only the platform owner (SUPER_ADMIN) applies it; any administrator may still run the dry run (CONTRACT_MASTER_DIFF), which writes nothing.
+  const CONTRACT_MASTER_APPLY_OWNER_ONLY = true;
+  app.post("/admin/quant/platform", { bodyLimit: BIG }, async (req, reply) => {
+    try {
+      const p = requireAdmin(await requireSession(auth, req)); if (p.kind !== "user") throw new PlatformError("FORBIDDEN", "not permitted");
+      const b = body(req, ["kind", "payload"], ["kind", "payload"]);
+      if (CONTRACT_MASTER_APPLY_OWNER_ONLY && b["kind"] === "CONTRACT_MASTER" && !p.roles.includes("SUPER_ADMIN")) throw new PlatformError("FORBIDDEN", "only the platform owner applies a contract master");
+      return reply.code(200).send(await quant.platformIngest(p.userId, b["kind"], b["payload"]));
+    } catch (e) { return send(reply, e); }
+  });
 }

@@ -71,6 +71,11 @@ One-time and after every migration (as the database owner): `CREATE ROLE twins_a
 `app-role.sql` for `twins_app` and `twins_system`, then `system-role.sql` for `twins_system`). Put the passwords in `TWINS_AUTH_DB_PASSWORD` / `TWINS_PLATFORM_DB_PASSWORD`.
 Outside development the API refuses to start (exit 82, `api.role_boundary.refused`) if either pool is missing or if any role crosses its boundary (`packages/audit-chain/src/roleBoundaries.ts`).
 
+Phase C SE-13 (migration 0106): a fourth, OPTIONAL pool `twins_trader_bot` (`app-role.sql` for that role, then `psql -v trader_bot_role=twins_trader_bot -f trader-bot-role.sql`; variable
+`TWINS_TRADER_BOT_DATABASE_URL`) runs ONLY the trader Telegram bot loop. It is the only role holding the Telegram-link binding door, the link list and the bot credential door (`app-role.sql` revokes
+them from every other role), and it cannot bind a session, name a user or read stored credentials. Without the variable the API starts and the bot stays OFF (outside development); when it is set,
+the role must hold exactly that boundary or the API refuses to start (exit 82). The staging compose does not set it yet, so the bot is off there until it is added.
+
 ## Authenticated user binding (migration 0049, closes F5)
 
 Policies and doors read `twins_bound_user_id()`, never a setting. Two runtime database roles are required:

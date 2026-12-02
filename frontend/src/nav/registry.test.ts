@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ALL_PERMISSIONS, roleHasPermission } from "@twins/api-contracts";
 import { SCREENS, WORKSPACES, breadcrumbFor, canView, canViewDetail, findScreen, landingFor, mobileNavFor, navFor, screensFor } from "./registry";
@@ -42,7 +44,11 @@ describe("screen registry", () => {
     const t = mobileNavFor("TRADER"), a = mobileNavFor("ADMIN"); expect(t.map((m) => m.label)).toEqual(["Home", "Signals", "Trading", "Portfolio", "Results"]); expect(a.map((m) => m.label)).toEqual(["Platform", "Intelligence", "Quant", "Traders"]);
     for (const [role, items] of [["TRADER", t], ["ADMIN", a]] as const) for (const m of items) expect(canView(role, findScreen(m.href)!), `${role} ${m.href}`).toBe(true);
   });
-  it("every screen that has a backend gap says so (UNAVAILABLE text present)", () => { for (const id of [2, 6, 8, 9, 10, 13]) expect(SCREENS.find((s) => s.id === id)?.gap, String(id)).toBeTruthy(); });
+  it("FE-16: every screen has its real component in the catch-all page (no placeholder exists: an unmapped screen would be a 404), and the stale stage/gap metadata is gone", () => {
+    const page = readFileSync(join(process.cwd(), "src/app/(shell)/[[...slug]]/page.tsx"), "utf8");
+    for (const s of SCREENS) expect(page.includes(`"${s.path}"`), `${s.path} has no branch in the catch-all page`).toBe(true);
+    expect(page).not.toContain("ScreenFoundation screen="); for (const s of SCREENS) { expect(s).not.toHaveProperty("gap"); expect(s).not.toHaveProperty("arrivesIn"); }
+  });
   it("breadcrumbs name the workspace and the screen; unknown paths say so", () => {
     expect(breadcrumbFor("/paper")).toEqual([{ label: "Trade" }, { label: "Trading" }]); expect(breadcrumbFor("/")).toEqual([{ label: "Home" }]); expect(breadcrumbFor("/nope")).toEqual([{ label: "Not found" }]); expect(breadcrumbFor("/design-system")).toEqual([{ label: "Design system" }]);
     expect(breadcrumbFor("/opportunities", "ADMIN")).toEqual([{ label: "Intelligence" }, { label: "Opportunities" }]); expect(breadcrumbFor("/admin/traders", "ADMIN")).toEqual([{ label: "Traders" }, { label: "Trader Management" }]);

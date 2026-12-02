@@ -26,7 +26,7 @@ function RuleForm({ d, onSaved }: { d: AutoExecutionT; onSaved: (text: string) =
       <label className="small row g8"><input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} data-testid="auto-exec-on" />Approve and paper-trade strong signals for me automatically</label>
       <Field id="ae-min" label="Minimum strength (1-100)" inputMode="numeric" value={min} onChange={(e) => setMin(e.target.value)} error={m === null ? "a whole number from 1 to 100" : null} />
       <Field id="ae-max" label="Most automatic trades in a day (1-20)" inputMode="numeric" value={max} onChange={(e) => setMax(e.target.value)} error={n === null ? "a whole number from 1 to 20" : null} />
-      {on && <label className="small row g8"><input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} data-testid="auto-exec-confirm" />I understand that signals at strength {m ?? "…"} and above will be approved and paper-traded for me without asking, and that a strong signal can still lose.</label>}
+      {on && <label className="small row g8"><input type="checkbox" className="confirm-box" checked={sure} onChange={(e) => setSure(e.target.checked)} data-testid="auto-exec-confirm" />I understand that signals at strength {m ?? "…"} and above will be approved and paper-traded for me without asking, and that a strong signal can still lose.</label>}
       <div><Button type="submit" variant="primary" disabled={!ok}>{on ? "Save and turn on" : "Save (off)"}</Button></div>
       {set.error && <p className="small m-0" role="alert" data-testid="auto-exec-error">{set.error.status === 409 ? "Not saved: your rule changed since this page loaded. Reload it and decide again." : `Not saved: ${set.error.message}`}</p>}
     </form>

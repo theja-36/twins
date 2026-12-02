@@ -14,6 +14,26 @@ export interface MarketContext {
    * Eligible input does not imply fresh, complete or entitled data - this system verifies none of those.
    */
   priceFields: Record<PriceField, boolean>;
+  /** Phase C (MD-09): how the source was chosen. Absent only on contexts built elsewhere (older callers). */
+  sourceSelection?: SourceSelection;
+}
+
+/**
+ * Phase C (MD-09): the DOCUMENTED, DETERMINISTIC source preference used when a caller names no source and several eligible sources exist (for example the owner feed's Kite bars and Upstox bars
+ * once a second provider is stored). Before this, a second stored source made every unpinned lookup return "several eligible market sources" (market context silently OFF). The order:
+ *   1. `kite-owner-feed`  the feed owner's own broker connection (exchange timestamps; the source the engines already read);
+ *   2. `upstox`           the second broker (official API);
+ *   3. `yahoo-finance`    gated off by default; unlicensed for redistribution.
+ * Only a source in this list can be chosen by preference: when the eligible sources include none of them, the result is still "none was guessed". The choice is REPORTED (`sourceSelection`),
+ * never hidden. Changing the order is an owner decision (MD-09 in docs/twins/PHASEC_MARKET_DATA.md); an explicit `source` always wins.
+ */
+export const MARKET_SOURCE_PREFERENCE_VERSION = "market-source-preference-v1";
+export const MARKET_SOURCE_PREFERENCE: readonly string[] = ["kite-owner-feed", "upstox", "yahoo-finance"];
+export interface SourceSelection { by: "explicit" | "only_source" | "preference"; candidates: string[]; policy: typeof MARKET_SOURCE_PREFERENCE_VERSION }
+/** PURE. The preferred source among the eligible ones, or null when none of them is in the preference list. */
+export function preferredMarketSource(eligible: readonly string[], order: readonly string[] = MARKET_SOURCE_PREFERENCE): string | null {
+  for (const s of order) if (eligible.includes(s)) return s;
+  return null;
 }
 
 /**
@@ -81,15 +101,24 @@ export async function selectMarketContext(
   if (options.source !== undefined) conditions.push(eq(t.source, options.source));
 
   let chosenSource = options.source;
+  let selection: SourceSelection = { by: "explicit", candidates: options.source !== undefined ? [options.source] : [], policy: MARKET_SOURCE_PREFERENCE_VERSION };
   if (chosenSource === undefined) {
-    const sources = await db.selectDistinct({ source: t.source }).from(t).where(and(...conditions));
+    const sources = (await db.selectDistinct({ source: t.source }).from(t).where(and(...conditions))).map((s) => s.source).sort();
     if (sources.length > 1) {
-      return {
-        context: null,
-        reason: `several eligible market sources (${sources.map((s) => s.source).sort().join(", ")}); select one explicitly - none was guessed`,
-      };
+      const preferred = mode === "analysis" ? preferredMarketSource(sources) : null; // the synthetic context never prefers: it stays explicit
+      if (preferred === null) {
+        return {
+          context: null,
+          reason: `several eligible market sources (${sources.join(", ")}); select one explicitly - none was guessed`,
+        };
+      }
+      chosenSource = preferred;
+      conditions.push(eq(t.source, preferred));
+      selection = { by: "preference", candidates: sources, policy: MARKET_SOURCE_PREFERENCE_VERSION };
+    } else {
+      chosenSource = sources[0];
+      selection = { by: "only_source", candidates: sources, policy: MARKET_SOURCE_PREFERENCE_VERSION };
     }
-    chosenSource = sources[0]?.source;
   }
 
   const [latest] = await db.select().from(t).where(and(...conditions)).orderBy(desc(t.observedAt)).limit(1);
@@ -106,7 +135,7 @@ export async function selectMarketContext(
     low: latest.low !== null,
     close: latest.close !== null,
   };
-  return { context: { observation: latest, quality, priceFields } };
+  return { context: { observation: latest, quality, priceFields, sourceSelection: selection } };
 }
 
 /** Compatibility wrapper: the selected context, or null. Use selectMarketContext to also obtain the reason. */

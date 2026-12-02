@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { test as base, expect, type Page } from "@playwright/test";
 
 /** The stub backend and the web origin of this run. The defaults are the ports in playwright.config.ts; a run on other ports (so it never touches another run's harness) sets E2E_STUB_URL and E2E_WEB_ORIGIN. */
@@ -54,4 +55,17 @@ export async function setTheme(page: Page, theme: "light" | "dark"): Promise<voi
 export async function settled(page: Page): Promise<void> {
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getComputedTiming().iterations === Infinity), undefined, { timeout: 5_000 });
 }
-
+/** The WCAG tags every axe run in this suite checks (WCAG 2.2 AA, colour contrast included). */
+export const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+/**
+ * FE-11/FE-12 (Phase C): axe on the settled page (or on one region of it) plus the sideways-scroll check, as one helper. Returns nothing; fails the test with the rule ids and targets.
+ * Waits for the data (no loading placeholder) and for finite animations to finish, so the colours measured are the ones a reader sees.
+ */
+export async function expectAccessible(page: Page, include?: string): Promise<void> {
+  await page.waitForLoadState("networkidle"); await expect(page.locator("main [aria-busy='true']")).toHaveCount(0); await settled(page);
+  const o = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth })); expect(o.sw, "the page must not scroll sideways").toBeLessThanOrEqual(o.iw);
+  const b = new AxeBuilder({ page }).withTags(WCAG_TAGS), r = await (include ? b.include(include) : b).analyze();
+  expect(r.violations.map((v) => `${v.id}: ${v.nodes.slice(0, 4).map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
+}
+/** The two widths and two themes the per-screen accessibility checks run in (phone and laptop, light and dark). */
+export const A11Y_MATRIX = [{ theme: "light", width: 390 }, { theme: "light", width: 1280 }, { theme: "dark", width: 390 }, { theme: "dark", width: 1280 }] as const;

@@ -43,9 +43,24 @@ async function withTimeout<R>(ms: number, fn: (signal: AbortSignal) => Promise<R
   try { return await Promise.race([fn(ctl.signal), timeout]); } finally { if (timer) clearTimeout(timer); }
 }
 
+/**
+ * AI-06 (Phase C, 2 Dec 2026): this package gateway is FIXTURE-ONLY. Its budget is a per-day sum in a caller-supplied sink, not the D50 reservation inside the
+ * database (twins_ai_reserve_policy, the $10 monthly hard stop), so it must never carry a real model call. The ONE path to a real model is
+ * apps/api/src/ai/aiService.ts (`AiService.runTask`), which reserves in the database before every call. `createAiGateway` therefore refuses any provider that
+ * does not declare itself FIXTURE, and tests/unit/ai/gatewayFence.test.ts fails if production code imports it or calls the raw OpenRouter client elsewhere.
+ */
+export class LiveProviderRefused extends Error {
+  constructor(name: string) { super(`the package AI gateway is fixture-only: provider "${name}" is not a FIXTURE provider; real model calls go through apps/api/src/ai (D50 database reservation)`); this.name = "LiveProviderRefused"; }
+}
+
 export function createAiGateway(deps: GatewayDeps) {
   const retry = deps.retry ?? DEFAULT_RETRY, now = deps.now ?? (() => new Date()), sleep = deps.sleep ?? realSleep, newId = deps.newId ?? randomUUID;
   if (!(deps.dailyBudgetUsd >= 0) || !Number.isFinite(deps.dailyBudgetUsd)) throw new RangeError("the daily budget must be a finite number >= 0");
+  for (const [key, p] of Object.entries(deps.providers)) {
+    let source: unknown;
+    try { source = p.capabilities().source; } catch { source = undefined; }
+    if (source !== "FIXTURE") throw new LiveProviderRefused(key);
+  }
 
   async function run<T>(req: GatewayRequest<T>): Promise<GatewayResult<T>> {
     const route = deps.routes[req.task];

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Phase C: launchd TIMER TEMPLATE: the daily read-only audit-chain verification (audit-verify: scripts/ops/verify-audit-chain.ts as the database owner, read-only, --require-ddl-watch, an anchor file and the status file audit-verify.json that the ops.audit.* alert rules and Operations read). NOT INSTALLED by anything automatic: `up` never installs it.
+  Installed ONLY when the owner names it:  bash tools/local-persistent/twins-local.sh supervise-install --yes audit-verify   (without --yes it prints what it would do and changes nothing)
+  Runs once a day at 19:35 LOCAL time (StartCalendarInterval; a run missed while the Mac slept runs once when it wakes). Output: @LOGS@/launchd-audit-verify.log.
+  Remove: bash tools/local-persistent/twins-local.sh supervise-uninstall audit-verify
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>@LABEL@</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>@ROOT@/tools/local-persistent/twins-local.sh</string>
+    <string>audit-verify</string>
+  </array>
+  <key>WorkingDirectory</key><string>@ROOT@</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>TWINS_LOCAL_INSTANCE</key><string>@INSTANCE@</string>@EXTRAENV@
+  </dict>
+  <key>StartCalendarInterval</key>
+  <dict><key>Hour</key><integer>19</integer><key>Minute</key><integer>35</integer></dict>
+  <key>RunAtLoad</key><false/>
+  <key>LowPriorityIO</key><true/>
+  <key>StandardOutPath</key><string>@LOGS@/launchd-audit-verify.log</string>
+  <key>StandardErrorPath</key><string>@LOGS@/launchd-audit-verify.log</string>
+</dict>
+</plist>

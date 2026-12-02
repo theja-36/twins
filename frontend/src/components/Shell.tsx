@@ -5,6 +5,7 @@
  * Navigation comes from the role registry; the role is shown, never trusted for access (the backend authorises every request).
  */
 import Link from "next/link";
+import { ErrorBoundary } from "@/ui/errorBoundary";
 import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { Suspense, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
@@ -189,7 +190,7 @@ export function Shell({ initialUser, children }: { initialUser: PublicUser; chil
           </header>
           <div className="pagewrap">
             <nav aria-label="Breadcrumb" className={`crumbbar ${crumbs.length < 2 ? "single" : ""}`.trim()}><ol className="crumbs crumb">{crumbs.map((c, i) => <li key={c.label} aria-current={i === crumbs.length - 1 ? "page" : undefined}>{i === crumbs.length - 1 ? <b>{c.label}</b> : c.href ? <Link href={c.href}>{c.label}</Link> : c.label}</li>)}</ol></nav>
-            <main id="main" className="page" tabIndex={-1}><div key={path} className="pagefx">{children}</div></main>
+            <main id="main" className="page" tabIndex={-1}><div key={path} className="pagefx"><ErrorBoundary scope="This screen">{children}</ErrorBoundary></div></main>
           </div>
         </div>
       </div>

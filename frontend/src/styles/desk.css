@@ -261,6 +261,8 @@ input[type="file"].input{padding:6px 8px}input[type="file"]::file-selector-butto
 .input:hover{border-color:var(--line3)}.input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 .input[aria-invalid="true"]{border-color:var(--loss);box-shadow:0 0 0 3px var(--loss-bg)}
 input[type="checkbox"],input[type="radio"]{accent-color:var(--accent);width:16px;height:16px}
+/* a deliberate approval tick-box (platform policies, auto-release) is a 24px target (WCAG 2.2 target-size; found by the Phase D axe sweep) */
+input[type="checkbox"].confirm-box{width:24px;height:24px;flex:none}
 
 /* segmented control (tabs), and the section switchers built from links */
 .tabs{display:inline-flex;gap:2px;padding:3px;margin-bottom:16px;background:var(--s2);border:1px solid var(--line);border-radius:10px;max-width:100%;overflow:auto;scrollbar-width:none}

@@ -1,0 +1,249 @@
+{
+ "_note": "SYNTHETIC, hand-written (Phase C, FE-12): the step 45 contract master in the shapes of the relay schemas in frontend/src/bff/schemas.quantIntel.ts (admin.quant.platform contractMaster; the CONTRACT_MASTER_DIFF and CONTRACT_MASTER write answers). No real output of the contract-master route has been captured yet; frontend/src/bff/stubFidelity.test.ts parses every value here with those schemas. Every value is made up; nothing describes a real exchange term.",
+ "dryRun": {
+  "kind": "CONTRACT_MASTER_DIFF",
+  "status": "DIFF",
+  "id": null,
+  "count": 5,
+  "carriedAs": "csv",
+  "file": {
+   "rowsRead": 6,
+   "kept": 5,
+   "skipped": {
+    "not_index_option": 1
+   },
+   "rejected": {}
+  },
+  "diff": {
+   "diffVersion": "instrument-master-diff-v1",
+   "provider": "kite",
+   "authority": "PROVIDER_LISTED",
+   "statement": "Provider-listed only: what a broker's instruments file listed on its data date. Sizing never reads it.",
+   "contentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "dataDate": "2026-12-03",
+   "diffSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "basis": {
+    "lastImportId": null,
+    "lastDataDate": null,
+    "contractsInMaster": 0
+   },
+   "counts": {
+    "inDump": 5,
+    "added": 5,
+    "changed": 0,
+    "unchanged": 0,
+    "missingListed": 0,
+    "missingExpired": 0
+   },
+   "changedFieldCounts": {
+    "segment": 0,
+    "lotSize": 0,
+    "tickSizeRaw": 0,
+    "providerToken": 0,
+    "tradingSymbol": 0
+   },
+   "blockers": [],
+   "appliable": true,
+   "rowsToWrite": 5,
+   "added": {
+    "sample": [
+     "NFO NIFTY 2026-12-29 24500 CE",
+     "NFO NIFTY 2026-12-29 24500 PE",
+     "NFO BANKNIFTY 2026-12-29 52000 CE"
+    ],
+    "truncated": true
+   },
+   "missingListed": {
+    "sample": [],
+    "truncated": false
+   },
+   "changed": {
+    "rows": [],
+    "truncated": false
+   },
+   "listed": [
+    {
+     "provider": "kite",
+     "exchange": "NFO",
+     "underlying": "BANKNIFTY",
+     "contracts": 3,
+     "expiries": 2,
+     "lots": [
+      {
+       "lotSize": 35,
+       "expiries": 2,
+       "firstExpiry": "2026-12-29",
+       "lastExpiry": "2027-01-26"
+      }
+     ],
+     "tickSizesRaw": [
+      "0.05"
+     ]
+    },
+    {
+     "provider": "kite",
+     "exchange": "NFO",
+     "underlying": "NIFTY",
+     "contracts": 3,
+     "expiries": 2,
+     "lots": [
+      {
+       "lotSize": 65,
+       "expiries": 2,
+       "firstExpiry": "2026-12-29",
+       "lastExpiry": "2027-01-26"
+      }
+     ],
+     "tickSizesRaw": [
+      "0.05"
+     ]
+    }
+   ]
+  }
+ },
+ "created": {
+  "kind": "CONTRACT_MASTER",
+  "status": "CREATED",
+  "id": "00000000-0000-4000-8000-0000000000c1",
+  "count": 5,
+  "import": {
+   "id": "00000000-0000-4000-8000-0000000000c1",
+   "provider": "kite",
+   "authority": "PROVIDER_LISTED",
+   "dataDate": "2026-12-03",
+   "contentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "sourceFormat": "kite-instruments-v3",
+   "retrievedAt": "2026-12-03T03:10:00.000Z",
+   "retrievalTimeSource": "owner_supplied",
+   "importedAt": "2026-12-03T04:00:00.000Z",
+   "counts": {
+    "rowsRead": 6,
+    "rowsKept": 5,
+    "added": 5,
+    "changed": 0,
+    "unchanged": 0,
+    "missingListed": 0,
+    "missingExpired": 0
+   }
+  }
+ },
+ "master": {
+  "authority": "PROVIDER_LISTED",
+  "statement": "Provider-listed only: what a broker's instruments file listed on its data date. Sizing never reads it.",
+  "asOfDay": "2026-12-04",
+  "imports": [
+   {
+    "id": "00000000-0000-4000-8000-0000000000c1",
+    "provider": "kite",
+    "authority": "PROVIDER_LISTED",
+    "dataDate": "2026-12-03",
+    "contentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "sourceFormat": "kite-instruments-v3",
+    "retrievedAt": "2026-12-03T03:10:00.000Z",
+    "retrievalTimeSource": "owner_supplied",
+    "importedAt": "2026-12-03T04:00:00.000Z",
+    "counts": {
+     "rowsRead": 6,
+     "rowsKept": 5,
+     "added": 5,
+     "changed": 0,
+     "unchanged": 0,
+     "missingListed": 0,
+     "missingExpired": 0
+    }
+   }
+  ],
+  "providers": [
+   {
+    "provider": "kite",
+    "lastImport": {
+     "id": "00000000-0000-4000-8000-0000000000c1",
+     "provider": "kite",
+     "authority": "PROVIDER_LISTED",
+     "dataDate": "2026-12-03",
+     "contentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "sourceFormat": "kite-instruments-v3",
+     "retrievedAt": "2026-12-03T03:10:00.000Z",
+     "retrievalTimeSource": "owner_supplied",
+     "importedAt": "2026-12-03T04:00:00.000Z",
+     "counts": {
+      "rowsRead": 6,
+      "rowsKept": 5,
+      "added": 5,
+      "changed": 0,
+      "unchanged": 0,
+      "missingListed": 0,
+      "missingExpired": 0
+     }
+    },
+    "ageDays": 1,
+    "contractsListed": 5,
+    "truncated": false,
+    "listed": [
+     {
+      "provider": "kite",
+      "exchange": "NFO",
+      "underlying": "BANKNIFTY",
+      "contracts": 3,
+      "expiries": 2,
+      "lots": [
+       {
+        "lotSize": 35,
+        "expiries": 2,
+        "firstExpiry": "2026-12-29",
+        "lastExpiry": "2027-01-26"
+       }
+      ],
+      "tickSizesRaw": [
+       "0.05"
+      ]
+     },
+     {
+      "provider": "kite",
+      "exchange": "NFO",
+      "underlying": "NIFTY",
+      "contracts": 3,
+      "expiries": 2,
+      "lots": [
+       {
+        "lotSize": 65,
+        "expiries": 2,
+        "firstExpiry": "2026-12-29",
+        "lastExpiry": "2027-01-26"
+       }
+      ],
+      "tickSizesRaw": [
+       "0.05"
+      ]
+     }
+    ],
+    "sizingCrossCheck": [
+     {
+      "provider": "kite",
+      "exchange": "NFO",
+      "underlying": "BANKNIFTY",
+      "status": "NO_SIZING_TERM",
+      "sizingLotSize": null,
+      "sizingSourceKind": null,
+      "listedLotSizes": [
+       35
+      ],
+      "detail": "no option sizing term is in force for BANKNIFTY: sizing refuses it whatever the provider lists"
+     },
+     {
+      "provider": "kite",
+      "exchange": "NFO",
+      "underlying": "NIFTY",
+      "status": "DIFFERS",
+      "sizingLotSize": 75,
+      "sizingSourceKind": "OPERATOR_FILE",
+      "listedLotSizes": [
+       65
+      ],
+      "detail": "the sizing term (OPERATOR_FILE, from 2026-01-01) says 75; the provider lists 65 for 2026-12-29..2027-01-26. Sizing keeps using the sizing term"
+     }
+    ]
+   }
+  ]
+ }
+}

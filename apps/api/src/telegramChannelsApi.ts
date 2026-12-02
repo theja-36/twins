@@ -38,9 +38,39 @@ export function captureStatus(c: { authorizationState: string; lastSeenAt: strin
   if (c.authorizationState === "FLOOD_WAIT") return c.floodWaitUntil && Date.parse(c.floodWaitUntil) > now ? "FLOOD_WAIT" : "CONNECTED";
   return c.authorizationState as "WAITING_FOR_LOGIN" | "LOGGED_OUT" | "ERROR" | "NOT_CONNECTED";
 }
+/**
+ * TG-02b (Phase C): the capture client names a failed history import with one of these fixed codes (services/telegram-capture/twins_capture/control.py
+ * BACKFILL_ERROR_CODES; INGEST_HTTP_<status> when the internal API refused a batch). "ERROR" is the code older capture clients sent: kept so a stored row still reads.
+ */
+export const BACKFILL_ERROR_EXPLANATIONS: Readonly<Record<string, string>> = {
+  FLOOD_WAIT: "Telegram asked the account to wait; the import stopped and was not retried.",
+  TELEGRAM_TIMEOUT: "Telegram did not answer in time.",
+  CONNECTION_STALE: "The capture client's connection to Telegram had gone stale.",
+  AUTH_FAILED: "The capture account is not signed in (or its session ended).",
+  CHAT_NOT_FOUND: "Telegram does not know this channel for the capture account.",
+  NOT_A_CHANNEL: "The chat is not a broadcast channel.",
+  NOT_A_MEMBER: "The capture account is not a member of the channel.",
+  PROTECTED_CONTENT: "The channel's owner forbids saving its content; TWINS does not collect it.",
+  CHAT_NOT_APPROVED: "The capture client refused to read a chat that is not on its approved list.",
+  REQUEST_NOT_ALLOWED: "The capture client refused a history request outside its hard limits.",
+  WINDOW_OUT_OF_BOUNDS: "The requested window exceeds the hard bounds (500 messages, 30 days).",
+  TELEGRAM_BAD_REQUEST: "Telegram rejected the history request as malformed (400).",
+  TELEGRAM_ACCESS_DENIED: "Telegram refused access to the channel's history (403).",
+  TELEGRAM_ERROR: "Telegram returned another error; the capture log has its identifier.",
+  INGEST_UNREACHABLE: "The capture client could not reach the TWINS internal ingest endpoint.",
+  CAPTURE_ERROR: "The capture client stopped on an internal check; the capture log has the reason.",
+  UNEXPECTED_ERROR: "The capture client hit an unexpected error and stopped the import.",
+  ERROR: "An older capture client reported an unspecified error (before specific codes existed).",
+};
+export function backfillErrorOf(result: Record<string, unknown>): { code: string; explanation: string } | null {
+  const code = result["code"];
+  if (typeof code !== "string" || !/^[A-Z0-9_]{2,60}$/.test(code)) return null;
+  const http = /^INGEST_HTTP_(\d{3})$/.exec(code);
+  return { code, explanation: BACKFILL_ERROR_EXPLANATIONS[code] ?? (http ? `The TWINS internal ingest endpoint refused a batch (HTTP ${http[1]}).` : "Unrecognised code; see the capture log.") };
+}
 const view = (c: TelegramChannelRow, stats: ReturnType<typeof emptyStats>) => ({
   id: c.id, chatId: c.chatId, username: c.username, title: c.title, purpose: c.purpose, state: c.state, sourceClass: c.sourceClass, verifiedAt: c.verifiedAt, verifyPending: c.verifyRequestedAt !== null && (c.verifiedAt === null || c.verifiedAt < c.verifyRequestedAt),
-  verification: c.verification, backfill: { state: c.backfillState, maxMessages: c.backfillMaxMessages, maxDays: c.backfillMaxDays, requestedAt: c.backfillRequestedAt, result: c.backfillResult },
+  verification: c.verification, backfill: { state: c.backfillState, maxMessages: c.backfillMaxMessages, maxDays: c.backfillMaxDays, requestedAt: c.backfillRequestedAt, result: c.backfillResult, error: c.backfillState === "FAILED" ? backfillErrorOf(c.backfillResult) : null },
   lastErrorCode: c.lastErrorCode, lastErrorAt: c.lastErrorAt, note: c.note, createdAt: c.createdAt, stateChangedAt: c.stateChangedAt, stats,
 });
 const emptyStats = () => ({ messages: 0, lastMessageAt: null as string | null, edits: 0, deletions: 0, claims: 0, claimsParsed: 0, claimsRejected: 0, candidates: 0, newsEvidence: 0, newsAnnotated: 0, lastNewsAt: null as string | null });

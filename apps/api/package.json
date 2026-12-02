@@ -18,6 +18,7 @@
     "@twins/confidence": "*",
     "@twins/database": "*",
     "@twins/dataquality": "*",
+    "@twins/entities": "*",
     "@twins/decision": "*",
     "@twins/decision-intelligence": "*",
     "@twins/execution": "*",

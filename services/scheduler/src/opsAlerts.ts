@@ -5,7 +5,7 @@ import type { Redis } from "ioredis";
 import { Queue } from "bullmq";
 import type { Db } from "@twins/database";
 import { alertsAwaitingDelivery, budgetUncertainSummary, captureCoverageRows, listHeartbeats, markAlertDelivery, raiseAlert, recentScheduleRuns, resolveAlertsExcept, firstSlots } from "@twins/database";
-import { assessFreshness, captureCoverage, captureFactsOf, evaluateOpsAlerts, FEED_FILE_KINDS, heartbeatVerdict, HOST_DISK_ALERT, hostDiskVerdict, queueVerdict, RULE, scheduleStatus, type CanaryFacts, type ExchangeCalendar, type FeedFacts, type HeartbeatRow, type HostDiskVerdict, type PublishedSchedule, type QueueProgress, type OpsAlertCandidate, type ProviderReconciliationFacts } from "@twins/shared";
+import { assessFreshness, captureCoverage, captureFactsOf, evaluateOpsAlerts, FEED_FILE_KINDS, heartbeatVerdict, HOST_DISK_ALERT, hostDiskVerdict, queueVerdict, RULE, scheduleStatus, type AuditVerifyFacts, type CanaryFacts, type ExchangeCalendar, type FeedFacts, type HeartbeatRow, type HostDiskVerdict, type PublishedSchedule, type QueueProgress, type OpsAlertCandidate, type ProviderReconciliationFacts } from "@twins/shared";
 import { buildAlert, type AlertContext, type AlertSender } from "@twins/alerting";
 
 /**
@@ -48,6 +48,19 @@ async function readCanary(statusDir: string | null): Promise<CanaryFacts> {
     const over = Array.isArray(j.latency?.overBudget) ? (j.latency?.overBudget as Array<{ stage?: unknown }>).map((o) => (typeof o?.stage === "string" ? o.stage.slice(0, 40) : null)).filter((x): x is string => x !== null).slice(0, 20) : [];
     return { present: true, readable: true, outcome, finishedAt: finished, failedStage: typeof j.failure?.stage === "string" ? j.failure.stage.slice(0, 40) : null, overBudget: over };
   } catch { return { present: true, readable: false, outcome: null, finishedAt: null, failedStage: null }; }
+}
+/** Phase C (BE-25): the audit-chain verification's status file, as scripts/ops/verify-audit-chain.ts --status-file writes it ({ ok, ts, epoch, last_ok_epoch, first_failure }). Absent: never run here (no alert). */
+export async function readAuditVerify(statusDir: string | null): Promise<AuditVerifyFacts> {
+  const none: AuditVerifyFacts = { present: false, readable: false, ok: null, ts: null, lastOkAt: null, firstFailure: null };
+  if (!statusDir) return none;
+  let raw: string;
+  try { raw = await readFile(join(statusDir, "audit-verify.json"), "utf8"); } catch { return none; }
+  try {
+    const j = JSON.parse(raw) as { ok?: unknown; ts?: unknown; epoch?: unknown; last_ok_epoch?: unknown; first_failure?: unknown };
+    if (typeof j.ok !== "boolean" || typeof j.epoch !== "number") return { ...none, present: true };
+    const okEpoch = typeof j.last_ok_epoch === "number" ? j.last_ok_epoch : j.ok ? j.epoch : null;
+    return { present: true, readable: true, ok: j.ok, ts: new Date(j.epoch * 1000).toISOString(), lastOkAt: okEpoch ? new Date(okEpoch * 1000).toISOString() : null, firstFailure: typeof j.first_failure === "string" ? j.first_failure.replace(/[^A-Za-z0-9_.:-]/g, "").slice(0, 60) : null };
+  } catch { return { ...none, present: true }; }
 }
 /** GR-15: each owner-feed file this host produces, judged by freshness-policy-v1 on the data's OWN time (as_of). A file is re-read only when its size or modification time changes. */
 const feedAsOf = new Map<string, { mtimeMs: number; size: number; asOf: string | null }>();
@@ -99,6 +112,7 @@ export async function evaluateOpsAlertsOnce(d: OpsAlertDeps): Promise<OpsAlertRe
   const schedules = d.schedules().map((p) => scheduleStatus(p, history, now, d.calendar, first[p.id] ? new Date(first[p.id]!) : d.schedulerStartedAt));
   const budgets = await budgetUncertainSummary(d.db).catch(() => { unavailable.push("budget_summary"); return null; });
   const backup = await readBackup(d.statusDir);
+  const auditVerify = await readAuditVerify(d.statusDir); // Phase C (BE-25)
   const canary = await readCanary(d.statusDir), feeds = await readFeeds(d.feedDir, now, d.calendar);
   // Step 22 (TG-14): capture gaps and delay over the last 24 h, from the stored rows; unreadable = an unavailable input (nothing resolves on it)
   const capture = await captureCoverageRows(d.db, { from: new Date(now.getTime() - 24 * 3600_000), to: now, perSourceLimit: 20_000, maxSources: 200 })
@@ -107,7 +121,7 @@ export async function evaluateOpsAlertsOnce(d: OpsAlertDeps): Promise<OpsAlertRe
   const hostDisk = d.hostDisk ? await d.hostDisk().catch(() => hostDiskVerdict({ readable: false, reason: "UNREADABLE" })) : undefined;
   // Step 45 (GR-01): provider reconciliation over STORED observations (no provider call); unreadable = an unavailable input (nothing resolves on it)
   const reconciliation = d.providerReconciliation ? await d.providerReconciliation(now).catch(() => { unavailable.push("provider_reconciliation"); return undefined; }) : undefined;
-  const candidates: OpsAlertCandidate[] = evaluateOpsAlerts({ now: now.getTime(), components, queues, schedules, budgets, backup, redisOk: d.redis ? redisOk : true, canary, feeds, ...(capture ? { capture } : {}), ...(hostDisk ? { hostDisk } : {}), ...(reconciliation ? { reconciliation } : {}) });
+  const candidates: OpsAlertCandidate[] = evaluateOpsAlerts({ now: now.getTime(), components, queues, schedules, budgets, backup, redisOk: d.redis ? redisOk : true, canary, audit: auditVerify, feeds, ...(capture ? { capture } : {}), ...(hostDisk ? { hostDisk } : {}), ...(reconciliation ? { reconciliation } : {}) });
   const r: OpsAlertReport = { candidates: candidates.length, opened: 0, touched: 0, resolved: 0, delivered: 0, deliveryFailed: 0, notConfigured: 0, inputsUnavailable: unavailable };
 
   for (const c of candidates) {

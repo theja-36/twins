@@ -17,7 +17,9 @@ const q = async <T = Record<string, unknown>>(s: string, p: unknown[] = []): Pro
 const admin = { id: "" };
 beforeAll(async () => {
   const c = await ownerShared(), id = randomUUID(); await c.query("begin"); await c.query("select set_config('twins.privilege_door', 'open', true)");
-  await c.query("insert into users (id, email, password_hash, role, is_active) values ($1, $2, 'x', 'ADMIN', true)", [id, `ar-${id}@example.invalid`]); await c.query("commit"); admin.id = id;
+  await c.query("insert into users (id, email, password_hash, role, is_active) values ($1, $2, 'x', 'ADMIN', true)", [id, `ar-${id}@example.invalid`]);
+  await c.query("insert into platform_super_admins (user_id, granted_by) values ($1, 'phase-c-se08-test')", [id]); // Phase C SE-08 (0106): only the platform owner may append an auto-release rule version
+  await c.query("commit"); admin.id = id;
 });
 afterAll(async () => {
   const cur = await latestAutoReleasePolicy(db); if (cur && cur.enabled) await approveAutoReleasePolicy(db, { approvedBy: admin.id, enabled: false, minStrength: cur.minStrength, note: "test teardown: auto-release off", expectedLatest: cur.version });
@@ -74,6 +76,8 @@ describe("the auto-release rule at the review gate (0100)", () => {
     await expect(q("update distribution_auto_release_policies set min_strength = 1 where version = $1", [v.version])).rejects.toThrow();
     await expect(q("delete from distribution_auto_release_policies where version = $1", [v.version])).rejects.toThrow();
     await expect(q("insert into distribution_auto_release_policies (version, enabled, min_strength, approved_by, note) values ($1, true, 50, $2, 'skipping a version')", [v.version + 2, admin.id])).rejects.toThrow(/not the next version/);
+    // Phase C SE-08 (0106): unbound (any runtime transaction, the owner too) the database refuses the next version; bound as the platform owner it must name them as approver
+    await expect(q("insert into distribution_auto_release_policies (version, enabled, min_strength, approved_by, note) values ($1, true, 50, $2, 'an unbound direct insert')", [v.version + 1, admin.id])).rejects.toThrow(/only the platform owner/);
     expect((await q<{ metadata: unknown }>("select metadata from audit_events where event_type = 'auto_release_rule.approved' and entity_id = $1", [v.id])).map((r) => r.metadata)).toEqual([{ version: cur + 1, previousVersion: cur === 0 ? null : cur, enabled: true, minStrength: 85 }]);
   }, 60_000);
 });

@@ -14,8 +14,8 @@
 
 | # | What | Why it blocks |
 |---|---|---|
-| B1 | **Issue the trader's Access Code** (Trader Management → Manage → Issue Access Code) | the feed owner is that trader; nobody can sign in as it to refresh Kite |
-| B2 | **Kite sign-in in market hours** (procedure: `FINAL_KITE_INTEGRATION_REPORT.md` §3), then both refresh buttons and Scan now | all market data is six days old; token expired 20 Nov |
+| B1 | ~~**Issue the trader's Access Code**~~ **No longer blocks the feed** (corrected 2 Dec 2026): since the deploy of 28 Nov (`DEPLOY_P42_P43_2026-11-28.md`) the feed owner is your own administrator account `d7cb7484…`, not the trader `02465d52…`. The trader still has no Access Code; issue one only if the trader is to sign in for their own use | — (not a feed blocker) |
+| B2 | **Kite sign-in in market hours as the feed owner `d7cb7484…` (your administrator account)** (procedure: `FINAL_KITE_INTEGRATION_REPORT.md` §3), then both refresh buttons and Scan now | no market data since 19 Nov; `d7cb7484`'s token (signed in 28 Nov 22:32 IST, after the close) expired 29 Nov 06:00 IST |
 | B3 | **Instrument terms and the NFO options fee schedule** (Platform datasets, from the official documents in `POSITION_SIZING.md` §10) | sizing refuses without them: no paper trade can be sized |
 | B4 | **Capital and risk policy** for the trader (Capital & Risk) if not already set | sizing |
 | B5 | **Replay the signal channel's history and publish its model** (Quant → Signals / Knowledge) | every Telegram risk decision says `source_intelligence_unavailable` |

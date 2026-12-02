@@ -28,6 +28,21 @@ export interface SettingProblem { field: string; code: "INVALID" | "ABOVE_PLATFO
 /** The ceilings an ADMINISTRATOR set for this trader (trader_policies, D27); null fields set none. */
 export interface TraderCeilings { maxRiskPct: number | null; maxDailyLoss: number | null; maxLots: number | null }
 
+/**
+ * Phase C (RK-14, D27, 2 Dec 2026): the risk policy an EVALUATION uses = the trader's own policy, each limit clamped to the administrator's ceiling for that trader. `checkPolicyChange` already
+ * refuses a trader's policy above a ceiling when the TRADER saves it; this applies a ceiling the administrator sets or tightens LATER at once, at the next evaluation, approval revalidation and
+ * execution revalidation, without waiting for the trader to save again. It can only tighten (min of the two); a null ceiling changes nothing. `applied` lists the clamped fields.
+ */
+export function applyTraderCeilings<P extends { riskPercent: string; maxDailyLoss: string; maxLots: number }>(pol: P, trader: TraderCeilings | null): { policy: P; applied: string[] } {
+  if (!trader) return { policy: pol, applied: [] };
+  const applied: string[] = [], out = { ...pol };
+  const fin = (v: number | null): v is number => v !== null && Number.isFinite(v) && v >= 0;
+  if (fin(trader.maxRiskPct) && trader.maxRiskPct < Number(pol.riskPercent)) { out.riskPercent = String(trader.maxRiskPct); applied.push("riskPercent"); }
+  if (fin(trader.maxDailyLoss) && trader.maxDailyLoss < Number(pol.maxDailyLoss)) { out.maxDailyLoss = String(trader.maxDailyLoss); applied.push("maxDailyLoss"); }
+  if (fin(trader.maxLots) && trader.maxLots < pol.maxLots) { out.maxLots = Math.floor(trader.maxLots); applied.push("maxLots"); }
+  return { policy: out, applied };
+}
+
 const DEC = /^(0|[1-9][0-9]{0,12})(\.[0-9]{1,4})?$/, SYM = /^[A-Z][A-Z0-9&_-]{0,29}$/;
 const d = (s: string | null): number | null => (s === null ? null : DEC.test(s) ? Number(s) : NaN);
 const pos = (s: string | null): boolean => s !== null && DEC.test(s) && Number(s) > 0;

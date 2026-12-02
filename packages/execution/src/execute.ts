@@ -3,7 +3,7 @@ import type { EmergencyPolicy } from "./emergency";
 import { evaluateSafety } from "@twins/runtime-state";
 import { latestManagementPolicy, listActiveControls, addMonitoringEvent, addPositionEvent, createExecutionRequest, createPaperOrder, applyPositionEntrySync, applyPositionExitSync, createPaperPositionOnce, fillTotalsForDecision, getApproval, getCandidate, getDecision, getExecutionRequest, getPaperOrder, getPositionForDecision, hasPaperPermission, insertPaperFill, invalidateDecision, listPaperOrders, recordPaperOutcome, advanceOrderStatus, updateExecutionRequest, type PaperOrderRow, type PaperOutcomeInput, type PaperPositionRow, type StoredDecision } from "@twins/database";
 import { revalidateDecision } from "@twins/decision";
-import { ceilTo2, dec, div, floorTo2, legCosts, mul, str, ZERO, type Dec, type EvaluationDeps, type FeeSchedule } from "@twins/planning";
+import { ceilTo2, dec, div, floorTo2, legCosts, mul, str, worstPermittedEntry, ZERO, type Dec, type EvaluationDeps, type FeeSchedule } from "@twins/planning";
 import type { ExecutionConfig } from "./config";
 import { freshPrice, priceQueryFor, type FreshPrice, type PriceProvider } from "./prices";
 import { DEFAULT_RULES_BASE, type PositionRules } from "./position";
@@ -69,6 +69,33 @@ export function stopEntryWithinPlan(side: "BUY" | "SELL", stop: string, limit: s
   if (buy ? !(l >= t && l <= w) : !(l <= t && l >= w)) return "stop_limit_price_outside_plan";
   const atTrigger = buy ? mul(t, dec(1) + bps(entrySlippageBps), "up") : mul(t, dec(1) - bps(entrySlippageBps), "down"); // what a fill exactly at the trigger would cost
   if (buy ? atTrigger > l : atTrigger < l) return "stop_limit_leaves_no_room_for_slippage";
+  return null;
+}
+/**
+ * Phase C (TR-34, 2 Dec 2026): a limit or stop trigger must lie on the instrument's tick grid (an exact multiple of its tick size, from the versioned specification), as an exchange requires.
+ * An off-grid price is refused at the request, never rounded. A tick that is missing, not positive or not a decimal fails closed. Only the order's own named prices are checked: a fill is the
+ * observed price with slippage and is not a price the trader named.
+ */
+export function priceOnTickGrid(price: string, tick: string | null | undefined): boolean {
+  try { if (tick === null || tick === undefined) return false; const t = dec(tick); if (!(t > ZERO)) return false; return dec(price) % t === ZERO; } catch { return false; }
+}
+/**
+ * Phase C (TR-08 / D-032, 2 Dec 2026): the bound on a MARKET entry. The TWINS plan already says "chase: never: a price outside the permitted range blocks the entry" (twinsPlan.ts); this enforces it.
+ * A MARKET entry may fill only while the OBSERVED price is (BUY) at or below the plan's worst permitted entry (the highest) and strictly above the stop loss, or (SELL) at or above the worst
+ * permitted entry (the lowest) and strictly below the stop loss. A better price than the range (a BUY below entryLow) is not refused: it only lowers the loss at the stop.
+ * Why the OBSERVED price and not the fill: the size is computed at the worst permitted entry WITH the entry slippage added on top (`worstPermittedEntry` and sizing.ts `entryFill`), so an observed
+ * price at the worst entry fills at exactly the price the approved loss was computed for, and nothing worse. A plan with no entry level or no stop cannot be bounded and is refused (fail closed).
+ * Returns null when the price is within the plan, otherwise the reason code.
+ */
+export const MARKET_PRICE_BEYOND_PLANNED_ENTRY = "market_price_beyond_planned_entry";
+export const MARKET_PRICE_AT_OR_BEYOND_STOP = "market_price_at_or_beyond_stop";
+export const MARKET_ENTRY_NEEDS_PLANNED_ENTRY_AND_STOP = "market_entry_needs_planned_entry_and_stop";
+export function marketEntryWithinPlan(side: "BUY" | "SELL", observed: number, plan: { entryLow: number | null; entryHigh: number | null; stopLoss: number | null }): string | null {
+  const worst = worstPermittedEntry(side, plan.entryLow, plan.entryHigh);
+  if (worst === null || plan.stopLoss === null || !Number.isFinite(observed)) return MARKET_ENTRY_NEEDS_PLANNED_ENTRY_AND_STOP;
+  const p = dec(observed), w = dec(String(worst)), s = dec(String(plan.stopLoss)), buy = side === "BUY";
+  if (buy ? p <= s : p >= s) return MARKET_PRICE_AT_OR_BEYOND_STOP;
+  if (buy ? p > w : p < w) return MARKET_PRICE_BEYOND_PLANNED_ENTRY;
   return null;
 }
 /** Step 45: whether an observed price is already at or through a stop entry's trigger (BUY: at or above it; SELL: at or below it). Exact decimal comparison; an exact touch counts as reached. */
@@ -154,6 +181,18 @@ export async function requestPaperExecution(d: ExecutionDeps, o: { userId: strin
     }
   }
   else if (o.limitPrice !== undefined && o.limitPrice !== null) { const why = cand ? limitWithinPlan(cand.side, o.limitPrice, { entryLow: cand.entryLow, entryHigh: cand.entryHigh, stopLoss: cand.stopLoss }) : "decision_candidate_missing"; add("limit_price_within_plan", why === null, why ?? `limit ${o.limitPrice} lies within the approved plan`); }
+  else if (cand && spec && !entryPlaced) { // Phase C (TR-08): a NEW market entry is compared with the price on hand now (the same source, contract and age rule a fill uses); a repeat resumes its order, whose every fill is bounded in fillOrder
+    const seen = await freshPrice(d.prices, priceQueryFor(cand.exchange, cand.underlying, { instrumentKind: spec.instrumentType === "option" ? "option" : "equity", expiry: cand.expiry, strike: cand.strike, optionType: cand.optionType }), t, d.config.maxPriceAgeSeconds);
+    const why = seen.ok ? marketEntryWithinPlan(cand.side, seen.price, { entryLow: cand.entryLow, entryHigh: cand.entryHigh, stopLoss: cand.stopLoss }) : cand.stopLoss === null || worstPermittedEntry(cand.side, cand.entryLow, cand.entryHigh) === null ? MARKET_ENTRY_NEEDS_PLANNED_ENTRY_AND_STOP : null;
+    add("market_price_within_plan", why === null, why !== null ? `${why}: ${seen.ok ? `the price ${seen.price} is outside the approved plan (entry ${cand.entryLow ?? "n/a"} to ${cand.entryHigh ?? "n/a"}, stop ${cand.stopLoss ?? "n/a"}); the plan never chases` : "the plan has no entry level or no stop"}`
+      : seen.ok ? `the price ${seen.price} lies within the approved plan` : `no usable price to compare with (${seen.reason}): the order rests, and each fill is checked against the plan`);
+  }
+  // TR-34 (Phase C): the prices the trader named lie on the instrument's tick grid (checked once the plan accepted them, so a refusal names one problem at a time)
+  if (spec && checks.every((c) => c.name !== "stop_entry_within_plan" && c.name !== "limit_price_within_plan" || c.ok)) {
+    const named = [...(stopPx !== null ? [["stop", stopPx] as const] : []), ...(o.limitPrice ? [["limit", o.limitPrice] as const] : [])];
+    const off = named.filter(([, v]) => !priceOnTickGrid(v, spec.tickSize));
+    if (named.length) add("price_on_tick_grid", off.length === 0, off.length ? `price_off_tick_grid: ${off.map(([k, v]) => `${k} ${v}`).join(", ")} is not a multiple of the tick ${spec.tickSize}` : `${named.map(([k, v]) => `${k} ${v}`).join(", ")} on the tick ${spec.tickSize}`);
+  }
   add("instrument_eligibility", !!cand && !!spec && !!fees, spec && fees ? `specification ${spec.specVersion}, fees ${fees.feeVersion}` : "no versioned specification / fee schedule");
   // EX-06 (step 38, D-027): the position is bound to the management policy in force NOW, the trader's execution; an unreadable policy refuses the entry (nothing is assumed)
   const mp = await (d.managementPolicy ?? (() => latestManagementPolicy(d.eval.db)))().then((p) => ({ ok: true as const, p }), () => ({ ok: false as const, p: null }));
@@ -176,12 +215,13 @@ export async function requestPaperExecution(d: ExecutionDeps, o: { userId: strin
 }
 
 /**
- * Step 45: whether a resting STOP / STOP_LIMIT ENTRY must be HELD on this pass of the worker, asked before each fill attempt (`advanceOpenOrders`). A stop entry is filled by a later move, possibly long
- * after its request passed every check, so the two states that refuse a new entry outright are asked again: the platform kill switch and intake control (the same `evaluateSafety` a request passes),
- * and the trader's own DAILY_LOSS_HALT / DRAWDOWN_HALT (the halts the monitor treats as an emergency). The answer is the reason for the hold, or null. A state that cannot be read holds (fail closed).
- * The platform state is read at most once per run, and only if a stop entry is about to be attempted. ENTRIES ONLY: nothing here is asked for an exit (reducing risk is never blocked).
+ * Whether a resting ENTRY order must be HELD on this pass of the worker, asked before each fill attempt (`advanceOpenOrders`). A resting entry is filled by a later pass, possibly long after its request
+ * passed every check, so the two states that refuse a new entry outright are asked again: the platform kill switch and intake control (the same `evaluateSafety` a request passes), and the trader's
+ * own DAILY_LOSS_HALT / DRAWDOWN_HALT (the halts the monitor treats as an emergency). The answer is the reason for the hold, or null. A state that cannot be read holds (fail closed).
+ * Step 45 asked it for STOP / STOP_LIMIT entries only; Phase C (TR-13, 2 Dec 2026) asks it for EVERY resting entry: MARKET, LIMIT, STOP, STOP_LIMIT and a partly filled entry's remainder.
+ * The platform state is read at most once per run, and only if an entry is about to be attempted. ENTRIES ONLY: nothing here is asked for an exit (reducing risk is never blocked).
  */
-export function stopEntryHolds(d: ExecutionDeps, t: Date): (userId: string) => Promise<string | null> {
+export function entryHolds(d: ExecutionDeps, t: Date): (userId: string) => Promise<string | null> {
   let platform: Promise<string | null> | null = null;
   return async (userId) => {
     platform ??= evaluateSafety("intake", "paper.execution").then((x) => (x ? "kill switch or intake control" : null), () => "the safety state could not be read");
@@ -192,6 +232,8 @@ export function stopEntryHolds(d: ExecutionDeps, t: Date): (userId: string) => P
     return halt ? halt.kind : null;
   };
 }
+/** Step 45's name for `entryHolds` (kept so nothing that imported it breaks). */
+export const stopEntryHolds = entryHolds;
 
 /** EX-06 (step 38): the management-policy version an execution request bound, as its `management_policy` check recorded it (null: none, the fixed rules only; or a request from before step 38). */
 export function boundManagementVersion(checks: unknown): number | null {
@@ -213,6 +255,12 @@ export async function fillOrder(d: ExecutionDeps, o: { userId: string; orderId: 
   if (!px.ok) { d.log?.("execution.no_price", { orderId: order.id, reason: px.reason }); return { status: order.status === "PARTIALLY_FILLED" ? "PARTIALLY_FILLED" : "ORDER_OPEN", filledQuantity: order.filledQuantity, reason: `no usable price: ${px.reason}` }; }
   const priced = fillPriceFor(order, px.price, d.config.slippageBps); // step 45: one pure rule for market, limit, stop and stop-limit; the fill is always the OBSERVED price with slippage
   if (!priced.ok) return { status: order.status === "PARTIALLY_FILLED" ? "PARTIALLY_FILLED" : "ORDER_OPEN", filledQuantity: order.filledQuantity, reason: priced.reason };
+  // Phase C (TR-08): a MARKET ENTRY (also a resting remainder) never fills at a price the approval did not cover: outside the plan it waits (it still expires); a plan that cannot be read holds it (fail closed)
+  if (order.purpose === "ENTRY" && order.orderType === "MARKET") {
+    const plan = await getCandidate(d.eval.db, o.decision.candidateId).catch(() => null);
+    const why = plan ? marketEntryWithinPlan(order.side, px.price, { entryLow: plan.entryLow, entryHigh: plan.entryHigh, stopLoss: plan.stopLoss }) : "the approved plan could not be read";
+    if (why !== null) { d.log?.("execution.market_entry_held", { orderId: order.id, reason: why }); return { status: order.status === "PARTIALLY_FILLED" ? "PARTIALLY_FILLED" : "ORDER_OPEN", filledQuantity: order.filledQuantity, reason: why }; }
+  }
   // step 45: a stop entry is triggered only by a price observed while the order existed. A price observed BEFORE the order was placed (still inside the age limit) proves nothing about a move after it, so the order waits for a newer one.
   const stopEntry = order.orderType === "STOP" || order.orderType === "STOP_LIMIT";
   if (stopEntry && px.asOf.getTime() < order.createdAt.getTime()) return { status: order.status === "PARTIALLY_FILLED" ? "PARTIALLY_FILLED" : "ORDER_OPEN", filledQuantity: order.filledQuantity, reason: STOP_PRICE_PREDATES_ORDER };

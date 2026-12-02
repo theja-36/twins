@@ -93,6 +93,8 @@ Every data region resolves to exactly one state, produced centrally by `state/` 
 
 Availability registry (ported idea from old `src/api/registry.ts`, rewritten): a typed table `capability → {status: AVAILABLE | PLANNED | ADMIN_ONLY, backendRef, gap}` which is the *only* place that says a capability is not there. Its entries are rewritten against Stage 04–08 reality (the old registry is stale).
 
+**Render failures (Phase C, FE-10, 2 Dec 2026).** A render exception is not a data state: it is contained by an error boundary that shows a fixed "Something went wrong" notice with Try again and Reload page, and never the error's message, stack or any data (an exception text can carry screen values; the console gets the error's name only). `app/(shell)/error.tsx` contains it inside the shell (navigation stays usable), `app/error.tsx` covers the public pages, `app/global-error.tsx` the root layout, and `ui/errorBoundary.tsx` (`<ErrorBoundary>`) wraps the screen in the shell and is available for a single panel. A Next.js navigation signal (`notFound()`, `redirect()`) is passed on, never swallowed. Tests: `src/ui/errorBoundary.test.tsx`.
+
 ## 7. Backend-for-frontend (BFF) design
 
 Reused from the reviewed old implementation (session cookie, CSRF, GET allow-list, 401 clears cookie, per-user cache purge, `no-store`) with these **hardenings** applied in the port:
@@ -108,6 +110,7 @@ Reused from the reviewed old implementation (session cookie, CSRF, GET allow-lis
 9. **No legacy shared-key proxy.** The old `/api/twins/[...path]` route is **not ported**. Platform (service-key) reads for ADMIN live in a separate, ADMIN-only BFF module that checks the session role *server-side* before attaching the key. The key is read from server env and never serialised.
 10. **Login throttling.** The backend locks a login key after 5 failures per **email** (`failureKey(email)`), which lets anyone lock a known user out. The BFF adds a per-IP and per-IP+email throttle on `/api/auth/login` (and the reverse proxy a coarse per-IP limit) with neutral responses, so one source cannot exhaust an account's attempts; client IP comes from the trusted proxy header only. Residual: a distributed attacker can still trigger lockouts (see risk register).
 11. Responses are validated against contract Zod schemas at the BFF edge in development/CI (drift detection); in production a failed validation maps to `ERROR` without leaking payload details.
+12. **Bounded body read (Phase C, SE-37, 2 Dec 2026).** A request body is streamed with a byte cap (4 × the route's character limit) and the stream is cancelled once the cap is passed, so a client that omits or falsifies `Content-Length` cannot make the BFF buffer an unbounded body (`handlers.ts` `readBodyBounded`; `bodyLimit.test.ts`).
 
 Interim accepted residual risk (documented, not hidden; **a BFF role check is not equivalent to backend-enforced authorization**): the legacy platform routes authenticate by shared key only, so "ADMIN-only" for those is enforced by the BFF role check. A compromised BFF process could therefore read platform status. These routes expose system status, not private trader data. Closing it needs session/role-protected backend equivalents (separate approval).
 

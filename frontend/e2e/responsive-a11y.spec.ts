@@ -18,6 +18,8 @@ const PAGES = [
   // Phase 2: trading education
   { name: "trader-learn", path: "/learn", who: TRADER },
   { name: "trader-settings", path: "/settings", who: TRADER }, { name: "public-forgot", path: "/forgot-password", who: null }, { name: "public-register", path: "/register", who: null }, { name: "trader-not-found", path: "/no-such-screen", who: TRADER },
+  // Phase C (FE-11): the four screens added after Phase 4.1 (steps 30, 32, 37, 38) were outside the sweep
+  { name: "trader-what-if", path: "/what-if", who: TRADER }, { name: "admin-message-labels", path: "/admin/message-labels", who: ADMIN }, { name: "admin-emergency-policy", path: "/admin/emergency-policy", who: ADMIN }, { name: "admin-management-policy", path: "/admin/management-policy", who: ADMIN },
 ] as const;
 const SHOTS = process.env["CAPTURE_DIR"];
 

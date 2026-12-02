@@ -1,7 +1,8 @@
 /* ════ 16. v10 "REFERENCE" (owner directive "TWINS Phase 4", 26 Nov 2026) ═════════════════════════════════════════════════════════════════════════════════════════════
    The owner's Signals reference screen is the specification: a title row, status tabs with counts, a search with a key hint, record cards with a status pill, numbered review
    sections ([01] …) of dense key-value blocks and tables, tinted note strips and a three-button decision row. Components: src/ui/reference.tsx. Same palette and contrast rules
-   as v8/v9: #64748B only on #FFFFFF / #F8FAFC, #475569 or darker on any tint. Light theme only; no gradients, glows or illustrations. */
+   as v8/v9: #64748B only on #FFFFFF / #F8FAFC, #475569 or darker on any tint. No gradients, glows or illustrations. Colours come from the tokens only: light by default, and the
+   dark values (Phase 4.1, 27 Nov 2026, the user's own choice in the top bar) are given in theme.css, so this layer works in both themes (corrected 2 Dec 2026, FE-15). */
 
 /* ── page title row (the reference's "Signals / Review, analyse and take action on trading signals.") ── */
 .pagehead h1{font:700 28px/36px var(--f-display);letter-spacing:-.015em;color:var(--tx)}
@@ -329,7 +330,7 @@ table.covmatrix thead th{font-weight:600;background:var(--s2);color:var(--tx-ink
 table.covmatrix tbody th{font-weight:500}
 table.covmatrix td.num{font-variant-numeric:tabular-nums}
 .cov{display:inline-block;vertical-align:middle;width:56px;height:6px;border-radius:999px;background:var(--track);margin-right:8px;overflow:hidden}
-.cov>i{display:block;height:100%;background:var(--accent-fill);border-radius:999px}
+.cov>i{display:block;height:100%;width:calc(clamp(0,var(--v,0),1) * 100%);background:var(--accent-fill);border-radius:999px} /* FE-14: width from --v (0-1), set by OptionsCoverageScreen */
 /* Historical signal intelligence: what the agents cite now */
 .livecard{display:grid;gap:10px;padding:16px;border:1px solid var(--gain-line);border-radius:12px;background:var(--gain-soft)}
 .livecard-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap}

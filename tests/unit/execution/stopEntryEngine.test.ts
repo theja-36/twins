@@ -345,10 +345,102 @@ describe("a resting stop entry is held while new entries are not allowed", () =>
     world.controls.push(HALT); at(31); quote(103);
     expect(await advanceOpenOrders(deps())).toMatchObject({ expired: 1, filled: 0 }); expect(world.orders[0]?.status).toBe("EXPIRED");
   });
-  it("UNCHANGED by this step (an owner decision in the step document): a resting LIMIT entry is advanced without asking for the halt", async () => {
+  it("Phase C (TR-13): a resting LIMIT entry is held by the trader's halt as well (step 45 advanced it without asking: that unsafe behaviour is gone), and fills once the halt is over", async () => {
     quote(101); expect(open(await request({ limitPrice: "100.5" }))).toMatchObject({ status: "ORDER_OPEN", reason: "price has not reached the limit" });
     world.controls.push(HALT); at(1); quote(100.4);
-    expect(await advanceOpenOrders(deps())).toMatchObject({ filled: 1 }); expect(fillsOf()).toEqual([["100.00000000", "100.45020000"]]);
+    expect(await advanceOpenOrders(deps())).toMatchObject({ examined: 1, filled: 0, waiting: 1, cancelled: 0, expired: 0 }); expect(world.fills).toEqual([]); expect(world.orders[0]?.status).toBe("ACCEPTED");
+    world.controls.length = 0; at(2); quote(100.4);
+    expect(await advanceOpenOrders(deps())).toMatchObject({ filled: 1 }); expect(fillsOf()).toEqual([["100.00000000", "100.45020000"]]); // 100.4 x 1.0005 = 100.4502 <= 100.5
+  });
+});
+
+describe("Phase C (TR-13): the kill switch, intake and the trader's halts hold EVERY resting entry, never an exit", () => {
+  const HALT = { id: "h1", userId: "u1", scope: "USER", scopeKey: null, kind: "DRAWDOWN_HALT", reason: "drawdown limit reached", setAt: T0.toISOString(), expiresAt: null };
+  it("the kill switch holds a resting LIMIT entry; intake off holds it too; released, it fills", async () => {
+    quote(101); await request({ limitPrice: "100.5" });
+    safety.set({ KILL_SWITCH_ACTIVE: true }); at(1); quote(100.2);
+    expect(await advanceOpenOrders(deps())).toMatchObject({ filled: 0, waiting: 1 }); expect(world.fills).toEqual([]);
+    safety.set({ KILL_SWITCH_ACTIVE: false, INTAKE_ENABLED: false }); at(2); quote(100.2);
+    expect(await advanceOpenOrders(deps())).toMatchObject({ filled: 0, waiting: 1 }); expect(world.fills).toEqual([]);
+    safety.set({ INTAKE_ENABLED: true }); at(3); quote(100.2);
+    expect(await advanceOpenOrders(deps())).toMatchObject({ filled: 1 }); expect(fillsOf()).toEqual([["100.00000000", "100.25010000"]]); // 100.2 x 1.0005 = 100.2501
+  });
+  it("a partly filled MARKET entry's remainder is held under the kill switch and under a halt; it fills once both are over", async () => {
+    const half = { fillFraction: 0.5 }; // 100 shares in lots of 25: 50 per fill
+    quote(101); expect(open(await request({}, half))).toMatchObject({ status: "PARTIALLY_FILLED", filledQuantity: "50" }); expect(fillsOf()).toEqual([["50.00000000", "101.05050000"]]); // 101 x 1.0005
+    safety.set({ KILL_SWITCH_ACTIVE: true }); at(1); quote(101);
+    expect(await advanceOpenOrders(deps(half))).toMatchObject({ examined: 1, filled: 0, waiting: 1 }); expect(world.fills).toHaveLength(1);
+    safety.set({ KILL_SWITCH_ACTIVE: false }); world.controls.push(HALT); at(2); quote(101);
+    expect(await advanceOpenOrders(deps(half))).toMatchObject({ filled: 0, waiting: 1 }); expect(world.fills).toHaveLength(1);
+    world.controls.length = 0; at(3); quote(101.2);
+    expect(await advanceOpenOrders(deps(half))).toMatchObject({ filled: 1 }); expect(fillsOf()).toEqual([["50.00000000", "101.05050000"], ["50.00000000", "101.25060000"]]); // 101.2 x 1.0005 = 101.2506
+  });
+  it("a safety state that cannot be read holds a resting entry (fail closed)", async () => {
+    quote(101); await request({ limitPrice: "100.5" });
+    world.controlsUnreadable = true; at(1); quote(100.2);
+    expect(await advanceOpenOrders(deps())).toMatchObject({ filled: 0, waiting: 1 }); expect(world.fills).toEqual([]);
+  });
+  it("an EXIT order is never held: under the kill switch and a halt it fills (reducing risk is never blocked)", async () => {
+    quote(101); await request(); // the entry fills at 101.0505 and opens the position
+    world.orders.push({ ...(world.orders[0] as (typeof world.orders)[number]), id: "x1", purpose: "EXIT", exitReason: "STOP_HIT", side: "SELL", orderType: "MARKET", limitPrice: null, stopPrice: null, filledQuantity: "0", avgFillPrice: null, status: "ACCEPTED", stateReason: null, createdAt: new Date(world.now), key: "exit:p1:STOP_HIT:all:100.00000000" });
+    safety.set({ KILL_SWITCH_ACTIVE: true }); world.controls.push(HALT); at(1); quote(97);
+    expect(await advanceOpenOrders(deps())).toMatchObject({ examined: 1, filled: 1, waiting: 0 });
+    expect(fillsOf()[1]).toEqual(["100.00000000", "96.95150000"]); // 97 x 0.9995 = 96.9515
+  });
+});
+
+describe("Phase C (TR-16): an exit order never expires", () => {
+  it("an exit that found no price rests past the 30-minute time-to-live and fills when a fresh price returns (an entry of the same age expires)", async () => {
+    quote(101); await request(); // entry filled at 101.0505
+    world.orders.push({ ...(world.orders[0] as (typeof world.orders)[number]), id: "x1", purpose: "EXIT", exitReason: "STOP_HIT", side: "SELL", orderType: "MARKET", limitPrice: null, stopPrice: null, filledQuantity: "0", avgFillPrice: null, status: "ACCEPTED", stateReason: null, createdAt: new Date(world.now), key: "exit:p1:STOP_HIT:all:100.00000000" });
+    at(31); quote(null);
+    expect(await advanceOpenOrders(deps())).toMatchObject({ examined: 1, expired: 0, filled: 0, waiting: 1 }); expect(world.orders[1]?.status).toBe("ACCEPTED");
+    at(240); quote(null); // four hours later, still no price: still not expired
+    expect(await advanceOpenOrders(deps())).toMatchObject({ expired: 0, waiting: 1 }); expect(world.orders[1]?.status).toBe("ACCEPTED");
+    at(241); quote(97.5);
+    expect(await advanceOpenOrders(deps())).toMatchObject({ filled: 1, expired: 0 }); expect(world.orders[1]).toMatchObject({ status: "FILLED", filledQuantity: "100" });
+    expect(fillsOf()[1]).toEqual(["100.00000000", "97.45125000"]); // 97.5 x 0.9995 = 97.45125
+  });
+});
+
+describe("Phase C (TR-08): a MARKET entry never fills beyond the approved plan (plan: BUY 100 to 102, stop 98; SELL 100 to 102, stop 104)", () => {
+  const reasons = (r: ExecutionOutcome) => refused(r).reasons;
+  it("BUY: refused above the worst entry 102 and at or below the stop 98, creating nothing; at exactly 102 it fills at 102 x 1.0005 = 102.051", async () => {
+    for (const [p, code] of [[102.01, "market_price_beyond_planned_entry"], [110, "market_price_beyond_planned_entry"], [98, "market_price_at_or_beyond_stop"], [97, "market_price_at_or_beyond_stop"]] as const) {
+      quote(p); const r = await request();
+      expect(r.status, String(p)).toBe("REFUSED"); expect(reasons(r)[0], String(p)).toMatch(new RegExp(`^market_price_within_plan: ${code}: the price ${p} is outside the approved plan`));
+      expect(refused(r).checks.filter((c) => !c.ok).map((c) => c.name)).toEqual(["market_price_within_plan"]);
+    }
+    expect(world.orders).toEqual([]); expect(world.request).toBeNull(); expect(world.fills).toEqual([]); expect(world.invalidated).toBe(0); // a refusal invalidates nothing: the trader may try again in range
+    quote(102); expect(open(await request())).toMatchObject({ status: "FILLED", filledQuantity: "100" }); expect(fillsOf()).toEqual([["100.00000000", "102.05100000"]]);
+    expect((world.request?.checks as Array<{ name: string; ok: boolean; detail: string }>).find((c) => c.name === "market_price_within_plan")).toMatchObject({ ok: true, detail: "the price 102 lies within the approved plan" });
+  });
+  it("BUY: a better price than the range (99, above the stop) is not refused: it fills at 99 x 1.0005 = 99.0495", async () => {
+    quote(99); expect(open(await request())).toMatchObject({ status: "FILLED" }); expect(fillsOf()).toEqual([["100.00000000", "99.04950000"]]);
+  });
+  it("SELL mirror: refused below the worst entry 100 and at or above the stop 104; at 100 it fills at 100 x 0.9995 = 99.95", async () => {
+    sell();
+    for (const [p, code] of [[99.99, "market_price_beyond_planned_entry"], [104, "market_price_at_or_beyond_stop"], [104.5, "market_price_at_or_beyond_stop"]] as const) { quote(p); expect(reasons(await request())[0], String(p)).toMatch(new RegExp(`^market_price_within_plan: ${code}`)); }
+    expect(world.orders).toEqual([]);
+    quote(100); expect(open(await request())).toMatchObject({ status: "FILLED" }); expect(fillsOf()).toEqual([["100.00000000", "99.95000000"]]);
+  });
+  it("no price at the request: the order rests; a later price beyond the plan does not fill it (it waits, with the reason); a price back in range fills it", async () => {
+    quote(null); expect(open(await request())).toMatchObject({ status: "ORDER_OPEN", reason: "no usable price: NO_PRICE" });
+    expect((world.request?.checks as Array<{ name: string; ok: boolean; detail: string }>).find((c) => c.name === "market_price_within_plan")).toMatchObject({ ok: true, detail: "no usable price to compare with (NO_PRICE): the order rests, and each fill is checked against the plan" });
+    at(1); quote(103); expect(await advanceOpenOrders(deps())).toMatchObject({ filled: 0, waiting: 1 }); expect(world.fills).toEqual([]);
+    expect(open(await request())).toMatchObject({ status: "ORDER_OPEN", duplicate: true, reason: "market_price_beyond_planned_entry" }); // a repeat resumes the same order, and its fill is bounded too
+    at(2); quote(97.9); expect(await advanceOpenOrders(deps())).toMatchObject({ filled: 0, waiting: 1 }); expect(world.fills).toEqual([]); // below the stop
+    at(3); quote(101.5); expect(await advanceOpenOrders(deps())).toMatchObject({ filled: 1 }); expect(fillsOf()).toEqual([["100.00000000", "101.55075000"]]); // 101.5 x 1.0005 = 101.55075
+  });
+  it("a partly filled MARKET entry's remainder is bounded too", async () => {
+    const half = { fillFraction: 0.5 };
+    quote(101); await request({}, half); expect(fillsOf()).toEqual([["50.00000000", "101.05050000"]]);
+    at(1); quote(102.4); expect(await advanceOpenOrders(deps(half))).toMatchObject({ filled: 0, waiting: 1 }); expect(world.fills).toHaveLength(1);
+    at(2); quote(101.8); expect(await advanceOpenOrders(deps(half))).toMatchObject({ filled: 1 }); expect(fillsOf()[1]).toEqual(["50.00000000", "101.85090000"]); // 101.8 x 1.0005 = 101.8509
+  });
+  it("a plan with no entry level or no stop cannot bound a market entry: refused", async () => {
+    world.cand = { ...world.cand, entryLow: null, entryHigh: null }; quote(101);
+    expect(reasons(await request())[0]).toMatch(/^market_price_within_plan: market_entry_needs_planned_entry_and_stop/); expect(world.orders).toEqual([]);
   });
 });
 
@@ -364,5 +456,26 @@ describe("what did not change", () => {
     expect(open(await request({ limitPrice: "100.5" }))).toMatchObject({ status: "FILLED" }); expect(fillsOf()).toEqual([["100.00000000", "100.45020000"]]); // 100.4 x 1.0005 = 100.4502 <= 100.5
     expect(world.orders[0]).toMatchObject({ orderType: "LIMIT", limitPrice: "100.5", stopPrice: null }); expect("stopPrice" in (world.orderArgs[0] as object)).toBe(false);
     expect((world.request?.checks as Array<{ name: string }>).map((c) => c.name)).toContain("limit_price_within_plan"); expect(notes()).toEqual([]);
+  });
+});
+
+describe("Phase C (TR-34, TR-27): the tick grid of named prices, and the entry window at fill time (tick 0.05; session 09:15 to 15:30 IST, no new entry from 15:15)", () => {
+  it("a limit or stop trigger off the 0.05 grid is refused at the request, creating nothing; on the grid it is accepted", async () => {
+    quote(101);
+    for (const [body, bad] of [[{ limitPrice: "100.52" }, "limit 100.52"], [{ stopPrice: "101.03" }, "stop 101.03"], [{ stopPrice: "101", limitPrice: "101.33" }, "limit 101.33"]] as const) {
+      quote(body.stopPrice ? 100.5 : 101); const r = refused(await request(body));
+      expect(r.status, bad).toBe("REFUSED"); expect(r.reasons, bad).toEqual([`price_on_tick_grid: price_off_tick_grid: ${bad} is not a multiple of the tick 0.05`]);
+    }
+    expect(world.orders).toEqual([]); expect(world.request).toBeNull(); expect(world.invalidated).toBe(0);
+    quote(101); expect(open(await request({ limitPrice: "100.55" }))).toMatchObject({ status: "ORDER_OPEN" });
+    expect((world.request?.checks as Array<{ name: string; ok: boolean; detail: string }>).find((c) => c.name === "price_on_tick_grid")).toMatchObject({ ok: true, detail: "limit 100.55 on the tick 0.05" });
+  });
+  it("a resting LIMIT entry does not fill after 15:15 IST although the price reaches it; it waits (and later expires as before)", async () => {
+    const long = { orderTtlMinutes: 1440 }; world.decision.validUntil = new Date(T0.getTime() + 10 * 3_600_000);
+    at(280); quote(101); expect(open(await request({ limitPrice: "100.5" }, long))).toMatchObject({ status: "ORDER_OPEN" }); // 15:10 IST
+    at(286); quote(100.2); // 15:16 IST: in the closing buffer
+    expect(await advanceOpenOrders(deps(long))).toMatchObject({ examined: 1, filled: 0, waiting: 1, expired: 0 }); expect(world.fills).toEqual([]);
+    at(284); quote(100.2); // (the same order at 15:14 IST would fill: 100.2 x 1.0005 = 100.2501)
+    expect(await advanceOpenOrders(deps(long))).toMatchObject({ filled: 1 }); expect(fillsOf()).toEqual([["100.00000000", "100.25010000"]]);
   });
 });

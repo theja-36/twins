@@ -1,4 +1,4 @@
-import { ADMIN, TRADER, expect, signIn, test } from "./fixtures";
+import { A11Y_MATRIX, ADMIN, TRADER, expect, expectAccessible, setTheme, signIn, test } from "./fixtures";
 
 /**
  * Phase 9 step 32 (TG-10): Message labels, over the REAL captured routes (e2e/fixtures/messageLabels.sample.json). An administrator labels BLIND and reads the evaluation; a trader never
@@ -24,5 +24,11 @@ test.describe("Message labels (TG-10)", () => {
     await signIn(page, TRADER); await page.goto("/admin/message-labels");
     await expect(page.getByRole("heading", { name: /^Not available to you$/ })).toBeVisible();
     const s = await page.evaluate(async () => (await fetch("/api/session/admin/message-labels")).status); expect([403, 404]).toContain(s);
+  });
+  for (const { theme, width } of A11Y_MATRIX) test(`${theme} ${width}px: the screen and the open labelling panel pass axe with no sideways scroll`, async ({ page }) => { // FE-11
+    await page.setViewportSize({ width, height: 900 }); await setTheme(page, theme); await signIn(page, ADMIN); await page.goto("/admin/message-labels");
+    await expect(page.getByRole("heading", { name: "Message labels", level: 1 })).toBeVisible(); await expectAccessible(page);
+    const t = page.getByRole("table", { name: "Label samples" }), label = t.getByRole("button", { name: /^Label sample / }).first();
+    if (await label.count()) { await label.click(); await expect(page.getByTestId("labels-next").or(page.getByTestId("labels-done"))).toBeVisible(); await expectAccessible(page); }
   });
 });

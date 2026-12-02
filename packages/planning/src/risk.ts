@@ -50,6 +50,17 @@ export interface RiskDecision {
 const R = (code: string, severity: RiskReason["severity"], detail: string, o: Partial<RiskReason> = {}): RiskReason => ({ code, severity, detail, limit: null, value: null, correctiveAction: null, evidence: [], ...o });
 const groupOf = (u: string, g: Record<string, readonly string[]>): string | null => Object.entries(g).find(([, m]) => m.includes(u))?.[0] ?? null;
 const istParts = (d: Date): { day: number; minutes: number; date: string } => { const t = new Date(d.getTime() + 330 * 60_000); return { day: t.getUTCDay(), minutes: t.getUTCHours() * 60 + t.getUTCMinutes(), date: t.toISOString().slice(0, 10) }; };
+/**
+ * Phase C (TR-27, 2 Dec 2026): whether a NEW entry may fill at `now`: the same session rule the pre-flight applies to a new request (a weekday, inside the session, and not in the closing buffer;
+ * IST), so a RESTING entry that was accepted earlier cannot fill after the entry window closes (it waits and expires as before). Exchange holidays are not known here (RK-23). Null = open.
+ */
+export function entryWindowClosed(now: Date, X: Pick<RiskExtras, "sessionOpenMinutes" | "sessionCloseMinutes" | "closingBufferMinutes"> = DEFAULT_RISK_EXTRAS): "MARKET_CLOSED" | "OUTSIDE_SESSION" | "CLOSING_WINDOW" | null {
+  const t = istParts(now);
+  if (t.day === 0 || t.day === 6) return "MARKET_CLOSED";
+  if (t.minutes < X.sessionOpenMinutes || t.minutes >= X.sessionCloseMinutes) return "OUTSIDE_SESSION";
+  if (t.minutes >= X.sessionCloseMinutes - X.closingBufferMinutes) return "CLOSING_WINDOW";
+  return null;
+}
 const controlApplies = (c: ActiveControl, ctx: RiskContext): boolean => {
   if (c.expiresAt !== null && Date.parse(c.expiresAt) <= ctx.now.getTime()) return false;
   switch (c.scope) {

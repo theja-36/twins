@@ -42,8 +42,8 @@ A new repository-wide test (`tests/unit/integrations/brokerAccount.test.ts`) all
 
 Kite access tokens end at **06:00 IST** every day; TWINS never automates the Zerodha login.
 
-0. **First, once:** the configured feed owner is the **trader** account `02465d52…`, and it has **no Access Code yet** (`access_code_expiry` and the trader list show none), so nobody can sign in as it today. Either issue its Access Code (Trader Management → Manage → Issue Access Code; shown once to you) or make another account the feed owner (`bash tools/local-persistent/twins-local.sh feed-owner <user id>`; takes effect at the next `up`, which needs your yes).
-1. Open `http://localhost:3180` and sign in as the feed owner (for the trader: Admin ID + Trader ID + Access Code).
+0. *(Corrected 2 Dec 2026.)* The configured feed owner is **your own administrator account `d7cb7484…`** since the deploy of 28 Nov 2026 (`DEPLOY_P42_P43_2026-11-28.md`); it was the trader `02465d52…` before. No trader Access Code is needed for the feed any more.
+1. Open `http://localhost:3180` and sign in as the feed owner, i.e. as your administrator account `d7cb7484…`, after 06:00 IST.
 2. Integration Hub → **Zerodha Kite** → **Sign in with Zerodha**. You are sent to Zerodha's own page: type your Zerodha password and TOTP there (TWINS never sees them). Zerodha returns you to `http://127.0.0.1:8765/callback` (the loopback receiver; this exact URL must be the redirect URL saved in the Kite developer console).
 3. Back in the hub, press **Test connection**: expect AUTHENTICATED and a quote judged by its exchange timestamp.
 4. In market hours (09:15–15:30 IST): **Refresh my market feed** and **Refresh option data**, then **Market data verification** for NSE:NIFTY 50 (expect VALID, exchange time under a minute old), then **Scan now**.
@@ -55,7 +55,7 @@ Never paste the access token anywhere; it is stored encrypted by the hub.
 
 | Item | Blocked by |
 |---|---|
-| Any current Kite data | **the owner's daily sign-in** (token expired 20 Nov 00:30 UTC), as the feed owner, which first needs that trader's Access Code (or a different feed owner) |
+| Any current Kite data | **the owner's daily sign-in in market hours** as the feed owner `d7cb7484…` (the owner's administrator account since 28 Nov; its last token, signed in 28 Nov after the close, expired 29 Nov 00:30 UTC). *(Corrected 2 Dec 2026: no trader Access Code is needed.)* |
 | Contract master for Telegram option claims | a fresh instruments dump (needs the sign-in) + the importer (roadmap, options report) |
 | Showing funds, holdings, positions in TWINS | the owner's decision (code ready) |
 | Continuous data in market hours (WebSocket) | owner decision D23 (today the feed refreshes on a press) |
