@@ -1,6 +1,6 @@
 # TWINS complete gap register (Phase B audits + Phase C fixes)
 
-*2 December 2026. Worktree `p5-step37`, branch `feat/p5-step37-emergency-policy`. Committed locally: `9282a53` (step 45). Phase C work is uncommitted. Live :3180 runs `3a7ebea` (step 44, 103 migrations, 0000-0102). Nothing from step 45 or Phase C is deployed.*
+*2 December 2026. Worktree `p5-step37`, branch `feat/p5-step37-emergency-policy`. Committed locally: `9282a53` (step 45). Phase C is committed locally as `ba89917` (not pushed). Live :3180 runs `3a7ebea` (step 44, 103 migrations, 0000-0102). Nothing from step 45 or Phase C is deployed.*
 
 ## 1. Method, status definitions and the Live column
 
@@ -15,7 +15,7 @@
 | Integration, FRESH PostgreSQL 16 + Redis 7, 107 migrations (0000-0106) | 2113 passed, 0 failed, 58 skipped (34 Docker module-runner: image absent; crash and rehearsal gated) |
 | Crash-recovery suite (SIGKILL) | 20 passed, 1 skipped (after fixing the execution crash child, which lacked a runtime safety state, so the new fail-closed entry hold correctly held its order) |
 | Outage survival (Redis, then PostgreSQL stopped under the real API and worker) | 1/1 |
-| Playwright e2e | **e2e: pending** (running; result not known when this was written) |
+| Playwright e2e (stub backend, 1371 tests) | 1334 passed on the first run; the 37 failures (approval tick-boxes below 24 px, and 1 test reading folded text) were fixed and the affected specs re-run green (943 + 29) |
 
 **Deduplication.** A gap that two or three audits list is one row, with all IDs in the Gap ID cell (35 merges, so 345 audit rows become **310 register rows**). The row sits in one domain. Its "before" status is the more conservative of the audits' statuses; its severity is the highest.
 
