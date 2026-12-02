@@ -156,11 +156,11 @@ None was fixed, because each touches execution behaviour.
 | 2 | Public repository: no secrets / private data in history | **PASS** (pattern scan; not a gitleaks-grade audit) |
 | 3 | Paper auto-execution enabled exactly as configured | **PASS** (verified, untouched) |
 | 4 | Live trading off, broker read-only, paper cannot route live | **PASS** |
-| 5 | Deploy leaves financial risk behaviour unchanged | **FAIL**: 14 policy changes in the candidate; needs your line-by-line approval or a candidate without them |
-| 6 | STOP gap-fill policy | **BLOCKED**: your decision (new behaviour, riskier than any live path) |
+| 5 | Deploy leaves financial risk behaviour unchanged | **PASS (owner-approved)**: on 2 Dec the owner approved the 13 safer changes ("Yes, as recommended"); every other risk behaviour is unchanged |
+| 6 | STOP gap-fill policy | **PASS (owner decision)**: a STOP entry without a limit is REFUSED (`stop_entry_needs_limit`); STOP_LIMIT available; tests: unit 1,233, integration 12, frontend 940, e2e 49 |
 | 7 | Migrations 0103-0106 compatible and safe | **PASS (conditional)**: procedure conditions listed above |
 | 8 | Fresh verified pre-deploy backup | **PENDING** (taken at deploy time; last dump verified OK) |
-| 9 | Isolated restore rehearsal | **NOT RUN** (Phase 5) |
+| 9 | Isolated restore rehearsal | **PASS**: `restore-rehearsal` of `twins-local-20261202T064916Z.dump` into a throwaway container: restored in 4-5 s, verify-db all 59 checks PASS on the copy, 218/218 tables, 11/11 credentials opened with the Keychain key ring, container removed (status/restore-rehearsal.json, 23:50 UTC). A first-run bug in the new command (missing previous status file fatal under `set -e`) was fixed |
 | 10 | At least one encrypted off-host backup | **BLOCKED**: no approved destination |
 | 11 | Test suites | **PASS** as of 2 Dec: integration 2,113/0 failed, unit 5,945, frontend 939, Python 135, crash 20, outage 1, e2e 1,334 + 37 fixed; risk unit re-run 842 by the reviewer |
 | 12 | Disk headroom (Mac) | **PASS (thin)**: 12 GiB free (94% used); launcher refuses below 5 GiB |
@@ -177,3 +177,40 @@ None was fixed, because each touches execution behaviour.
 After those, the remaining conditions are mechanical: `build-backend` at ee359f7, fresh backup + check, `down`, pre-flight Q1-Q10, `up`, `verify-db`, smoke tests, and your final confirmation.
 
 Financial risk policy impact of this phase: **NO CHANGE.**
+
+
+## Update after the owner's decision (2 Dec 2026, late)
+
+- Owner: "Yes, as recommended". The 13 safer behaviour changes are approved. A STOP entry without a limit is refused.
+- Implementation: one line in `packages/execution/src/execute.ts` (`stopEntryWithinPlan`). Tests and UI were aligned:
+  - the UI requires a limit for a stop entry;
+  - the API answers `RISK_BLOCKED` / `stop_entry_within_plan`.
+- Tests:
+  - unit 1,233/1,233 (execution, api, paper, planning, trading, risk, decision);
+  - integration `phaseCGuards` + `migrationUpgrade0103` 12/12;
+  - frontend 940/940;
+  - Playwright `stopEntry`, `control`, `trade-management`, `traderJourney` 49/49;
+  - `tsc` and lint clean.
+- Remaining behaviour to note:
+  - `packages/paper`'s pure manager still accepts a plain STOP (not the request path);
+  - a stored plain-STOP row would still fill without a ceiling (live has 0 orders);
+  - the API does not pass the specific code `stop_entry_needs_limit` to the browser.
+- Restore rehearsal: PASSED (gate 9).
+
+**Go / no-go now: still NO-GO**, for two blockers only:
+1. **Gate 10**: there is no encrypted off-host backup. You need to approve a destination (R2 or B2 free tier) and create its key.
+2. **Gate 13**: VPS SSH access is refused (production hosting only).
+
+Gate 13 does not block a deploy to :3180 on the Mac. If you relax gate 10 for the local :3180 deploy only (the deploy is fully reversible from the rehearsed local backup), the :3180 deploy is ready for your final confirmation. See the deployment plan below.
+
+### Deployment execution plan for :3180 (for final confirmation; not executed)
+
+| Item | Value |
+|---|---|
+| Commit | the local HEAD after this update (deploy candidate = 3a7ebea + 9282a53 + ba89917 + the STOP-refusal commit + docs) |
+| Migrations | 0103_stop_entry_orders, 0104_options_contract_master, 0105_security_review_fixes, 0106_security_role_and_platform_guards (hashes in GATE_MIGRATION_REVIEW.md section 7) |
+| Steps | 1. `backup` (new dump, checksum, readable check) → 2. `restore-rehearsal` of THAT dump → 3. `build-backend` at HEAD → 4. `build-frontend` → 5. `pending-migrations` (expect 0103-0106, 0 changed) → 6. pre-flight Q1-Q10 → 7. `down` → 8. `up` (migrates, role scripts incl. new `twins_trader_bot`, starts API, worker, scheduler, web) → 9. `verify-db` → 10. smoke: `/health`, `/health/ready`, `/login`, paper mode, live off, auto-execution rule unchanged (v6, 85, 5/day, PAPER), logs free of 42501 |
+| Services restarted | API, worker, scheduler, web (PostgreSQL, Redis and Telegram capture keep running) |
+| Expected downtime | about 2-5 minutes (builds happen before `down`) |
+| Rollback | restore the pre-deploy dump into the live database (procedure in GATE_MIGRATION_REVIEW.md section 5), restore the previous pinned backend (`backend.prev`) and frontend copy, `up`; optionally set `twins_trader_bot` NOLOGIN. Code-only rollback is NOT safe |
+| Financial risk policy impact | the 13 owner-approved changes + the approved STOP refusal; nothing else |

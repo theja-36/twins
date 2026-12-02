@@ -11,6 +11,7 @@ const SLIP = { entry: 5, exit: 7 };
 const order = (o: Partial<{ side: "BUY" | "SELL"; purpose: "ENTRY" | "EXIT"; orderType: string; limitPrice: string | null; stopPrice: string | null }>) => ({ side: "BUY" as const, purpose: "ENTRY" as const, orderType: "STOP", limitPrice: null, stopPrice: "101", ...o });
 const fill = (o: Parameters<typeof order>[0], observed: number): string => { const r = fillPriceFor(order(o), observed, SLIP); return r.ok ? str(r.fill, 8) : `WAIT: ${r.reason}`; };
 
+// The fill rule of a plain STOP row is unchanged and still tested here: since 2 Dec 2026 the request refuses a STOP without a limit, but the rule still governs any such row already on record.
 describe("fillPriceFor: a BUY stop entry (trigger 101)", () => {
   it("does not fill while the observed price is below the trigger, however close", () => {
     for (const p of [95, 100.5, 100.99, 100.99999999]) expect(fill({}, p), String(p)).toBe("WAIT: price has not reached the stop trigger");
@@ -97,25 +98,35 @@ describe("stopTriggerAlreadyReached (the request-time comparison)", () => {
 
 describe("stopEntryWithinPlan: the trigger and the limit against the approved plan", () => {
   const BUY = { entryLow: 100, entryHigh: 102, stopLoss: 98 }, SELL = { entryLow: 100, entryHigh: 102, stopLoss: 104 };
+  // Owner decision 2 Dec 2026: a stop entry needs a limit. The trigger band is checked with the limit equal to the trigger and no slippage (the narrowest limit the rule admits), so only the trigger decides.
   it("BUY trigger: above the stop loss and at or below the plan's highest entry", () => {
-    for (const t of ["98.01", "100", "101", "102"]) expect(stopEntryWithinPlan("BUY", t, null, BUY), t).toBeNull();
-    for (const t of ["98", "97", "102.01", "150"]) expect(stopEntryWithinPlan("BUY", t, null, BUY), t).toBe("stop_price_outside_plan");
+    for (const t of ["98.01", "100", "101", "102"]) expect(stopEntryWithinPlan("BUY", t, t, BUY), t).toBeNull();
+    for (const t of ["98", "97", "102.01", "150"]) expect(stopEntryWithinPlan("BUY", t, t, BUY), t).toBe("stop_price_outside_plan");
+    for (const t of ["98", "102.01"]) expect(stopEntryWithinPlan("BUY", t, null, BUY), t).toBe("stop_price_outside_plan"); // with no limit the plan is still named first
   });
   it("SELL trigger: below the stop loss and at or above the plan's lowest entry", () => {
-    for (const t of ["100", "101", "103.99"]) expect(stopEntryWithinPlan("SELL", t, null, SELL), t).toBeNull();
-    for (const t of ["99.99", "104", "110"]) expect(stopEntryWithinPlan("SELL", t, null, SELL), t).toBe("stop_price_outside_plan");
+    for (const t of ["100", "101", "103.99"]) expect(stopEntryWithinPlan("SELL", t, t, SELL), t).toBeNull();
+    for (const t of ["99.99", "104", "110"]) expect(stopEntryWithinPlan("SELL", t, t, SELL), t).toBe("stop_price_outside_plan");
   });
   it("the band is the one a limit entry obeys", () => {
-    for (const p of ["98", "98.01", "101", "102", "102.01"]) expect(stopEntryWithinPlan("BUY", p, null, BUY) === null, p).toBe(limitWithinPlan("BUY", p, BUY) === null);
-    for (const p of ["99.99", "100", "103.99", "104"]) expect(stopEntryWithinPlan("SELL", p, null, SELL) === null, p).toBe(limitWithinPlan("SELL", p, SELL) === null);
+    for (const p of ["98", "98.01", "101", "102", "102.01"]) expect(stopEntryWithinPlan("BUY", p, p, BUY) === null, p).toBe(limitWithinPlan("BUY", p, BUY) === null);
+    for (const p of ["99.99", "100", "103.99", "104"]) expect(stopEntryWithinPlan("SELL", p, p, SELL) === null, p).toBe(limitWithinPlan("SELL", p, SELL) === null);
+  });
+  it("owner decision 2 Dec 2026: a trigger inside the plan WITHOUT a limit is refused with stop_entry_needs_limit, BUY and SELL, whatever the slippage", () => {
+    for (const t of ["98.01", "100", "101", "102"]) for (const slip of [0, 5]) expect(stopEntryWithinPlan("BUY", t, null, BUY, slip), `${t}/${slip}`).toBe("stop_entry_needs_limit");
+    for (const t of ["100", "101", "103.99"]) for (const slip of [0, 5]) expect(stopEntryWithinPlan("SELL", t, null, SELL, slip), `${t}/${slip}`).toBe("stop_entry_needs_limit");
+    expect(stopEntryWithinPlan("BUY", "100", null, { entryLow: 100, entryHigh: null, stopLoss: 98 })).toBe("stop_entry_needs_limit");
+    // the same triggers with a limit (STOP_LIMIT) are still accepted
+    expect(stopEntryWithinPlan("BUY", "101", "102", BUY, 5)).toBeNull(); // a fill at the trigger costs 101.0505 <= 102
+    expect(stopEntryWithinPlan("SELL", "101", "100", SELL, 5)).toBeNull(); // a fill at the trigger gets 100.9495 >= 100
   });
   it("refuses a malformed or zero price, and a plan without an entry or a stop", () => {
     for (const t of ["0", "0.0", "abc", "1e2", "-5", "", "101.123456789", " 101"]) expect(stopEntryWithinPlan("BUY", t, null, BUY), t).toBe("stop_price_invalid");
     for (const l of ["0", "x", "-1"]) expect(stopEntryWithinPlan("BUY", "101", l, BUY), l).toBe("limit_price_invalid");
     expect(stopEntryWithinPlan("BUY", "101", null, { entryLow: null, entryHigh: null, stopLoss: 98 })).toBe("stop_entry_needs_planned_entry_and_stop");
     expect(stopEntryWithinPlan("BUY", "101", null, { entryLow: 100, entryHigh: 102, stopLoss: null })).toBe("stop_entry_needs_planned_entry_and_stop");
-    expect(stopEntryWithinPlan("BUY", "100", null, { entryLow: 100, entryHigh: null, stopLoss: 98 })).toBeNull(); // one planned entry: it is the band's edge
-    expect(stopEntryWithinPlan("BUY", "100.01", null, { entryLow: 100, entryHigh: null, stopLoss: 98 })).toBe("stop_price_outside_plan");
+    expect(stopEntryWithinPlan("BUY", "100", "100", { entryLow: 100, entryHigh: null, stopLoss: 98 })).toBeNull(); // one planned entry: it is the band's edge
+    expect(stopEntryWithinPlan("BUY", "100.01", "100.01", { entryLow: 100, entryHigh: null, stopLoss: 98 })).toBe("stop_price_outside_plan");
   });
   it("BUY stop-limit: the limit lies between the trigger and the highest planned entry, and leaves room for the slippage of a fill at the trigger", () => {
     expect(stopEntryWithinPlan("BUY", "101", "101.5", BUY, 5)).toBeNull(); // a fill at the trigger costs 101.0505 <= 101.5

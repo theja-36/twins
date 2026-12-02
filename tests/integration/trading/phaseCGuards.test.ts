@@ -3,7 +3,7 @@
  * prices from memory, test instrument specifications, Monday 10:30 IST in 2031). Price providers answer ONLY for the instrument of the case under test, so no case touches another case's orders.
  *  - TR-09 / RK-21: a ranged plan (BUY 100 to 102, stop 98) is sized at the worst permitted entry 102;
  *  - TR-08: a MARKET entry observed beyond the plan is refused (no request, no order) and one in range fills end to end;
- *  - TR-11: a STOP entry is placed, rests, is triggered and fills end to end (migration 0103's trigger guard on the real fill);
+ *  - TR-11: a STOP entry without a limit is refused (owner decision 2 Dec 2026); a STOP_LIMIT entry is placed, rests, is triggered and fills end to end (migration 0103's trigger guard on the real fill);
  *  - TR-13: the kill switch holds a resting LIMIT entry;
  *  - TR-16: a stop exit that found no price survives the 30-minute time-to-live and fills when a price returns; an exit key held by an EXPIRED order is raised again;
  *  - TR-17: a stop exit raised while a manual exit is pending waits; exit fills never exceed entry fills;
@@ -58,16 +58,21 @@ describe("TR-09 / RK-21 and TR-08 on PostgreSQL: worst-entry sizing and the boun
   }, 240_000);
 });
 
-describe("TR-11: a STOP entry end to end on PostgreSQL", () => {
-  it("placed below its trigger 101 it rests; a price of 101.2 observed after it fills it at 101.2 x 1.0005 = 101.2506 and opens the position", async () => {
+describe("TR-11: a stop entry end to end on PostgreSQL (owner decision 2 Dec 2026: a STOP without a limit is refused; STOP_LIMIT stays available)", () => {
+  it("a trigger 101 without a limit is refused with nothing created; STOP_LIMIT 101 / 102 rests, a gap to 104 (104.052 > 102) does not fill it, and 101.2 observed after it fills at 101.2 x 1.0005 = 101.2506", async () => {
     const p = await pipeline(undefined, { draft: RANGE }); await approve(p);
     const clock = { at: NOW }, quote = { current: 100.5 as number | null }, deps = caseDeps(p, clock, quote);
-    expect(await execute(deps, p, { stopPrice: "101" })).toMatchObject({ status: "ORDER_OPEN", reason: "price has not reached the stop trigger" });
+    expect(await execute(deps, p, { stopPrice: "101" })).toMatchObject({ status: "REFUSED", reasons: ["stop_entry_within_plan: stop_entry_needs_limit"] });
+    expect(await listPaperOrders(db, p.userId, { decisionId: p.decisionId, limit: 5 })).toEqual([]); expect(await getExecutionRequest(db, p.userId, p.decisionId, "PAPER")).toBeNull();
+    expect((await getDecision(db, p.userId, p.decisionId))!).toMatchObject({ workflowState: "APPROVED", invalidated: null }); // the refusal invalidates nothing
+    expect(await execute(deps, p, { stopPrice: "101", limitPrice: "102" })).toMatchObject({ status: "ORDER_OPEN", reason: "price has not reached the stop trigger" });
     const [o0] = await listPaperOrders(db, p.userId, { decisionId: p.decisionId, limit: 5 });
-    expect(o0).toMatchObject({ orderType: "STOP", stopPrice: "101", status: "ACCEPTED" });
+    expect(o0).toMatchObject({ orderType: "STOP_LIMIT", stopPrice: "101", limitPrice: "102", status: "ACCEPTED" });
     clock.at = minutes(1); quote.current = 100.9;
     await advanceOpenOrders(deps); expect(await fills(p)).toEqual([]);
-    clock.at = minutes(2); quote.current = 101.2;
+    clock.at = minutes(2); quote.current = 104; // through the trigger, beyond the limit: rests
+    await advanceOpenOrders(deps); expect(await fills(p)).toEqual([]);
+    clock.at = minutes(3); quote.current = 101.2;
     await advanceOpenOrders(deps);
     expect((await fills(p)).map((f) => [Number(f.quantity), Number(f.price)])).toEqual([[Number(o0!.quantity), 101.2506]]);
     expect(await getPositionForDecision(db, p.userId, p.decisionId)).toMatchObject({ status: "OPEN", avgEntryPrice: "101.25060000" });

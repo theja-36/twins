@@ -6,6 +6,8 @@
  *
  * Every expected fill is worked out by hand beside it: entry slippage is the default 5 bps, so a BUY fill is observed x 1.0005 (rounded up at 8 decimals) and a SELL fill observed x 0.9995 (down).
  * The plan: ACME, entry 100 to 102, stop loss 98 (BUY) or 104 (SELL), 100 shares in lots of 25. The real SQL, triggers and CHECK are covered by tests/integration/database/migrationUpgrade0103.test.ts.
+ * Owner decision 2 Dec 2026: a STOP entry without a limit is refused at the request (`stop_entry_needs_limit`); the stop-entry machinery is therefore exercised as STOP_LIMIT with the limit at the plan's
+ * worst entry (BUY 102, SELL 100). A gap through the trigger fills at the gap price only within that limit; beyond it the order rests.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -111,6 +113,8 @@ const open = (r: ExecutionOutcome) => r as Extract<ExecutionOutcome, { requestId
 const refused = (r: ExecutionOutcome) => r as Extract<ExecutionOutcome, { status: "REFUSED" }>;
 const notes = () => world.monitoring.filter((m) => m.payload["note"] === STOP_ENTRY_TRIGGERED).map((m) => m.payload);
 const fillsOf = () => world.fills.map((f) => [f.quantity, f.price]);
+/** Step 45 after the owner's decision of 2 Dec 2026: the stop entries below carry a limit at the plan's worst entry (BUY 102, SELL 100). */
+const STOP101 = { stopPrice: "101", limitPrice: "102" } as const, SELL101 = { stopPrice: "101", limitPrice: "100" } as const;
 const sell = (): void => { world.cand = { ...world.cand, side: "SELL", stopLoss: 104, targets: [96, 92, 88] }; };
 
 let safety = inMemoryStateSource();
@@ -123,15 +127,17 @@ beforeEach(() => {
   world.decision = { id: "d1", userId: "u1", accountId: "a1", candidateId: "c1", permittedSize: { quantity: 100, lots: 4, maxLossAtStop: "400" }, workflowState: "APPROVED", outcome: "QUALIFIED", invalidated: null, validFrom: new Date(T0.getTime() - 3_600_000), validUntil: new Date(T0.getTime() + 7_200_000) };
 });
 
-describe("a BUY stop entry (trigger 101)", () => {
+describe("a BUY stop entry (trigger 101, limit 102: the plan's highest entry)", () => {
+  // Owner decision 2 Dec 2026: a stop entry needs a limit (STOP_LIMIT); a plain STOP is refused at the request (see "a STOP without a limit is refused" below).
+  // The generic machinery is exercised with the widest limit the plan allows: 102. A fill exactly at the trigger costs 101 x 1.0005 = 101.0505 <= 102.
   it("trigger not reached: the order is accepted and rests; no fill, no position, and the request stays open", async () => {
     quote(100.5);
-    const r = open(await request({ stopPrice: "101" }));
+    const r = open(await request(STOP101));
     expect(r).toMatchObject({ status: "ORDER_OPEN", duplicate: false, filledQuantity: "0", reason: "price has not reached the stop trigger" });
-    expect(world.orders).toHaveLength(1); expect(world.orders[0]).toMatchObject({ orderType: "STOP", stopPrice: "101", limitPrice: null, purpose: "ENTRY", side: "BUY", quantity: "100", status: "ACCEPTED", filledQuantity: "0" });
+    expect(world.orders).toHaveLength(1); expect(world.orders[0]).toMatchObject({ orderType: "STOP_LIMIT", stopPrice: "101", limitPrice: "102", purpose: "ENTRY", side: "BUY", quantity: "100", status: "ACCEPTED", filledQuantity: "0" });
     expect(world.fills).toEqual([]); expect(world.positions).toEqual([]); expect(world.request?.state).toBe("ELIGIBLE"); expect(notes()).toEqual([]);
     const checks = world.request?.checks as Array<{ name: string; ok: boolean; detail: string }>;
-    expect(checks.find((c) => c.name === "stop_entry_within_plan")).toMatchObject({ ok: true, detail: "stop trigger 101 lies within the approved plan" });
+    expect(checks.find((c) => c.name === "stop_entry_within_plan")).toMatchObject({ ok: true, detail: "stop trigger 101 with limit 102 lies within the approved plan" });
     expect(checks.find((c) => c.name === "stop_trigger_not_yet_reached")).toMatchObject({ ok: true, detail: "the price 100.5 has not reached the trigger 101" });
     expect(checks.some((c) => c.name === "limit_price_within_plan")).toBe(false); expect(checks.every((c) => c.ok)).toBe(true);
     // the worker's later passes: still below the trigger, still nothing
@@ -140,54 +146,57 @@ describe("a BUY stop entry (trigger 101)", () => {
   });
 
   it("an exact touch fills at the observed price plus slippage, opens the position from that fill and records what was observed", async () => {
-    quote(100.5); const r = open(await request({ stopPrice: "101" }));
+    quote(100.5); const r = open(await request(STOP101));
     const seenAt = at(2); quote(101);
     expect(await advanceOpenOrders(deps())).toMatchObject({ examined: 1, filled: 1, waiting: 0 });
-    expect(fillsOf()).toEqual([["100.00000000", "101.05050000"]]); // 101 x 1.0005 = 101.0505
+    expect(fillsOf()).toEqual([["100.00000000", "101.05050000"]]); // 101 x 1.0005 = 101.0505 <= 102
     expect(world.orders[0]).toMatchObject({ status: "FILLED", filledQuantity: "100" }); expect(world.request?.state).toBe("COMPLETED");
     expect(world.positions).toHaveLength(1); expect(world.positions[0]).toMatchObject({ status: "OPEN", quantity: "100.00000000", avgEntryPrice: "101.05050000", stopLoss: "98" });
-    expect(notes()).toEqual([{ note: STOP_ENTRY_TRIGGERED, orderId: r.orderId, orderType: "STOP", side: "BUY", stopPrice: "101", limitPrice: null, observedPrice: 101, priceAsOf: seenAt.toISOString(), priceSource: "FIXTURE", provider: "unit-fixture", fillPrice: "101.05050000", quantity: "100.00000000" }]);
+    expect(notes()).toEqual([{ note: STOP_ENTRY_TRIGGERED, orderId: r.orderId, orderType: "STOP_LIMIT", side: "BUY", stopPrice: "101", limitPrice: "102", observedPrice: 101, priceAsOf: seenAt.toISOString(), priceSource: "FIXTURE", provider: "unit-fixture", fillPrice: "101.05050000", quantity: "100.00000000" }]);
     expect(world.monitoring.map((m) => m.kind)).toEqual(["ALERT", "ENTRY_FILLED"]); expect(world.events).toEqual(["OPENED"]);
     // nothing more happens on later passes
     at(3); quote(103); expect(await advanceOpenOrders(deps())).toMatchObject({ examined: 0, filled: 0 }); expect(world.fills).toHaveLength(1);
   });
 
-  it("a gap through the trigger fills at the gap price plus slippage, never at the trigger", async () => {
-    quote(100.5); await request({ stopPrice: "101" });
-    at(1); quote(104); // the next observation is already far through the trigger
+  it("a gap beyond the limit rests (no fill at the gap price); a gap through the trigger within the limit fills at the gap price plus slippage, never at the trigger", async () => {
+    quote(100.5); await request(STOP101);
+    at(1); quote(104); // far through the trigger: 104 x 1.0005 = 104.052 > 102, so it rests (a plain STOP would have filled here with no ceiling)
+    expect(await advanceOpenOrders(deps())).toMatchObject({ examined: 1, filled: 0, waiting: 1 }); expect(world.fills).toEqual([]); expect(world.orders[0]?.status).toBe("ACCEPTED");
+    at(2); quote(101.9); // through the trigger, inside the limit
     expect(await advanceOpenOrders(deps())).toMatchObject({ filled: 1 });
-    expect(fillsOf()).toEqual([["100.00000000", "104.05200000"]]); // 104 x 1.0005 = 104.052; not 101 and not 101.0505
-    expect(world.positions[0]?.avgEntryPrice).toBe("104.05200000"); expect(notes()[0]).toMatchObject({ stopPrice: "101", observedPrice: 104, fillPrice: "104.05200000" });
+    expect(fillsOf()).toEqual([["100.00000000", "101.95095000"]]); // 101.9 x 1.0005 = 101.95095 <= 102; not 101 and not 101.0505
+    expect(world.positions[0]?.avgEntryPrice).toBe("101.95095000"); expect(notes()[0]).toMatchObject({ stopPrice: "101", limitPrice: "102", observedPrice: 101.9, fillPrice: "101.95095000" });
   });
 
   it("a partial fill does not arm the rest: the remainder also needs a price at or through the trigger", async () => {
     const half = { fillFraction: 0.5 }; // 100 shares in lots of 25: 50 per fill
-    quote(100.5); await request({ stopPrice: "101" }, half);
+    quote(100.5); await request(STOP101, half);
     at(1); quote(101); await advanceOpenOrders(deps(half));
     expect(fillsOf()).toEqual([["50.00000000", "101.05050000"]]); expect(world.orders[0]).toMatchObject({ status: "PARTIALLY_FILLED", filledQuantity: "50" }); expect(world.positions[0]?.quantity).toBe("50.00000000");
     at(2); quote(100.9); // back below the trigger: the open half waits
     expect(await advanceOpenOrders(deps(half))).toMatchObject({ examined: 1, filled: 0, waiting: 1 }); expect(world.fills).toHaveLength(1); expect(world.orders[0]?.status).toBe("PARTIALLY_FILLED");
     at(3); quote(101.2); // through it again
     expect(await advanceOpenOrders(deps(half))).toMatchObject({ filled: 1 });
-    expect(fillsOf()).toEqual([["50.00000000", "101.05050000"], ["50.00000000", "101.25060000"]]); // 101.2 x 1.0005 = 101.2506
+    expect(fillsOf()).toEqual([["50.00000000", "101.05050000"], ["50.00000000", "101.25060000"]]); // 101.2 x 1.0005 = 101.2506 <= 102
     expect(world.orders[0]).toMatchObject({ status: "FILLED", filledQuantity: "100" }); expect(world.positions[0]).toMatchObject({ quantity: "100.00000000", avgEntryPrice: "101.15055000" }); // (101.0505 + 101.2506) / 2
     expect(notes().map((n) => [n["observedPrice"], n["quantity"]])).toEqual([[101, "50.00000000"], [101.2, "50.00000000"]]); expect(world.request?.state).toBe("COMPLETED");
   });
 });
 
-describe("a SELL stop entry (trigger 101, stop loss 104) is the mirror", () => {
+describe("a SELL stop entry (trigger 101, limit 100: the plan's lowest entry; stop loss 104) is the mirror", () => {
   it("rests while the price is above the trigger, then an exact touch fills at the observed price minus slippage", async () => {
     sell(); quote(101.5);
-    expect(open(await request({ stopPrice: "101" }))).toMatchObject({ status: "ORDER_OPEN", reason: "price has not reached the stop trigger" }); expect(world.orders[0]).toMatchObject({ orderType: "STOP", side: "SELL", stopPrice: "101" });
+    expect(open(await request(SELL101))).toMatchObject({ status: "ORDER_OPEN", reason: "price has not reached the stop trigger" }); expect(world.orders[0]).toMatchObject({ orderType: "STOP_LIMIT", side: "SELL", stopPrice: "101", limitPrice: "100" });
     at(1); quote(101.01); expect(await advanceOpenOrders(deps())).toMatchObject({ filled: 0, waiting: 1 }); expect(world.fills).toEqual([]);
     at(2); quote(101); expect(await advanceOpenOrders(deps())).toMatchObject({ filled: 1 });
-    expect(fillsOf()).toEqual([["100.00000000", "100.94950000"]]); // 101 x 0.9995 = 100.9495
+    expect(fillsOf()).toEqual([["100.00000000", "100.94950000"]]); // 101 x 0.9995 = 100.9495 >= 100
     expect(world.positions[0]).toMatchObject({ side: "SELL", avgEntryPrice: "100.94950000", stopLoss: "104" });
   });
-  it("a gap down through the trigger fills at the gap price", async () => {
-    sell(); quote(101.5); await request({ stopPrice: "101" });
-    at(1); quote(100.2); await advanceOpenOrders(deps());
-    expect(fillsOf()).toEqual([["100.00000000", "100.14990000"]]); // 100.2 x 0.9995 = 100.1499 (not 101, not 100.9495)
+  it("a gap down below the limit rests; a gap down through the trigger within the limit fills at the gap price", async () => {
+    sell(); quote(101.5); await request(SELL101);
+    at(1); quote(99.5); expect(await advanceOpenOrders(deps())).toMatchObject({ filled: 0, waiting: 1 }); expect(world.fills).toEqual([]); // 99.5 x 0.9995 = 99.45025 < 100
+    at(2); quote(100.2); await advanceOpenOrders(deps());
+    expect(fillsOf()).toEqual([["100.00000000", "100.14990000"]]); // 100.2 x 0.9995 = 100.1499 >= 100 (not 101, not 100.9495)
   });
   it("a SELL stop-limit rests when the gap is below its limit", async () => {
     sell(); quote(101.5); await request({ stopPrice: "101", limitPrice: "100.5" }); expect(world.orders[0]).toMatchObject({ orderType: "STOP_LIMIT", stopPrice: "101", limitPrice: "100.5" });
@@ -217,19 +226,50 @@ describe("a BUY stop-limit entry (trigger 101, limit 101.5)", () => {
   });
 });
 
+describe("owner decision 2 Dec 2026: a STOP entry without a limit is refused until a gap-fill policy is set; STOP_LIMIT stays available", () => {
+  it("BUY: a trigger with no limit is refused at the request with stop_entry_needs_limit, creates no request and no order, invalidates nothing; the same trigger with a limit is accepted", async () => {
+    quote(100.5);
+    const r = refused(await request({ stopPrice: "101" }));
+    expect(r.status).toBe("REFUSED"); expect(r.reasons).toEqual(["stop_entry_within_plan: stop_entry_needs_limit"]);
+    expect(r.checks.filter((c) => !c.ok).map((c) => c.name)).toEqual(["stop_entry_within_plan"]); expect(r.checks.some((c) => c.name === "stop_trigger_not_yet_reached")).toBe(false);
+    expect(world.orders).toEqual([]); expect(world.orderArgs).toEqual([]); expect(world.request).toBeNull(); expect(world.fills).toEqual([]); expect(world.positions).toEqual([]); expect(world.invalidated).toBe(0);
+    expect(world.monitoring.map((m) => m.kind)).toEqual(["ORDER_REJECTED"]);
+    // the trader may ask again with a limit: a STOP_LIMIT is accepted and rests
+    expect(open(await request(STOP101))).toMatchObject({ status: "ORDER_OPEN", duplicate: false, reason: "price has not reached the stop trigger" });
+    expect(world.orders).toHaveLength(1); expect(world.orders[0]).toMatchObject({ orderType: "STOP_LIMIT", stopPrice: "101", limitPrice: "102", status: "ACCEPTED" });
+  });
+  it("SELL: the mirror (trigger 101, stop loss 104): refused without a limit, nothing created; accepted with the limit 100", async () => {
+    sell(); quote(101.5);
+    const r = refused(await request({ stopPrice: "101" }));
+    expect(r.reasons).toEqual(["stop_entry_within_plan: stop_entry_needs_limit"]);
+    expect(world.orders).toEqual([]); expect(world.request).toBeNull(); expect(world.fills).toEqual([]); expect(world.invalidated).toBe(0);
+    expect(open(await request(SELL101))).toMatchObject({ status: "ORDER_OPEN", duplicate: false }); expect(world.orders[0]).toMatchObject({ orderType: "STOP_LIMIT", side: "SELL", stopPrice: "101", limitPrice: "100" });
+  });
+  it("a trigger outside the plan still names the plan first (one problem at a time)", async () => {
+    quote(100.5);
+    expect(refused(await request({ stopPrice: "102.01" })).reasons).toEqual(["stop_entry_within_plan: stop_price_outside_plan"]);
+    expect(world.orders).toEqual([]);
+  });
+  it("a repeat that names a trigger without a limit is refused too, and leaves the resting STOP_LIMIT order exactly as it was", async () => {
+    quote(100.5); const a = open(await request(STOP101));
+    expect(refused(await request({ stopPrice: "101" })).reasons).toEqual(["stop_entry_within_plan: stop_entry_needs_limit"]);
+    expect(world.orders).toHaveLength(1); expect(world.orders[0]).toMatchObject({ id: a.orderId, orderType: "STOP_LIMIT", status: "ACCEPTED", filledQuantity: "0" }); expect(world.invalidated).toBe(0);
+  });
+});
+
 describe("the request: validation against the plan and the price on hand", () => {
   it("refuses a trigger the price has already reached, creates nothing, invalidates nothing, and a corrected request is accepted", async () => {
     quote(101.2);
-    const r = refused(await request({ stopPrice: "101" }));
+    const r = refused(await request(STOP101));
     expect(r.status).toBe("REFUSED"); expect(r.reasons).toEqual(["stop_trigger_not_yet_reached: the price 101.2 is already at or above the trigger 101: a stop entry waits for a move that has not happened yet"]);
     expect(r.checks.filter((c) => !c.ok).map((c) => c.name)).toEqual(["stop_trigger_not_yet_reached"]);
     expect(world.orders).toEqual([]); expect(world.request).toBeNull(); expect(world.fills).toEqual([]); expect(world.invalidated).toBe(0); expect(world.monitoring.map((m) => m.kind)).toEqual(["ORDER_REJECTED"]);
-    expect(refused(await request({ stopPrice: "101.2" })).status).toBe("REFUSED"); // an exact touch is also "already reached"
-    expect(open(await request({ stopPrice: "101.5" }))).toMatchObject({ status: "ORDER_OPEN", duplicate: false }); expect(world.orders).toHaveLength(1); expect(world.orders[0]?.stopPrice).toBe("101.5");
+    expect(refused(await request({ stopPrice: "101.2", limitPrice: "102" })).status).toBe("REFUSED"); // an exact touch is also "already reached"
+    expect(open(await request({ stopPrice: "101.5", limitPrice: "102" }))).toMatchObject({ status: "ORDER_OPEN", duplicate: false }); expect(world.orders).toHaveLength(1); expect(world.orders[0]).toMatchObject({ orderType: "STOP_LIMIT", stopPrice: "101.5", limitPrice: "102" }); // 101.5 x 1.0005 = 101.55075 <= 102
   });
   it("SELL: refused when the price is already at or below the trigger", async () => {
     sell(); quote(100.8);
-    expect(refused(await request({ stopPrice: "101" })).reasons[0]).toMatch(/^stop_trigger_not_yet_reached: the price 100\.8 is already at or below the trigger 101/); expect(world.orders).toEqual([]);
+    expect(refused(await request(SELL101)).reasons[0]).toMatch(/^stop_trigger_not_yet_reached: the price 100\.8 is already at or below the trigger 101/); expect(world.orders).toEqual([]);
   });
   it("refuses a trigger or a limit outside the approved plan, before any price is looked at", async () => {
     quote(100.5);
@@ -241,23 +281,23 @@ describe("the request: validation against the plan and the price on hand", () =>
   });
   it("with no usable price the order rests (nothing is invented), and a price observed BEFORE the order was placed cannot trigger it", async () => {
     quote(null);
-    const r = open(await request({ stopPrice: "101" }));
-    expect(r).toMatchObject({ status: "ORDER_OPEN", reason: "no usable price: NO_PRICE" }); expect(world.orders[0]).toMatchObject({ orderType: "STOP", status: "ACCEPTED" });
+    const r = open(await request(STOP101));
+    expect(r).toMatchObject({ status: "ORDER_OPEN", reason: "no usable price: NO_PRICE" }); expect(world.orders[0]).toMatchObject({ orderType: "STOP_LIMIT", status: "ACCEPTED" });
     expect((world.request?.checks as Array<{ name: string; ok: boolean; detail: string }>).find((c) => c.name === "stop_trigger_not_yet_reached")).toMatchObject({ ok: true, detail: "no usable price to compare with (NO_PRICE): the order rests until a price observed after it is at or through the trigger 101" });
-    world.now = new Date(T0.getTime() + 30_000); quote(103, new Date(T0.getTime() - 10_000)); // 40 seconds old (inside the 60-second limit), but observed 10 seconds before the order existed
+    world.now = new Date(T0.getTime() + 30_000); quote(101.8, new Date(T0.getTime() - 10_000)); // through the trigger and inside the limit; 40 seconds old (inside the 60-second limit), but observed 10 seconds before the order existed
     expect(await advanceOpenOrders(deps())).toMatchObject({ filled: 0, waiting: 1 }); expect(world.fills).toEqual([]);
-    expect(open(await request({ stopPrice: "101" }))).toMatchObject({ status: "ORDER_OPEN", duplicate: true, reason: STOP_PRICE_PREDATES_ORDER });
-    quote(103, new Date(T0.getTime() + 20_000)); // observed after the order was placed
-    expect(await advanceOpenOrders(deps())).toMatchObject({ filled: 1 }); expect(fillsOf()).toEqual([["100.00000000", "103.05150000"]]); // 103 x 1.0005 = 103.0515
+    expect(open(await request(STOP101))).toMatchObject({ status: "ORDER_OPEN", duplicate: true, reason: STOP_PRICE_PREDATES_ORDER });
+    quote(101.8, new Date(T0.getTime() + 20_000)); // observed after the order was placed
+    expect(await advanceOpenOrders(deps())).toMatchObject({ filled: 1 }); expect(fillsOf()).toEqual([["100.00000000", "101.85090000"]]); // 101.8 x 1.0005 = 101.8509 <= 102
   });
   it("a stale price never triggers it", async () => {
-    quote(100.5); await request({ stopPrice: "101" });
-    at(5); quote(103, new Date(T0.getTime() + 60_000)); // observed 4 minutes ago: older than the 60-second limit
+    quote(100.5); await request(STOP101);
+    at(5); quote(101.8, new Date(T0.getTime() + 60_000)); // observed 4 minutes ago: older than the 60-second limit
     expect(await advanceOpenOrders(deps())).toMatchObject({ filled: 0, waiting: 1 }); expect(world.fills).toEqual([]);
   });
   it("a live mode is refused whatever the order type: no order, and the refusal is recorded", async () => {
     quote(100.5);
-    const r = refused(await request({ stopPrice: "101", mode: "ASSISTED_LIVE" }));
+    const r = refused(await request({ ...STOP101, mode: "ASSISTED_LIVE" }));
     expect(r.status).toBe("REFUSED"); expect(r.reasons).toContain("live_execution_disabled"); expect(world.orders).toEqual([]); expect(world.request).toBeNull(); expect(world.rejected.map((x) => x.mode)).toEqual(["ASSISTED_LIVE"]);
   });
 });
@@ -265,84 +305,84 @@ describe("the request: validation against the plan and the price on hand", () =>
 describe("idempotency: one request and one order per decision", () => {
   it("a repeat while the order rests returns the same request and order and creates nothing", async () => {
     quote(100.5);
-    const a = open(await request({ stopPrice: "101" })), b = open(await request({ stopPrice: "101" })), c = open(await request({}));
+    const a = open(await request(STOP101)), b = open(await request(STOP101)), c = open(await request({}));
     expect(b).toMatchObject({ status: "ORDER_OPEN", duplicate: true, requestId: a.requestId, orderId: a.orderId }); expect(c).toMatchObject({ status: "ORDER_OPEN", duplicate: true, orderId: a.orderId, reason: "price has not reached the stop trigger" });
-    expect(world.orders).toHaveLength(1); expect(world.orders[0]?.orderType).toBe("STOP"); expect(world.fills).toEqual([]); // the stored order decides: a repeat without a trigger does not turn it into a market order
+    expect(world.orders).toHaveLength(1); expect(world.orders[0]?.orderType).toBe("STOP_LIMIT"); expect(world.fills).toEqual([]); // the stored order decides: a repeat without a trigger does not turn it into a market order
   });
   it("a repeat after the price moved through the trigger fills the SAME order once (it is not refused as 'already reached'), and a further repeat adds nothing", async () => {
-    quote(100.5); const a = open(await request({ stopPrice: "101" }));
+    quote(100.5); const a = open(await request(STOP101));
     at(1); quote(101.3);
-    const b = open(await request({ stopPrice: "101" }));
-    expect(b).toMatchObject({ status: "FILLED", duplicate: true, orderId: a.orderId, filledQuantity: "100" }); expect(fillsOf()).toEqual([["100.00000000", "101.35065000"]]); // 101.3 x 1.0005 = 101.35065
-    expect(open(await request({ stopPrice: "101" }))).toMatchObject({ status: "FILLED", duplicate: true, orderId: a.orderId }); expect(await advanceOpenOrders(deps())).toMatchObject({ examined: 0, filled: 0 });
+    const b = open(await request(STOP101));
+    expect(b).toMatchObject({ status: "FILLED", duplicate: true, orderId: a.orderId, filledQuantity: "100" }); expect(fillsOf()).toEqual([["100.00000000", "101.35065000"]]); // 101.3 x 1.0005 = 101.35065 <= 102
+    expect(open(await request(STOP101))).toMatchObject({ status: "FILLED", duplicate: true, orderId: a.orderId }); expect(await advanceOpenOrders(deps())).toMatchObject({ examined: 0, filled: 0 });
     expect(world.fills).toHaveLength(1); expect(world.orders).toHaveLength(1); expect(world.positions).toHaveLength(1); expect(notes()).toHaveLength(1);
   });
   it("two requests at the same moment still make one order", async () => {
     quote(100.5);
-    const [a, b] = (await Promise.all([request({ stopPrice: "101" }), request({ stopPrice: "101" })])).map(open);
+    const [a, b] = (await Promise.all([request(STOP101), request(STOP101)])).map(open);
     expect(a?.orderId).toBe(b?.orderId); expect(world.orders).toHaveLength(1); expect(world.fills).toEqual([]);
   });
 });
 
 describe("an unfilled stop entry ends as every unfilled entry does", () => {
   it("expires when the order time-to-live passes, also on a pass where the price is through the trigger (expiry first, no last-moment fill)", async () => {
-    quote(100.5); await request({ stopPrice: "101" });
+    quote(100.5); await request(STOP101);
     at(30); quote(100.9); expect(await advanceOpenOrders(deps())).toMatchObject({ expired: 0, waiting: 1 }); // exactly 30 minutes: not yet
-    at(31); quote(103);
+    at(31); quote(101.8);
     expect(await advanceOpenOrders(deps())).toMatchObject({ examined: 1, expired: 1, filled: 0 });
     expect(world.orders[0]).toMatchObject({ status: "EXPIRED", stateReason: "order time-to-live passed", filledQuantity: "0" }); expect(world.fills).toEqual([]); expect(world.positions).toEqual([]);
-    at(32); quote(103); expect(await advanceOpenOrders(deps())).toMatchObject({ examined: 0, filled: 0 });
+    at(32); quote(101.8); expect(await advanceOpenOrders(deps())).toMatchObject({ examined: 0, filled: 0 });
     // asking again neither revives it nor makes a second order (one entry order per decision, as for a limit entry)
-    expect(open(await request({ stopPrice: "101.5" }))).toMatchObject({ status: "ORDER_OPEN", duplicate: true, reason: "order is EXPIRED" }); expect(world.orders).toHaveLength(1); expect(world.fills).toEqual([]);
+    expect(open(await request({ stopPrice: "101.5", limitPrice: "102" }))).toMatchObject({ status: "ORDER_OPEN", duplicate: true, reason: "order is EXPIRED" }); expect(world.orders).toHaveLength(1); expect(world.fills).toEqual([]);
   });
   it("expires with the decision's validity window, whichever is first", async () => {
     world.decision.validUntil = new Date(T0.getTime() + 10 * 60_000);
-    quote(100.5); await request({ stopPrice: "101" });
-    at(10); quote(103);
+    quote(100.5); await request(STOP101);
+    at(10); quote(101.8);
     expect(await advanceOpenOrders(deps())).toMatchObject({ expired: 1, filled: 0 }); expect(world.orders[0]).toMatchObject({ status: "EXPIRED", stateReason: "decision validity window passed" }); expect(world.fills).toEqual([]);
   });
   it("is cancelled when the decision is invalidated, and by its owner; neither fills afterwards", async () => {
-    quote(100.5); await request({ stopPrice: "101" });
-    world.decision.invalidated = { reasonCode: "CANDIDATE_ENDED" }; at(1); quote(103);
+    quote(100.5); await request(STOP101);
+    world.decision.invalidated = { reasonCode: "CANDIDATE_ENDED" }; at(1); quote(101.8);
     expect(await advanceOpenOrders(deps())).toMatchObject({ cancelled: 1, filled: 0 }); expect(world.orders[0]).toMatchObject({ status: "CANCELLED", stateReason: "decision invalidated: CANDIDATE_ENDED" }); expect(world.fills).toEqual([]);
   });
   it("the owner's cancel works on a resting stop entry exactly as on a limit entry", async () => {
-    quote(100.5); const r = open(await request({ stopPrice: "101" }));
+    quote(100.5); const r = open(await request(STOP101));
     expect(await cancelOpenEntryOrder(deps(), { userId: "u1", orderId: r.orderId, reason: "changed my mind" })).toMatchObject({ ok: true, value: { status: "CANCELLED", changed: true, filledQuantity: "0", positionKept: false } });
-    at(1); quote(103); expect(await advanceOpenOrders(deps())).toMatchObject({ examined: 0, filled: 0 }); expect(world.fills).toEqual([]);
+    at(1); quote(101.8); expect(await advanceOpenOrders(deps())).toMatchObject({ examined: 0, filled: 0 }); expect(world.fills).toEqual([]);
   });
 });
 
 describe("a resting stop entry is held while new entries are not allowed", () => {
   const HALT = { id: "h1", userId: "u1", scope: "USER", scopeKey: null, kind: "DAILY_LOSS_HALT", reason: "daily loss limit reached", setAt: T0.toISOString(), expiresAt: null };
   it("the platform kill switch: no fill although the price is through the trigger; nothing is cancelled; it fills once the switch is released", async () => {
-    quote(100.5); await request({ stopPrice: "101" });
-    safety.set({ KILL_SWITCH_ACTIVE: true }); at(1); quote(103);
+    quote(100.5); await request(STOP101);
+    safety.set({ KILL_SWITCH_ACTIVE: true }); at(1); quote(101.8);
     expect(await advanceOpenOrders(deps())).toMatchObject({ examined: 1, filled: 0, waiting: 1, cancelled: 0, expired: 0 }); expect(world.fills).toEqual([]); expect(world.orders[0]?.status).toBe("ACCEPTED");
-    const again = refused(await request({ stopPrice: "101" })); // asking again is refused by the same gate every entry request passes, and fills nothing
+    const again = refused(await request(STOP101)); // asking again is refused by the same gate every entry request passes, and fills nothing
     expect(again.status).toBe("REFUSED"); expect(again.checks.filter((c) => !c.ok).map((c) => c.name)).toEqual(["execution_gate"]); expect(world.fills).toEqual([]); expect(world.invalidated).toBe(0);
-    safety.set({ KILL_SWITCH_ACTIVE: false }); at(2); quote(103);
-    expect(await advanceOpenOrders(deps())).toMatchObject({ filled: 1 }); expect(fillsOf()).toEqual([["100.00000000", "103.05150000"]]); // 103 x 1.0005
+    safety.set({ KILL_SWITCH_ACTIVE: false }); at(2); quote(101.8);
+    expect(await advanceOpenOrders(deps())).toMatchObject({ filled: 1 }); expect(fillsOf()).toEqual([["100.00000000", "101.85090000"]]); // 101.8 x 1.0005 = 101.8509 <= 102
   });
   it("intake switched off holds it too", async () => {
-    quote(100.5); await request({ stopPrice: "101" });
-    safety.set({ INTAKE_ENABLED: false }); at(1); quote(103);
+    quote(100.5); await request(STOP101);
+    safety.set({ INTAKE_ENABLED: false }); at(1); quote(101.8);
     expect(await advanceOpenOrders(deps())).toMatchObject({ filled: 0, waiting: 1 }); expect(world.fills).toEqual([]);
   });
   it("the trader's own daily-loss or drawdown halt: held, then filled when the halt is over; another kind of control does not hold it", async () => {
-    quote(100.5); await request({ stopPrice: "101" });
-    for (const kind of ["DAILY_LOSS_HALT", "DRAWDOWN_HALT"]) { world.controls.length = 0; world.controls.push({ ...HALT, kind }); at(1); quote(103); expect(await advanceOpenOrders(deps()), kind).toMatchObject({ filled: 0, waiting: 1 }); expect(world.fills).toEqual([]); }
-    world.controls.length = 0; world.controls.push({ ...HALT, userId: "someone-else" }); at(2); quote(103); // not this trader's halt
+    quote(100.5); await request(STOP101);
+    for (const kind of ["DAILY_LOSS_HALT", "DRAWDOWN_HALT"]) { world.controls.length = 0; world.controls.push({ ...HALT, kind }); at(1); quote(101.8); expect(await advanceOpenOrders(deps()), kind).toMatchObject({ filled: 0, waiting: 1 }); expect(world.fills).toEqual([]); }
+    world.controls.length = 0; world.controls.push({ ...HALT, userId: "someone-else" }); at(2); quote(101.8); // not this trader's halt
     expect(await advanceOpenOrders(deps())).toMatchObject({ filled: 1 }); expect(world.fills).toHaveLength(1);
   });
   it("halts that cannot be read hold it (fail closed)", async () => {
-    quote(100.5); await request({ stopPrice: "101" });
-    world.controlsUnreadable = true; at(1); quote(103);
+    quote(100.5); await request(STOP101);
+    world.controlsUnreadable = true; at(1); quote(101.8);
     expect(await advanceOpenOrders(deps())).toMatchObject({ filled: 0, waiting: 1 }); expect(world.fills).toEqual([]);
   });
   it("a held stop entry still expires", async () => {
-    quote(100.5); await request({ stopPrice: "101" });
-    world.controls.push(HALT); at(31); quote(103);
+    quote(100.5); await request(STOP101);
+    world.controls.push(HALT); at(31); quote(101.8);
     expect(await advanceOpenOrders(deps())).toMatchObject({ expired: 1, filled: 0 }); expect(world.orders[0]?.status).toBe("EXPIRED");
   });
   it("Phase C (TR-13): a resting LIMIT entry is held by the trader's halt as well (step 45 advanced it without asking: that unsafe behaviour is gone), and fills once the halt is over", async () => {
@@ -462,7 +502,7 @@ describe("what did not change", () => {
 describe("Phase C (TR-34, TR-27): the tick grid of named prices, and the entry window at fill time (tick 0.05; session 09:15 to 15:30 IST, no new entry from 15:15)", () => {
   it("a limit or stop trigger off the 0.05 grid is refused at the request, creating nothing; on the grid it is accepted", async () => {
     quote(101);
-    for (const [body, bad] of [[{ limitPrice: "100.52" }, "limit 100.52"], [{ stopPrice: "101.03" }, "stop 101.03"], [{ stopPrice: "101", limitPrice: "101.33" }, "limit 101.33"]] as const) {
+    for (const [body, bad] of [[{ limitPrice: "100.52" }, "limit 100.52"], [{ stopPrice: "101.03", limitPrice: "102" }, "stop 101.03"], [{ stopPrice: "101", limitPrice: "101.33" }, "limit 101.33"]] as const) {
       quote(body.stopPrice ? 100.5 : 101); const r = refused(await request(body));
       expect(r.status, bad).toBe("REFUSED"); expect(r.reasons, bad).toEqual([`price_on_tick_grid: price_off_tick_grid: ${bad} is not a multiple of the tick 0.05`]);
     }

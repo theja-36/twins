@@ -27,10 +27,16 @@ const doneCopy = (r: { status: string; reason?: string }): string => {
   const waiting = r.status === "ORDER_OPEN" && r.reason !== undefined ? WAITING_COPY.find(([re]) => re.test(r.reason as string)) : undefined;
   return waiting ? waiting[1] : STATUS_COPY[r.status] ?? r.status;
 };
-/** step 45: what the two stop-entry checks mean, in plain words, next to the server's own refusal (which lists the failed checks). */
+/**
+ * step 45: what the stop-entry checks mean, in plain words, next to the server's own refusal (which lists the failed checks). Owner decision 2 Dec 2026: a stop entry without a limit is refused
+ * (`stop_entry_needs_limit`) until a gap-fill policy is set; the form below cannot send one, so that refusal is only met if the server is asked some other way. The route relays the failed check's
+ * name (`stop_entry_within_plan`), so the within-plan hint names a missing limit as well.
+ */
+const STOP_NEEDS_LIMIT = "A stop entry needs a limit price.";
 const stopRefusalHint = (reasons: readonly string[]): string | null =>
-  reasons.includes("stop_trigger_not_yet_reached") ? "The price is already at or through your trigger, so there is nothing left to wait for. Choose a market or a limit entry, or a trigger the price has not reached yet."
-  : reasons.includes("stop_entry_within_plan") ? "The trigger, or its limit, is outside the approved plan: the trigger must lie between the stop loss and the planned entry, and a limit between the trigger and the planned entry with room for slippage."
+  reasons.includes("stop_entry_needs_limit") ? `${STOP_NEEDS_LIMIT} Add a limit between the trigger and the planned entry, with room for slippage, so a gap beyond it does not fill.`
+  : reasons.includes("stop_trigger_not_yet_reached") ? "The price is already at or through your trigger, so there is nothing left to wait for. Choose a market or a limit entry, or a trigger the price has not reached yet."
+  : reasons.includes("stop_entry_within_plan") ? "The trigger, or its limit, is outside the approved plan, or the limit is missing: the trigger must lie between the stop loss and the planned entry, and the limit between the trigger and the planned entry with room for slippage."
   : null;
 
 /**
@@ -42,17 +48,18 @@ export function ExecutionPanel({ d }: { d: { id: string; workflowState: string; 
   const pv = useExecutionPreview(d.id, eligible), m = useExecuteRequest(), key = useRef(""), inflight = useRef(false);
   const [open, setOpen] = useState(false), [done, setDone] = useState<string | null>(null), [kind, setKind] = useState<"MARKET" | "LIMIT" | "STOP">("MARKET"), [limit, setLimit] = useState(""), [stop, setStop] = useState(""), [stopLimit, setStopLimit] = useState("");
   const PRICE = /^\d{1,12}(\.\d{1,8})?$/;
-  // step 45: a stop entry needs its trigger; its limit is optional (empty: after the trigger it fills as a market order)
-  const stopWellFormed = PRICE.test(stop.trim()) && Number(stop.trim()) > 0 && (stopLimit.trim() === "" || (PRICE.test(stopLimit.trim()) && Number(stopLimit.trim()) > 0));
+  // step 45: a stop entry needs its trigger AND (owner decision 2 Dec 2026) its limit: a stop without a limit is refused by the server until a gap-fill policy is set, so the form cannot send one
+  const stopLimitMissing = stopLimit.trim() === "";
+  const stopWellFormed = PRICE.test(stop.trim()) && Number(stop.trim()) > 0 && !stopLimitMissing && PRICE.test(stopLimit.trim()) && Number(stopLimit.trim()) > 0;
   // a limit on the wrong side of its trigger can never be valid (buy: at or above the trigger; sell: at or below it). Checked here only when the side is known; the server checks everything again.
-  const side = pv.data?.side, stopLimitSideOk = kind !== "STOP" || !stopWellFormed || stopLimit.trim() === "" || (side !== "BUY" && side !== "SELL") || (side === "BUY" ? Number(stopLimit.trim()) >= Number(stop.trim()) : Number(stopLimit.trim()) <= Number(stop.trim()));
+  const side = pv.data?.side, stopLimitSideOk = kind !== "STOP" || !stopWellFormed || (side !== "BUY" && side !== "SELL") || (side === "BUY" ? Number(stopLimit.trim()) >= Number(stop.trim()) : Number(stopLimit.trim()) <= Number(stop.trim()));
   const limitOk = kind === "MARKET" || (kind === "LIMIT" ? PRICE.test(limit.trim()) : stopWellFormed && stopLimitSideOk);
   if (!eligible) return null;
   const p = pv.data, err = m.isError ? refusalCopy(m.error) : null, requested = p?.requestState != null, stopHint = kind === "STOP" && m.error ? stopRefusalHint(m.error.reasons) : null;
   const start = () => { key.current = newIdempotencyKey(); m.reset(); setDone(null); setOpen(true); };
   const go = () => {
     if (m.isPending || inflight.current || !limitOk) return; inflight.current = true;
-    m.mutate({ id: d.id, idempotencyKey: key.current, ...(kind === "LIMIT" ? { limitPrice: limit.trim() } : kind === "STOP" ? { stopPrice: stop.trim(), ...(stopLimit.trim() !== "" ? { limitPrice: stopLimit.trim() } : {}) } : {}) }, { onSettled: () => { inflight.current = false; }, onSuccess: (r) => { setDone(doneCopy(r)); setOpen(false); } });
+    m.mutate({ id: d.id, idempotencyKey: key.current, ...(kind === "LIMIT" ? { limitPrice: limit.trim() } : kind === "STOP" ? { stopPrice: stop.trim(), limitPrice: stopLimit.trim() } : {}) }, { onSettled: () => { inflight.current = false; }, onSuccess: (r) => { setDone(doneCopy(r)); setOpen(false); } });
   };
   return (
     <div className="grid" data-testid="execution-panel">
@@ -80,10 +87,11 @@ export function ExecutionPanel({ d }: { d: { id: string; workflowState: string; 
           <label className="small"><input type="radio" name="order-kind" checked={kind === "LIMIT"} onChange={() => setKind("LIMIT")} /> Limit: fill only at this price or better</label>
           {kind === "LIMIT" && <><label className="small" htmlFor={`limit-${d.id}`}>Limit price</label><input id={`limit-${d.id}`} className="input num" inputMode="decimal" value={limit} onChange={(e) => setLimit(e.target.value)} aria-describedby={`limit-help-${d.id}`} />
             <p id={`limit-help-${d.id}`} className="xs muted m-0">It must keep the trade within the approved plan: between the stop and the planned entry, so the loss at the stop can never exceed what you approved. It waits until a fresh price reaches it, and expires with the order or the decision, whichever is first. You can cancel it.</p></>}
-          <label className="small"><input type="radio" name="order-kind" checked={kind === "STOP"} onChange={() => setKind("STOP")} /> Stop: enter only once the price trades through a trigger</label>
+          <label className="small"><input type="radio" name="order-kind" checked={kind === "STOP"} onChange={() => setKind("STOP")} /> Stop: enter only once the price trades through a trigger, at your limit or better</label>
           {kind === "STOP" && <><label className="small" htmlFor={`stop-${d.id}`}>Trigger price</label><input id={`stop-${d.id}`} className="input num" inputMode="decimal" value={stop} onChange={(e) => setStop(e.target.value)} aria-describedby={`stop-help-${d.id}`} />
-            <label className="small" htmlFor={`stop-limit-${d.id}`}>Limit after the trigger (optional)</label><input id={`stop-limit-${d.id}`} className="input num" inputMode="decimal" value={stopLimit} onChange={(e) => setStopLimit(e.target.value)} aria-describedby={`stop-help-${d.id}`} />
-            <p id={`stop-help-${d.id}`} className="xs muted m-0">Nothing fills until a fresh price is at or through the trigger: at or above it for a buy, at or below it for a sell. It then fills at the price actually seen, plus slippage, never at the trigger itself, so after a gap the fill can be worse than the trigger. With a limit it fills only at that limit or better, so a gap beyond the limit does not fill. The trigger must lie between the stop loss and the planned entry; a limit must lie between the trigger and the planned entry and leave room for slippage. It is refused if the price is already at or through the trigger when you ask. It expires with the order or the decision, whichever is first. You can cancel it.</p>
+            <label className="small" htmlFor={`stop-limit-${d.id}`}>Limit after the trigger</label><input id={`stop-limit-${d.id}`} className="input num" inputMode="decimal" value={stopLimit} onChange={(e) => setStopLimit(e.target.value)} aria-describedby={stopLimitMissing ? `stop-limit-need-${d.id} stop-help-${d.id}` : `stop-help-${d.id}`} aria-required="true" />
+            {stopLimitMissing && <p id={`stop-limit-need-${d.id}`} className="xs m-0" data-testid="stop-limit-needed">{STOP_NEEDS_LIMIT}</p>}
+            <p id={`stop-help-${d.id}`} className="xs muted m-0">Nothing fills until a fresh price is at or through the trigger: at or above it for a buy, at or below it for a sell. It then fills at the price actually seen, plus slippage, never at the trigger itself, and only at your limit or better, so a gap beyond the limit does not fill. The trigger must lie between the stop loss and the planned entry; the limit must lie between the trigger and the planned entry and leave room for slippage. It is refused if the price is already at or through the trigger when you ask. It expires with the order or the decision, whichever is first. You can cancel it.</p>
             {!stopLimitSideOk && <p role="alert" className="xs m-0">{side === "BUY" ? "For a buy, the limit must be at or above the trigger." : "For a sell, the limit must be at or below the trigger."}</p>}</>}
         </fieldset>
         <p>This asks the server to place ONE simulated order for the approved size. The server re-checks approval, validity, risk limits, available capital, the market session and the price source first. If any check fails nothing is created.</p>

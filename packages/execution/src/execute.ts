@@ -64,7 +64,9 @@ export function stopEntryWithinPlan(side: "BUY" | "SELL", stop: string, limit: s
   if (worst === null || plan.stopLoss === null) return "stop_entry_needs_planned_entry_and_stop";
   const t = dec(stop), w = dec(String(worst)), s = dec(String(plan.stopLoss)), buy = side === "BUY";
   if (buy ? !(t > s && t <= w) : !(t < s && t >= w)) return "stop_price_outside_plan";
-  if (limit === null) return null;
+  // Owner decision 2 Dec 2026 ("Yes, as recommended", TR-12 / R2): a STOP entry without a limit is REFUSED until the owner sets a gap-fill policy. Without a limit a gap through the
+  // trigger fills at the gap price with no ceiling, so the loss at the stop can exceed the approved figure (e.g. 19,647 against 9,942 on a gap to 106). STOP_LIMIT stays available.
+  if (limit === null) return "stop_entry_needs_limit";
   const l = dec(limit);
   if (buy ? !(l >= t && l <= w) : !(l <= t && l >= w)) return "stop_limit_price_outside_plan";
   const atTrigger = buy ? mul(t, dec(1) + bps(entrySlippageBps), "up") : mul(t, dec(1) - bps(entrySlippageBps), "down"); // what a fill exactly at the trigger would cost

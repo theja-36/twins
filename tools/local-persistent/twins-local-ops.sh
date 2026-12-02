@@ -221,7 +221,7 @@ restore_rehearsal_cmd() {
   docker rm -f "$rcn" >/dev/null 2>&1 || true
   local secs=$(( $(date +%s) - t0 )) epoch; epoch="$(date +%s)"
   umask 077; mkdir -p "$STATE/status"
-  local prev; prev="$(sed -n 's/.*"last_ok_epoch":\([0-9]*\).*/\1/p' "$STATE/status/restore-rehearsal.json" 2>/dev/null | head -1)"
+  local prev; prev="$(sed -n 's/.*"last_ok_epoch":\([0-9]*\).*/\1/p' "$STATE/status/restore-rehearsal.json" 2>/dev/null | head -1 || true)"
   printf '{"ok":%s,"ts":"%s","epoch":%s,"last_ok_epoch":%s,"kind":"restore-rehearsal","seconds":%s,"file":"%s"}\n' "$([ "$rc" -eq 0 ] && echo true || echo false)" "$(date -u +%FT%TZ)" "$epoch" "$([ "$rc" -eq 0 ] && echo "$epoch" || echo "${prev:-null}")" "$secs" "$(basename "$file")" >"$STATE/status/restore-rehearsal.json"
   echo "restore rehearsal: $([ "$rc" -eq 0 ] && echo PASSED || echo "FAILED (exit $rc)") in $secs s (restore + checks; an RTO measure for this database size); throwaway container removed; result in $STATE/status/restore-rehearsal.json"
   return "$rc"

@@ -89,7 +89,11 @@ describe("FE-34: every stub answer the relay can serve parses with the relay's o
     const users = await signInAll(), trader = users.find((u) => u.email === "trader@example.test")!, admin = users.find((u) => u.email === "admin@example.test")!;
     const D = "00000000-0000-4000-8000-000000000512";
     expect((await call(`/decisions/${D}/approve`, trader.token, { method: "POST", body: { idempotencyKey: "fe34-approve-1" } })).status).toBe(200);
-    const refused = await call(`/decisions/${D}/execute`, trader.token, { method: "POST", body: { idempotencyKey: "fe34-exec-0002", stopPrice: "1000" } });
+    // owner decision 2 Dec 2026: a stop entry without a limit is refused, relayed as the real route relays it (the failed check's name only), and creates nothing
+    const noLimit = await call(`/decisions/${D}/execute`, trader.token, { method: "POST", body: { idempotencyKey: "fe34-exec-0003", stopPrice: "101.5" } });
+    expect(noLimit).toEqual({ status: 422, body: { error: "RISK_BLOCKED", message: "paper execution was refused", reasons: ["stop_entry_within_plan"] } });
+    expect((((await call("/execution/orders", trader.token)).body as { orders: Array<{ orderType: string }> }).orders).some((o) => o.orderType === "STOP" || o.orderType === "STOP_LIMIT")).toBe(false);
+    const refused = await call(`/decisions/${D}/execute`, trader.token, { method: "POST", body: { idempotencyKey: "fe34-exec-0002", stopPrice: "1000", limitPrice: "1000.5" } });
     expect(refused).toEqual({ status: 422, body: { error: "RISK_BLOCKED", message: "paper execution was refused", reasons: ["stop_trigger_not_yet_reached"] } });
     const ex = await call(`/decisions/${D}/execute`, trader.token, { method: "POST", body: { idempotencyKey: "fe34-exec-0001", stopPrice: "101.5", limitPrice: "102.25" } });
     expect(ex.status).toBe(200); expect(issues(WRITE_RESPONSE_SCHEMAS["decisions.execute"], ex.body)).toBeNull();
