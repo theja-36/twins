@@ -2,7 +2,7 @@
 
 Owner decisions of 3 Dec (binding): TWINS is a NEW, INDEPENDENT product on the VPS; existing products (Caddy, PostgreSQL 17, n8n, Ollama, Hermes, arcatic-web) are not modified; only one additive Caddy site block; DNS `twins.theja.tech` exists and must not be changed; Paper/Live UI with live LOCKED; financial risk policy unchanged. Nothing has been deployed.
 
-**Status at 15:18 UTC 3 Dec 2026: C1-C8 DONE; TWINS is live at `https://twins.theja.tech` (Cloudflare Full → hos-caddy → 127.0.0.1:3180) with its public origin and host cookies; owner sign-in to be confirmed.** Earlier: C1-C6 DONE. TWINS RUNS ON THE VPS ONLY (release `c58331926bd0`) with the Mac's switch values; the Mac `:3180` is FROZEN (down). Paper pipeline (incl. trader paper auto-execution), scheduler and research agents run on the VPS. Not public yet (no Caddy block, C7). Telegram capture paused until C10.** Earlier status line: NOT DEPLOYED. All preparation gates that can pass without an owner action PASS. Deployment, Git push, DNS changes, the hos-caddy restart and the Mac-to-VPS cut-over remain BLOCKED pending the owner's explicit approval of each action (section C).**
+**Status at 16:28 UTC 3 Dec 2026: release `c6106d744606` (Telegram AI gate R1 + status labels R2) deployed; C1-C8 DONE; TWINS is live at `https://twins.theja.tech` (Cloudflare Full → hos-caddy → 127.0.0.1:3180) with its public origin and host cookies; owner sign-in to be confirmed.** Earlier: C1-C6 DONE. TWINS RUNS ON THE VPS ONLY (release `c58331926bd0`) with the Mac's switch values; the Mac `:3180` is FROZEN (down). Paper pipeline (incl. trader paper auto-execution), scheduler and research agents run on the VPS. Not public yet (no Caddy block, C7). Telegram capture paused until C10.** Earlier status line: NOT DEPLOYED. All preparation gates that can pass without an owner action PASS. Deployment, Git push, DNS changes, the hos-caddy restart and the Mac-to-VPS cut-over remain BLOCKED pending the owner's explicit approval of each action (section C).**
 
 ## A. Release reconciliation
 
@@ -116,3 +116,11 @@ From 10:47 UTC the VPS answers ping but SSH (22) and HTTPS (443) time out, from 
 ## Caddy re-validation (10:55 UTC, no reload)
 
 Live hermes Caddyfile sha `db29751d0c92f00b` = saved copy (unchanged). Candidate (hermes Caddyfile + TWINS block) validated with hos-caddy's own image in a throwaway container without network: "Valid configuration"; diff 15 added / 0 removed. hos-caddy not touched (Up 47 h, restarts 0).
+
+## Deploy of R1 + R2 (16:27 UTC 3 Dec 2026, owner yes)
+
+- Images built on the VPS from `c6106d744606` (archive sha256 `4c1bdde3…`): twins-app `8b80d040…`, twins-frontend `c02a64e5…`, twins-backup-pg16 `e4129f69…`, twins-capture `8881cb0f…`.
+- `twins.env` backup `twins.env.before-c6106d7`; `TWINS_IMAGE_TAG=c6106d744606`; preflight 0 FAIL 0 WARN; automatic pre-deploy backup `twins-vps-20261203T162710Z.dump.age`; 0 pending migrations (108/108); research agents true (unchanged); **healthy**: postgres, redis, alert-relay, api, worker, web, scheduler; paper mode, live disabled.
+- Live checks: api/web run `c6106d744606`; `telegramGate.ts` present and used by `aiService.ts`; provider `telegram-user-capture` present; webhook freshness limited to `bot_webhook`; the NOT CHANNEL CAPTURE banner is in the web bundle; 0 of 15 AI routes enabled (Telegram routes cannot be enabled any more); 0 error/fatal lines; `https://twins.theja.tech/login` 200; Hermes `/login` 200. No AI run was triggered in production to test the gate (tested in CI).
+- Existing services (`evidence/vps-existing-20261203-after-r1r2.txt`) vs after C7: changes made by hermes-os's own agent, not TWINS: `arcatic-web` redeployed 15:40:09, ufw rule COMMENTS renamed traefik → Caddy (rules identical), new `hos-login-export.timer`. TWINS ran no ufw or systemd command.
+- Rollback: `twins.env.before-c6106d7` + redeploy of `c58331926bd0` (no schema change between them).
