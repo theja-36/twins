@@ -34,7 +34,7 @@ bash "$HERE/preflight.sh" || die "preflight failed: nothing was started or chang
 say "images"
 docker image inspect "$PG_CLIENT_IMAGE" >/dev/null 2>&1 || docker pull -q "$PG_CLIENT_IMAGE"
 
-PREV="$(tail -1 "$STATE_DIR/releases.log" 2>/dev/null | awk '{print $2}')"
+PREV=""; [ ! -s "$STATE_DIR/releases.log" ] || PREV="$(tail -1 "$STATE_DIR/releases.log" | awk '{print $2}')"   # no log yet = first deploy (a missing file must not end the script under pipefail)
 if [ -n "$PREV" ]; then
   say "backup before the migration (previous release $PREV)"
   bash "$HERE/backup-vps.sh" --pre-deploy || die "the pre-deploy backup FAILED: nothing was migrated or restarted"
