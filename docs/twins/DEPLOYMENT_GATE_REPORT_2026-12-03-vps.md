@@ -35,4 +35,8 @@ Owner decisions of 3 Dec (binding): TWINS is a NEW, INDEPENDENT product on the V
 
 ## VPS unreachable (observed 10:47 UTC 3 Dec; not caused by TWINS)
 
-From 10:47 UTC the VPS answers ping but SSH (22) and HTTPS (443) time out, from this workstation and from an external fetcher; the hermes site `srv1789481.hstgr.cloud` is down for everyone. Hostinger: state `running`, uptime continuous (no reboot), no platform action since the 02:25 UTC weekly backup; metrics at ~10:47: CPU 49 %, RAM 3.7 → 7.3 GB. TWINS ran NOTHING on the VPS this session (the first SSH attempt at 10:46 timed out). No recovery attempted: existing products are out of scope. Owner should check via hPanel's browser terminal (load, `ufw status`, `fail2ban-client status`, `docker ps`).
+From 10:47 UTC the VPS answers ping but SSH (22) and HTTPS (443) time out, from this workstation and from an external fetcher; the hermes site `srv1789481.hstgr.cloud` is down for everyone. Hostinger: state `running`, uptime continuous (no reboot), no platform action since the 02:25 UTC weekly backup; metrics at ~10:47: CPU 49 %, RAM 3.7 → 7.3 GB. TWINS ran NOTHING on the VPS this session (the first SSH attempt at 10:46 timed out). No recovery attempted: existing products are out of scope. **Recovered 10:55 UTC** (about 8 min). Afterwards: all six hermes containers healthy, restart counts 0, start times unchanged; no OOM in the kernel log; load 0.56. Network-level interruption, not a container failure.
+
+## Caddy re-validation (10:55 UTC, no reload)
+
+Live hermes Caddyfile sha `db29751d0c92f00b` = saved copy (unchanged). Candidate (hermes Caddyfile + TWINS block) validated with hos-caddy's own image in a throwaway container without network: "Valid configuration"; diff 15 added / 0 removed. hos-caddy not touched (Up 47 h, restarts 0).
