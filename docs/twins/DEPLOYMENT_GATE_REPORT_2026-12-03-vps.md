@@ -140,3 +140,10 @@ Live hermes Caddyfile sha `db29751d0c92f00b` = saved copy (unchanged). Candidate
 - Redeploy: preflight 0 FAIL 0 WARN; pre-deploy backup `twins-vps-20261203T172330Z.dump.age`; **healthy incl. `twins-capture` and `twins-capture-egress`**; paper mode, live disabled.
 - Capture client: TDLib 1.8.68 verified, `capture.started` with 3 channels, 0 error lines; `telegram_capture_state` READY, client capture-2, **watching 3** (first tick reported 0: the client reports before applying the received watch list), no flood wait, no error.
 - Live message end-to-end: **not yet observed** (no new message since 17:23 UTC at the time of writing; after Indian market hours). Gap since 14:41 UTC to be recovered with the registry backfill (owner action in the Hub; audited).
+
+## C10 step 3: first history import on the VPS (3 Dec 2026)
+
+- Owner signed in at `https://twins.theja.tech` (admin pages loaded): **public sign-in confirmed**. First "Import history" clicks did not reach the API (only page GETs logged; the BFF refuses POSTs without a matching CSRF cookie/header); after signing out and in again the import worked.
+- SIGNAL channel: requested 17:44:25 UTC (400 messages / 30 days), **DONE** 17:44:29: read 149, sent 149, skipped 0, duplicates 51 → **98 new `api_history` messages dated 4-13 Nov** (+2 edits), outbox 98/98 COMPLETED; no message after 12:59 UTC today exists in that channel (no capture gap there). The two NEWS channels were not imported yet (state NONE).
+- Deterministic parser: 35 new `options_claims` (29 claims, 6 unsupported; assessments 25 INSUFFICIENT_EVIDENCE, 4 REJECT, 6 none). The paper pipeline created **58 PENDING `risk_decisions`** from those historical claims at 17:44:29-32 (same code and switches as the Mac); 0 approval cards, 0 approvals, 0 user decisions, 0 orders, 0 paper positions, 0 new signals or candidacies (checked again at 17:51). Not changed (financial behaviour unchanged); flagged for the owner: imported history feeds the live decision stage.
+- Live message end-to-end: still not observed (no channel post since capture started).
