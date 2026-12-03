@@ -177,6 +177,9 @@ services:
     secrets: [alert_relay_token, alert_webhook_url, alert_webhook_secret, alert_telegram_bot_token, alert_telegram_chat_id]
     volumes: [*entry, "${TWINS_STATE_DIR:-/opt/twins/state}/monitor:/monitor"]
     networks: [backend, alert_egress]
+    # LOOPBACK ONLY: the host alert hook (/usr/local/sbin/twins-alert.sh: systemd OnFailure, local backup, disk guard) posts here with the relay's own bearer token
+    # (/etc/twins-alerts/alert.env), so host-level failures reach the same destinations as in-app alerts. Never published on 0.0.0.0 (deploy health check).
+    ports: ["127.0.0.1:8099:8099"]
     healthcheck: { test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8099/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"], interval: 15s, timeout: 5s, retries: 3, start_period: 20s }
     mem_limit: 128m
     cpus: 0.25

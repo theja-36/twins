@@ -51,6 +51,10 @@ holder="$(ss -Hltn "sport = :$WEB_PORT" 2>/dev/null | awk '{print $4}' | head -1
 if [ -z "$holder" ]; then ok "127.0.0.1:$WEB_PORT is free"
 elif docker port twins-web 2>/dev/null | grep -q ":$WEB_PORT\$"; then ok "127.0.0.1:$WEB_PORT is held by twins-web (redeploy)"
 else fail "port $WEB_PORT is in use by something else ($holder)"; fi
+relay_holder="$(ss -Hltn "sport = :8099" 2>/dev/null | awk '{print $4}' | head -1)"   # the alert relay's loopback port (host alert hook)
+if [ -z "$relay_holder" ]; then ok "127.0.0.1:8099 is free (alert relay)"
+elif docker port twins-alert-relay 2>/dev/null | grep -q ":8099\$"; then ok "127.0.0.1:8099 is held by twins-alert-relay (redeploy)"
+else fail "port 8099 (alert relay) is in use by something else ($relay_holder)"; fi
 pub="$(docker ps --filter name='^twins' --format '{{.Names}} {{.Ports}}' | grep -E '0\.0\.0\.0:|\[::\]:|:::' || true)"; [ -z "$pub" ] && ok "no twins container publishes on 0.0.0.0 / ::" || fail "published on all interfaces: $pub"
 for c in hos-caddy hos-postgres; do docker inspect "$c" >/dev/null 2>&1 && ok "$c present (not modified by this bundle)" || warn "$c not found"; done
 if [ -r /opt/hermes-os/caddy/Caddyfile ]; then grep -q "127.0.0.1:$WEB_PORT" /opt/hermes-os/caddy/Caddyfile && ok "hos-caddy already has a site block for 127.0.0.1:$WEB_PORT" || warn "hos-caddy has NO TWINS site block yet (owner-approved step; Caddyfile.twins-site.proposed)"; fi

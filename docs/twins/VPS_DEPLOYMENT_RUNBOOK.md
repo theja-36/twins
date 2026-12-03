@@ -181,6 +181,8 @@ It must end with `0 FAIL`.
 
 ```
 install -m 0750 /opt/twins/current/infrastructure/staging/twins-alert.sh /usr/local/sbin/twins-alert.sh      # alert hook; destination in /etc/twins-alerts/alert.env (0600)
+# /etc/twins-alerts/alert.env (root 0600): TWINS_ENV_NAME=vps-production, TWINS_BUILD=<tag>, TWINS_ALERT_WEBHOOK_URL=http://127.0.0.1:8099/v1/alert,
+#   TWINS_ALERT_WEBHOOK_BEARER=<contents of /opt/twins/secrets/alert_relay_token> (written file-to-file, never printed); the relay is published on loopback only
 cp /opt/twins/current/infrastructure/staging/twins-alert-on-failure@.service /etc/systemd/system/
 cp /opt/twins/current/infrastructure/vps-hostinger/systemd/twins-{backup,audit-verify}.{service,timer} /etc/systemd/system/
 systemctl daemon-reload && systemctl enable --now twins-backup.timer twins-audit-verify.timer
