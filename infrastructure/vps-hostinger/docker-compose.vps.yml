@@ -1,0 +1,464 @@
+# TWINS on the owner's EXISTING Hostinger VPS (Ubuntu 24.04, amd64). PAPER TRADING ONLY. Adapted from infrastructure/production/docker-compose.production.yml (Phase C) and the
+# live local launcher (tools/local-persistent/twins-local.sh), which is what the running instance actually does. NOTHING here has been started, built or deployed.
+#
+# This file is NEVER used alone: add exactly ONE database mode file (deploy.sh does this for you):
+#   compose.db-dedicated.yml   a TWINS-only postgres:16 container (fallback / recommended, see docs/twins/VPS_DEPLOYMENT_RUNBOOK.md, "Database mode")
+#   compose.db-reuse.yml       the existing hos-postgres (hermes-os) over the external network `twins_db` (owner-approved `docker network connect`)
+#   docker compose -p twins --env-file /opt/twins/config/twins.env -f docker-compose.vps.yml -f compose.db-dedicated.yml config -q
+#
+# Shared host, so (owner rules, 3 Dec 2026):
+#   - NO edge proxy here: the existing hos-caddy (network_mode host, owns :80/:443) gets ONE additive site block (Caddyfile.twins-site.proposed) -> 127.0.0.1:${TWINS_WEB_PORT}.
+#   - the ONLY published port is the web app's, on 127.0.0.1 only. The API, Redis and PostgreSQL publish nothing.
+#   - every name starts with `twins` (project, containers, networks, volumes) so nothing collides with hermes-os.
+#   - every credential is a Docker secret FILE in ${TWINS_SECRETS_DIR} (default /opt/twins/secrets, 0700; files 0400, owned by the uid that reads them, see install-secrets-from-mac.sh).
+#     entry.sh exports the named files into the environment of the ONE process it execs; nothing secret is in this file, an env file, `docker inspect` or a process argument.
+#   - safety posture literals: TRADING_MODE=paper, LIVE_TRADING=false. No TRADING_ENABLED anywhere. The scheduler always runs PROVIDER-FREE. No broker order path exists.
+#   - risk / execution switches (paper pipeline, feed owner, research agents, web crawl, ledger export) are NOT decided here: deploy.sh renders them from
+#     ${TWINS_CONFIG_DIR}/switches.env EXACTLY as the launcher's pipeline_env / feed_env / web_crawl_env / ledger_agent_env do, so the VPS behaves like the Mac instance it replaces.
+name: twins
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+x-hardening: &hardening
+  restart: unless-stopped
+  init: true
+  logging: *logging
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+  read_only: true
+  tmpfs: ["/tmp:size=64m,mode=1777"]
+  pids_limit: 256
+
+x-app-env: &app-env
+  # Fixed safety posture (literals: no env file can change them).
+  TRADING_MODE: paper
+  LIVE_TRADING: "false"
+  NODE_ENV: production
+  # staging = what the live Mac instance runs (twins-local.sh base_env; start-up privilege checks ON). production additionally REFUSES the mail outbox (SMTP required).
+  APP_ENV: ${TWINS_APP_ENV:-staging}
+  TWINS_ENV_NAME: ${TWINS_ENV_NAME:-vps-production}
+  TWINS_IMAGE_TAG: ${TWINS_IMAGE_TAG:?set TWINS_IMAGE_TAG}
+  TWINS_ALERT_RELAY_URL: http://twins-alert-relay:8099/v1/alert
+
+x-app-image: &app-image
+  image: twins-app:${TWINS_IMAGE_TAG:?set TWINS_IMAGE_TAG}   # infrastructure/staging/Dockerfile, built on the VPS by build-on-vps.sh
+  pull_policy: never
+
+# Host disk guard (step 45): the launcher's thresholds (twins-local.sh DISK_* defaults), measured on the host file system that holds /opt/twins (bind-mounted at /monitor).
+x-disk-env: &disk-env
+  TWINS_HOST_DISK_PATH: /monitor
+  TWINS_DISK_WARN_FREE_GB: "10"
+  TWINS_DISK_WARN_FREE_PERCENT: "0"
+  TWINS_DISK_CRITICAL_FREE_GB: "5"
+  TWINS_DISK_CRITICAL_FREE_PERCENT: "0"
+
+x-entry: &entry ./entry.sh:/opt/twins/entry.sh:ro
+x-heartbeat: &heartbeat ../production/heartbeat-check.mjs:/opt/twins/heartbeat-check.mjs:ro
+
+services:
+  redis:
+    <<: *hardening
+    image: redis:7-alpine@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499   # Redis 7.4.11 (same digest as staging/production)
+    container_name: twins-redis
+    user: redis
+    # BullMQ REQUIRES noeviction. AOF on (fsync every second, as the launcher). The password goes from the secret file into a 0600 config on the tmpfs, never into the arguments.
+    command: ["sh", "-c", "umask 077 && printf 'requirepass %s\\n' \"$$(cat /run/secrets/redis_password)\" > /tmp/redis-auth.conf && exec redis-server /tmp/redis-auth.conf --appendonly yes --appendfsync everysec --maxmemory 256mb --maxmemory-policy noeviction"]
+    secrets: [redis_password]
+    volumes: [twins_redisdata:/data]
+    networks: [backend]
+    healthcheck: { test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$(cat /run/secrets/redis_password)\" redis-cli ping | grep -q PONG"], interval: 10s, timeout: 5s, retries: 6 }
+    stop_grace_period: 30s
+    mem_limit: 320m
+    cpus: 0.5
+
+  # One-shot (root, CHOWN only): makes the data volumes private to the app user (uid 1000). A new named volume is root 0755, and the app runs as `node`.
+  init-volumes:
+    <<: [*hardening, *app-image]
+    container_name: twins-init-volumes
+    restart: "no"
+    profiles: ["init"]
+    user: "0:0"
+    cap_add: ["CHOWN", "FOWNER"]
+    entrypoint: ["/bin/sh", "-c", "for d in /v/feed /v/news-ledger /v/outbox; do chown 1000:1000 \"$$d\" && chmod 0700 \"$$d\"; done; echo volumes-ready"]
+    volumes: ["twins_feed:/v/feed", "twins_news_ledger:/v/news-ledger", "twins_outbox:/v/outbox"]
+    network_mode: none
+    mem_limit: 64m
+    cpus: 0.25
+
+  # EXPLICIT one-shot migration (deploy.sh, after a backup). packages/database/src/migrate.ts refuses an unsafe journal; it does NOT apply the role scripts (that is `roles` below).
+  migrate:
+    <<: [*hardening, *app-image]
+    container_name: twins-migrate
+    restart: "no"
+    profiles: ["migrate"]
+    entrypoint: ["/bin/sh", "/opt/twins/entry.sh", "DATABASE_URL=db_url_owner", "REDIS_URL=redis_url", "TWINS_ALERT_RELAY_TOKEN=alert_relay_token", "--"]
+    command: ["node", "--import", "tsx", "/app/packages/database/src/migrate.ts"]
+    environment: *app-env
+    secrets: [db_url_owner, redis_url, alert_relay_token]
+    volumes: [*entry]
+    networks: [backend, db]
+    mem_limit: 384m
+    cpus: 0.5
+
+  # EXPLICIT one-shot, after every migration (deploy.sh): the runtime roles (create if missing, LOGIN + password from their secret files, NOSUPERUSER ... NOBYPASSRLS) and the
+  # repository's least-privilege role scripts, in the launcher's order (twins-local.sh pg_up + apply_role_scripts). Passwords travel on psql's STANDARD INPUT, never in an argument.
+  roles:
+    <<: *hardening
+    image: ${TWINS_PG_CLIENT_IMAGE:?set by the database mode file}
+    container_name: twins-roles
+    restart: "no"
+    profiles: ["migrate"]
+    user: "1000:1000"
+    entrypoint: ["/bin/sh", "/opt/twins/roles.sh"]
+    environment:
+      PGHOST: ${TWINS_DB_HOST:?set by the database mode file}
+      PGPORT: "5432"
+      PGDATABASE: twins
+      PGUSER: twins_owner
+      PGCONNECT_TIMEOUT: "10"
+      HOME: /tmp
+      PSQL_HISTORY: /dev/null
+    secrets: [pg_owner_password, pg_app_password, pg_auth_password, pg_platform_password, pg_system_password, pg_trader_bot_password]
+    volumes:
+      - ./roles.sh:/opt/twins/roles.sh:ro
+      - ../staging:/opt/twins/role-sql:ro
+    networks: [db]
+    mem_limit: 128m
+    cpus: 0.25
+
+  # Read-only audit-chain verification (profile ops; the systemd timer twins-vps-audit-verify runs it daily). Anchor + status under ${TWINS_STATE_DIR}/monitor.
+  audit-verify:
+    <<: [*hardening, *app-image]
+    container_name: twins-audit-verify
+    restart: "no"
+    profiles: ["ops"]
+    user: "1000:1000"
+    entrypoint: ["/bin/sh", "/opt/twins/entry.sh", "DATABASE_URL=db_url_owner", "--", "node", "--import", "tsx", "/app/scripts/ops/verify-audit-chain.ts"]
+    command: ["--require-ddl-watch", "--anchor-file", "/monitor/audit-anchor.json", "--status-file", "/monitor/audit-verify.json"]
+    environment: *app-env
+    secrets: [db_url_owner]
+    volumes: [*entry, "${TWINS_STATE_DIR:-/opt/twins/state}/monitor:/monitor"]
+    networks: [db]
+    mem_limit: 256m
+    cpus: 0.25
+
+  # Operator one-shots with the OWNER's credentials (profile ops): verify-db, vault-check, setup-code, admin-init, agents control, pending-migrations, the agents flag read by deploy.sh.
+  #   docker compose ... run --rm ops node --import tsx scripts/ops/local-persistent/verify-db.ts
+  ops:
+    <<: [*hardening, *app-image]
+    container_name: twins-ops
+    restart: "no"
+    profiles: ["ops"]
+    working_dir: /app
+    entrypoint: ["/bin/sh", "/opt/twins/entry.sh",
+      "DATABASE_URL=db_url_owner", "V_OWNER=db_url_owner", "V_APP=db_url_app", "V_AUTH=db_url_auth", "V_PLATFORM=db_url_platform", "V_SYSTEM=db_url_system", "V_TRADER_BOT?=db_url_trader_bot",
+      "TWINS_AUTH_DATABASE_URL=db_url_auth", "TWINS_SECRET_KEYS=vault_keys", "TWINS_SECRET_ACTIVE_KEY=vault_active_key", "REDIS_URL=redis_url", "--"]
+    command: ["node", "-e", "console.log('usage: docker compose run --rm ops <command>')"]
+    environment: *app-env
+    secrets: [db_url_owner, db_url_app, db_url_auth, db_url_platform, db_url_system, db_url_trader_bot, vault_keys, vault_active_key, redis_url]
+    volumes: [*entry]
+    networks: [backend, db, web]   # web: user-add talks to the API (TWINS_LOCAL_API_URL=http://twins-api:4000)
+    mem_limit: 384m
+    cpus: 0.5
+
+  # The ONLY container holding the alert destination (all optional secret files: empty = alerts recorded as NOT_CONFIGURED). Not run by the Mac launcher; required by the owner's VPS plan.
+  alert-relay:
+    <<: [*hardening, *app-image]
+    container_name: twins-alert-relay
+    entrypoint: ["/bin/sh", "/opt/twins/entry.sh", "TWINS_ALERT_RELAY_TOKEN=alert_relay_token",
+      "TWINS_ALERT_WEBHOOK_URL?=alert_webhook_url", "TWINS_ALERT_WEBHOOK_SECRET?=alert_webhook_secret",
+      "TWINS_ALERT_TELEGRAM_BOT_TOKEN?=alert_telegram_bot_token", "TWINS_ALERT_TELEGRAM_CHAT_ID?=alert_telegram_chat_id", "--"]
+    command: ["node", "--import", "tsx", "/app/scripts/ops/alert-relay.ts"]
+    environment:
+      <<: *app-env
+      TWINS_ALERT_RELAY_STATUS_FILE: /monitor/alert-relay.json
+    secrets: [alert_relay_token, alert_webhook_url, alert_webhook_secret, alert_telegram_bot_token, alert_telegram_chat_id]
+    volumes: [*entry, "${TWINS_STATE_DIR:-/opt/twins/state}/monitor:/monitor"]
+    networks: [backend, alert_egress]
+    healthcheck: { test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8099/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"], interval: 15s, timeout: 5s, retries: 3, start_period: 20s }
+    mem_limit: 128m
+    cpus: 0.25
+
+  api:
+    <<: [*hardening, *app-image]
+    container_name: twins-api
+    entrypoint: ["/bin/sh", "/opt/twins/entry.sh",
+      "DATABASE_URL=db_url_app", "TWINS_AUTH_DATABASE_URL=db_url_auth", "TWINS_PLATFORM_DATABASE_URL=db_url_platform", "TWINS_TRADER_BOT_DATABASE_URL?=db_url_trader_bot",
+      "REDIS_URL=redis_url", "TWINS_API_KEY=api_key", "TELEGRAM_WEBHOOK_SECRET=webhook_secret", "TWINS_SECRET_KEYS=vault_keys", "TWINS_SECRET_ACTIVE_KEY=vault_active_key",
+      "TWINS_CAPTURE_INGEST_TOKEN?=capture_ingest_token", "TWINS_ALERT_RELAY_TOKEN=alert_relay_token",
+      "TWINS_SMTP_HOST?=smtp_host", "TWINS_SMTP_PORT?=smtp_port", "TWINS_SMTP_USER?=smtp_user", "TWINS_SMTP_PASSWORD?=smtp_password", "TWINS_MAIL_FROM?=mail_from",
+      "TWINS_SMTP_SECURITY?=smtp_security", "TWINS_MAIL_FROM_NAME?=mail_from_name", "TWINS_MAIL_ACCESS_CODE_IN_EMAIL?=mail_access_code_in_email", "--"]
+    command: ["node", "--import", "tsx", "/app/apps/api/src/index.ts"]
+    # rendered by deploy.sh from switches.env + market-settings.env (feed owner, paper pipeline, agents flag, mail transport): the launcher's api_exec, value for value
+    env_file:
+      - { path: "${TWINS_CONFIG_DIR:-/opt/twins/config}/generated/common.env", required: true }
+      - { path: "${TWINS_CONFIG_DIR:-/opt/twins/config}/generated/api.env", required: true }
+    environment:
+      <<: [*app-env, *disk-env]
+      HOST: 0.0.0.0                 # inside the container; nothing publishes this port
+      PORT: "4000"
+      TWINS_STATUS_DIR: /monitor
+      TWINS_PUBLIC_ORIGIN: ${TWINS_PUBLIC_ORIGIN:?set TWINS_PUBLIC_ORIGIN}
+      # TWINS_PROVIDER_CALLBACK_URL is deliberately NOT set: the broker callback receiver is loopback-only (apps/api/src/integrations/callbackReceiver.ts), which a browser
+      # elsewhere can never reach on a VPS. Broker sign-in (Kite) from the VPS is an open owner decision (runbook, "Known gaps").
+    secrets: [db_url_app, db_url_auth, db_url_platform, db_url_trader_bot, redis_url, api_key, webhook_secret, vault_keys, vault_active_key, capture_ingest_token, alert_relay_token,
+      smtp_host, smtp_port, smtp_user, smtp_password, mail_from, smtp_security, mail_from_name, mail_access_code_in_email]
+    volumes:
+      - *entry
+      - ${TWINS_STATE_DIR:-/opt/twins/state}/monitor:/monitor:ro     # status files (backup, audit verification, canary, alert relay) for Operations, read-only
+      - twins_feed:/var/lib/twins/feed                               # the owner feed: the hub's "Refresh my market feed" writes here (TWINS_OWNER_FEED_DIR)
+      - twins_outbox:/var/lib/twins/outbox                           # mail outbox when no SMTP is configured (APP_ENV=staging only)
+    depends_on:
+      redis: { condition: service_healthy }
+    # api_egress: the API makes the platform's outbound calls on the Mac too (trader Telegram bot loop, SMTP, the hub's broker feed refresh, provider checks).
+    # infrastructure/production put the API on internal networks only, which silently breaks those features (see the runbook, "Gaps in infrastructure/production").
+    networks: [backend, db, web, capture_api, api_egress]
+    # READINESS: not healthy until the database and Redis answer and the migrations are at this image's head (apps/api/src/readiness.ts).
+    healthcheck: { test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"], interval: 15s, timeout: 5s, retries: 4, start_period: 60s }
+    stop_grace_period: 30s
+    mem_limit: 768m
+    cpus: 1.0
+
+  worker:
+    <<: [*hardening, *app-image]
+    container_name: twins-worker
+    entrypoint: ["/bin/sh", "/opt/twins/entry.sh", "DATABASE_URL=db_url_system", "REDIS_URL=redis_url", "TWINS_ALERT_RELAY_TOKEN=alert_relay_token", "--"]
+    command: ["node", "--import", "tsx", "/app/services/worker/src/index.ts"]
+    env_file:   # the launcher's worker_exec: feed_env worker, pipeline_env, web_crawl_env, ledger_agent_env, agents flags, TWINS_CODE_COMMIT
+      - { path: "${TWINS_CONFIG_DIR:-/opt/twins/config}/generated/common.env", required: true }
+      - { path: "${TWINS_CONFIG_DIR:-/opt/twins/config}/generated/worker.env", required: true }
+    environment: *app-env
+    secrets: [db_url_system, redis_url, alert_relay_token]
+    volumes:
+      - *entry
+      - *heartbeat
+      - twins_feed:/var/lib/twins/feed:ro
+      - twins_news_ledger:/var/lib/twins/news-ledger:ro
+    depends_on:
+      redis: { condition: service_healthy }
+      api: { condition: service_healthy }   # the API's readiness = migrations at head
+    networks: [backend, db]          # no route out: an accidental provider call fails closed (the web crawl, if switched on, is the owner's decision; see runbook "Known gaps")
+    healthcheck: { test: ["CMD", "node", "/opt/twins/heartbeat-check.mjs", "worker"], interval: 30s, timeout: 10s, retries: 3, start_period: 60s }
+    stop_grace_period: 30s
+    mem_limit: 1g
+    cpus: 1.0
+
+  # PROVIDER-FREE only (D-4): started by deploy.sh only while switches.env says SCHEDULER=on (the launcher's `scheduler on`).
+  scheduler:
+    <<: [*hardening, *app-image]
+    container_name: twins-scheduler
+    profiles: ["scheduler"]
+    entrypoint: ["/bin/sh", "/opt/twins/entry.sh", "DATABASE_URL=db_url_system", "REDIS_URL=redis_url", "TWINS_ALERT_RELAY_TOKEN=alert_relay_token", "--"]
+    command: ["node", "--import", "tsx", "/app/services/scheduler/src/index.ts"]
+    env_file:
+      - { path: "${TWINS_CONFIG_DIR:-/opt/twins/config}/generated/common.env", required: true }
+    environment:
+      <<: [*app-env, *disk-env]
+      TWINS_SCHEDULER_PROVIDER_JOBS: "off"   # literal: no market-data job, no outside provider call
+      MARKET_WATCHLIST: ""
+      TWINS_OPPORTUNITY_ENABLED: "false"
+      TWINS_STATUS_DIR: /monitor
+      TWINS_OWNER_FEED_DIR: /var/lib/twins/feed
+    secrets: [db_url_system, redis_url, alert_relay_token]
+    volumes:
+      - *entry
+      - *heartbeat
+      - ${TWINS_STATE_DIR:-/opt/twins/state}/monitor:/monitor:ro
+      - twins_feed:/var/lib/twins/feed:ro
+    depends_on:
+      redis: { condition: service_healthy }
+      api: { condition: service_healthy }
+    networks: [backend, db]
+    healthcheck: { test: ["CMD", "node", "/opt/twins/heartbeat-check.mjs", "scheduler"], interval: 30s, timeout: 10s, retries: 3, start_period: 60s }
+    stop_grace_period: 15s
+    mem_limit: 256m
+    cpus: 0.25
+
+  # Evidence ledger -> news file (Phase 3.1), started by deploy.sh only while switches.env says LEDGER_EXPORT=export|agent. The API's runtime role; writes ONE file.
+  ledger-export:
+    <<: [*hardening, *app-image]
+    container_name: twins-ledger-export
+    profiles: ["ledger-export"]
+    entrypoint: ["/bin/sh", "/opt/twins/entry.sh", "DATABASE_URL=db_url_app", "--"]
+    command: ["node", "--import", "tsx", "/app/scripts/ops/ledger-news-export.ts", "--dir", "/var/lib/twins/news-ledger", "--every-minutes", "15"]
+    env_file:
+      - { path: "${TWINS_CONFIG_DIR:-/opt/twins/config}/generated/common.env", required: true }
+    environment: *app-env
+    secrets: [db_url_app]
+    volumes: [*entry, "twins_news_ledger:/var/lib/twins/news-ledger"]
+    networks: [db]
+    healthcheck: { test: ["CMD-SHELL", "grep -qs ledger-news-export /proc/[0-9]*/cmdline"], interval: 60s, timeout: 5s, retries: 3, start_period: 30s }
+    mem_limit: 256m
+    cpus: 0.25
+
+  web:
+    <<: *hardening
+    image: twins-frontend:${TWINS_IMAGE_TAG:?set TWINS_IMAGE_TAG}   # infrastructure/production/Dockerfile.frontend
+    container_name: twins-web
+    pull_policy: never
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+      TWINS_API_BASE_URL: http://twins-api:4000
+      TWINS_PUBLIC_ORIGIN: ${TWINS_PUBLIC_ORIGIN:?set TWINS_PUBLIC_ORIGIN}
+      TWINS_COOKIE_MODE: ${TWINS_COOKIE_MODE:-host}                       # host = secure __Host- cookies + HSTS (behind hos-caddy TLS); dev only for an SSH-tunnel trial
+      TWINS_ALLOW_INSECURE_COOKIES: ${TWINS_ALLOW_INSECURE_COOKIES:-false}
+    depends_on: { api: { condition: service_healthy } }
+    networks: [web, web_publish]
+    ports: ["127.0.0.1:${TWINS_WEB_PORT:-3180}:3000"]   # loopback ONLY; hos-caddy proxies to it
+    healthcheck: { test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"], interval: 15s, timeout: 5s, retries: 4, start_period: 30s }
+    stop_grace_period: 20s
+    mem_limit: 512m
+    cpus: 1.0
+
+  # ── Telegram capture (ADR-030), profile `capture`: started by deploy.sh only while switches.env says CAPTURE=on AND the owner has logged in on the VPS (runbook). ──
+  # The client sits on an INTERNAL network with no route out; the egress proxy (infrastructure/local/telegram_egress_proxy.py) relays ONLY SOCKS5 to Telegram's published
+  # ranges and a plain TCP relay to the API's internal ingest endpoints (twins-api:4000). Same image, same arguments as the launcher's tg_egress_up / telegram-capture start.
+  capture-egress:
+    <<: *hardening
+    image: twins-capture:${TWINS_CAPTURE_IMAGE_TAG:-${TWINS_IMAGE_TAG:?set TWINS_IMAGE_TAG}}   # infrastructure/staging/Dockerfile.capture (TDLib 1.8.68 pinned)
+    container_name: twins-capture-egress
+    pull_policy: never
+    profiles: ["capture"]
+    user: "1000:1000"
+    entrypoint: ["python3", "-E", "-s", "-B", "/opt/egress/proxy.py"]
+    environment:
+      TWINS_API_RELAY_TARGET: twins-api:4000
+    volumes:
+      - ../local/telegram_egress_proxy.py:/opt/egress/proxy.py:ro
+      - ../staging/telegram-cidr-ipv4.txt:/etc/twins/telegram-cidr-ipv4.txt:ro
+    networks:
+      capture_internal: { aliases: [egress] }
+      capture_api: {}
+      capture_egress: {}
+    healthcheck: { test: ["CMD", "python3", "-c", "import socket; socket.create_connection(('127.0.0.1', 1080), 3).close()"], interval: 30s, timeout: 5s, retries: 3 }
+    mem_limit: 128m
+    cpus: 0.25
+
+  capture:
+    <<: *hardening
+    image: twins-capture:${TWINS_CAPTURE_IMAGE_TAG:-${TWINS_IMAGE_TAG:?set TWINS_IMAGE_TAG}}
+    container_name: twins-capture
+    pull_policy: never
+    profiles: ["capture"]
+    user: "1000:1000"
+    stop_grace_period: 30s
+    entrypoint: ["/bin/sh", "/opt/twins/entry.sh", "TWINS_TELEGRAM_API_ID=tg_api_id", "TWINS_TELEGRAM_API_HASH=tg_api_hash", "TWINS_TELEGRAM_SESSION_DB_KEY=tg_session_key",
+      "TWINS_CAPTURE_INGEST_TOKEN=capture_ingest_token", "--", "python3", "-E", "-s", "-B", "/app/services/telegram-capture/main.py"]
+    command: ["run"]   # `docker compose ... run --rm -it capture login` for the owner's one-time login on the VPS
+    environment:
+      TWINS_CAPTURE_INGEST_URL: http://egress:4100/internal/ingest/telegram-user
+      TWINS_CAPTURE_CONTROL: "on"
+      TWINS_TELEGRAM_SOCKS5: egress:1080
+      LIVE_TRADING: "false"
+      TRADING_MODE: paper
+    secrets: [tg_api_id, tg_api_hash, tg_session_key, capture_ingest_token]
+    volumes:
+      - *entry
+      - twins_tg_session:/var/lib/twins-capture/tdlib-db
+      - twins_tg_state:/var/lib/twins-capture/state
+    depends_on: { capture-egress: { condition: service_healthy } }
+    networks: [capture_internal]
+    healthcheck: { test: ["CMD-SHELL", "grep -qs telegram-capture/main.py /proc/[0-9]*/cmdline"], interval: 60s, timeout: 5s, retries: 3, start_period: 60s }
+    mem_limit: 512m
+    cpus: 0.5
+
+  # Backups (backup-vps.sh, systemd timer). Image from Dockerfile.backup: the app code + pg_dump/pg_restore of the SERVER's major version. Profile `backup`, one-shot.
+  backup:
+    <<: *hardening
+    image: twins-backup:${TWINS_IMAGE_TAG:?set TWINS_IMAGE_TAG}-pg${TWINS_PG_MAJOR:?set by the database mode file}
+    container_name: twins-backup
+    pull_policy: never
+    restart: "no"
+    profiles: ["backup"]
+    user: "1000:1000"
+    working_dir: /app
+    entrypoint: ["/bin/sh", "/opt/twins/entry.sh", "TWINS_BACKUP_DATABASE_URL=db_url_owner", "DATABASE_URL=db_url_owner",
+      "TWINS_BACKUP_S3_ACCESS_KEY_ID?=offhost_s3_access_key_id", "TWINS_BACKUP_S3_SECRET_ACCESS_KEY?=offhost_s3_secret_access_key", "TWINS_ALERT_RELAY_TOKEN=alert_relay_token", "--"]
+    command: ["node", "-e", "console.log('run through backup-vps.sh')"]
+    environment:
+      <<: *app-env
+      HOME: /tmp
+      TWINS_BACKUP_STATUS_DIR: /monitor
+      TWINS_BACKUP_SPOOL_DIR: /backup/spool
+      TWINS_BACKUP_MANIFEST_LOG: /backup/offhost-manifest.jsonl
+      TWINS_BACKUP_ANCHOR_FILE: /monitor/audit-anchor.json
+      TWINS_BACKUP_REPO_DIR: /app
+      TWINS_BACKUP_ENV_NAME: ${TWINS_BACKUP_ENV_NAME:-vps-production}
+      TWINS_BACKUP_S3_ENDPOINT: ${TWINS_BACKUP_S3_ENDPOINT:-}
+      TWINS_BACKUP_S3_BUCKET: ${TWINS_BACKUP_S3_BUCKET:-}
+      TWINS_BACKUP_S3_REGION: ${TWINS_BACKUP_S3_REGION:-}
+      TWINS_BACKUP_AGE_RECIPIENT: ${TWINS_BACKUP_AGE_RECIPIENT:-}   # PUBLIC age key (age1...); the private key is never on the VPS
+    secrets: [db_url_owner, offhost_s3_access_key_id, offhost_s3_secret_access_key, alert_relay_token]
+    volumes:
+      - *entry
+      - ./local-encrypted-dump.mjs:/opt/twins/local-encrypted-dump.mjs:ro
+      - ${TWINS_STATE_DIR:-/opt/twins/state}/monitor:/monitor
+      - ${TWINS_STATE_DIR:-/opt/twins/state}/backups:/backup
+    networks: [backend, db, backup_egress]
+    mem_limit: 768m
+    cpus: 0.5
+
+networks:
+  backend: { name: twins_backend, internal: true }           # Redis, API, worker, scheduler, relay: no route out
+  web: { name: twins_web, internal: true }                   # the web app <-> the API
+  web_publish: { name: twins_web_publish }                    # the web app's 127.0.0.1 port publish (a port cannot be published from an internal-only network)
+  alert_egress: { name: twins_alert_egress }                  # the alert relay's outbound only
+  api_egress: { name: twins_api_egress }                      # the API's outbound (as on the Mac); the API still publishes nothing
+  backup_egress: { name: twins_backup_egress }                # the off-host upload only
+  capture_internal: { name: twins_capture_internal, internal: true }   # capture client <-> egress proxy, nothing else
+  capture_api: { name: twins_capture_api, internal: true }     # egress proxy <-> API (internal ingest endpoints)
+  capture_egress: { name: twins_capture_egress }               # the egress proxy's outbound (it enforces the Telegram allowlist itself)
+  # `db` is defined by the database mode file (compose.db-dedicated.yml or compose.db-reuse.yml)
+
+volumes:
+  twins_redisdata: { name: twins_redisdata }
+  twins_feed: { name: twins_feed }
+  twins_news_ledger: { name: twins_news_ledger }
+  twins_outbox: { name: twins_outbox }
+  twins_tg_session: { name: twins_tg_session }   # the encrypted TDLib session: never copied, printed or backed up
+  twins_tg_state: { name: twins_tg_state }
+
+# Secret FILES, one value each (written by install-secrets-from-mac.sh; optional ones exist and are EMPTY when not configured: entry.sh skips `VAR?=name` when empty).
+# Owner uid: 1000 (node) for everything an app container reads, 999 for redis_password, 70 for postgres_init_password (dedicated mode only). Compose (non-swarm) bind-mounts them.
+secrets:
+  redis_password: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/redis_password" }
+  redis_url: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/redis_url" }
+  pg_owner_password: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/pg_owner_password" }
+  pg_app_password: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/pg_app_password" }
+  pg_auth_password: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/pg_auth_password" }
+  pg_platform_password: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/pg_platform_password" }
+  pg_system_password: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/pg_system_password" }
+  pg_trader_bot_password: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/pg_trader_bot_password" }
+  db_url_owner: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/db_url_owner" }
+  db_url_app: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/db_url_app" }
+  db_url_auth: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/db_url_auth" }
+  db_url_platform: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/db_url_platform" }
+  db_url_system: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/db_url_system" }
+  db_url_trader_bot: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/db_url_trader_bot" }
+  api_key: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/api_key" }
+  webhook_secret: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/webhook_secret" }
+  vault_keys: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/vault_keys" }               # the credential-vault KEY RING as JSON {"<id>":"<base64 key>",...}
+  vault_active_key: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/vault_active_key" }
+  capture_ingest_token: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/capture_ingest_token" }
+  tg_api_id: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/tg_api_id" }
+  tg_api_hash: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/tg_api_hash" }
+  tg_session_key: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/tg_session_key" }
+  smtp_host: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/smtp_host" }
+  smtp_port: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/smtp_port" }
+  smtp_user: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/smtp_user" }
+  smtp_password: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/smtp_password" }
+  mail_from: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/mail_from" }
+  smtp_security: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/smtp_security" }
+  mail_from_name: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/mail_from_name" }
+  mail_access_code_in_email: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/mail_access_code_in_email" }
+  alert_relay_token: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/alert_relay_token" }
+  alert_webhook_url: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/alert_webhook_url" }
+  alert_webhook_secret: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/alert_webhook_secret" }
+  alert_telegram_bot_token: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/alert_telegram_bot_token" }
+  alert_telegram_chat_id: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/alert_telegram_chat_id" }
+  offhost_s3_access_key_id: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/offhost_s3_access_key_id" }
+  offhost_s3_secret_access_key: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/offhost_s3_secret_access_key" }

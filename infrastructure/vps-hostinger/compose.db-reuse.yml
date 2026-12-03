@@ -1,0 +1,11 @@
+# Database mode (a): REUSE the existing hos-postgres (hermes-os, postgres:17-alpine) with a dedicated database `twins` and the TWINS roles inside it.
+# Use with docker-compose.vps.yml. The TWINS containers reach it over the EXTERNAL network `twins_db`, which only TWINS containers and hos-postgres join:
+#   docker network create --internal --label twins.owner=twins twins_db     (preflight.sh checks it; deploy.sh never creates or connects it)
+#   docker network connect twins_db hos-postgres                            (OWNER-APPROVED: it changes a hermes-os container's networking; additive, reversible with disconnect)
+# The database `twins`, the role twins_owner (NOSUPERUSER CREATEROLE) and the cut-over restore are OWNER-APPROVED one-time steps run as the hos-postgres superuser
+# (docs/twins/VPS_DEPLOYMENT_RUNBOOK.md, "Reuse mode bootstrap"). Nothing in this bundle ever touches /opt/hermes-os or the hermes-os compose project.
+# The database URLs in /opt/twins/secrets must name host hos-postgres (install-secrets-from-mac.sh --db-mode reuse).
+# READ THE CAVEATS in the runbook before choosing this mode: hos-postgres has a 2 GB limit shared with n8n/hermes; PostgreSQL 17 (TWINS is tested on 16); the audit DDL-watch event trigger
+# needs a superuser; a TWINS backup must use pg_dump 17.
+networks:
+  db: { name: twins_db, external: true }

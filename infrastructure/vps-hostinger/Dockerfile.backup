@@ -1,0 +1,20 @@
+# TWINS VPS backup image: the application code of twins-app:<sha> (scripts/ops/offhost-backup.ts, packages/backup, backup-local.ts) on top of the OFFICIAL PostgreSQL image of the
+# SERVER's major version, so pg_dump / pg_restore always match the server (a newer pg_dump writes settings, e.g. transaction_timeout from 17, that a 16 server refuses on restore).
+# Node is copied from the same digest-pinned Node 22 image the app uses. Built ON THE VPS by build-on-vps.sh:
+#   docker build -f infrastructure/vps-hostinger/Dockerfile.backup --build-arg APP_IMAGE=twins-app:<sha> --build-arg PG_IMAGE=postgres:16-bookworm -t twins-backup:<sha>-pg16 .
+# dedicated mode: PG_IMAGE=postgres:16-bookworm (server 16.15); reuse mode: PG_IMAGE=postgres:17-bookworm (hos-postgres is 17). Pin the digest on the VPS after the first pull (runbook).
+ARG APP_IMAGE
+ARG PG_IMAGE=postgres:16-bookworm
+ARG NODE_IMAGE=node:22-bookworm-slim@sha256:c3de60bf2f9dd0ac6370e6117950ff62d6e339527e7472301c9c78a017978392
+FROM ${APP_IMAGE} AS app
+FROM ${NODE_IMAGE} AS node
+FROM ${PG_IMAGE}
+ENV NODE_ENV=production
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=app /app /app
+# fail the BUILD (not the first nightly run) if node cannot run on this base, or the tools are missing
+RUN node --version && pg_dump --version && pg_restore --version \
+ && chown -R root:root /app && chmod -R a-w /app
+WORKDIR /app
+USER 1000:1000
+# No CMD: compose supplies the command (backup-vps.sh).

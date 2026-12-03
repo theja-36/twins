@@ -1,0 +1,25 @@
+# PROPOSED, NOT APPLIED: ONE additive site block for the EXISTING hos-caddy (hermes-os, network_mode host, /opt/hermes-os/caddy/Caddyfile).
+# Applying it is an OWNER-APPROVED step (docs/twins/VPS_DEPLOYMENT_RUNBOOK.md, "Caddy site block"): append this block (with TWINS_HOSTNAME replaced by the real name, whose DNS A/AAAA
+# record already points at the VPS), validate, then RELOAD (not restart) hos-caddy. Nothing else in the hermes-os Caddyfile changes; the existing site srv1789481.hstgr.cloud is untouched.
+#   cp -p /opt/hermes-os/caddy/Caddyfile /opt/hermes-os/caddy/Caddyfile.before-twins-$(date -u +%Y%m%dT%H%M%SZ)
+#   cat Caddyfile.twins-site.proposed >> /opt/hermes-os/caddy/Caddyfile        (after replacing TWINS_HOSTNAME)
+#   docker exec hos-caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile    (the path INSIDE hos-caddy; check its mount first)
+#   docker exec hos-caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+# Back out: restore the .before-twins copy and reload the same way.
+# hos-caddy uses host networking, so 127.0.0.1:3180 is the TWINS web container's loopback-only published port (TWINS_WEB_PORT). The API is NOT routed (the browser only talks to the
+# web app's BFF). The Telegram webhook (POST /webhooks/telegram) is deliberately NOT routed, as in infrastructure/production/Caddyfile.
+# Certificates: Caddy obtains them itself (ACME) once DNS resolves to this host; ports 80/443 are already open in ufw for hos-caddy, so the firewall is unchanged.
+
+TWINS_HOSTNAME {
+	encode zstd gzip
+	header -Server
+	reverse_proxy 127.0.0.1:3180 {
+		header_up X-Forwarded-Proto https
+		health_uri /login
+		health_interval 30s
+	}
+	log {
+		output stdout
+		format json
+	}
+}

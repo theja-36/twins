@@ -89,3 +89,28 @@ Verdict: the VPS can host TWINS **if** every TWINS container has memory/CPU limi
 2. Approve creating an off-host backup destination (R2 or B2 free tier) and its key.
 3. Choose the TWINS host name (sub-domain) when ready; DNS change on approval.
 4. Approve the firewall changes in section 6 after the SSH audit confirms nothing breaks.
+
+## 8. SSH read-only inventory (3 Dec 2026, 02:07 UTC; nothing changed)
+
+| Area | Finding |
+|---|---|
+| OS / kernel | Ubuntu 24.04.5 LTS, 6.8.0-147; 4 vCPU; 15 GiB RAM (12 GiB available); 8 GiB swap (327 MB used) |
+| Disk / inodes | `/` 193 G, 71 G used, **123 G free**; inodes 7% |
+| Docker | Engine 29.9.1, Compose v5.6.0, overlayfs; 6 containers all running; 49 images 25.2 GB (8.7 GB reclaimable); **build cache 26.2 GB (21 GB reclaimable)**: not pruned (owner rule) |
+| Coolify / Traefik | **not installed** (ufw comments say "traefik", but Caddy owns 80/443) |
+| Project | one compose project `hermes-os` in `/opt/hermes-os` (another agent's work: `hos-claude-runner` timer runs Claude on the VPS; root sessions active) |
+| Containers (limits) | hos-caddy (caddy:2-alpine, host network, 256 MB); hos-postgres (postgres:17-alpine, 2 GB, network hermes-os_core, not published); hos-n8n (2 GB, 127.0.0.1:5678); hermes (6 GB, 127.0.0.1:8642/9119); hos-ollama (5 GB); arcatic-web (1 GB, 127.0.0.1:3000). Limits sum ~16.3 GB > RAM: an over-commit already, TWINS adds limits on top |
+| Proxy / TLS | Caddy, one site `srv1789481.hstgr.cloud` → 127.0.0.1:3000; certificates managed by Caddy (`/opt/hermes-os/data/caddy`); certbot timer exists but no `/etc/letsencrypt/live` |
+| PostgreSQL | one instance, 17-alpine, data `/opt/hermes-os/data/postgres` (bind mount); credentials in its env (not read) |
+| Redis | **none** |
+| Ports | public: 22, 80, 443 (tcp+udp). Loopback: 3000, 5678, 8642, 9119, 65529 (monarx). 8080 is no longer listening |
+| Firewall | ufw active, default deny incoming; allow 22/80/443; fail2ban active; `PermitRootLogin yes`, password auth disabled by cloud-image drop-in (50-cloud-init sets yes, 60-cloudimg sets no; first match wins: verify) |
+| Backups | hermes-os: `hos-backup.timer` + `hos-restore-drill.timer`, 2.1 GB in `/opt/backups/hermes-os` (same disk; their off-site NOT configured); Hostinger weekly VPS backups |
+| Monitoring | `hos-monitor.timer`, `hos-security-scan.timer`, monarx agent, sysstat |
+| DNS (`theja.tech`, Hostinger) | `@`/`www` → Hostinger CDN; `openclaw`, `portainer`, `n8n`, `store` A → 168.231.114.40 (Caddy serves none of them: stale). No `twins` record |
+
+### Conflicts and risks
+- Ports: TWINS web 127.0.0.1:3180 is free; no other TWINS port is published. Names: every TWINS resource is prefixed `twins`; no collision.
+- Memory: existing limits already exceed RAM; real use is 3.5 GiB. TWINS limits ~2.5 GB. Acceptable, but Ollama/Hermes peaks (10.6 GB seen) leave ~3 GB.
+- Another autonomous agent (hos-claude-runner) edits `/opt/hermes-os`: TWINS must live in `/opt/twins` and never edit hermes files except the ONE approved Caddy site block.
+- Reusing hos-postgres means TWINS data sits in hermes's data directory and in hermes's backups (same disk, not encrypted by TWINS) and shares its 2 GB limit.

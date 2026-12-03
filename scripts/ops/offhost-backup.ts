@@ -177,7 +177,8 @@ export async function main(argv: string[], env: Env = process.env, out: (l: stri
         workDir: env["TWINS_BACKUP_DRILL_WORK_DIR"] ?? "/var/lib/twins-backup/drill",
         ...(env["TWINS_BACKUP_RUNNER_LABEL"] ? { runnerLabel: env["TWINS_BACKUP_RUNNER_LABEL"] } : {}),
         ...(keyIdx >= 0 && argv[keyIdx + 1] ? { key: argv[keyIdx + 1] as string } : {}),
-        createScratch: scratchUrl ? databaseScratch(scratchUrl, hooks) : dockerScratch(hooks),
+        // the scratch server must be the SAME major version as the source (a PostgreSQL 17 dump does not restore into 16): TWINS_BACKUP_DRILL_IMAGE, e.g. postgres:17-alpine
+        createScratch: scratchUrl ? databaseScratch(scratchUrl, hooks) : dockerScratch(hooks, env["TWINS_BACKUP_DRILL_IMAGE"] ? { image: env["TWINS_BACKUP_DRILL_IMAGE"] } : {}),
       });
       return 0;
     }

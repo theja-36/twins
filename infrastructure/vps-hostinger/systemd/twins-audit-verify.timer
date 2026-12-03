@@ -1,0 +1,12 @@
+# Daily at 19:35 India time (the Mac instance's launchd audit-verify time).
+[Unit]
+Description=TWINS VPS daily audit-chain verification
+
+[Timer]
+OnCalendar=*-*-* 19:35:00 Asia/Kolkata
+RandomizedDelaySec=300
+Persistent=true
+Unit=twins-audit-verify.service
+
+[Install]
+WantedBy=timers.target

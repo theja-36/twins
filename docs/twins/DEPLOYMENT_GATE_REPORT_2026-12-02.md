@@ -251,3 +251,28 @@ Gate 13 does not block a deploy to :3180 on the Mac. If you relax gate 10 for th
 4. an update to this report.
 
 Then I will ask for final deployment confirmation.
+
+## Update 3 Dec 2026 (02:00-02:30 UTC): backup gate evidence and VPS audit
+
+### Gate 10, off-host encrypted backup: still BLOCKED (one owner step left)
+| Check | Result | Evidence |
+|---|---|---|
+| Non-secret settings | DONE | `~/.twins-local/local/offhost.env` mode 0600: R2 endpoint (account host only, no bucket path), bucket `twins-backups`, region `auto`, owner's age recipient `age1yvjz…r63an6`, env `local-3180` |
+| Owner's age identity | PRESENT | `~/.config/twins/backup-age-identity.txt` (0600); its public key equals the recipient the owner gave |
+| R2 token in Keychain | **MISSING** | `offhost-s3-access-key-id` and `offhost-s3-secret-access-key` (service `twins-local`) do not exist; no upload was attempted |
+| Encryption to the owner's key | PASS | local directory-store rehearsal (explicitly NOT off-host) of the live :3180 database: `twins-keyproof-20261203T021105Z.tar.age`, 3,194,312 bytes, sha256 `c26b45dd…cb959a`, file starts with the age header |
+| Decrypt + isolated restore | PASS (after a fix) | drill with the owner's identity: encrypted sha256 match, decrypt ok, dump sha256 match, restore into throwaway `postgres:16-alpine` ok, migration level 103, row counts 11/11 tables, chain heads 32/32, audit chain PASS |
+| Drill defect found and fixed | FIXED | first drill failed `pg_restore_failed`: RLS policies name 16 TWINS roles absent on a recovery host. `dockerScratch` now creates each referenced `twins_*` role (NOLOGIN) from the dump's schema first (`rolesReferencedBySchema`, unit tests 3/3; backup unit 44/44; backup integration on PG16 1/1) |
+| Failure alerts | PASS | unreachable S3 endpoint → exit 1, status `ok:false step plan_classes`; missing config → exit 2; both delivered a CRITICAL `backup.failed` webhook to a loopback receiver. **No real alert destination is configured** (gap: needs the owner's choice, e.g. the TWINS Telegram bot via alert-relay) |
+| Scheduled backup | NOT INSTALLED on the Mac (launchd template only); on the VPS: systemd `twins-backup.timer` 19:05 IST in `infrastructure/vps-hostinger/systemd/` (not installed) |
+
+### PostgreSQL 17 compatibility (for reusing the VPS's existing PostgreSQL)
+Throwaway `postgres:17-alpine` (17.12): 107/107 migrations applied, `verify-migrations` PASS, integration **2112 passed, 1 failed, 58 skipped**. The one failure is `offhostBackup.test.ts`: the Mac's `pg_dump` 16.16 refuses a 17 server (tool version, not TWINS code). Consequence: on PG17, backups must use PG17 tools and drills must restore into PG17 (`TWINS_BACKUP_DRILL_IMAGE=postgres:17-alpine`, added).
+
+### VPS read-only audit (SSH as root works with `id_ed25519`)
+See `VPS_HOSTINGER_PLAN.md` §8. No Coolify, no Traefik, no Redis. One compose project `hermes-os` (Caddy on 80/443 host network, PostgreSQL 17, n8n, Ollama, Hermes agent, arcatic-web). ufw active (22/80/443 only), fail2ban active. Nothing was changed on the VPS.
+
+### Deployment bundle (repository only, not run)
+`infrastructure/vps-hostinger/` + `docs/twins/VPS_DEPLOYMENT_RUNBOOK.md`: compose project `twins`, web on 127.0.0.1:3180 only, both database modes (reuse hos-postgres / dedicated PG16), dedicated Redis, secrets streamed from Keychain, on-VPS amd64 build, preflight, approval-gated deploy and rollback, systemd backup/audit timers. Validated: `docker compose config -q` (4 variants) exit 0, `bash -n`/`sh -n` all scripts, role and entrypoint scripts exercised in throwaway containers. 7 defects of the old `infrastructure/production/` compose recorded in the runbook.
+
+Financial risk policy impact: **NO CHANGE**. Live trading OFF, paper auto-execution unchanged, Kite read-only.

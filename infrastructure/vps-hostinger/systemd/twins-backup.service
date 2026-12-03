@@ -1,0 +1,17 @@
+# TWINS VPS nightly backup (local age-encrypted copy of the `twins` database; off-host copy when configured). Install: see docs/twins/VPS_DEPLOYMENT_RUNBOOK.md, "Backups".
+# The unit name matches infrastructure/staging/twins-alert.sh's mapping (twins-backup.service -> backup.failed) for the OnFailure alert.
+[Unit]
+Description=TWINS VPS backup (pg_dump of twins only, age-encrypted to the public recipient, off-host if configured)
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+OnFailure=twins-alert-on-failure@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash /opt/twins/current/infrastructure/vps-hostinger/backup-vps.sh
+TimeoutStartSec=3600
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=true
+PrivateTmp=true
