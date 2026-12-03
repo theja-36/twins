@@ -133,3 +133,10 @@ Live hermes Caddyfile sha `db29751d0c92f00b` = saved copy (unchanged). Candidate
 - **Channel access: PASS (registered channels).** All 3 ACTIVE registry channels resolved via `getChat`/`getSupergroup` (metadata only): member, broadcast channel, no protected content. The full list of the account's chats is not retrievable by design (no `getChats` in the client's allowlist; channels are added in the registry).
 - No message was collected or submitted (check sink refuses submission; `telegram_messages` unchanged at 140, newest 12:59 UTC); no TWINS state written by the check; `CAPTURE=off` and all switches unchanged; check script removed; only `twins-capture-egress` runs.
 - Next (needs approval): `CAPTURE=on` + redeploy, then gap backfill from 14:41 UTC.
+
+## C10 step 2: capture switched on (17:23 UTC 3 Dec 2026, owner yes)
+
+- Mac re-checked down (0 capture containers, 0 instance processes). `switches.env` backup `switches.env.before-capture`; `CAPTURE=on`. (A first invocation through the `/opt/twins/current` symlink was refused by deploy.sh's release-path check before doing anything; re-run from `/opt/twins/releases/c6106d744606`.)
+- Redeploy: preflight 0 FAIL 0 WARN; pre-deploy backup `twins-vps-20261203T172330Z.dump.age`; **healthy incl. `twins-capture` and `twins-capture-egress`**; paper mode, live disabled.
+- Capture client: TDLib 1.8.68 verified, `capture.started` with 3 channels, 0 error lines; `telegram_capture_state` READY, client capture-2, **watching 3** (first tick reported 0: the client reports before applying the received watch list), no flood wait, no error.
+- Live message end-to-end: **not yet observed** (no new message since 17:23 UTC at the time of writing; after Indian market hours). Gap since 14:41 UTC to be recovered with the registry backfill (owner action in the Hub; audited).
