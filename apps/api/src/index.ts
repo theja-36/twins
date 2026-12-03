@@ -609,7 +609,7 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
     registerQuantRoutes(app, { auth: authService, quant: quantApiFromDb(db, { policy: loadValidationPolicy(), gate: loadGateConfig() }) });
   }
   registerProviderStatusRoutes(app, { auth: authService, status: () => buildProviderStatus({ env: process.env, snapshotDir: process.env["TWINS_AGENT_SNAPSHOT_DIR"] ?? "data/agent-snapshots", providersDir: process.env["TWINS_PROVIDERS_DIR"] ?? "/var/lib/twins-providers",
-    telegramLastMessageAt: async () => { const r = await db.execute(sql`select max(received_at) as last_at from telegram_messages`); const v = (r.rows[0] as { last_at: Date | string | null } | undefined)?.last_at; return v ? new Date(v).toISOString() : null; } }) }); // Stage 10: session-protected, read-only provider status (shared data)
+    telegramLastMessageAt: async () => { const r = await db.execute(sql`select max(received_at) as last_at from telegram_messages where capture_method = 'bot_webhook'`); const v = (r.rows[0] as { last_at: Date | string | null } | undefined)?.last_at; return v ? new Date(v).toISOString() : null; }, telegramCaptureLastMessageAt: async () => { const r = await db.execute(sql`select max(received_at) as last_at from telegram_messages where capture_method in ('api_live', 'api_history')`); const v = (r.rows[0] as { last_at: Date | string | null } | undefined)?.last_at; return v ? new Date(v).toISOString() : null; } }) }); // Stage 10: session-protected, read-only provider status (shared data)
   registerIntelligenceRoutes(app, { db: platformDb, authorized: checkBearerToken }); // Stage 4 / Task 5: bearer-protected, read-only source intelligence API
 
   app.get("/health", async () => ({

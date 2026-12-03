@@ -112,8 +112,8 @@ Current implementation already respects: own api_id, member-only chats, approved
 
 | Step | Change | Size | Needs |
 |---|---|---|---|
-| R1 | AI compliance gate in `apps/api/src/ai/aiService.ts` / `agents.ts`: refuse any input whose evidence is `news_evidence` from a `telegram:*` source, refuse `telegram-extraction`/`signal-classification`, and refuse enabling those routes, unless an owner-recorded compliance decision exists (audited); tests | small | code + deploy approval |
-| R2 | Status labels: `TelegramPanel` heading "Bot API webhook (optional; not used for capture)" + link to the capture banner; `providerRegistry.ts` freshness split by `capture_method` (TDLib vs webhook); tests | small | code + deploy approval |
+| R1 | **DONE in code (3 Dec, owner yes; not deployed):** `apps/api/src/ai/telegramGate.ts` used by `aiService.ts`: every AI run (public and internal) is recorded BLOCKED `TELEGRAM_AI_PROHIBITED` before route, budget or model when the task is `TELEGRAM_EXTRACTION`/`SIGNAL_CLASSIFICATION` or any evidence is `news_evidence` from a `telegram:*` source (fails closed); those routes cannot be enabled (`setRoute` 422 `telegram_ai_prohibited`; `applyRecommended` skips them). Lifting it is a code change on the owner's recorded decision. Tests: `tests/unit/ai/telegramGate.test.ts` (3) and `tests/integration/auth/aiGovernance.test.ts` (gate tests; routing tests moved to `NEWS_CLASSIFICATION`, privacy test to the admin assistant) | small | deploy approval |
+| R2 | **DONE in code (3 Dec, owner yes; not deployed):** `TelegramPanel` titled "Telegram Bot API webhook (optional)" with a NOT CHANNEL CAPTURE note pointing to the capture client; provider status split: `telegram-intake` counts only `bot_webhook` rows, new provider `telegram-user-capture` (TDLib, `api_live`/`api_history`, REAL_DATA_VERIFIED, catalogue OFFICIAL_API with licensing note). Tests: `providerRegistry.test.ts`, `ProviderPanels.test.tsx`, catalogue count 10 → 11 | small | deploy approval |
 | R3 | Resume capture on the VPS: runbook step 11 / C10 (interactive login, `CAPTURE=on`), then registry backfill of each channel for the gap since 14:41 UTC | operational | owner login + approval |
 | R4 | Investigate the failed SIGNAL backfill with the existing `BACKFILL_ERROR_EXPLANATIONS` after R3 | small | after R3 |
 | R5 | Record `has_protected_content` per channel at verification (column + store) | small | migration (additive) |
@@ -127,5 +127,7 @@ Current implementation already respects: own api_id, member-only chats, approved
 - **T3 — Resume capture (C10):** approve the VPS login and `CAPTURE=on`, then gap backfill (R3).
 - **T4 — Bot API webhook:** keep unused (recommended; avoids a public webhook route) and relabel (R2); or configure it (needs `TWINS_TELEGRAM_WEBHOOK_BASE` and a Caddy route).
 - **T5 — Implement R1 + R2** (code, tests; deploy needs a separate approval).
+
+R1 + R2 verification (3 Dec): unit 5977/5977, frontend 947/947, integration 2121 passed / 0 failed / 58 skipped (throwaway PostgreSQL 16 CI database, removed), catalogue/provider/AI integration files re-run after the last change 90/90, typecheck clean, lint 0 errors.
 
 Financial risk policy impact: **NO CHANGE**. Live trading: **LOCKED**. Paper auto-execution: **UNCHANGED**.

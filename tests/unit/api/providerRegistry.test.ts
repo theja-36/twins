@@ -17,7 +17,8 @@ describe("registry integrity", () => {
     for (const dom of ["PRICES", "INSTRUMENTS", "OPTIONS", "TELEGRAM", "NEWS", "SENTIMENT", "CALENDAR", "MACRO"] as const) expect(PROVIDER_REGISTRY.some((d) => d.domain === dom) || (dom === "CALENDAR" && PROVIDER_REGISTRY.some((d) => d.id === "fred-macro")), dom).toBe(true);
   });
   it("never claims more verification than the repository's records support", () => {
-    const verified = PROVIDER_REGISTRY.filter((d) => d.evidence === "REAL_DATA_VERIFIED").map((d) => d.id); expect(verified).toEqual(["kite-instruments"]);
+    // telegram-user-capture: 140 real messages from 3 owner-approved channels, routed end to end (docs/twins/TELEGRAM_RECOVERY_AUDIT_2026-12-03.md, section 2)
+    const verified = PROVIDER_REGISTRY.filter((d) => d.evidence === "REAL_DATA_VERIFIED").map((d) => d.id); expect(verified).toEqual(["kite-instruments", "telegram-user-capture"]);
     for (const d of PROVIDER_REGISTRY.filter((x) => x.evidence === "REAL_DATA_VERIFIED" || x.evidence === "REAL_RESPONSE_SEEN")) expect(d.evidenceNote, d.id).toMatch(/docs\/twins\//);
   });
 });
@@ -75,6 +76,16 @@ describe("evaluateProviders", () => {
     const t = (last: string | null | undefined) => by(evaluateProviders(base({ env: { TELEGRAM_WEBHOOK_SECRET: "x".repeat(20), TWINS_TELEGRAM_ALLOWED_CHAT_IDS: "1" }, telegram: last === undefined ? null : { lastMessageAt: last } })), "telegram-intake");
     expect(t(undefined).label).toBe("UNAVAILABLE"); expect(t(null).label).toBe("UNAVAILABLE"); expect(t(null).feeds[0]!.code).toBe("NO_MESSAGE_YET"); expect(t(new Date(NOW.getTime() - 600_000).toISOString()).label).toBe("LIVE"); expect(t(new Date(NOW.getTime() - 3 * 86_400_000).toISOString()).label).toBe("DELAYED");
     expect(t(null).configuration).toBe("CONFIGURED");
+  });
+  it("Telegram: the owner's own-account capture (TDLib) and the Bot API webhook are separate providers; capture freshness is never attributed to the webhook", () => {
+    const env = { TELEGRAM_WEBHOOK_SECRET: "x".repeat(20), TWINS_TELEGRAM_ALLOWED_CHAT_IDS: "1", TWINS_CAPTURE_INGEST_TOKEN: "y".repeat(48) };
+    const recent = new Date(NOW.getTime() - 600_000).toISOString();
+    const v = evaluateProviders(base({ env, telegram: { lastMessageAt: null }, telegramCapture: { lastMessageAt: recent } }));
+    const cap = by(v, "telegram-user-capture"), hook = by(v, "telegram-intake");
+    expect(cap.label).toBe("LIVE"); expect(cap.feeds[0]).toMatchObject({ kind: "capture", source: "telegram-user-capture", status: "OK" }); expect(cap.configuration).toBe("CONFIGURED");
+    expect(hook.label).toBe("UNAVAILABLE"); expect(hook.feeds[0]).toMatchObject({ source: "telegram-webhook", code: "NO_MESSAGE_YET" });
+    const stale = by(evaluateProviders(base({ env, telegramCapture: { lastMessageAt: new Date(NOW.getTime() - 3 * 86_400_000).toISOString() } })), "telegram-user-capture"); expect(stale.label).toBe("DELAYED");
+    expect(by(evaluateProviders(base({ env: {} })), "telegram-user-capture").configuration).toBe("CREDENTIALS_MISSING");
   });
   it("counts add up and every label is one of the four allowed", () => {
     const v = evaluateProviders(base()); expect(Object.values(v.counts).reduce((a, b) => a + b, 0)).toBe(v.providers.length); for (const p of v.providers) { expect(DATA_LABELS).toContain(p.label); for (const f of p.feeds) expect(DATA_LABELS).toContain(f.label); }

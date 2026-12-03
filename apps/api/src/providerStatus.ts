@@ -55,7 +55,7 @@ function runtimeView(path: string, now: Date): RuntimeView | null {
   return { state: r.state, updatedAt: r.updatedAt, ageSeconds: Math.max(0, Math.round((now.getTime() - Date.parse(r.updatedAt)) / 1000)), missing: r.missing, lastSuccessAt: r.lastSuccessAt, lastErrorCode: r.lastErrorCode, lastErrorAt: r.lastErrorAt, consecutiveFailures: r.consecutiveFailures, rateLimit: r.rateLimit, instrumentMaster: r.instrumentMaster, ticker: r.ticker, generation: r.generation };
 }
 
-export interface ProviderStatusDeps { env: Record<string, string | undefined>; snapshotDir: string; providersDir: string; now?: () => Date; telegramLastMessageAt?: () => Promise<string | null> }
+export interface ProviderStatusDeps { env: Record<string, string | undefined>; snapshotDir: string; providersDir: string; now?: () => Date; telegramLastMessageAt?: () => Promise<string | null>; telegramCaptureLastMessageAt?: () => Promise<string | null> }
 export async function buildProviderStatus(d: ProviderStatusDeps): Promise<ProviderStatusView> {
   const now = (d.now ?? (() => new Date()))(), cfg = { ...loadSnapshotConfig({ ...d.env, TWINS_AGENT_SNAPSHOT_DIR: d.snapshotDir }), required: [] as never[] };
   const snapshots = listSnapshots(cfg, now).reports, snapshotSources: Record<string, string | null> = {};
@@ -63,11 +63,13 @@ export async function buildProviderStatus(d: ProviderStatusDeps): Promise<Provid
   const providerFiles = buildSourceHealth({ now, observations: observeProviderFiles(d.providersDir) }).providers;
   let telegram: { lastMessageAt: string | null } | null = null;
   if (d.telegramLastMessageAt) { try { telegram = { lastMessageAt: await d.telegramLastMessageAt() }; } catch { telegram = null; } }
+  let telegramCapture: { lastMessageAt: string | null } | null = null;
+  if (d.telegramCaptureLastMessageAt) { try { telegramCapture = { lastMessageAt: await d.telegramCaptureLastMessageAt() }; } catch { telegramCapture = null; } }
   const kite = PROVIDER_REGISTRY.find((x) => x.id === "kite-market-data") as (typeof PROVIDER_REGISTRY)[number];
   const runtime = runtimeView(d.env["TWINS_KITE_RUNTIME_FILE"] || join(d.providersDir, "kite-runtime.json"), now);
   const quote = readLatestQuote(d.snapshotDir, now, (source, age) => { const rep = snapshots.find((x) => x.kind === "last-price"); return labelFor(kite, { status: (rep?.status ?? "MISSING") as never, source: source ?? null }); void age; });
   const extras: Record<string, ProviderExtras> = { "kite-market-data": { runtime, latestQuote: quote, quoteFields: readFieldAvailability(d.snapshotDir) }, "kite-instruments": { runtime } };
-  return evaluateProviders({ now, env: d.env, snapshots, snapshotSources, providerFiles, telegram, extras });
+  return evaluateProviders({ now, env: d.env, snapshots, snapshotSources, providerFiles, telegram, telegramCapture, extras });
 }
 export function registerProviderStatusRoutes(app: FastifyInstance, deps: { auth: AuthService; status: () => Promise<ProviderStatusView> }): void {
   sharedGet(app, deps.auth)("/data-providers", "market:read", async (req) => { query(req as never, []); return deps.status(); });

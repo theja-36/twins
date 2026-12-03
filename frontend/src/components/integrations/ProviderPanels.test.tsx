@@ -47,6 +47,12 @@ describe("Telegram panel", () => {
     wrap(<TelegramPanel inst={inst({ dimensions: { config: "CONFIGURED", auth: "PENDING", connectivity: "UNKNOWN", ingestion: "NONE", quality: "UNKNOWN", admin: "DISABLED" } })} />); const s = await screen.findByTestId("telegram-status");
     expect(s.textContent).toMatch(/not configured on this server: a webhook cannot be registered/); expect((screen.getByRole("button", { name: "Register webhook" }) as HTMLButtonElement).disabled).toBe(true); expect(screen.getByText(/Run a successful connection test first/)).toBeTruthy();
   });
+  it("the panel says it is the optional Bot API webhook, NOT channel capture, and points to the capture client's status", async () => {
+    serve(); wrap(<TelegramPanel inst={inst()} />); await screen.findByTestId("telegram-status");
+    expect(screen.getByText(/Telegram Bot API webhook \(optional\)/)).toBeTruthy();
+    const first = screen.getByText(/This is only the optional Bot API webhook/); expect(first.textContent).toMatch(/does not mean channel capture is down/); // the first sentence, always visible
+    const note = first.closest("[role=note]")!; expect(note.textContent).toMatch(/NOT CHANNEL CAPTURE/); expect(note.textContent).toMatch(/your own Telegram account/); expect(note.textContent).toMatch(/Telegram channels/);
+  });
   it("a server refusal (no public address) is shown plainly and nothing is claimed done", async () => {
     serve({ post: () => ({ status: 503, json: { error: "DEPENDENCY_UNAVAILABLE", message: "x", reasons: ["webhook_base_not_configured"] } }) }); wrap(<TelegramPanel inst={inst()} />); await screen.findByTestId("telegram-status");
     fireEvent.click(screen.getByRole("button", { name: "Re-register webhook (new secret)" })); expect(await screen.findByText(/An administrator must set TWINS_TELEGRAM_WEBHOOK_BASE/)).toBeTruthy(); expect(screen.queryByTestId("telegram-done")).toBeNull();

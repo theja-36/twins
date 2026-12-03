@@ -24,8 +24,9 @@ export function TelegramPanel({ inst }: { inst: IntegrationInstanceT }) {
   const ready = inst.dimensions.auth === "AUTHENTICATED" && inst.dimensions.connectivity === "CONNECTED" && !inst.disconnected, d = st.data;
   const run = (action: "register" | "remove", ok: string) => { setMsg(null); act.mutate({ id: inst.id, action }, { onSuccess: () => setMsg(ok) }); };
   return (
-    <Section id="tg-p" title={`${inst.name} · Telegram webhook and intake`}>
+    <Section id="tg-p" title={`${inst.name} · Telegram Bot API webhook (optional)`}>
       <div className="grid" data-testid="telegram-panel">
+        <Banner tone="info" label="NOT CHANNEL CAPTURE">This is only the optional Bot API webhook, so &ldquo;Not registered&rdquo; or &ldquo;Not receiving&rdquo; here does not mean channel capture is down. TWINS reads the channels you follow with your own Telegram account; that capture&rsquo;s status is under Integrations &rarr; Advanced &rarr; Telegram channels (&ldquo;Capture client&rdquo;).</Banner>
         <Banner tone="info" label="INTAKE">Messages from the chats you approve enter TWINS&rsquo;s existing Telegram intake as untrusted evidence. They can never place an order or bypass approval and risk controls. Credentials: the bot token is write-only (see the panel above); the webhook secret is generated and sealed on the server and never shown.</Banner>
         {msg && <p role="status" className="small" data-testid="telegram-done"><b>{msg}</b></p>}
         {act.isError && <Err e={act.error} />}

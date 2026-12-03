@@ -74,7 +74,7 @@ describe("the test provider and the catalogue", () => {
     const off = buildCatalogue({}), on = buildCatalogue({ TWINS_INTEGRATIONS_TEST_PROVIDER: "true" });
     expect(off.manifests.some((m) => m.id === "mock-test")).toBe(false); expect(on.manifests.some((m) => m.id === "mock-test")).toBe(true); expect(off.adapters.size).toBe(0);
     for (const m of off.manifests) { expect(m.hubSupport, m.id).toBe("STATUS_ONLY"); expect(m.fields, m.id).toEqual([]); expect(m.externalSteps?.length ?? 0, m.id).toBeGreaterThan(0); expect(m.licensingNote.length, m.id).toBeGreaterThan(10); }
-    expect(off.manifests.length).toBe(10); expect(off.manifests.find((m) => m.id === "kite-market-data")?.externalSteps?.join(" ")).toMatch(/kite-login/);
+    expect(off.manifests.length).toBe(11); // + telegram-user-capture (3 Dec 2026: TDLib capture shown apart from the Bot API webhook) expect(off.manifests.find((m) => m.id === "kite-market-data")?.externalSteps?.join(" ")).toMatch(/kite-login/);
   });
 });
 

@@ -76,8 +76,12 @@ export const PROVIDER_REGISTRY: readonly ProviderDeclaration[] = [
     fields: ["symbol, weight, sector, recent change"], limitations: ["No free source publishes index weights; equal weights are never invented"], evidence: "CODE_AND_TESTS_ONLY", evidenceNote: "Strict CSV importer." },
   { id: "telegram-intake", name: "Telegram signal intake (Bot API webhook)", domain: "TELEGRAM", origin: "PROVIDER_API", docUrl: "https://core.telegram.org/bots/api#setwebhook",
     credentials: { env: ["TELEGRAM_WEBHOOK_SECRET", "TWINS_TELEGRAM_ALLOWED_CHAT_IDS"], required: true }, rateLimit: "inbound webhook: Telegram retries until a 200; the API answers 200 for refused chats",
-    liveSources: ["telegram-webhook"], feeds: [], fields: ["message text, chat and message ids, source timestamp", "per-channel provenance"], limitations: ["Only approved chat ids are ingested; an empty allow-list ingests nothing", "Signals are claims, never approvals"],
+    liveSources: ["telegram-webhook"], feeds: [], fields: ["message text, chat and message ids, source timestamp", "per-channel provenance"], limitations: ["Only approved chat ids are ingested; an empty allow-list ingests nothing", "Signals are claims, never approvals", "Optional: TWINS captures channels with the owner's own account (telegram-user-capture), not with this webhook; only webhook-delivered messages count here"],
     evidence: "CODE_AND_TESTS_ONLY", evidenceNote: "Durable intake outbox and approved-chat policy are tested; live delivery depends on the owner's bot and webhook." },
+  { id: "telegram-user-capture", name: "Telegram channel capture (the owner's own account, TDLib)", domain: "TELEGRAM", origin: "PROVIDER_API", docUrl: "https://core.telegram.org/tdlib",
+    credentials: { env: ["TWINS_CAPTURE_INGEST_TOKEN"], required: true }, rateLimit: "TWINS caps: 60 requests/minute, 600 live messages/hour, 2,000 history messages/day; Telegram flood waits are honoured",
+    liveSources: ["telegram-user-capture"], feeds: [], fields: ["message text or caption, chat and message ids, source timestamp, edits and permanent deletions", "forward origin (channels only) and reply links"], limitations: ["Only channels the owner follows AND approved in the channel registry", "Broadcast channels only; protected-content channels are refused", "Telegram-sourced content is never sent to AI models (compliance gate)"],
+    evidence: "REAL_DATA_VERIFIED", evidenceNote: "docs/twins/TELEGRAM_RECOVERY_AUDIT_2026-12-03.md: 109 live and 31 history messages from 3 owner-approved channels, routed to news evidence and the signal parser (Mac instance, until 3 Dec 2026)." },
 ];
 
 // ── status ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -122,7 +126,10 @@ export interface EvaluateInput {
   snapshots: readonly SnapshotReport[]; snapshotSources: Readonly<Record<string, string | null>>;
   /** Provider-file health (from `buildSourceHealth`) keyed by provider-file kind, with the file's `source`. */
   providerFiles: readonly ProviderHealth[];
+  /** Bot API webhook messages only (capture_method bot_webhook). */
   telegram?: { lastMessageAt: string | null } | null;
+  /** The owner's own-account TDLib capture (capture_method api_live / api_history). */
+  telegramCapture?: { lastMessageAt: string | null } | null;
   /** Per-provider extras read from disk by the status surface (runtime status, latest quote, field availability). */
   extras?: Readonly<Record<string, ProviderExtras>>;
   registry?: readonly ProviderDeclaration[];
@@ -155,6 +162,11 @@ export function evaluateProviders(i: EvaluateInput): ProviderStatusView {
       const t = i.telegram ?? null, age = t?.lastMessageAt ? Math.max(0, Math.round((now - Date.parse(t.lastMessageAt)) / 1000)) : null;
       const status: FeedStatus["status"] = t === null || t.lastMessageAt === null ? "MISSING" : age !== null && age > 86_400 ? "STALE" : "OK";
       feeds.push({ kind: "intake", file: "telegram_messages", source: "telegram-webhook", status, code: t === null ? "NOT_INSPECTED" : t.lastMessageAt === null ? "NO_MESSAGE_YET" : "", asOf: t?.lastMessageAt ?? null, ageSeconds: age, entries: null, label: labelFor(d, { status, source: "telegram-webhook" }) });
+    }
+    if (d.id === "telegram-user-capture") {
+      const t = i.telegramCapture ?? null, age = t?.lastMessageAt ? Math.max(0, Math.round((now - Date.parse(t.lastMessageAt)) / 1000)) : null;
+      const status: FeedStatus["status"] = t === null || t.lastMessageAt === null ? "MISSING" : age !== null && age > 86_400 ? "STALE" : "OK";
+      feeds.push({ kind: "capture", file: "telegram_messages", source: "telegram-user-capture", status, code: t === null ? "NOT_INSPECTED" : t.lastMessageAt === null ? "NO_MESSAGE_YET" : "", asOf: t?.lastMessageAt ?? null, ageSeconds: age, entries: null, label: labelFor(d, { status, source: "telegram-user-capture" }) });
     }
     const usable = feeds.filter((f) => f.status !== "MISSING");
     const connection: Connection = configuration === "CREDENTIALS_MISSING" && usable.length === 0 ? "NOT_CONFIGURED" : usable.length === 0 ? "NEVER_CONNECTED"

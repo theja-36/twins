@@ -170,9 +170,12 @@ describe("the dynamic model registry and owner-approved routing", () => {
     const refused = (await call("POST", "/admin/ai/routes/apply-recommended", OWN.token, { tasks: ["CHALLENGER_EXPLANATION"], enable: true })).json().results; expect(refused).toEqual([{ task: "CHALLENGER_EXPLANATION", applied: false, reason: `approve ${M.qwen} first` }]);
     expect((await route("CHALLENGER_EXPLANATION", { primary: ref(M.qwen) })).json().reasons).toEqual(["model_not_approved"]);
     for (const id of [M.qwen, M.pro]) expect((await call("POST", "/admin/ai/models/approval", OWN.token, { provider: "openrouter", model: id, approval: "APPROVED", note: "D49 review" })).statusCode).toBe(200);
-    const ok = (await call("POST", "/admin/ai/routes/apply-recommended", OWN.token, { tasks: ["TELEGRAM_EXTRACTION", "SIGNAL_CLASSIFICATION", "NEWS_CLASSIFICATION", "SENTIMENT", "RESEARCH_SUMMARY", "CHALLENGER_EXPLANATION", "OPTIONS_EXPLANATION", "LEARNING_EXPLANATION", "GENERAL_ASSISTANT"], enable: true })).json().results as Array<{ applied: boolean }>;
-    expect(ok.every((x) => x.applied)).toBe(true);
-    const rt = ((await call("GET", "/admin/ai/routes", OWN.token)).json().routes as Array<Record<string, unknown>>).find((r) => r["task"] === "TELEGRAM_EXTRACTION")!; expect(rt).toMatchObject({ enabled: true, primary: ref(M.flash), fallback: ref(M.qwen), escalation: ref(M.pro) }); expect(((await call("GET", "/admin/ai/routes", OWN.token)).json().routes as Array<Record<string, unknown>>).find((r) => r["task"] === "LEARNING_EXPLANATION")).toMatchObject({ monthlyBudgetUsd: 0.75, complex: false });
+    const ok = (await call("POST", "/admin/ai/routes/apply-recommended", OWN.token, { tasks: ["TELEGRAM_EXTRACTION", "SIGNAL_CLASSIFICATION", "NEWS_CLASSIFICATION", "SENTIMENT", "RESEARCH_SUMMARY", "CHALLENGER_EXPLANATION", "OPTIONS_EXPLANATION", "LEARNING_EXPLANATION", "GENERAL_ASSISTANT"], enable: true })).json().results as Array<{ task: string; applied: boolean; reason: string | null }>;
+    expect(ok.filter((x) => !x.applied).map((x) => x.task)).toEqual(["TELEGRAM_EXTRACTION", "SIGNAL_CLASSIFICATION"]); // the Telegram AI compliance gate: Telegram-sourced tasks are never enabled
+    expect(ok.filter((x) => !x.applied).every((x) => /Telegram-sourced content may not be sent to AI models/.test(x.reason ?? ""))).toBe(true);
+    const routes = (await call("GET", "/admin/ai/routes", OWN.token)).json().routes as Array<Record<string, unknown>>;
+    expect(routes.find((r) => r["task"] === "NEWS_CLASSIFICATION")).toMatchObject({ enabled: true, primary: ref(M.flash), fallback: ref(M.qwen), escalation: ref(M.pro) });
+    expect(routes.filter((r) => r["task"] === "TELEGRAM_EXTRACTION" || r["task"] === "SIGNAL_CLASSIFICATION").every((r) => r["enabled"] === false)).toBe(true); expect(((await call("GET", "/admin/ai/routes", OWN.token)).json().routes as Array<Record<string, unknown>>).find((r) => r["task"] === "LEARNING_EXPLANATION")).toMatchObject({ monthlyBudgetUsd: 0.75, complex: false });
     expect((await q<{ n: string }>("select count(*)::text n from audit_events where event_type = 'AI_ROUTING_RECOMMENDATION_APPLIED' and actor_id = $1", [OWN.id]))[0]!.n).toBe("2");
     expect((await route("SENTIMENT", { primary: { provider: "openai", model: "gpt-4o" } })).json().reasons).toEqual(["provider_retired"]); expect((await call("POST", "/admin/ai/models/approval", OWN.token, { provider: "openai", model: "gpt-4o", approval: "APPROVED" })).statusCode).toBe(409);
   });
@@ -189,21 +192,21 @@ describe("the central routing engine: classification, fallback, retry, escalatio
     net.cost = null; const est = (await run("SENTIMENT")).json().run; net.cost = 0.0001; expect(est).toMatchObject({ status: "SUCCEEDED", costClass: "ESTIMATED", actualCostUsd: null }); expect(est.estimatedCostUsd).toBeCloseTo((300 * 0.2 + 40 * 0.8) / 1e6, 10); // never an estimate shown as actual
   });
   it("a provider outage falls back to the APPROVED fallback; a rate limit is retried once on the same model; a missing model is marked unavailable and skipped next time", async () => {
-    net.reply[M.qwen] = JSON.stringify({ label: "SIGNAL", confidence: 0.8, rationale: "a buy call" }); net.mode[M.flash] = "503"; const f = (await run("SIGNAL_CLASSIFICATION", "BUY TCS now?")).json().run;
+    net.reply[M.qwen] = JSON.stringify({ category: "MONETARY_POLICY", confidence: 0.8, rationale: "a central-bank decision" }); net.mode[M.flash] = "503"; const f = (await run("NEWS_CLASSIFICATION", "classify: RBI cuts rates")).json().run;
     expect(f).toMatchObject({ model: M.qwen }); expect(f.attempts.map((a: Record<string, unknown>) => [a["model"], a["leg"], a["outcome"], a["code"] ?? null])).toEqual([[M.flash, "PRIMARY", "FAILED", "PROVIDER_OUTAGE"], [M.qwen, "FALLBACK", "RESPONDED", null]]);
     expect((await q<{ route_role: string; failure_class: string }>("select route_role, failure_class from ai_usage_records where run_id = $1", [f.id])).map((x) => `${x.route_role}:${x.failure_class}`).sort()).toEqual(["FALLBACK:NONE", "PRIMARY:PROVIDER_OUTAGE"]);
     net.mode[M.flash] = "429once"; seen429.clear(); const r = (await run("SENTIMENT")).json().run; expect(r).toMatchObject({ status: "SUCCEEDED", model: M.flash }); expect(r.attempts.map((a: Record<string, unknown>) => a["outcome"])).toEqual(["FAILED", "RESPONDED"]);
-    net.mode[M.flash] = "404"; const g = (await run("SIGNAL_CLASSIFICATION", "SELL INFY")).json().run; expect(g.model).toBe(M.qwen); net.mode[M.flash] = "ok";
+    net.mode[M.flash] = "404"; const g = (await run("NEWS_CLASSIFICATION", "classify: RBI holds rates")).json().run; expect(g.model).toBe(M.qwen); net.mode[M.flash] = "ok";
     expect(((await call("GET", "/admin/ai/models", OWN.token)).json().models as Array<Record<string, unknown>>).find((x) => x["modelId"] === M.flash)!["listed"]).toBe(false);
     const n = (await run("SENTIMENT")).json().run; expect(n).toMatchObject({ status: "BLOCKED", errorCode: "MODEL_NOT_LISTED" }); // sentiment has no fallback: nothing else is tried
     await call("POST", "/admin/ai/catalogue/refresh", OWN.token, {}); expect((await run("SENTIMENT")).json().run.status).toBe("SUCCEEDED"); // listed again
   });
   it("a bad key, missing credits or an invalid request STOP (no fallback); a timeout is UNCERTAIN and stays counted; nothing about an unapproved model is ever sent", async () => {
-    for (const [mode, code] of [["402", "CREDITS"], ["401", "AUTH"]] as const) { net.mode[M.flash] = mode; const b = posts(); const r = (await run("SIGNAL_CLASSIFICATION", "BUY TCS")).json().run; expect(r).toMatchObject({ status: "FAILED", errorCode: code, costClass: "NONE" }); expect(posts() - b).toBe(1); }
-    net.mode[M.flash] = "timeout"; net.mode[M.qwen] = "network"; const u = (await run("SIGNAL_CLASSIFICATION", "BUY TCS")).json().run; net.mode[M.flash] = "ok"; net.mode[M.qwen] = "ok";
+    for (const [mode, code] of [["402", "CREDITS"], ["401", "AUTH"]] as const) { net.mode[M.flash] = mode; const b = posts(); const r = (await run("NEWS_CLASSIFICATION", "classify: RBI holds rates")).json().run; expect(r).toMatchObject({ status: "FAILED", errorCode: code, costClass: "NONE" }); expect(posts() - b).toBe(1); }
+    net.mode[M.flash] = "timeout"; net.mode[M.qwen] = "network"; const u = (await run("NEWS_CLASSIFICATION", "classify: RBI holds rates")).json().run; net.mode[M.flash] = "ok"; net.mode[M.qwen] = "ok";
     expect(u).toMatchObject({ status: "UNCERTAIN", output: null, costClass: "UNKNOWN" }); const rs = (await q<{ uncertain_usd: string; state: string }>("select uncertain_usd::text, state from ai_budget_reservations where run_id = $1", [u.id]))[0]!; expect(rs.state).toBe("SETTLED"); expect(Number(rs.uncertain_usd)).toBeGreaterThan(0);
     await call("POST", "/admin/ai/models/approval", OWN.token, { provider: "openrouter", model: M.qwen, approval: "DISABLED" }); net.mode[M.flash] = "503"; const b = posts();
-    const d = (await run("SIGNAL_CLASSIFICATION", "BUY TCS")).json().run; expect(d.attempts.map((a: Record<string, unknown>) => a["outcome"] === "SKIPPED" ? `${a["model"]}:${a["reason"]}` : a["outcome"])).toEqual([`${M.qwen}:MODEL_NOT_APPROVED`, "FAILED"]); expect(posts() - b).toBe(1); // the skip is decided (and recorded) before anything is sent
+    const d = (await run("NEWS_CLASSIFICATION", "classify: RBI holds rates")).json().run; expect(d.attempts.map((a: Record<string, unknown>) => a["outcome"] === "SKIPPED" ? `${a["model"]}:${a["reason"]}` : a["outcome"])).toEqual([`${M.qwen}:MODEL_NOT_APPROVED`, "FAILED"]); expect(posts() - b).toBe(1); // the skip is decided (and recorded) before anything is sent
     net.mode[M.flash] = "ok"; await call("POST", "/admin/ai/models/approval", OWN.token, { provider: "openrouter", model: M.qwen, approval: "APPROVED" });
     expect(net.calls.filter((c) => c.path === "/api/v1/chat/completions").every((c) => [M.flash, M.qwen, M.pro].includes(String(c.body?.["model"])))).toBe(true);
   });
@@ -232,20 +235,49 @@ describe("the central routing engine: classification, fallback, retry, escalatio
 });
 
 describe("the TWINS agents: proposals and explanations only; deterministic controls unchanged; privacy", () => {
-  it("a Telegram extraction is a PROPOSAL shown beside the deterministic reading; no signal, decision, risk event or order appears; secrets in the text never reach OpenRouter", async () => {
+  it("Telegram AI compliance gate: a Telegram extraction or signal classification is BLOCKED before anything is sent; the deterministic reading still works; such routes cannot be enabled", async () => {
     const counts = async () => JSON.stringify(await q("select (select count(*) from signals) s, (select count(*) from telegram_messages) m, (select count(*) from user_decisions) d, (select count(*) from risk_control_events) rc, (select count(*) from orders) o, (select count(*) from paper_positions) pp"));
-    const before = await counts();
-    net.reply[M.flash] = JSON.stringify({ isSignal: true, instrument: "RELIANCE", instrumentType: "EQUITY", direction: "BUY", strike: null, optionType: null, entry: 2500, stopLoss: 2450, targets: [2600], confidence: 0.9, rationale: "buy call with stop" });
-    const text = "BUY RELIANCE @ 2500 SL 2450 TGT 2600. my password: hunter2 and access code: 8F3K-22QX, call 9876543210";
-    const r = await call("POST", "/admin/ai/agents/run", OWN.token, { agent: "telegram-extraction", idempotencyKey: key(), text }); delete net.reply[M.flash]; const j = r.json();
-    expect(r.statusCode, r.body).toBe(201); expect(j).toMatchObject({ agent: "telegram-extraction", task: "TELEGRAM_EXTRACTION", run: { status: "SUCCEEDED", output: { _label: "AI_DERIVED", _advisory: true, instrument: "RELIANCE" } }, deterministic: { kind: "SIGNAL", instrument: "RELIANCE", direction: "BUY", stopLoss: 2450 }, agreement: { isSignal: true, instrument: true, direction: true, stopLoss: true } });
-    const sent = JSON.stringify(net.calls.filter((c) => c.path === "/api/v1/chat/completions").at(-1)!.body); for (const leak of ["hunter2", "8F3K-22QX", "9876543210", OWN.id]) expect(sent, leak).not.toContain(leak);
-    expect(sent).toContain("BUY RELIANCE @ 2500 SL 2450 TGT 2600"); expect(net.calls.at(-1)!.body!["user"]).toBeUndefined();
+    const before = await counts(), b = posts();
+    const r = await call("POST", "/admin/ai/agents/run", OWN.token, { agent: "telegram-extraction", idempotencyKey: key(), text: "BUY RELIANCE @ 2500 SL 2450 TGT 2600" }); const j = r.json();
+    expect(r.statusCode, r.body).toBe(201); expect(j).toMatchObject({ agent: "telegram-extraction", task: "TELEGRAM_EXTRACTION", run: { status: "BLOCKED", errorCode: "TELEGRAM_AI_PROHIBITED", output: null, provider: null }, deterministic: { kind: "SIGNAL", instrument: "RELIANCE", direction: "BUY", stopLoss: 2450 } });
+    expect((await call("POST", "/admin/ai/agents/run", OWN.token, { agent: "signal-classification", idempotencyKey: key(), text: "SELL INFY 1500 SL 1530" })).json().run).toMatchObject({ status: "BLOCKED", errorCode: "TELEGRAM_AI_PROHIBITED" });
+    expect((await run("SIGNAL_CLASSIFICATION", "BUY TCS")).json().run).toMatchObject({ status: "BLOCKED", errorCode: "TELEGRAM_AI_PROHIBITED" });
+    expect(posts()).toBe(b); // nothing reached OpenRouter
     expect(await counts()).toBe(before);
-    expect((await q<{ input_sha256: string; input_chars: number }>("select input_sha256, input_chars from ai_task_runs where id = $1", [j.run.id]))[0]!.input_sha256).toMatch(/^[0-9a-f]{64}$/); // the prompt text itself is never stored
+    expect((await q<{ n: string }>("select count(*)::text n from ai_budget_reservations where run_id = $1", [j.run.id]))[0]!.n).toBe("0"); // refused before the budget is touched
+    for (const task of ["TELEGRAM_EXTRACTION", "SIGNAL_CLASSIFICATION"]) {
+      const e = await route(task, { primary: ref(M.flash), fallback: ref(M.qwen), escalation: null }); expect(e.statusCode, task).toBe(422); expect(e.json().reasons).toEqual(["telegram_ai_prohibited"]);
+      expect((await call("POST", "/admin/ai/routes", OWN.token, { task, enabled: false, primary: ref(M.flash), fallback: null, escalation: null })).statusCode, task).toBe(200); // configuring it disabled stays possible
+    }
+    expect(((await call("GET", "/admin/ai/agents", ADM2.token)).json().agents as unknown[]).length).toBe(10);
+  });
+  it("Telegram AI compliance gate: news evidence from a Telegram channel never reaches a model (workspace run and news agents); other news evidence still does", async () => {
+    const sfx = randomBytes(4).toString("hex"), tgSrc = randomUUID(), rssSrc = randomUUID(), tgEv = randomUUID(), rssEv = randomUUID();
+    await q("insert into news_sources (id, name, tier) values ($1, $2, 'E'), ($3, $4, 'A')", [tgSrc, `telegram:-100${parseInt(sfx, 16)}`, rssSrc, `RBI gate ${sfx}`]);
+    for (const [id, src, h] of [[tgEv, tgSrc, "Channel says RBI may cut"], [rssEv, rssSrc, "RBI holds repo rate"]] as const)
+      await q("insert into news_evidence (id, news_source_id, source_url, headline, source_timestamp, dedupe_hash, raw_payload) values ($1, $2, $3, $4, now() - interval '1 hour', $5, '{}')", [id, src, `https://example.invalid/${sfx}/${id}`, h, randomBytes(32).toString("hex")]);
+    await route("SENTIMENT", { primary: ref(M.flash), fallback: null, escalation: null, monthlyBudgetUsd: 100 });
+    const b = posts();
+    const ws = await call("POST", "/ai/run", OWN.token, { task: "SENTIMENT", idempotencyKey: key(), input: "How does the market read this?", evidence: [{ kind: "news_evidence", id: rssEv }, { kind: "news_evidence", id: tgEv }] });
+    expect(ws.json().run).toMatchObject({ status: "BLOCKED", errorCode: "TELEGRAM_AI_PROHIBITED" });
+    const ag = await call("POST", "/admin/ai/agents/run", OWN.token, { agent: "sentiment", idempotencyKey: key(), newsIds: [tgEv] });
+    expect(ag.json().run).toMatchObject({ status: "BLOCKED", errorCode: "TELEGRAM_AI_PROHIBITED" });
+    expect(posts()).toBe(b); // nothing about the Telegram headline was sent
+    const ok = await call("POST", "/ai/run", OWN.token, { task: "SENTIMENT", idempotencyKey: key(), input: "How does the market read this?", evidence: [{ kind: "news_evidence", id: rssEv }] });
+    expect(ok.json().run).toMatchObject({ status: "SUCCEEDED" }); expect(posts()).toBe(b + 1);
+    expect(net.calls.filter((c) => c.path === "/api/v1/chat/completions").every((c) => !JSON.stringify(c.body).includes("Channel says RBI may cut"))).toBe(true);
+  });
+  it("privacy: secrets in an administrator's text never reach OpenRouter and the prompt text is never stored", async () => {
+    await route("GENERAL_ASSISTANT", { primary: ref(M.flash), fallback: null, escalation: null, monthlyBudgetUsd: 100 });
+    net.reply[M.flash] = JSON.stringify({ answer: "Rotate the credential in the Integration Hub." });
+    const text = "How do I rotate this? my password: hunter2 and access code: 8F3K-22QX, call 9876543210";
+    const r = await call("POST", "/admin/ai/agents/run", OWN.token, { agent: "admin-assistant", idempotencyKey: key(), text }); delete net.reply[M.flash]; const j = r.json();
+    expect(r.statusCode, r.body).toBe(201); expect(j.run).toMatchObject({ status: "SUCCEEDED", output: { _label: "AI_DERIVED", _advisory: true } });
+    const sent = JSON.stringify(net.calls.filter((c) => c.path === "/api/v1/chat/completions").at(-1)!.body); for (const leak of ["hunter2", "8F3K-22QX", "9876543210", OWN.id]) expect(sent, leak).not.toContain(leak);
+    expect(net.calls.at(-1)!.body!["user"]).toBeUndefined();
+    expect((await q<{ input_sha256: string }>("select input_sha256 from ai_task_runs where id = $1", [j.run.id]))[0]!.input_sha256).toMatch(/^[0-9a-f]{64}$/); // the prompt text itself is never stored
     expect(JSON.stringify(await q("select * from ai_task_runs where id = $1", [j.run.id]))).not.toContain("hunter2");
     expect((await call("POST", "/admin/ai/agents/run", OWN.token, { agent: "learning-explanation", idempotencyKey: key(), outcomeId: randomUUID() })).statusCode).toBe(404); // only the caller's own paper outcome
-    expect(((await call("GET", "/admin/ai/agents", ADM2.token)).json().agents as unknown[]).length).toBe(10);
   });
 });
 
@@ -313,7 +345,7 @@ describe("analytics, monitoring and permissions", () => {
   it("analytics separate actual from estimated, count fallbacks and escalations, filter by model and task; request history and errors carry no user", async () => {
     const a = (await call("GET", "/admin/ai/analytics", ADM2.token)).json(); expect(a.totals.requests).toBeGreaterThan(5); expect(a.totals.fallbacks).toBeGreaterThan(0); expect(a.totals.escalations).toBeGreaterThan(0); expect(a.totals.actualUsd).toBeGreaterThan(0); expect(a.totals.estimatedUsd).toBeGreaterThan(0);
     expect(a.byModel.map((x: { key: string }) => x.key)).toEqual(expect.arrayContaining([M.flash, M.qwen, M.pro])); expect(a.byTask.find((x: { key: string }) => x.key === "SENTIMENT")).toMatchObject({ agent: "Sentiment analysis" }); expect(a.daily.length).toBeGreaterThan(0);
-    const f = (await call("GET", `/admin/ai/analytics?model=${encodeURIComponent(M.qwen)}&task=SIGNAL_CLASSIFICATION`, OWN.token)).json(); expect(f.byModel.map((x: { key: string }) => x.key)).toEqual([M.qwen]);
+    const f = (await call("GET", `/admin/ai/analytics?model=${encodeURIComponent(M.qwen)}&task=NEWS_CLASSIFICATION`, OWN.token)).json(); expect(f.byModel.map((x: { key: string }) => x.key)).toEqual([M.qwen]);
     expect((await call("GET", "/admin/ai/analytics?since=2026-01-01T00:00:00Z&until=2026-12-31T00:00:00Z", OWN.token)).statusCode).toBe(422); // at most 93 days
     const rq = (await call("GET", "/admin/ai/requests?failures=true&limit=20", ADM2.token)).json().requests as Array<Record<string, unknown>>; expect(rq.length).toBeGreaterThan(0); expect(rq.every((x) => x["outcome"] !== "OK")).toBe(true);
     expect(JSON.stringify(rq)).not.toContain(OWN.id); expect(Object.keys(rq[0]!)).not.toContain("userId");

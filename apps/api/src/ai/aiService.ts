@@ -14,6 +14,7 @@ import { evaluateQuality, type QualityResult } from "./quality.js";
 import { fenceUntrusted, redactForAi } from "./redact.js";
 import { AGENT_LABELS, AGENT_NAMES, DIRECTIVE_ASSIGNMENTS, evaluateFamily, FAMILIES, GATEWAY_PROVIDER, healthState, ineligible, tokensFor, worstCaseUsd, type Family, type ModelHealth } from "./routing.js";
 import { AI_TASKS, TASK_SPECS, isAiTask, renderPrompt, type AiTask } from "./tasks.js";
+import { hasTelegramEvidence, isTelegramSourcedTask, TELEGRAM_AI_BLOCK, TELEGRAM_AI_MESSAGE, TELEGRAM_AI_REASON } from "./telegramGate.js";
 
 export { worstCaseUsd };
 type Db = Parameters<typeof listAiModels>[0] & { execute: (q: unknown) => Promise<unknown> };
@@ -143,6 +144,7 @@ export class AiService {
     const monthlyBudgetUsd = num("monthlyBudgetUsd", 0, 10000), maxInputTokens = num("maxInputTokens", 256, 32000, true), qualityMin = num("qualityMin", 0, 1);
     if (b["complex"] !== undefined && typeof b["complex"] !== "boolean") throw bad("complex must be true or false");
     if (enabled && !primary) throw bad("an enabled route needs a primary model");
+    if (enabled && isTelegramSourcedTask(task)) throw bad(TELEGRAM_AI_MESSAGE, [TELEGRAM_AI_REASON]); // telegramGate.ts: such a route can be configured but never enabled
     for (const c of [primary, fallback, escalation ?? null]) { if (!c) continue; const m = await getAiModel(this.d.db, adminId, c.provider, c.model); if (!m) throw bad("the model is not in the catalogue", ["unknown_model"]); if (enabled && m.approval !== "APPROVED") throw bad("only APPROVED models can be routed", ["model_not_approved"]); }
     if (primary && fallback && primary.model === fallback.model) throw bad("the fallback must differ from the primary");
     if (primary && escalation && primary.model === escalation.model) throw bad("the escalation model must differ from the primary");
@@ -191,6 +193,7 @@ export class AiService {
     if (typeof b.enable !== "boolean") throw bad("enable must be true or false");
     const recs = await this.recommendations(ownerId), out: Array<{ task: string; applied: boolean; reason: string | null }> = [];
     for (const t of tasks as string[]) {
+      if (b.enable === true && isTelegramSourcedTask(t)) { out.push({ task: t, applied: false, reason: TELEGRAM_AI_MESSAGE }); continue; } // telegramGate.ts
       const r = recs.find((x) => x.task === t)!, legs = [r.primary, r.fallback, r.escalation].filter((x): x is NonNullable<typeof x> => x !== null);
       const missing = legs.find((l) => !l.best); if (missing) { out.push({ task: t, applied: false, reason: `no eligible ${missing.label} model is listed` }); continue; }
       const unapproved = legs.find((l) => !l.best!.approved); if (unapproved) { out.push({ task: t, applied: false, reason: `approve ${unapproved.best!.modelId} first` }); continue; }
@@ -405,6 +408,8 @@ export class AiService {
       const r = await finishAiRun(this.d.db, userId, run.id, { provider: null, model: null, attempts: [], promptId: spec.prompt.id, promptVersion: spec.prompt.version, promptSha256: spec.prompt.sha256, output: null, inputTokens: null, outputTokens: null, costClass: null, actualCostUsd: null, estimatedCostUsd: null, errorCode: null, ...f });
       return { run: r ?? run, created: true, escalation };
     };
+    // 0. Telegram AI compliance gate (telegramGate.ts): Telegram-sourced content never reaches a model; refused before the route, the budget or any model is consulted
+    if (isTelegramSourcedTask(task) || (await hasTelegramEvidence(this.d.db as never, o.evidenceRefs))) return finish({ status: "BLOCKED", errorCode: TELEGRAM_AI_BLOCK });
     // 1. task classification + model policy: the route, enabled; the leg this run uses (primary + fallback, or the escalation model)
     const route = (await listAiRoutes(this.d.db, userId)).find((r) => r.task === task);
     if (!route || !route.enabled || !route.primary) return finish({ status: "BLOCKED", errorCode: "TASK_NOT_ENABLED" });
