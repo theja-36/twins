@@ -17,6 +17,10 @@ TWINS_HOSTNAME {
 		header_up X-Forwarded-Proto https
 		health_uri /login
 		health_interval 30s
+		# the web app answers 307 to Host 127.0.0.1:3180 (loopback origin redirect); check with the public host name
+		health_headers {
+			Host TWINS_HOSTNAME
+		}
 	}
 	log {
 		output stdout
