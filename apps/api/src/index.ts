@@ -136,6 +136,7 @@ import { registerMessageLabelRoutes } from "./messageLabelsApi.js";
 import { registerEmergencyPolicyRoutes } from "./emergencyPolicyApi.js";
 import { registerManagementPolicyRoutes } from "./managementPolicyApi.js";
 import { registerAutoReleaseRoutes } from "./autoReleaseApi.js";
+import { registerTradingModeRoutes, tradingModeStore } from "./tradingModeApi.js";
 import { registerOpenApiRoute } from "./openapi.js";
 import { registerLiveRoutes } from "./liveApi.js";
 import { createIntakeService, type IntakeEnqueue } from "./intakeService.js";
@@ -656,6 +657,7 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
   registerEmergencyPolicyRoutes(app, { auth: authService, db }); // Phase 9 step 37 (EX-12): the owner's emergency-position policy
   registerManagementPolicyRoutes(app, { auth: authService, db }); // Phase 9 step 38 (EX-06, RE-06): the owner's management policy
   registerAutoReleaseRoutes(app, { auth: authService, db }); // Phase 10 step 42: the administrator's auto-release rule at the review gate
+  registerTradingModeRoutes(app, { auth: authService, store: tradingModeStore(db) }); // 0107: the trader's Paper / Live mode selection; LIVE is always refused (locked) and audit-logged
   app.get("/metrics", async (request, reply) => {
     if (!checkBearerToken(request.headers.authorization)) return reply.code(401).send({ error: "Unauthorized" });
     return reply.header("content-type", "text/plain; version=0.0.4").header("cache-control", "no-store").send(apiMetrics().registry.renderPrometheus());

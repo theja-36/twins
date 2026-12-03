@@ -263,6 +263,12 @@ input[type="file"].input{padding:6px 8px}input[type="file"]::file-selector-butto
 input[type="checkbox"],input[type="radio"]{accent-color:var(--accent);width:16px;height:16px}
 /* a deliberate approval tick-box (platform policies, auto-release) is a 24px target (WCAG 2.2 target-size; found by the Phase D axe sweep) */
 input[type="checkbox"].confirm-box{width:24px;height:24px;flex:none}
+/* 0107 the Paper / Live trading mode choice: each option is a 24px radio target with its text beside it; the locked Live option stays readable (not greyed out of sight) */
+.mode-choice{display:grid;gap:10px;margin:0;padding:0;border:0}
+.mode-choice label{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--s1)}
+.mode-choice input[type="radio"]{width:24px;height:24px;flex:none;margin:0}
+.mode-choice label.locked{background:var(--s2);cursor:not-allowed}
+.mode-gates{margin:0;padding-left:18px}
 
 /* segmented control (tabs), and the section switchers built from links */
 .tabs{display:inline-flex;gap:2px;padding:3px;margin-bottom:16px;background:var(--s2);border:1px solid var(--line);border-radius:10px;max-width:100%;overflow:auto;scrollbar-width:none}

@@ -7,6 +7,7 @@ import { AuthService, memoryAuthStore } from "@twins/auth";
 import { ApprovalError } from "@twins/decision";
 import { registerAuthRoutes } from "../../apps/api/src/authApi";
 import { registerUserRoutes } from "../../apps/api/src/userApi";
+import { registerTradingModeRoutes } from "../../apps/api/src/tradingModeApi";
 import { registerIntegrationRoutes } from "../../apps/api/src/integrationsApi";
 import { registerNewsSourceRoutes } from "../../apps/api/src/newsSourcesApi";
 import { registerWebIntelRoutes } from "../../apps/api/src/webIntelApi";
@@ -76,6 +77,9 @@ export async function build(b: Behaviour = {}) {
   const store = memoryAuthStore(), seen: string[] = [];
   const auth = new AuthService({ store, audit: async () => undefined, config: { scrypt: { N: 2 ** 10, r: 8, p: 1 }, sessionIdleSeconds: 3600 } });
   const app = Fastify(); registerAuthRoutes(app, { auth }); registerUserRoutes(app, { auth, ops: fakeOps(() => seen, b), now: () => NOW });
+  // 0107: the trader's Paper / Live mode selection (fixed shapes; LIVE is always refused; the real rules are proven in tests/integration/trading/tradingModeSelection.test.ts)
+  registerTradingModeRoutes(app, { auth, env: { TRADING_MODE: "paper" }, store: { selection: async (u: string) => { seen.push(u); return null; }, ownerAuthorisation: async () => null, accounts: async (u: string) => { seen.push(u); return []; }, autoExecution: async () => null,
+    selectPaper: async (_u: string, o: { expectedLatest: number }) => ({ version: o.expectedLatest + 1, createdAt: NOW.toISOString() }), recordRefusedLive: async () => undefined } });
   const inst = { id: "00000000-0000-4000-8000-000000000071", providerId: "mock-test", providerName: "Test provider", name: "t", scope: "USER", hubSupport: "FULL", testOnly: true, config: {}, dimensions: { config: "CONFIGURED", auth: "NONE", connectivity: "UNKNOWN", ingestion: "NONE", quality: "UNKNOWN", admin: "DISABLED" }, summary: "CONFIGURED", provenance: "UNAVAILABLE", disconnected: false, credential: { state: "NONE", activeVersion: null, versions: 0 }, lastTest: { at: null, ok: null, errorCode: null }, createdAt: NOW.toISOString(), updatedAt: NOW.toISOString() };
   const check = { id: "00000000-0000-4000-8000-000000000072", instrument: "NSE:NIFTY 50", observationType: "QUOTE", providers: ["mock-test"], verdict: "UNAVAILABLE", observations: [], issues: [], toleranceBps: null, differenceBps: null, createdAt: NOW.toISOString() };
   const feedScope: { mode: "OWNER_ONLY"; ownerUserId: string; alsoUserIds: string[] } = { mode: "OWNER_ONLY", ownerUserId: "", alsoUserIds: [] }; // D26: the bootstrapped administrator is the same licence holder in this harness

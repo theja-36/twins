@@ -35,5 +35,6 @@ export * from "./messageLabelStore";
 export * from "./emergencyPolicyStore";
 export * from "./managementPolicyStore";
 export * from "./autoRulesStore";
+export * from "./tradingModeStore";
 export * from "./traderTelegramStore";
 export * from "./contractMasterStore";

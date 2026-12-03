@@ -1,0 +1,262 @@
+{
+ "_note": "Output of the REAL /trading-mode routes (apps/api/src/tradingModeApi.ts) over a synthetic store: SYNTHETIC trader, one paper account, no auto-execution rule, no owner authorisation.",
+ "initial": {
+  "version": "trading-mode-v1",
+  "requested": "PAPER",
+  "effective": "PAPER",
+  "selection": {
+   "version": 0,
+   "selectedAt": null
+  },
+  "live": {
+   "status": "LOCKED",
+   "reason": "Live trading is not yet authorised. TWINS is a paper-trading platform: every activation gate below must be met first, and none is today.",
+   "gates": [
+    {
+     "id": "OWNER_AUTHORISATION",
+     "label": "Explicit owner authorisation",
+     "status": "NOT_MET",
+     "detail": "The platform owner has not recorded an authorisation for live trading."
+    },
+    {
+     "id": "BROKER_WRITE_INTEGRATION",
+     "label": "Approved broker integration with write permission",
+     "status": "NOT_MET",
+     "detail": "No broker integration with order-placement permission is approved; broker connections are read-only."
+    },
+    {
+     "id": "SECURE_CREDENTIALS",
+     "label": "Secure credential management",
+     "status": "NOT_MET",
+     "detail": "No secure store for live broker credentials is configured; no live credentials are used."
+    },
+    {
+     "id": "INDEPENDENT_LIVE_CONFIGURATION",
+     "label": "Independent live configuration",
+     "status": "NOT_MET",
+     "detail": "Every process runs in paper mode; a separate live configuration does not exist."
+    },
+    {
+     "id": "ACCOUNT_VERIFICATION",
+     "label": "Account and environment verification",
+     "status": "NOT_MET",
+     "detail": "No live broker account or live environment has been verified."
+    },
+    {
+     "id": "TRADER_CONFIRMATION",
+     "label": "Explicit trader confirmation",
+     "status": "NOT_MET",
+     "detail": "Live trading cannot be confirmed until the gates above are met."
+    },
+    {
+     "id": "RISK_POLICY_APPROVAL",
+     "label": "Risk policy approval for live trading",
+     "status": "NOT_MET",
+     "detail": "No risk policy has been approved for live trading."
+    },
+    {
+     "id": "AUDIT_LOGGING",
+     "label": "Audit logging of live orders",
+     "status": "NOT_MET",
+     "detail": "No audit trail for live orders has been built and verified."
+    },
+    {
+     "id": "ORDER_PREVIEW",
+     "label": "Order preview and confirmation",
+     "status": "NOT_MET",
+     "detail": "No live order preview and confirmation step exists."
+    },
+    {
+     "id": "KILL_SWITCH_VERIFICATION",
+     "label": "Kill switch and emergency disable verified",
+     "status": "NOT_MET",
+     "detail": "The kill switch and emergency disable have not been verified against a live order path."
+    },
+    {
+     "id": "ACTIVATION_PROCEDURE",
+     "label": "Documented activation procedure",
+     "status": "NOT_MET",
+     "detail": "No documented and approved live activation procedure exists."
+    }
+   ],
+   "unmet": [
+    "OWNER_AUTHORISATION",
+    "BROKER_WRITE_INTEGRATION",
+    "SECURE_CREDENTIALS",
+    "INDEPENDENT_LIVE_CONFIGURATION",
+    "ACCOUNT_VERIFICATION",
+    "TRADER_CONFIRMATION",
+    "RISK_POLICY_APPROVAL",
+    "AUDIT_LOGGING",
+    "ORDER_PREVIEW",
+    "KILL_SWITCH_VERIFICATION",
+    "ACTIVATION_PROCEDURE"
+   ]
+  },
+  "execution": {
+   "engine": "PAPER",
+   "accounts": [
+    {
+     "name": "Paper account",
+     "tradingMode": "paper"
+    }
+   ],
+   "autoExecution": {
+    "enabled": false,
+    "mode": null
+   },
+   "environmentPaperOnly": true,
+   "brokerOrders": false
+  },
+  "consistent": true,
+  "notes": [
+   "Paper Trading is the only mode TWINS runs today: orders are simulated with paper fills; no order ever reaches a broker and no real money is used.",
+   "Live Trading stays locked until every activation gate is met; selecting it here is refused and recorded.",
+   "Your automatic paper trading rule, risk policy, limits and the kill switch are unchanged by this choice."
+  ]
+ },
+ "liveRefused": {
+  "status": 403,
+  "body": {
+   "error": "LIVE_MODE_LOCKED",
+   "message": "Live trading is not authorised: your mode stays Paper Trading. Every live activation gate must be met first.",
+   "reasons": [
+    "OWNER_AUTHORISATION",
+    "BROKER_WRITE_INTEGRATION",
+    "SECURE_CREDENTIALS",
+    "INDEPENDENT_LIVE_CONFIGURATION",
+    "ACCOUNT_VERIFICATION",
+    "TRADER_CONFIRMATION",
+    "RISK_POLICY_APPROVAL",
+    "AUDIT_LOGGING",
+    "ORDER_PREVIEW",
+    "KILL_SWITCH_VERIFICATION",
+    "ACTIVATION_PROCEDURE"
+   ],
+   "effective": "PAPER"
+  }
+ },
+ "setPaper": {
+  "requested": "PAPER",
+  "effective": "PAPER",
+  "selection": {
+   "version": 1,
+   "selectedAt": "2031-01-06T05:00:00.000Z"
+  }
+ },
+ "afterSet": {
+  "version": "trading-mode-v1",
+  "requested": "PAPER",
+  "effective": "PAPER",
+  "selection": {
+   "version": 1,
+   "selectedAt": "2031-01-06T05:00:00.000Z"
+  },
+  "live": {
+   "status": "LOCKED",
+   "reason": "Live trading is not yet authorised. TWINS is a paper-trading platform: every activation gate below must be met first, and none is today.",
+   "gates": [
+    {
+     "id": "OWNER_AUTHORISATION",
+     "label": "Explicit owner authorisation",
+     "status": "NOT_MET",
+     "detail": "The platform owner has not recorded an authorisation for live trading."
+    },
+    {
+     "id": "BROKER_WRITE_INTEGRATION",
+     "label": "Approved broker integration with write permission",
+     "status": "NOT_MET",
+     "detail": "No broker integration with order-placement permission is approved; broker connections are read-only."
+    },
+    {
+     "id": "SECURE_CREDENTIALS",
+     "label": "Secure credential management",
+     "status": "NOT_MET",
+     "detail": "No secure store for live broker credentials is configured; no live credentials are used."
+    },
+    {
+     "id": "INDEPENDENT_LIVE_CONFIGURATION",
+     "label": "Independent live configuration",
+     "status": "NOT_MET",
+     "detail": "Every process runs in paper mode; a separate live configuration does not exist."
+    },
+    {
+     "id": "ACCOUNT_VERIFICATION",
+     "label": "Account and environment verification",
+     "status": "NOT_MET",
+     "detail": "No live broker account or live environment has been verified."
+    },
+    {
+     "id": "TRADER_CONFIRMATION",
+     "label": "Explicit trader confirmation",
+     "status": "NOT_MET",
+     "detail": "Live trading cannot be confirmed until the gates above are met."
+    },
+    {
+     "id": "RISK_POLICY_APPROVAL",
+     "label": "Risk policy approval for live trading",
+     "status": "NOT_MET",
+     "detail": "No risk policy has been approved for live trading."
+    },
+    {
+     "id": "AUDIT_LOGGING",
+     "label": "Audit logging of live orders",
+     "status": "NOT_MET",
+     "detail": "No audit trail for live orders has been built and verified."
+    },
+    {
+     "id": "ORDER_PREVIEW",
+     "label": "Order preview and confirmation",
+     "status": "NOT_MET",
+     "detail": "No live order preview and confirmation step exists."
+    },
+    {
+     "id": "KILL_SWITCH_VERIFICATION",
+     "label": "Kill switch and emergency disable verified",
+     "status": "NOT_MET",
+     "detail": "The kill switch and emergency disable have not been verified against a live order path."
+    },
+    {
+     "id": "ACTIVATION_PROCEDURE",
+     "label": "Documented activation procedure",
+     "status": "NOT_MET",
+     "detail": "No documented and approved live activation procedure exists."
+    }
+   ],
+   "unmet": [
+    "OWNER_AUTHORISATION",
+    "BROKER_WRITE_INTEGRATION",
+    "SECURE_CREDENTIALS",
+    "INDEPENDENT_LIVE_CONFIGURATION",
+    "ACCOUNT_VERIFICATION",
+    "TRADER_CONFIRMATION",
+    "RISK_POLICY_APPROVAL",
+    "AUDIT_LOGGING",
+    "ORDER_PREVIEW",
+    "KILL_SWITCH_VERIFICATION",
+    "ACTIVATION_PROCEDURE"
+   ]
+  },
+  "execution": {
+   "engine": "PAPER",
+   "accounts": [
+    {
+     "name": "Paper account",
+     "tradingMode": "paper"
+    }
+   ],
+   "autoExecution": {
+    "enabled": false,
+    "mode": null
+   },
+   "environmentPaperOnly": true,
+   "brokerOrders": false
+  },
+  "consistent": true,
+  "notes": [
+   "Paper Trading is the only mode TWINS runs today: orders are simulated with paper fills; no order ever reaches a broker and no real money is used.",
+   "Live Trading stays locked until every activation gate is met; selecting it here is refused and recorded.",
+   "Your automatic paper trading rule, risk policy, limits and the kill switch are unchanged by this choice."
+  ]
+ }
+}

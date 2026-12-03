@@ -750,6 +750,13 @@
       "when": 1797437831288,
       "tag": "0106_security_role_and_platform_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1797441431288,
+      "tag": "0107_trading_mode_selection",
+      "breakpoints": true
     }
   ]
 }

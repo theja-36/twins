@@ -12,6 +12,7 @@ import { formatDecimal, formatMoney } from "@/lib/format";
 import { OpenPaperAccount } from "@/components/control/CapitalRiskScreen";
 import { AutoExecutionSummary } from "@/components/control/AutoExecutionCard";
 import { TelegramLinkSummary } from "@/components/control/TelegramLinkCard";
+import { TradingModeSummary } from "@/components/control/TradingModeCard";
 import { PageHead } from "@/ui/primitives";
 import { Figures, KV2, Note, RSection, StatusPill } from "@/ui/reference";
 import { Icon } from "@/ui/icons";
@@ -62,6 +63,9 @@ export function SettingsScreen({ user }: { user: PublicUser }) {
           </RSection>
           <RSection n={6} icon="send" title="Telegram signals" testId="set-telegram" className="page-block" aside={<Link href="/capital-risk#cr-t" className="linkarrow">Change<Icon name="arrow" /></Link>}>
             <TelegramLinkSummary />
+          </RSection>
+          <RSection n={7} icon="gauge" title="Trading mode" testId="set-trading-mode" className="page-block" aside={<Link href="/capital-risk#cr-m" className="linkarrow">Details<Icon name="arrow" /></Link>}>
+            <TradingModeSummary />
           </RSection>
         </div>
       </div>

@@ -203,6 +203,9 @@ export const PRIVATE_ROUTES: readonly RouteEntry[] = [
   // Phase 10 step 42: the trader's own auto-execution rule (PAPER only)
   r({ id: "trader.autoExecution.get", method: "GET", path: "/auto-execution", scope: "PRIVATE", permission: "decisions:read", query: none, response: "AutoExecutionResponse" }),
   r({ id: "trader.autoExecution.set", method: "POST", path: "/auto-execution", scope: "PRIVATE", permission: "decisions:approve", query: none, body: { required: ["enabled", "minStrength", "maxTradesPerDay", "expectedVersion"], optional: [] }, response: "AutoExecutionSetResponse" }),
+  // 0107 (3 Dec 2026): the trader's own Paper / Live mode selection. LIVE is always refused (403 LIVE_MODE_LOCKED) while any live activation gate is unmet; the effective mode is computed by the server
+  r({ id: "trader.tradingMode.get", method: "GET", path: "/trading-mode", scope: "PRIVATE", permission: "capital:read", query: none, response: "TradingModeResponse" }),
+  r({ id: "trader.tradingMode.set", method: "POST", path: "/trading-mode", scope: "PRIVATE", permission: "settings:write", query: none, body: { required: ["mode", "expectedVersion"], optional: [] }, response: "TradingModeSetResponse" }),
   // Phase 10 step 43 (0101): the trader's own Telegram link (state, a one-time code for the platform's bot, unlinking)
   r({ id: "trader.telegram.get", method: "GET", path: "/telegram-link", scope: "PRIVATE", permission: "decisions:read", query: none, response: "TelegramLinkResponse" }),
   r({ id: "trader.telegram.linkCode", method: "POST", path: "/telegram-link/code", scope: "PRIVATE", permission: "decisions:approve", query: none, body: { required: [], optional: [] }, response: "TelegramLinkCodeResponse" }),

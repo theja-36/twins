@@ -17,6 +17,7 @@ import { CapitalForm, RiskPolicyForm } from "./CapitalRiskForms";
 import { StressSection } from "./StressSection";
 import { AutoExecutionCard } from "./AutoExecutionCard";
 import { TelegramLinkCard } from "./TelegramLinkCard";
+import { TradingModeCard } from "./TradingModeCard";
 
 const NOT_SET = <span className="muted">not set</span>;
 const money = (v: string | null, cur = "INR") => (v === null ? NOT_SET : <span className="num">{formatMoney(v, cur)}</span>);
@@ -82,6 +83,7 @@ export function CapitalRiskScreen() {
       </PageHead>
       <div className="grid">
         {sel.query.data && sel.accounts.length === 0 && <OpenPaperAccount />}
+        <Section id="cr-m" title="Trading mode"><TradingModeCard /></Section>
         <DataRegion state={accountsState} what="accounts" deniedNote="Capital and risk are private to a trading account." emptyHint="You have no trading account yet. Open a paper account above to set your capital and limits." onRetry={() => void sel.query.refetch()}>
           {sel.account && (
             <div className="grid">

@@ -37,6 +37,7 @@ import { MESSAGE_LABEL_RELAY_SCHEMAS } from "./schemas.messageLabels";
 import { EMERGENCY_POLICY_RELAY_SCHEMAS } from "./schemas.emergencyPolicy";
 import { MANAGEMENT_POLICY_RELAY_SCHEMAS } from "./schemas.managementPolicy";
 import { AUTO_RULES_RELAY_SCHEMAS } from "./schemas.autoRules";
+import { TRADING_MODE_RELAY_SCHEMAS } from "./schemas.tradingMode";
 import { TELEGRAM_LINK_RELAY_SCHEMAS } from "./schemas.telegramLink";
 
 export const LoginBody = z.strictObject({ email: z.string().min(3).max(254), password: z.string().min(1).max(1024) });
@@ -93,6 +94,7 @@ export const RELAY_RESPONSE_SCHEMAS: Readonly<Record<string, z.ZodType | undefin
   ...EMERGENCY_POLICY_RELAY_SCHEMAS, // Phase 9 step 37 (EX-12)
   ...MANAGEMENT_POLICY_RELAY_SCHEMAS, // Phase 9 step 38 (EX-06, RE-06)
   ...AUTO_RULES_RELAY_SCHEMAS, // Phase 10 step 42 (0100): the auto-release and auto-execution rules
+  ...TRADING_MODE_RELAY_SCHEMAS, // 0107: the trader's Paper / Live mode selection (effective PAPER only)
   ...TELEGRAM_LINK_RELAY_SCHEMAS, // Phase 10 step 43 (0101): the trader's own Telegram link
 };
 export const relaySchemaFor = (routeId: string): z.ZodType => RELAY_RESPONSE_SCHEMAS[routeId] ?? AnyJsonObject;

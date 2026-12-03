@@ -41,9 +41,9 @@ TB="/opt/twins/incoming/twins-$SHA.tar.gz"; REL="/opt/twins/releases/$SHA"
 [ "$(sha256sum "$TB" | cut -d' ' -f1)" = "$SUM" ] || { echo "archive checksum mismatch after copy" >&2; exit 1; }
 if [ -f "$REL/.extracted" ]; then echo "release $REL already extracted"; else
   rm -rf "$REL.tmp"; mkdir -p "$REL.tmp"; tar -xzf "$TB" -C "$REL.tmp"; chmod -R go-w "$REL.tmp"; touch "$REL.tmp/.extracted"; mv "$REL.tmp" "$REL"; fi
-cd "$REL"
+cd "$REL"; mkdir -p /opt/twins/build-logs; chmod 700 /opt/twins/build-logs
 export DOCKER_BUILDKIT=1
-b() { echo "── building $1"; nice -n 10 ionice -c3 docker build --progress=plain -q "${@:2}" -t "$1" . >/dev/null; docker image inspect -f "   $1  {{.Id}}  {{.Size}} bytes  {{.Architecture}}" "$1"; }
+b() { echo "── building $1"; nice -n 10 ionice -c3 docker build --progress=plain "${@:2}" -t "$1" . >"/opt/twins/build-logs/$(echo "$1" | tr ":/" "__").log" 2>&1 || { echo "   FAILED: tail of the build log:"; tail -25 "/opt/twins/build-logs/$(echo "$1" | tr ":/" "__").log"; exit 1; }; docker image inspect -f "   $1  {{.Id}}  {{.Size}} bytes  {{.Architecture}}" "$1"; }
 b "twins-app:$SHA" -f infrastructure/staging/Dockerfile
 b "twins-frontend:$SHA" -f infrastructure/production/Dockerfile.frontend
 b "twins-backup:$SHA-pg$PGM" -f infrastructure/vps-hostinger/Dockerfile.backup --build-arg "APP_IMAGE=twins-app:$SHA" --build-arg "PG_IMAGE=postgres:$PGM-bookworm"

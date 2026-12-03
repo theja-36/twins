@@ -9,3 +9,4 @@ export * from "./marketdata/index";
 export * from "./http/boundedBody";
 export * from "./options/index";
 export * from "./http/safeUrl";
+export * from "./tradingMode";
