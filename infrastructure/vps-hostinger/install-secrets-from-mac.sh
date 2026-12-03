@@ -21,7 +21,7 @@ case "$MODE" in dedicated) DBH=twins-postgres;; reuse) DBH=hos-postgres;; *) die
 
 kc_has() { security find-generic-password -s "$KC" -a "$1" >/dev/null 2>&1; }
 kc_get() { security find-generic-password -s "$KC" -a "$1" -w 2>/dev/null || die "Keychain item '$1' (service $KC) is missing"; }
-for a in pg-owner pg-app pg-auth pg-platform pg-system pg-trader_bot redis api-service-key telegram-webhook-secret vault-key-ids vault-active; do kc_has "$a" || die "required Keychain item '$a' is missing (service $KC)"; done
+for a in pg-owner pg-app pg-auth pg-platform pg-system redis api-service-key telegram-webhook-secret vault-key-ids vault-active; do kc_has "$a" || die "required Keychain item '$a' is missing (service $KC)"; done
 
 CTL="$(mktemp -d "${TMPDIR:-/tmp}/twins-ssh.XXXXXX")/c"
 SSH=(ssh -o ControlMaster=auto -o ControlPath="$CTL" -o ControlPersist=120 -o BatchMode=yes "$HOST")
@@ -40,13 +40,20 @@ put() {
 }
 item() { printf %s "$(kc_get "$2")" | put "$1" "${3:-1000}"; }                                  # one Keychain item -> one file
 opt_item() { if kc_has "$2"; then item "$@"; else printf '' | put "$1" "${3:-1000}"; fi; }    # optional: an EMPTY file when the item does not exist
+# Cloudflare R2 credentials must have their exact shape (id 32 hex, secret 64 hex): a damaged copy/paste is refused here, before anything reaches the VPS.
+# Only the item NAME is printed, never the value or its length.
+r2_shape() { local v; v="$(kc_get "$1")"; [[ "$v" =~ ^[0-9a-f]{$2}$ ]] || die "Keychain item '$1' does not have the R2 shape ($2 lowercase hex characters); re-save it without extra characters"; }
+if kc_has offhost-s3-access-key-id || kc_has offhost-s3-secret-access-key; then r2_shape offhost-s3-access-key-id 32; r2_shape offhost-s3-secret-access-key 64; fi
 db_url() { if [ "$1" = owner ]; then printf 'postgresql://twins_owner:%s@%s:5432/twins' "$(kc_get pg-owner)" "$DBH"; else printf 'postgresql://twins_%s:%s@%s:5432/twins' "$1" "$(kc_get "pg-$1")" "$DBH"; fi; }
 
 echo "Keychain service $KC -> $HOST:/opt/twins/secrets (database mode $MODE, host $DBH)$([ "$DRY" = yes ] && echo '  DRY RUN: nothing is sent')"
 item pg_owner_password pg-owner
 [ "$MODE" != dedicated ] || item postgres_init_password pg-owner 70
-for r in app auth platform system trader_bot; do item "pg_${r}_password" "pg-$r"; done
-for r in owner app auth platform system trader_bot; do db_url "$r" | put "db_url_$r" 1000; done
+for r in app auth platform system; do item "pg_${r}_password" "pg-$r"; done
+for r in owner app auth platform system; do db_url "$r" | put "db_url_$r" 1000; done
+# twins_trader_bot (SE-13): from the Keychain when the Mac has it; otherwise generated ON THE VPS below. It is NOT added to the Mac Keychain here: the Mac
+# launcher would then point the running :3180 trader bot at a role that instance does not have.
+TB_FROM_KC=no; if kc_has pg-trader_bot; then TB_FROM_KC=yes; item pg_trader_bot_password pg-trader_bot; db_url trader_bot | put db_url_trader_bot 1000; fi
 item redis_password redis 999
 printf 'redis://default:%s@twins-redis:6379' "$(kc_get redis)" | put redis_url 1000
 item api_key api-service-key
@@ -64,6 +71,8 @@ done
 if [ "$DRY" = no ]; then
   "${SSH[@]}" 'set -e; umask 077; d=/opt/twins/secrets
     if [ ! -s $d/alert_relay_token ]; then t=$(mktemp $d/.in.XXXXXX); openssl rand -hex 24 | tr -d "\n" > $t; chown 1000:1000 $t; chmod 0400 $t; mv -f $t $d/alert_relay_token; echo "  alert_relay_token: generated on the VPS ($(stat -c %s $d/alert_relay_token) bytes)"; else echo "  alert_relay_token: kept"; fi
+    if [ ! -s $d/pg_trader_bot_password ]; then t=$(mktemp $d/.in.XXXXXX); openssl rand -hex 24 | tr -d "\n" > $t; chown 1000:1000 $t; chmod 0400 $t; mv -f $t $d/pg_trader_bot_password; echo "  pg_trader_bot_password: generated on the VPS"; else echo "  pg_trader_bot_password: kept"; fi
+    if [ ! -s $d/db_url_trader_bot ]; then t=$(mktemp $d/.in.XXXXXX); printf "postgresql://twins_trader_bot:%s@'"$DBH"':5432/twins" "$(cat $d/pg_trader_bot_password)" > $t; chown 1000:1000 $t; chmod 0400 $t; mv -f $t $d/db_url_trader_bot; echo "  db_url_trader_bot: built on the VPS"; else echo "  db_url_trader_bot: kept"; fi
     for n in alert_webhook_url alert_webhook_secret alert_telegram_bot_token alert_telegram_chat_id; do
       if [ ! -e $d/$n ]; then : > $d/$n; chown 1000:1000 $d/$n; chmod 0400 $d/$n; echo "  $n: created EMPTY (not configured)"; else echo "  $n: kept ($(stat -c %s $d/$n) bytes)"; fi
     done'

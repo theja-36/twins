@@ -56,10 +56,30 @@ export function buildStore(env: Env): ObjectStore {
   }
   const endpoint = need(env, "TWINS_BACKUP_S3_ENDPOINT");
   if (!/^https:\/\/|^http:\/\/127\.0\.0\.1[:/]|^http:\/\/localhost[:/]/.test(endpoint)) throw new ConfigError("TWINS_BACKUP_S3_ENDPOINT must be https (plain http only for loopback)");
+  const accessKeyId = need(env, "TWINS_BACKUP_S3_ACCESS_KEY_ID");
+  const secretAccessKey = need(env, "TWINS_BACKUP_S3_SECRET_ACCESS_KEY");
+  checkCredentialShape(endpoint, accessKeyId, secretAccessKey);
   return createS3Store({
-    endpoint, bucket: need(env, "TWINS_BACKUP_S3_BUCKET"), accessKeyId: need(env, "TWINS_BACKUP_S3_ACCESS_KEY_ID"),
-    secretAccessKey: need(env, "TWINS_BACKUP_S3_SECRET_ACCESS_KEY"), ...(env["TWINS_BACKUP_S3_REGION"] ? { region: env["TWINS_BACKUP_S3_REGION"] } : {}),
+    endpoint, bucket: need(env, "TWINS_BACKUP_S3_BUCKET"), accessKeyId,
+    secretAccessKey, ...(env["TWINS_BACKUP_S3_REGION"] ? { region: env["TWINS_BACKUP_S3_REGION"] } : {}),
   });
+}
+
+/**
+ * Refuses a credential with an obviously damaged shape BEFORE any request, so a copy/paste slip (a trailing space, quote or full stop) fails as a clear
+ * configuration error instead of an opaque 403. Messages name the variable and the expected shape only, never the value, its length or its characters.
+ * Cloudflare R2: access key id = 32 hex, secret = 64 hex. Other S3 providers: printable, no whitespace, no quotes.
+ */
+export function checkCredentialShape(endpoint: string, accessKeyId: string, secretAccessKey: string): void {
+  const r2 = /\.r2\.cloudflarestorage\.com(?::\d+)?(?:\/|$)/i.test(endpoint);
+  if (r2) {
+    if (!/^[0-9a-f]{32}$/.test(accessKeyId)) throw new ConfigError("TWINS_BACKUP_S3_ACCESS_KEY_ID does not have the Cloudflare R2 shape (32 lowercase hex characters); re-save it without extra characters");
+    if (!/^[0-9a-f]{64}$/.test(secretAccessKey)) throw new ConfigError("TWINS_BACKUP_S3_SECRET_ACCESS_KEY does not have the Cloudflare R2 shape (64 lowercase hex characters); re-save it without extra characters");
+    return;
+  }
+  for (const [name, v] of [["TWINS_BACKUP_S3_ACCESS_KEY_ID", accessKeyId], ["TWINS_BACKUP_S3_SECRET_ACCESS_KEY", secretAccessKey]] as const) {
+    if (!/^[\x21-\x7e]+$/.test(v) || /["'`]/.test(v)) throw new ConfigError(`${name} contains whitespace, quotes or non-printable characters; re-save it without extra characters`);
+  }
 }
 
 const environmentName = (env: Env): string => {
