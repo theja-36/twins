@@ -67,6 +67,12 @@ for p in capture_ingest_token:capture-ingest-token tg_api_id:tg-api-id tg_api_ha
          mail_access_code_in_email:mail-access-code-in-email offhost_s3_access_key_id:offhost-s3-access-key-id offhost_s3_secret_access_key:offhost-s3-secret-access-key; do
   opt_item "${p%%:*}" "${p#*:}"
 done
+# Alert destination (optional): the owner's Telegram alerts bot, when both Keychain items exist (shape-checked; values never printed). Otherwise the VPS-only empty files below.
+if kc_has alert-telegram-bot-token || kc_has alert-telegram-chat-id; then
+  [[ "$(kc_get alert-telegram-bot-token)" =~ ^[0-9]{6,12}:[A-Za-z0-9_-]{30,50}$ ]] || die "Keychain item 'alert-telegram-bot-token' does not have a Telegram bot token's shape"
+  [[ "$(kc_get alert-telegram-chat-id)" =~ ^-?[0-9]{5,20}$ ]] || die "Keychain item 'alert-telegram-chat-id' is not a numeric chat id"
+  item alert_telegram_bot_token alert-telegram-bot-token; item alert_telegram_chat_id alert-telegram-chat-id
+fi
 # VPS-only secrets: never overwritten when they already exist (the owner fills the alert destination later, on the VPS)
 if [ "$DRY" = no ]; then
   "${SSH[@]}" 'set -e; umask 077; d=/opt/twins/secrets
