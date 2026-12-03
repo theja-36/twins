@@ -122,9 +122,19 @@ It must end with `0 FAIL`.
 
 ### Step 6 [OWNER APPROVAL]: data cut-over from the Mac
 
-1. **R1 (Mac): freeze.** Run `bash tools/local-persistent/twins-local.sh down`, then `docker start twins-pg-local`, then `twins-local.sh backup`, then `docker stop twins-pg-local`.
-   - The Mac instance stays DOWN from here. Do not run both instances: two trader bots polling one bot token conflict, two schedulers run twice, and the paper books diverge.
-   - List the live roles: `docker exec twins-pg-local psql -U twins_owner -d twins_local -Atc "select rolname from pg_roles where rolname like 'twins\_%' order by 1"` (run before the stop).
+**One instance only (checked 3 Dec 2026).** Every process that acts on its own must run in exactly one place: the trader Telegram bot (polls the ONE bot token stored in the database; it starts automatically in any API that has the trader-bot pool), the scheduler, the paper pipeline (evaluation → decisions → paper execution → trade management, incl. trader paper auto-execution), and Telegram capture. Safeguards:
+- The VPS starts with **every switch off**, including `TRADER_BOT=off` (renders `TWINS_TRADER_BOT=off` for the API). Nothing acts on the VPS until the Mac is proven down.
+- `twins-local.sh down` stops the API, worker, scheduler, web, PostgreSQL and Redis, **but NOT the Telegram capture containers** (`twins-tg-capture-local`, `twins-tg-egress-local`, restart policy `unless-stopped`). `telegram-capture stop` is therefore a separate, mandatory step. (`stop`, not `logout`: the Mac session is kept for a rollback to the Mac.)
+- Mac switch values on 3 Dec 2026 (to be re-read at R1, not copied from here): `feed-owner` d7cb7484-…, `pipeline-stages` on, `scheduler-ops` on, web-crawl / ledger-export / market-settings absent (off), capture running.
+
+0. **R0 (Mac): record the facts before the freeze.** With the Mac still up, read the current switch files (`~/.twins-local/local/{feed-owner,feed-coholders,pipeline-stages,scheduler-ops,web-crawl,ledger-export,market-settings}`) into the VPS `switches.env` *as the target values*, but deploy first with every switch off (R4).
+1. **R1 (Mac): freeze.**
+   - `bash tools/local-persistent/twins-local.sh telegram-capture stop`
+   - `bash tools/local-persistent/twins-local.sh down`
+   - Check nothing is left: `pgrep -fl 'twins-instance=local'` prints nothing; `docker ps --filter label=twins.instance=local` and `docker ps | grep -E 'twins-(pg|redis|tg-)'` print nothing.
+   - List the live roles, then take the dump: `docker start twins-pg-local`; `docker exec twins-pg-local psql -U twins_owner -d twins_local -Atc "select rolname from pg_roles where rolname like 'twins\_%' order by 1"`; `twins-local.sh backup`.
+   - Record the frozen facts (row count of every table, audit chain heads): `node --import tsx scripts/ops/verify-audit-chain.ts --json > ~/.twins-local/local/cutover-mac-facts.json` with `DATABASE_URL` set to the owner URL, plus the row-count query from `twins-local-ops.sh restore-check`. Then `docker stop twins-pg-local`.
+   - The Mac instance stays DOWN from here. Do not run both instances: two trader bots polling one bot token conflict (Telegram answers 409), two schedulers run twice, two pipelines execute paper trades twice, and the paper books diverge.
 2. **R2: copy the dump.** `scp ~/.twins-local/local/backups/twins-local-<stamp>.dump root@<vps>:/opt/twins/state/restore.dump`, then `chmod 600` it. It is plaintext in transit only inside SSH.
 3. **R3: restore.**
    - Dedicated: `docker compose -p twins … up -d postgres` (use `lib.sh`'s `dc`, or pass the same `-f` files and `--env-file`). Run `… run --rm -e TWINS_ROLES_CREATE_ONLY=1 roles`. Create every other role from the R1 list as `NOLOGIN` (e.g. `twins_control_writer`, `twins_bot`) through `docker exec -i twins-postgres psql -U twins_owner -d twins -f -`. Then restore:
@@ -140,21 +150,26 @@ It must end with `0 FAIL`.
 4. **R4: back up, then deploy.**
    - `bash …/backup-vps.sh --pre-deploy` takes the first VPS backup and needs the age recipient.
    - `bash …/deploy.sh --i-have-owner-approval --skip-backup-first-deploy`. The flag is accepted only while no deploy is recorded; the backup was just taken.
-   - The deploy migrates any pending migrations (0103–0106 if the commit has them), applies the role scripts, starts the services and checks health. A healthy result means the API reports `tradingMode=paper` and `liveTradingEnabled=false`, the web page answers on `127.0.0.1:3180/login`, and nothing is on `0.0.0.0`.
+   - The deploy migrates any pending migrations (0103–0107 for the Mac at 103 migrations; rehearsed on a restore of real data on 3 Dec 2026), applies the role scripts, starts the services and checks health. A healthy result means the API reports `tradingMode=paper` and `liveTradingEnabled=false`, the web page answers on `127.0.0.1:3180/login`, and nothing is on `0.0.0.0`.
 5. **R5: verify.**
    - `docker compose … --profile ops run --rm ops node --import tsx scripts/ops/local-persistent/verify-db.ts`
    - `… run --rm ops node --import tsx scripts/ops/local-persistent/vault-check.ts twins` (stored credentials open with the copied key ring)
    - `bash …/audit-verify-vps.sh`
+   - **Data integrity against the freeze:** run the same verify-audit-chain `--json` and row-count query on the VPS. Every chain head and every table count must equal `cutover-mac-facts.json`, except tables written by the migrations the deploy applied (`audit_events`, `ops_alerts`: rehearsed on 3 Dec as +16 and +2 for 0103-0107) and the new empty tables. Risk/policy tables (`user_risk_policies`, `trader_policies`, `user_capital_profiles`, `quant_sizing_terms`, `emergency_position_policies`, `management_policies`, `distribution_auto_release_policies`, `risk_control_events`, `system_controls`) must hash identically (rehearsal query in `DEPLOYMENT_GATE_REPORT_2026-12-03-vps.md`).
+   - API health shows `tradingMode=paper`, `liveTradingEnabled=false`; `GET /trading-mode` shows PAPER with LIVE locked.
+5b. **R5b [OWNER APPROVAL]: switch the actors on, in one place.** Only after R1's checks and R5 pass: set `switches.env` to the Mac's R0 values (`FEED_OWNER`, `PIPELINE=on`, `SCHEDULER=on`, the rest as recorded) and `TRADER_BOT=on`; redeploy. Paper auto-execution then behaves exactly as on the Mac (same switches, same database policies). `CAPTURE` follows Step 11.
 6. **R6: trial over an SSH tunnel** (until DNS and Caddy exist). The trial settings in `twins.env.example` are on by default: `ssh -L 3180:127.0.0.1:3180 root@<vps>`, then sign in at http://localhost:3180.
 
-### Step 7 [OWNER APPROVAL]: DNS record
+### Step 7: DNS record: NOT NEEDED
 
-Add an A (and AAAA, if used) record for the chosen host name to the VPS IP. The bundle assumes no domain.
+`twins.theja.tech` already exists at Cloudflare (proxied) and reaches this VPS (verified 3 Dec 2026). Owner rule: never create, modify or recreate it. Cloudflare SSL/TLS mode is **Full** (owner, 3 Dec), which accepts Caddy's `tls internal` certificate.
 
-### Step 8 [OWNER APPROVAL]: Caddy site block, then reload `hos-caddy`
+### Step 8 [OWNER APPROVAL]: Caddy site block, then RESTART `hos-caddy` (separate explicit yes)
 
-1. Append `Caddyfile.twins-site.proposed`, with `TWINS_HOSTNAME` replaced, to `/opt/hermes-os/caddy/Caddyfile`. The file explains the backup, validate and reload commands.
-2. If the hermes Caddyfile has `admin off`, `caddy reload` cannot work, and a `docker restart hos-caddy` is needed instead. That interrupts hermes' site briefly and needs its own yes.
+1. Re-hash `/opt/hermes-os/caddy/Caddyfile` and compare with the copy in `/opt/twins/caddy-proposed/existing.Caddyfile` (another agent works on this VPS). If it changed, rebuild and re-validate the candidate first.
+2. Back up the live file (`cp -p … Caddyfile.before-twins-<stamp>`), append `/opt/twins/caddy-proposed/twins-site.block`, and validate with hos-caddy's own image in a throwaway container (`docker run --rm --network none … caddy validate`).
+3. The hermes Caddyfile has `admin off`, so `caddy reload` cannot work: `docker restart hos-caddy` is needed. Theja's Kingdom is unreachable for ~1-3 s. **Owner: do not restart or reload until explicitly approved.**
+4. Rollback: copy `Caddyfile.before-twins-<stamp>` back and restart hos-caddy again (same ~1-3 s).
 3. Then set `TWINS_PUBLIC_ORIGIN=https://<host>`, `TWINS_COOKIE_MODE=host` and `TWINS_ALLOW_INSECURE_COOKIES=false`.
 4. Redeploy **[OWNER APPROVAL]**.
 
