@@ -240,7 +240,7 @@ services:
       redis: { condition: service_healthy }
       api: { condition: service_healthy }   # the API's readiness = migrations at head
     networks: [backend, db]          # no route out: an accidental provider call fails closed (the web crawl, if switched on, is the owner's decision; see runbook "Known gaps")
-    healthcheck: { test: ["CMD", "node", "/opt/twins/heartbeat-check.mjs", "worker"], interval: 30s, timeout: 10s, retries: 3, start_period: 60s }
+    healthcheck: { test: ["CMD", "/bin/sh", "/opt/twins/entry.sh", "DATABASE_URL=db_url_system", "--", "node", "/opt/twins/heartbeat-check.mjs", "worker"], interval: 30s, timeout: 10s, retries: 3, start_period: 60s }
     stop_grace_period: 30s
     mem_limit: 1g
     cpus: 1.0
@@ -271,7 +271,7 @@ services:
       redis: { condition: service_healthy }
       api: { condition: service_healthy }
     networks: [backend, db]
-    healthcheck: { test: ["CMD", "node", "/opt/twins/heartbeat-check.mjs", "scheduler"], interval: 30s, timeout: 10s, retries: 3, start_period: 60s }
+    healthcheck: { test: ["CMD", "/bin/sh", "/opt/twins/entry.sh", "DATABASE_URL=db_url_system", "--", "node", "/opt/twins/heartbeat-check.mjs", "scheduler"], interval: 30s, timeout: 10s, retries: 3, start_period: 60s }
     stop_grace_period: 15s
     mem_limit: 256m
     cpus: 0.25
