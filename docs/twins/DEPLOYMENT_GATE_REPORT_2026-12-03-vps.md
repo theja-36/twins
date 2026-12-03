@@ -156,3 +156,10 @@ Live hermes Caddyfile sha `db29751d0c92f00b` = saved copy (unchanged). Candidate
 - Live message end-to-end still not observed (no channel post since 17:23 UTC).
 - Integration inventory (VPS database): Telegram capture (TDLib) LIVE; 2 Bot API `telegram-intake` connections enabled but unused (no webhook); Kite: 1 enabled/authenticated connection (tested 28 Nov) but **no owner feed on the VPS** (feed directory empty; last data 19 Nov), 2 expired; news-feed RSS: all 7 disabled (last data 21 Nov; nse NETWORK, pib BAD_RESPONSE), no RSS evidence stored; web-crawler (Moneycontrol) disabled (STOP); Apify enabled (tested 28 Nov, no data); OpenRouter 2 connections enabled, all 15 AI routes off; Anthropic disabled; mail = outbox (no SMTP).
 - External host change seen in the after-C9 snapshot: CrowdSec (`crowdsec.service`, started 17:29:06 UTC 3 Dec, listening 127.0.0.1:6060 and :8080) was installed by someone other than TWINS (likely the hermes-os agent). It can ban IP addresses (SSH/HTTP); TWINS did not install or configure it.
+
+## Host alerts reach Telegram (18:25 UTC 3 Dec 2026, owner yes)
+
+- Release `56541db649da` (relay published on `127.0.0.1:8099` only; preflight port check): `twins.env` backup `twins.env.before-56541db`; preflight 0 FAIL 0 WARN (8099 free); pre-deploy backup `twins-vps-20261203T182405Z.dump.age`; healthy incl. capture; paper mode, live disabled.
+- Ports: only `127.0.0.1:3180` (web) and `127.0.0.1:8099` (relay); 8099 NOT reachable from outside (checked from the workstation).
+- ONE host test alert (`twins-alert.sh --test`, INFO `alert.test`) → relay → **Telegram delivered** (relay status: delivered 1, failed 0, at 18:25:31 UTC). Host-level failures (local backup, disk guard, systemd OnFailure for backup and audit-verify) now reach the owner's Telegram.
+- After: capture READY, watching 3, no error; timers enabled (next 13:37 / 14:07 UTC); `/opt/twins/current` → `56541db649da`; existing services identical to after C9 except the new TWINS loopback listener 8099.
