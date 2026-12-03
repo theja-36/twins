@@ -96,7 +96,8 @@ export function restoreHooks(repoRoot: string): ScratchHooks {
       await c.end();
       if (n !== journal.entries.length) return { ok: true, detail: `structure check skipped: backup is at migration level ${n}, this checkout at ${journal.entries.length}` };
       try {
-        await execFileP("node", [join(repoRoot, "scripts/ci/verify-migrations.mjs")], { env: { ...process.env, DATABASE_URL: url, TWINS_VERIFY_RESTORED_COPY: "1" } }); // the scratch restore is --no-owner --no-privileges: ownership, ACLs and roles are not part of the dump
+        // cwd = repoRoot: verify-migrations reads the journal relative to its working directory, so it must match the checkout whose level was compared above
+        await execFileP("node", [join(repoRoot, "scripts/ci/verify-migrations.mjs")], { cwd: repoRoot, env: { ...process.env, DATABASE_URL: url, TWINS_VERIFY_RESTORED_COPY: "1" } }); // the scratch restore is --no-owner --no-privileges: ownership, ACLs and roles are not part of the dump
         return { ok: true, detail: `${n} migrations; structures verified` };
       } catch {
         return { ok: false, detail: "verify-migrations failed" };
