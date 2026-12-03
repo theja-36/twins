@@ -214,3 +214,40 @@ Gate 13 does not block a deploy to :3180 on the Mac. If you relax gate 10 for th
 | Expected downtime | about 2-5 minutes (builds happen before `down`) |
 | Rollback | restore the pre-deploy dump into the live database (procedure in GATE_MIGRATION_REVIEW.md section 5), restore the previous pinned backend (`backend.prev`) and frontend copy, `up`; optionally set `twins_trader_bot` NOLOGIN. Code-only rollback is NOT safe |
 | Financial risk policy impact | the 13 owner-approved changes + the approved STOP refusal; nothing else |
+
+
+## Recheck (3 Dec 2026) and gate 10 status
+
+- **Owner decision:** "No, backup first". No deploy until the off-host backup gate passes.
+- **Gate 10 preparation:** `OFFHOST_BACKUP_OWNER_SETUP.md`.
+  - R2 vs B2 compared from the official pages; both cost $0/month at TWINS size.
+  - **Cloudflare R2 recommended**: the account and the private bucket `twins-backups` already exist, and the TWINS pipeline was proven against R2 on 29 Oct.
+  - Exact owner steps: bucket locks and lifecycle; a bucket-scoped token; an age key pair kept in your custody; the two secrets entered into the Keychain through non-echoing prompts; vault key escrow.
+  - Status: **waiting for the owner**. The two Keychain items are absent and `offhost.env` does not exist.
+- **Deploy commit:** `289ecb8` = 3a7ebea + 9282a53 + ba89917 + ee359f7 + 6c6174b + 289ecb8. Docs-only commits follow it. The working tree holds only new docs.
+- **Migrations, re-verified against live (read-only):**
+  - 103 applied, 0 hash or timestamp mismatches.
+  - Pending exactly 0103 (`3cb05703`), 0104 (`bd5c721a`), 0105 (`2ae16942`), 0106 (`cae05fa3`), matching GATE_MIGRATION_REVIEW.md.
+- **Tests at 289ecb8 (3 Dec):**
+
+  | Suite | Result |
+  |---|---|
+  | `tsc -b` | clean |
+  | Unit | **5,950/5,950** |
+  | Frontend | **940/940** |
+  | Python capture | 135 OK |
+  | Integration (fresh PostgreSQL 16 + Redis 7, 107 migrations) | **2,113 passed, 0 failed, 58 skipped** (34 module-runner tests: image absent; crash/rehearsal-gated) |
+
+  Crash, outage and full Playwright runs are from 2 Dec (20/20, 1/1, 1,334 + 37 fixed); after the STOP change, the affected e2e specs ran 49/49.
+- **Live, read-only:**
+  - API ok, paper, live off.
+  - Auto-execution rule unchanged (0a852b9f, v6, enabled, 85, 5/day, PAPER).
+- **VPS SSH:** diagnosed. The server accepts the registered key; the Mac key has a passphrase and is not loaded in the agent. Owner fix: one `ssh-add` (VPS_HOSTINGER_PLAN.md §2a).
+
+**Go / no-go: NO-GO until gate 10 passes.** When the owner finishes the R2 setup, I will run, in order:
+1. a fresh local backup and its checks;
+2. an encrypted off-host upload, re-downloaded and re-checksummed;
+3. an isolated restore of that off-host copy, with verify-db, row counts and the vault check;
+4. an update to this report.
+
+Then I will ask for final deployment confirmation.

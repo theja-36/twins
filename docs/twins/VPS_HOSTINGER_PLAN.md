@@ -32,6 +32,20 @@
 2. approve that I attach the existing `claude-code-hostinger` key to a dedicated non-root deploy user through hPanel's browser terminal steps that you run (I will give the exact commands), or
 3. run the read-only audit script I prepare in hPanel's browser terminal and paste the output.
 
+### 2a. Diagnosis (3 Dec 2026, read-only, nothing changed on the VPS or the Mac)
+
+- **The server is fine and accepts the registered key.** `ssh -v` with `~/.ssh/id_ed25519` (fingerprint `SHA256:8+EP6f8…`, comment `claude-code-hostinger`) as root shows `Server accepts key`. Root key login is allowed; methods offered are `publickey,password`.
+- **The refusal is on the Mac side:**
+  - `~/.ssh/id_ed25519` is **passphrase-protected**, and the SSH agent holds no identities, so a non-interactive login cannot unlock it.
+  - The `hostinger-vps` and `hostinger-agentops` aliases in `~/.ssh/config` point at a different key (`~/.ssh/hostinger-vps`, no passphrase), which is **not** authorised on the server.
+- **The host key is unchanged:** the server's ED25519, RSA and ECDSA fingerprints match `~/.ssh/known_hosts`. No sign of a rebuilt or impersonated server.
+
+**Fix (yours, about 1 minute, no server change).** In your own Terminal, load the key once into the macOS agent (it asks for the key's passphrase; the passphrase never comes to me):
+```bash
+ssh-add --apple-use-keychain ~/.ssh/id_ed25519
+```
+Then tell me "key loaded". With your approval I would also correct the two aliases in `~/.ssh/config` to use `~/.ssh/id_ed25519` (a local file; not done). Planned later on the server, for your approval: a non-root `twins-deploy` user with this key, then root login off.
+
 Until then, these are **unknown**: running containers and their owners (Coolify? Traefik?), existing PostgreSQL/Redis, Docker networks/volumes, the OS firewall (ufw/iptables), what 8080 is, disk usage by directory, scheduled jobs, existing backups inside the VPS, monitoring.
 
 ## 3. Capacity assessment (from the API metrics)
