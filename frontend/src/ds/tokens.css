@@ -15,7 +15,7 @@
   /* text */
   --ds-text: #111827;
   --ds-text-2: #64748b;
-  --ds-text-3: #94a3b8;
+  --ds-text-3: #6b7280; /* 4.8:1 on white, 4.6:1 on #F8FAFC (was #94a3b8, 2.6:1: failed WCAG AA) */
   --ds-text-inverse: #ffffff;
   /* accent */
   --ds-accent: #2563eb;

@@ -47,12 +47,13 @@ export function ModePill({ mode }: { mode: "PAPER" | "LIVE_LOCKED" }) {
 
 /* ── panels and layout ──────────────────────────────────────────────────────── */
 export function Panel({ title, meta, actions, children, flush, id, className }: { title?: ReactNode; meta?: ReactNode; actions?: ReactNode; children: ReactNode; flush?: boolean; id?: string; className?: string }) {
-  const hid = useId();
+  // A plain-text title names the region directly (aria-label): no generated id, so the label cannot drift between the server and the client render.
+  const hid = useId(), text = typeof title === "string" ? title : null;
   return (
-    <section className={cx("ds-panel", className)} id={id} aria-labelledby={title ? hid : undefined}>
+    <section className={cx("ds-panel", className)} id={id} aria-label={text ?? undefined} aria-labelledby={title && !text ? hid : undefined}>
       {(title || actions || meta) && (
         <div className="ds-panel-head">
-          {title && <h2 className="ds-panel-title" id={hid}>{title}</h2>}
+          {title && <h2 className="ds-panel-title" id={text ? undefined : hid}>{title}</h2>}
           {meta && <span className="ds-panel-meta">{meta}</span>}
           {actions}
         </div>
@@ -90,7 +91,7 @@ export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs:
   return (
     <div className="ds-tabs" role="tablist" aria-label={label}>
       {tabs.map((t, i) => (
-        <button key={t.id} ref={(el) => { refs.current[i] = el; }} role="tab" type="button" id={`tab-${t.id}`} aria-selected={t.id === value} aria-controls={`tabpanel-${t.id}`} tabIndex={t.id === value ? 0 : -1} className="ds-tab"
+        <button key={t.id} ref={(el) => { refs.current[i] = el; }} role="tab" type="button" id={`tab-${t.id}`} aria-selected={t.id === value} tabIndex={t.id === value ? 0 : -1} className="ds-tab"
           onClick={() => onChange(t.id)} onKeyDown={(e) => { if (e.key === "ArrowRight") move(i + 1); if (e.key === "ArrowLeft") move(i - 1); }}>
           {t.label}{typeof t.count === "number" && <span className="ds-tab-count">{t.count}</span>}
         </button>

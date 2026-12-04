@@ -23,7 +23,8 @@
 .ds .intelligence-steps > li[data-state="current"] { border-color: var(--ds-warn-border); background: var(--ds-warn-soft); }
 .ds .intelligence-steps > li strong { color: var(--ds-text); }
 /* option chain: the at-the-money row and the open-interest share bars (width from a 5 % bucket, never an inline style) */
-.ds .intelligence-chain tr[data-atm] > * { background: var(--ds-accent-soft); }
+.ds .intelligence-chain tr[data-atm] > * { background: var(--ds-accent-soft); color: var(--ds-text); }
+.ds .intelligence-chain tr[data-atm] .ds-num, .ds .intelligence-chain tr[data-atm] .ds-muted { color: var(--ds-text); }
 .ds .intelligence-chain td { position: relative; }
 .ds .intelligence-bar { position: absolute; top: 4px; bottom: 4px; right: 0; width: 0; background: var(--ds-accent-soft); border-radius: 2px; z-index: 0; }
 .ds .intelligence-chain td > .ds-num { position: relative; z-index: 1; }

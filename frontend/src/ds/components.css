@@ -65,7 +65,8 @@
 .ds .ds-panel-meta { font-size: var(--ds-fs-12); color: var(--ds-text-2); }
 .ds .ds-panel-body { padding: var(--ds-4); }
 .ds .ds-panel-body[data-flush] { padding: 0; }
-.ds .ds-grid { display: grid; gap: var(--ds-4); }
+.ds .ds-grid { display: grid; gap: var(--ds-4); grid-template-columns: minmax(0, 1fr); }
+.ds .ds-grid > * { min-width: 0; }
 .ds .ds-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .ds .ds-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .ds .ds-grid-main { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
@@ -215,3 +216,11 @@
 .ds .ds-mode { white-space: nowrap; flex-shrink: 0; }
 @media (max-width: 560px) { .ds .ds-table[data-stack] td { white-space: normal; } .ds .ds-table[data-stack] td::before { flex-shrink: 0; } }
 @media (max-width: 560px) { .ds .ds-metric-sub { white-space: normal; overflow: visible; text-overflow: clip; } }
+
+/* Accessibility pass (axe sweep, 4 Dec): links inside running text are underlined (WCAG 1.4.1, link-in-text-block); toolbars and tab rows never push the page wider. */
+.ds p a:not(.ds-btn), .ds li a:not(.ds-btn):not(.ds-nav-item), .ds td a:not(.ds-btn), .ds dd a:not(.ds-btn), .ds .ds-muted a:not(.ds-btn), .ds .ds-hint a:not(.ds-btn), .ds .ds-callout a:not(.ds-btn), .ds .ds-state a:not(.ds-btn) { text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; }
+.ds .ds-toolbar { min-width: 0; max-width: 100%; }
+.ds .ds-toolbar > .ds-tabs, .ds .ds-panel-head .ds-tabs { max-width: 100%; min-width: 0; }
+/* Contrast on tinted surfaces: secondary text inside a callout and counts inside a primary button stay at AA. */
+.ds .ds-callout .ds-muted, .ds .ds-callout .ds-hint { color: var(--ds-text); }
+.ds .ds-btn-primary .ds-tab-count { color: #fff; background: rgba(255, 255, 255, 0.22); }
