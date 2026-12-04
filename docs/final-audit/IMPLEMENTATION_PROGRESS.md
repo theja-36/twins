@@ -52,3 +52,10 @@ Persistent record so the work can resume after context limits. Newest entries la
 | 8 | Storage measured Mac + VPS (read-only, 4 Dec 07:54–08:00 UTC) | DONE (evidence held privately; summarised in STORAGE report) |
 | 9 | VPS production evidence (blocked earlier by the ban) collected in one read-only session 07:54 UTC | DONE; folded into reports 4 Dec |
 | 10 | Finalise 20 reports + acceptance package | IN PROGRESS (reports finalised with production evidence 4 Dec; acceptance package pending) |
+
+## Milestone log (4 Dec, after the execution reset)
+- 08:05–08:30 UTC: 13 areas built by parallel builders (one folder each), every write via the classic hook and body (byte-identical tests for policy, approvals, reassign, auto-release, access codes, reconciliation). Capability records (area NOTES.md): 293 rows — 249 EQUIVALENT, 33 PARTIAL (mostly embedded classic charts/wizards and bar visuals the CSP blocks), 8 NOT CARRIED with reasons, 3 FIXED classic defects.
+- Integration: `src/terminal/screens.tsx` role-aware map; path lists kept server-side (client-module values are references in RSC — found by the sweep: every page 500'd until fixed, commit b2fdd0c); `screens.test.ts` proves every route a role may view has a terminal screen.
+- Route sweep (`frontend/scripts/terminal-sweep.mjs`): 47 routes × ADMIN/TRADER × 1440/768/375 = 282 visits. Final run: 0 failures, 0 page errors, 0 horizontal overflow, terminal frame on every route; axe clean apart from embedded classic components. Fixes from the sweep: contrast token, link underlines, aria-controls, SSR/CSR id drift, grid overflow (commit cbba3de).
+- Unit tests: 132 files / 1083 tests before integration (all pass); terminal suites 14 files / 152 tests pass; eslint clean; tsc clean.
+- In progress: Command Centre + Trader Overview equivalence pass; production build + full classic e2e regression.
