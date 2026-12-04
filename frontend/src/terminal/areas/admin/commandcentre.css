@@ -1,0 +1,12 @@
+/* ADMIN · Command Centre (terminal). Layout only; every class is prefixed `cc-` and scoped under `.ds` (the CSP forbids inline style attributes). */
+.ds .cc-note { margin: var(--ds-2) 0 0; }
+.ds .cc-pad { margin: 0; padding: var(--ds-3) var(--ds-4); }
+.ds .cc-h3 { margin: var(--ds-4) 0 var(--ds-2); font-size: var(--ds-fs-13); font-weight: 600; color: var(--ds-text); }
+.ds .cc-links { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--ds-3); }
+.ds .cc-links li { display: flex; flex-direction: column; gap: var(--ds-1); min-width: 0; }
+.ds .cc-bullets { margin: var(--ds-2) 0 0; padding-left: var(--ds-4); list-style: disc; display: flex; flex-direction: column; gap: var(--ds-1); }
+.ds .cc-details { margin-top: var(--ds-3); }
+.ds .cc-details > summary { cursor: pointer; padding: var(--ds-2) 0; }
+@media (max-width: 560px) {
+  .ds .cc-links { grid-template-columns: 1fr; }
+}

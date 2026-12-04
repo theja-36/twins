@@ -92,7 +92,7 @@ export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs:
     <div className="ds-tabs" role="tablist" aria-label={label}>
       {tabs.map((t, i) => (
         <button key={t.id} ref={(el) => { refs.current[i] = el; }} role="tab" type="button" id={`tab-${t.id}`} aria-selected={t.id === value} tabIndex={t.id === value ? 0 : -1} className="ds-tab"
-          onClick={() => onChange(t.id)} onKeyDown={(e) => { if (e.key === "ArrowRight") move(i + 1); if (e.key === "ArrowLeft") move(i - 1); }}>
+          onClick={() => onChange(t.id)} onKeyDown={(e) => { if (e.key === "ArrowRight") move(i + 1); if (e.key === "ArrowLeft") move(i - 1); if (e.key === "Home") { e.preventDefault(); move(0); } if (e.key === "End") { e.preventDefault(); move(tabs.length - 1); } }}>
           {t.label}{typeof t.count === "number" && <span className="ds-tab-count">{t.count}</span>}
         </button>
       ))}
@@ -194,6 +194,8 @@ export function Async<T>({ q, empty, isEmpty, children }: { q: { isLoading: bool
   if (q.isLoading) return <Loading />;
   if (q.error) {
     const st = (q.error as { status?: number }).status;
+    // A failed REFRESH keeps the last good data on screen, clearly marked stale (never silently replaced, never shown as fresh).
+    if (q.data !== undefined && st !== 403) return <><Callout tone="warn"><strong>Showing the last loaded data.</strong> The latest refresh failed: {(q.error as { message?: string }).message ?? "the service did not answer"}.{q.refetch && <> <button type="button" className="ds-btn ds-btn-sm" onClick={() => void q.refetch?.()}>Try again</button></>}</Callout>{children(q.data)}</>;
     if (st === 403) return <PermissionState what="This information" />;
     return <ErrorState detail={(q.error as { message?: string }).message ?? "The service did not answer."} onRetry={q.refetch ? (() => { const r = q.refetch; return () => void r?.(); })() : undefined} />;
   }
