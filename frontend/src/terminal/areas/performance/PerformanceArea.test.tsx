@@ -12,6 +12,7 @@ import type { PublicUser } from "@twins/api-contracts";
 import { ANALYTICS_RELAY_SCHEMAS } from "@/bff/schemas.insights";
 import { RELAY_RESPONSE_SCHEMAS } from "@/bff/schemas";
 import { InsightsTab, PATHS, PerformanceArea } from "./PerformanceArea";
+import { MODULES } from "./lessons";
 
 let search = "";
 const replace = vi.fn();
@@ -103,5 +104,13 @@ describe("Performance area: Learn", () => {
     expect(screen.getByTestId("lesson").textContent).toMatch(/Contango/);
     expect(screen.queryByRole("link", { name: /Market Intelligence/ })).toBeNull(); // /market is an administrator screen
     expect(urls).toHaveLength(0); // static teaching content: no request
+  });
+});
+
+describe("Performance area: Learn copy (FE-03)", () => {
+  it("the approval lesson states the real delivery: always in TWINS, Telegram once linked while the bot is on, WhatsApp and e-mail not connected; never 'Telegram not connected'", () => {
+    const l = MODULES.flatMap((m) => m.lessons).find((x) => x.id === "approval");
+    expect(l?.inTwins).toMatch(/always reach you in TWINS/); expect(l?.inTwins).toMatch(/linked your Telegram on Capital & risk/); expect(l?.inTwins).toMatch(/WhatsApp and e-mail delivery are not connected/);
+    expect(JSON.stringify(MODULES)).not.toMatch(/Telegram[^.]*not connected/i);
   });
 });

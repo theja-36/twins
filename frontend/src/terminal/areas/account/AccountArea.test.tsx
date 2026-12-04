@@ -26,7 +26,7 @@ const ACC = "33333333-3333-4333-8333-333333333333";
 const TRADER: PublicUser = { id: "22222222-2222-4222-8222-222222222222", email: "trader@example.test", displayName: "Synthetic trader", role: "TRADER", isActive: true };
 const CEIL = { maxRiskPct: 1, maxRiskAmount: null, maxExposurePct: 100, maxGroupRiskPct: 3 };
 const HALT = { id: "c1", userId: TRADER.id, scope: "USER", scopeKey: null, kind: "DAILY_LOSS_HALT", reason: "daily loss limit reached", setAt: "2026-12-01T05:00:00.000Z", expiresAt: null };
-interface Opts { accounts?: unknown[]; controls?: unknown[]; fail?: string; post?: (path: string, body: unknown) => [number, unknown] }
+interface Opts { accounts?: unknown[]; controls?: unknown[]; inbox?: unknown[]; pending?: unknown[]; fail?: string; post?: (path: string, body: unknown) => [number, unknown] }
 function serve(o: Opts = {}) {
   const posts: Array<{ url: string; body: unknown }> = [];
   vi.stubGlobal("fetch", vi.fn(async (input: string, init?: { method?: string; body?: string }) => {
@@ -45,8 +45,8 @@ function serve(o: Opts = {}) {
       case "/telegram-link": return json(200, TelegramLinkRelay.parse(TG["notLinked"]));
       case "/integrations/instances": return json(200, { instances: [] });
       case "/alerts/read-marker": return json(200, { scope: "TRADER_ALERTS", seenThrough: null });
-      case "/inbox": return json(200, { items: [] });
-      case "/approvals": return json(200, { pending: [] });
+      case "/inbox": return json(200, { items: o.inbox ?? [] });
+      case "/approvals": return json(200, { pending: o.pending ?? [] });
       case "/execution/orders": return json(200, RELAY_RESPONSE_SCHEMAS["orders.list"]!.parse({ orders: [], nextCursor: null }));
       case "/execution/positions": return json(200, RELAY_RESPONSE_SCHEMAS["positions.list"]!.parse({ positions: [], nextCursor: null }));
       case "/api/auth/me": return json(200, { user: TRADER, profile: { signIn: "ACCESS_CODE", emailVerified: true, traderId: "TR-SYNTH01", traderAdminId: "AD-SYNTH01", adminId: null, superAdmin: false } });
@@ -92,7 +92,23 @@ describe("Account & Risk: states", () => {
     serve(); wrap("/alerts");
     expect(await screen.findByText("Nothing needs your attention right now")).toBeTruthy();
     expect(screen.getByTestId("alerts-about").textContent).toMatch(/approval inbox/); expect(screen.queryByText(/no notification inbox in the backend/i)).toBeNull();
-    expect(screen.getByRole("link", { name: "Open the approval inbox" }).getAttribute("href")).toBe("/approvals");
+    expect(screen.getByRole("link", { name: "Open the approval inbox" }).getAttribute("href")).toBe("/signals#approval-inbox");
+  });
+  it("FE-21: an open inbox request and a failed Telegram delivery are listed, linking to the approval inbox; a request already in the queue is not listed twice", async () => {
+    const T0 = "2026-12-01T05:00:00.000Z", T1 = "2026-12-01T05:01:00.000Z", FUT = "2031-01-01T00:00:00.000Z", D1 = "44444444-4444-4444-8444-444444444441", D2 = "44444444-4444-4444-8444-444444444442";
+    const inApp = { channel: "IN_APP", attempt: 1, outcome: "DELIVERED", errorCode: null, nextRetryAt: null, at: T0 };
+    const inbox = [
+      { id: "i1", decisionId: D1, title: "BUY SYNTH1 (PAPER)", status: "VIEWED", expiresAt: FUT, createdAt: T0, deliveries: [inApp, { channel: "TELEGRAM_BOT", attempt: 1, outcome: "SKIPPED_NOT_CONFIGURED", errorCode: "CHANNEL_NOT_CONFIGURED", nextRetryAt: null, at: T0 }, { channel: "TELEGRAM_BOT", attempt: 2, outcome: "FAILED", errorCode: "TELEGRAM_403", nextRetryAt: null, at: T1 }] },
+      { id: "i2", decisionId: D2, title: "SELL SYNTH2 (PAPER)", status: "DELIVERED", expiresAt: FUT, createdAt: T0, deliveries: [inApp, { channel: "TELEGRAM_BOT", attempt: 1, outcome: "SENT", errorCode: null, nextRetryAt: null, at: T1 }] },
+    ];
+    serve({ inbox, pending: [{ id: D2, candidateId: "c", createdAt: T0, validUntil: FUT, expired: false }] }); wrap("/alerts");
+    const tg = await screen.findByRole("button", { name: "Telegram could not deliver an approval request" });
+    expect(screen.getAllByRole("button", { name: "An approval request is waiting in your inbox" })).toHaveLength(1); // i2's decision is already listed from the queue
+    expect(screen.getByRole("button", { name: "A decision is awaiting your approval" })).toBeTruthy();
+    fireEvent.click(tg);
+    expect(screen.getByText(/BUY SYNTH1 \(PAPER\): attempt 2 \(telegram 403\)\. The request is still in your approval inbox/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Approval inbox" }).getAttribute("href")).toBe("/signals#approval-inbox");
+    expect(screen.queryByText("Telegram gave up delivering an approval request")).toBeNull(); // i2 was sent: no Telegram alert
   });
 });
 

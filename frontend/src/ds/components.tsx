@@ -206,10 +206,28 @@ export function Async<T>({ q, empty, isEmpty, children }: { q: { isLoading: bool
 
 /* ── drawer and dialog ──────────────────────────────────────────────────────── */
 function useEscape(open: boolean, onClose: () => void) { useEffect(() => { if (!open) return; const h = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h); }, [open, onClose]); }
+/** Keeps Tab / Shift+Tab inside an open modal and gives focus back to the element that opened it when it closes (WCAG 2.4.3). */
+function useFocusTrap(open: boolean, ref: { current: HTMLElement | null }) {
+  useEffect(() => {
+    if (!open) return;
+    const before = document.activeElement as HTMLElement | null;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Tab" || !ref.current) return;
+      const f = Array.from(ref.current.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')).filter((el) => !el.hasAttribute("hidden"));
+      if (f.length === 0) { e.preventDefault(); ref.current.focus(); return; }
+      const first = f[0], last = f[f.length - 1], here = document.activeElement;
+      if (e.shiftKey && (here === first || here === ref.current)) { e.preventDefault(); last?.focus(); }
+      else if (!e.shiftKey && here === last) { e.preventDefault(); first?.focus(); }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("keydown", onKey); if (before && document.contains(before)) before.focus(); };
+  }, [open, ref]);
+}
 export function Drawer({ open, title, onClose, children, footer }: { open: boolean; title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
   useEscape(open, onClose);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { if (open) ref.current?.focus(); }, [open]);
+  useFocusTrap(open, ref);
   if (!open) return null;
   return (
     <>
@@ -225,11 +243,13 @@ export function Drawer({ open, title, onClose, children, footer }: { open: boole
 /** Confirmation only for consequential actions (never for routine ones). The confirm button names the action. */
 export function ConfirmDialog({ open, title, body, confirmLabel, tone = "primary", busy, onConfirm, onClose }: { open: boolean; title: string; body: ReactNode; confirmLabel: string; tone?: "primary" | "danger"; busy?: boolean; onConfirm: () => void; onClose: () => void }) {
   useEscape(open, onClose);
+  const ref = useRef<HTMLDivElement>(null);
+  useFocusTrap(open, ref);
   if (!open) return null;
   return (
     <>
       <div className="ds-scrim" onClick={onClose} aria-hidden />
-      <div className="ds-dialog" role="alertdialog" aria-modal="true" aria-labelledby="ds-dialog-title">
+      <div className="ds-dialog" ref={ref} tabIndex={-1} role="alertdialog" aria-modal="true" aria-labelledby="ds-dialog-title">
         <div className="ds-dialog-body">
           <h2 className="ds-dialog-title" id="ds-dialog-title">{title}</h2>
           <div className="ds-muted">{body}</div>

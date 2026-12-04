@@ -84,6 +84,9 @@ function Body({ d, role, updatedAt, onOpen }: { d: Detail; role: Role; updatedAt
   );
 }
 
+/** The drawer's content, also rendered by the terminal `/opportunities/[id]` page (src/terminal/areas/detail/OpportunityDetail.tsx). */
+export { Body as CandidateBody };
+
 /* ── evidence (replaces EvidenceBalancePanel and parts.EvidenceList) ───────────────────────────────── */
 type Item = { code: string; note: string };
 type Peer = { underlying: string; correlation: number };

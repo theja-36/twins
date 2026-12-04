@@ -19,14 +19,18 @@ import { InsightsTab } from "./InsightsTab";
 
 export const PATHS = ["/research", "/quant", "/quant/validation", "/quant/opportunities", "/quant/learning", "/quant/alerts", "/insights"];
 type Tab = "packages" | "lab" | "validation" | "opportunities" | "learning" | "alerts" | "insights";
-const TABS: ReadonlyArray<{ id: Tab; label: string; path: string; subtitle: string }> = [
-  { id: "packages", label: "Research packages", path: "/research", subtitle: "Research packages behind each candidate: agent verdicts, contradictions and evidence. Evidence only; research never approves." },
-  { id: "lab", label: "Quant lab", path: "/quant", subtitle: "Study history, record hypotheses, backtest with realistic costs and read the validation. Nothing here trades." },
-  { id: "validation", label: "Strategy validation", path: "/quant/validation", subtitle: "Whether each research strategy cleared the published gates, criterion by criterion. Only you can approve a validated strategy for paper." },
-  { id: "opportunities", label: "Opportunity validation", path: "/quant/opportunities", subtitle: "Why each independently found opportunity is eligible for paper, or stays research-only." },
-  { id: "learning", label: "Learning", path: "/quant/learning", subtitle: "Closed paper trades judged against what each strategy version's validation showed." },
-  { id: "alerts", label: "Degradation alerts", path: "/quant/alerts", subtitle: "When a strategy's paper results fall measurably short of its validation. A proposal changes nothing until you decide." },
-  { id: "insights", label: "Insights", path: "/insights", subtitle: "What your recorded evidence teaches: performance, data quality, drift and calibration. Advisory only." },
+/** FE-16: the former quant PAIRS are merged into one tab each (Validation: strategies and opportunities; Learning: paper results and degradation alerts). Each former path still opens
+ * its own view inside the merged tab, so links and the URL keep working; a merged tab whose role may open only one view shows no inner switch. */
+type Group = "g-packages" | "g-lab" | "g-validation" | "g-learning" | "g-insights";
+const GROUP_LABEL: Record<Group, string> = { "g-packages": "Research packages", "g-lab": "Quant lab", "g-validation": "Validation", "g-learning": "Learning", "g-insights": "Insights" };
+const TABS: ReadonlyArray<{ id: Tab; label: string; path: string; group: Group; subtitle: string }> = [
+  { id: "packages", label: "Research packages", path: "/research", group: "g-packages", subtitle: "Research packages behind each candidate: agent verdicts, contradictions and evidence. Evidence only; research never approves." },
+  { id: "lab", label: "Quant lab", path: "/quant", group: "g-lab", subtitle: "Study history, record hypotheses, backtest with realistic costs and read the validation. Nothing here trades." },
+  { id: "validation", label: "Strategy validation", path: "/quant/validation", group: "g-validation", subtitle: "Whether each research strategy cleared the published gates, criterion by criterion. Only you can approve a validated strategy for paper." },
+  { id: "opportunities", label: "Opportunity validation", path: "/quant/opportunities", group: "g-validation", subtitle: "Why each independently found opportunity is eligible for paper, or stays research-only." },
+  { id: "learning", label: "Paper results against validation", path: "/quant/learning", group: "g-learning", subtitle: "Closed paper trades judged against what each strategy version's validation showed." },
+  { id: "alerts", label: "Degradation alerts", path: "/quant/alerts", group: "g-learning", subtitle: "When a strategy's paper results fall measurably short of its validation. A proposal changes nothing until you decide." },
+  { id: "insights", label: "Insights", path: "/insights", group: "g-insights", subtitle: "What your recorded evidence teaches: performance, data quality, drift and calibration. Advisory only." },
 ];
 
 /** The tabs this role may open, in order (exactly the registry's `canView`). */
@@ -45,21 +49,32 @@ export function ResearchArea({ user, path }: { user: PublicUser; path: string })
   const cur = visible.find((t) => t.id === tab) ?? null;
   const go = (t: Tab) => { const x = visible.find((y) => y.id === t); if (!x) return; setTab(t); router.replace(x.path); };
   const canAlerts = visible.some((t) => t.id === "alerts");
+  const groups = [...new Set(visible.map((t) => t.group))], members = cur ? visible.filter((t) => t.group === cur.group) : [];
+  const goGroup = (g: Group) => { const first = visible.find((t) => t.group === g); if (first) go(first.id); };
   return (
     <>
       <PageHeader title="Research" subtitle={cur?.subtitle ?? "Research, quant and learning tools."} meta={<span className="ds-status"><Badge tone="info">Research only</Badge>{user.role === "TRADER" && <Badge tone="info">Paper trading only</Badge>}</span>} />
       {!cur ? <EmptyState title="No research tool is available to your role">Your role holds none of the permissions these tools need. Nothing was loaded.</EmptyState> : <>
-        <Tabs<Tab> label="Research sections" value={cur.id} onChange={go} tabs={visible.map((t) => ({ id: t.id, label: t.label }))} />
-        <TabPanel id={cur.id}>
-          {cur.id === "packages" && <PackagesTab />}
-          {cur.id === "lab" && <QuantLabTab user={user} />}
-          {cur.id === "validation" && <StrategyValidationTab />}
-          {cur.id === "opportunities" && <OpportunityValidationTab />}
-          {cur.id === "learning" && <LearningTab onAlerts={canAlerts ? () => go("alerts") : null} />}
-          {cur.id === "alerts" && <DegradationAlertsTab />}
-          {cur.id === "insights" && <InsightsTab />}
+        <Tabs<Group> label="Research sections" value={cur.group} onChange={goGroup} tabs={groups.map((g) => ({ id: g, label: GROUP_LABEL[g] }))} />
+        <TabPanel id={cur.group}>
+          {members.length > 1 ? <div className="ds-grid">
+            <Tabs<Tab> label={`${GROUP_LABEL[cur.group]} views`} value={cur.id} onChange={go} tabs={members.map((t) => ({ id: t.id, label: t.label }))} />
+            <TabPanel id={cur.id}><Section id={cur.id} user={user} onAlerts={canAlerts ? () => go("alerts") : null} /></TabPanel>
+          </div> : <Section id={cur.id} user={user} onAlerts={canAlerts ? () => go("alerts") : null} />}
         </TabPanel>
       </>}
     </>
   );
+}
+
+function Section({ id, user, onAlerts }: { id: Tab; user: PublicUser; onAlerts: (() => void) | null }) {
+  switch (id) {
+    case "packages": return <PackagesTab />;
+    case "lab": return <QuantLabTab user={user} />;
+    case "validation": return <StrategyValidationTab />;
+    case "opportunities": return <OpportunityValidationTab />;
+    case "learning": return <LearningTab onAlerts={onAlerts} />;
+    case "alerts": return <DegradationAlertsTab />;
+    case "insights": return <InsightsTab />;
+  }
 }

@@ -42,7 +42,7 @@ describe("Integrations: role-aware tabs", () => {
   it("serves every former path", () => { expect(PATHS).toEqual(["/integrations", "/providers", "/admin/data-sources", "/admin/news-approvals", "/admin/experts", "/admin/marketplace", "/admin/datasets", "/quant/options", "/quant/data"]); });
   it("an ADMIN sees every tab; a TRADER only the hub (their own connections), never an administrator tab", async () => {
     serve(); mount(ADMIN, "/integrations");
-    expect(tabNames()).toEqual(["Hub", "Providers", "Data sources", "News approvals", "Experts", "Marketplace", "Datasets", "Options coverage", "Historical data"]);
+    expect(tabNames()).toEqual(["Hub", "Provider status", "Ingest freshness", "News approvals", "Experts", "Marketplace", "Shared datasets", "Options coverage", "Historical imports"]);
     cleanup(); serve(); mount(TRADER, "/integrations");
     expect(tabNames()).toEqual(["Hub"]); expect(screen.getByText(/your Zerodha account \(read-only\)/)).toBeTruthy();
   });
@@ -64,7 +64,7 @@ describe("Integrations: tab from path", () => {
     serve({ routes: { "/admin/experts": { json: EXPERTS } } }); mount(ADMIN, "/admin/experts");
     expect(screen.getByRole("tab", { name: "Experts" }).getAttribute("aria-selected")).toBe("true");
     expect(await screen.findByRole("table", { name: "Admin expert agents" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("tab", { name: "Providers" })); expect(replace).toHaveBeenCalledWith("/providers");
+    fireEvent.click(screen.getByRole("tab", { name: "Provider status" })); expect(replace).toHaveBeenCalledWith("/providers");
   });
   it("a TRADER visiting an administrator path lands on the hub, not the administrator tab", () => {
     serve(); mount(TRADER, "/admin/experts"); expect(screen.getByRole("tab", { name: "Hub" }).getAttribute("aria-selected")).toBe("true"); expect(screen.queryByRole("tab", { name: "Experts" })).toBeNull();

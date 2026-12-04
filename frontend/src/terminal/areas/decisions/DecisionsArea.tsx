@@ -38,11 +38,11 @@ export function DecisionsArea({ user, path }: { user: PublicUser; path: string }
   const [tab, setTab] = useState<Tab | null>(fromPath), [seenPath, setSeenPath] = useState(path);
   if (seenPath !== path) { setSeenPath(path); setTab(fromPath); } // a navigation to another absorbed path opens its tab
   const current = visible.find((t) => t.id === tab) ?? visible[0] ?? null;
-  if (!current) return (<><PageHeader title="Decisions" /><PermissionState what="Decisions" /></>);
+  if (!current) return (<><PageHeader title="Playbooks & policy" /><PermissionState what="Playbooks & policy" /></>);
   const change = (t: Tab) => { setTab(t); const to = TABS.find((x) => x.id === t); if (to) router.replace(to.path); };
   return (
     <>
-      <PageHeader title="Decisions" subtitle={SUBTITLE[current.id]} meta={<Badge tone="info">Paper positions only</Badge>} />
+      <PageHeader title="Playbooks & policy" subtitle={SUBTITLE[current.id]} meta={<Badge tone="info">Paper positions only</Badge>} />
       <Tabs label="Decisions sections" value={current.id} onChange={change} tabs={visible.map((t) => ({ id: t.id, label: t.label }))} />
       <TabPanel id={current.id}>
         <div className="dc-stack">

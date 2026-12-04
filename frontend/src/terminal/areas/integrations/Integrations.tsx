@@ -25,16 +25,18 @@ import { Classic } from "./parts";
 import "./integrations.css";
 
 export type IntegrationsTab = "hub" | "providers" | "sources" | "news" | "experts" | "marketplace" | "datasets" | "options" | "history";
+/** FE-19: the four data tabs are named by what each one does, so none reads as another's synonym: provider connection state (/providers), freshness of what the platform ingests
+ * (/admin/data-sources), licensed reference data shared with every trader (/admin/datasets), and file/provider imports of history for research (/quant/data). */
 export const TABS: ReadonlyArray<{ id: IntegrationsTab; label: string; path: string }> = [
   { id: "hub", label: "Hub", path: "/integrations" },
-  { id: "providers", label: "Providers", path: "/providers" },
-  { id: "sources", label: "Data sources", path: "/admin/data-sources" },
+  { id: "providers", label: "Provider status", path: "/providers" },
+  { id: "sources", label: "Ingest freshness", path: "/admin/data-sources" },
   { id: "news", label: "News approvals", path: "/admin/news-approvals" },
   { id: "experts", label: "Experts", path: "/admin/experts" },
   { id: "marketplace", label: "Marketplace", path: "/admin/marketplace" },
-  { id: "datasets", label: "Datasets", path: "/admin/datasets" },
+  { id: "datasets", label: "Shared datasets", path: "/admin/datasets" },
   { id: "options", label: "Options coverage", path: "/quant/options" },
-  { id: "history", label: "Historical data", path: "/quant/data" },
+  { id: "history", label: "Historical imports", path: "/quant/data" },
 ];
 export const PATHS: string[] = TABS.map((t) => t.path);
 

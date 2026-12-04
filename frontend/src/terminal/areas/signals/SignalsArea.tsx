@@ -64,7 +64,7 @@ export function SignalsArea({ user }: { user: PublicUser; path: string }) {
   const canApprovals = mayOpen(user.role, "/approvals"), canSettings = mayOpen(user.role, "/settings");
   return (
     <>
-      <PageHeader title="Opportunities" subtitle="The signals your administrator sent you. Review, analyse and act on each one; each is sized for your own paper account."
+      <PageHeader title="Signals" subtitle="The signals your administrator sent you. Review, analyse and act on each one; each is sized for your own paper account."
         meta={<span className="ds-status"><Badge tone="info">Paper trading only</Badge>{fixture && <Badge tone="warn">Contains test data</Badge>}</span>}
         actions={<>
           <Button onClick={() => void q.refetch()}><RefreshCw size={14} aria-hidden />Refresh</Button>

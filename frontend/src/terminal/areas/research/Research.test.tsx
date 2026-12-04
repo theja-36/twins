@@ -49,8 +49,9 @@ describe("Research area: tabs by role (registry canView)", () => {
   it("serves the seven former paths", () => { expect(PATHS).toEqual(["/research", "/quant", "/quant/validation", "/quant/opportunities", "/quant/learning", "/quant/alerts", "/insights"]); });
   it("ADMIN: packages and the quant tools (quant:read, research list), never Insights (analytics:read is private to a trader)", () => {
     mount(ADMIN, "/research");
-    expect(tabNames()).toEqual(["Research packages", "Quant lab", "Strategy validation", "Opportunity validation", "Learning", "Degradation alerts"]);
+    expect(tabNames()).toEqual(["Research packages", "Quant lab", "Validation", "Learning"]);
     expect(screen.getByRole("tab", { name: "Research packages" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.queryByRole("tablist", { name: "Validation views" })).toBeNull();
   });
   it("TRADER: only the tabs their permissions allow, and nothing links to an admin-only or quant page", () => {
     mount(TRADER, "/insights");
@@ -64,9 +65,18 @@ describe("Research area: tabs by role (registry canView)", () => {
 
 describe("Research area: the tab opens from the path", () => {
   it("each admin path opens its own tab", () => {
-    for (const [p, name] of [["/quant", "Quant lab"], ["/quant/validation", "Strategy validation"], ["/quant/opportunities", "Opportunity validation"], ["/quant/learning", "Learning"], ["/quant/alerts", "Degradation alerts"]] as const) {
-      mount(ADMIN, p); expect(screen.getByRole("tab", { name }).getAttribute("aria-selected"), p).toBe("true"); cleanup();
+    for (const [p, group, view] of [["/quant", "Quant lab", null], ["/quant/validation", "Validation", "Strategy validation"], ["/quant/opportunities", "Validation", "Opportunity validation"], ["/quant/learning", "Learning", "Paper results against validation"], ["/quant/alerts", "Learning", "Degradation alerts"]] as const) {
+      mount(ADMIN, p); expect(screen.getByRole("tab", { name: group }).getAttribute("aria-selected"), p).toBe("true");
+      if (view) expect(screen.getByRole("tab", { name: view }).getAttribute("aria-selected"), p).toBe("true");
+      cleanup();
     }
+  });
+  it("FE-16: the quant pairs are ONE tab each; the inner switch keeps each former URL", () => {
+    mount(ADMIN, "/quant/validation");
+    expect(within(screen.getByRole("tablist", { name: "Validation views" })).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Strategy validation", "Opportunity validation"]);
+    fireEvent.click(screen.getByRole("tab", { name: "Opportunity validation" })); expect(replace).toHaveBeenLastCalledWith("/quant/opportunities");
+    fireEvent.click(screen.getByRole("tab", { name: "Learning" })); expect(replace).toHaveBeenLastCalledWith("/quant/learning");
+    expect(within(screen.getByRole("tablist", { name: "Learning views" })).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Paper results against validation", "Degradation alerts"]);
   });
   it("a path the admin may not open falls back to their landing tab", () => { mount(ADMIN, "/insights"); expect(screen.getByRole("tab", { name: "Research packages" }).getAttribute("aria-selected")).toBe("true"); });
   it("the Insights section comes from ?section= and switching it keeps the classic URL", () => {
@@ -98,7 +108,7 @@ describe("Research area: interactions", () => {
     const dlg = screen.getByRole("dialog"); expect(within(dlg).getByText("Open research workspace").getAttribute("href")).toBe(`/research/${id}`); expect(within(dlg).getByText("95")).toBeTruthy();
   });
   it("switching tabs updates the URL with router.replace", () => {
-    mount(ADMIN, "/research"); fireEvent.click(screen.getByRole("tab", { name: "Strategy validation" }));
+    mount(ADMIN, "/research"); fireEvent.click(screen.getByRole("tab", { name: "Validation" }));
     expect(replace).toHaveBeenCalledWith("/quant/validation"); expect(screen.getByRole("tab", { name: "Strategy validation" }).getAttribute("aria-selected")).toBe("true");
   });
   it("records a hypothesis with exactly the classic request body; the button waits for a name and ten characters", () => {

@@ -1,6 +1,8 @@
 /**
  * Terminal information architecture (final rebuild, Dec 2026). Role-specific areas; each area is ONE place in the navigation and may hold several former screens as tabs.
  * Areas point at existing registered paths, so permissions stay exactly those of src/nav/registry.ts (`canView` is applied to every item; a hidden item is never shown).
+ * FE-19: no area label means two different screens across roles. "Opportunities" is only the ADMIN scanner (/opportunities); the TRADER's signal list is "Signals" (/signals,
+ * the registry's own title). "Decisions" is only the TRADER's approval queue and history (/approvals); the ADMIN's playbooks and policies (/strategies) are "Playbooks & policy".
  * `absorbs` lists former routes that now live inside the area: visiting them in the terminal opens the area on the matching tab.
  */
 import type { Role } from "@twins/api-contracts";
@@ -16,7 +18,7 @@ const ADMIN: AreaGroup[] = [
     { id: "intelligence", label: "Intelligence", path: "/market", icon: "intelligence", absorbs: ["/channels", "/quant/signals", "/quant/knowledge", "/admin/message-labels"] },
     { id: "opportunities", label: "Opportunities", path: "/opportunities", icon: "opportunities" },
     { id: "research", label: "Research", path: "/research", icon: "research", absorbs: ["/quant", "/quant/validation", "/quant/opportunities", "/quant/learning", "/quant/alerts", "/insights"] },
-    { id: "decisions", label: "Decisions", path: "/strategies", icon: "decisions", absorbs: ["/admin/distribution", "/admin/emergency-policy", "/admin/management-policy"] },
+    { id: "decisions", label: "Playbooks & policy", path: "/strategies", icon: "decisions", absorbs: ["/admin/distribution", "/admin/emergency-policy", "/admin/management-policy"] },
   ] },
   { label: "Manage", areas: [
     { id: "traders", label: "Traders", path: "/admin/traders", icon: "traders", absorbs: ["/admin/users"] },
@@ -28,7 +30,7 @@ const ADMIN: AreaGroup[] = [
 const TRADER: AreaGroup[] = [
   { label: "Trade", areas: [
     { id: "overview", label: "Overview", path: "/", icon: "overview" },
-    { id: "opportunities", label: "Opportunities", path: "/signals", icon: "opportunities" },
+    { id: "opportunities", label: "Signals", path: "/signals", icon: "opportunities" },
     { id: "decisions", label: "Decisions", path: "/approvals", icon: "decisions", absorbs: ["/decisions"] },
     { id: "trading", label: "Trading", path: "/paper", icon: "trading", absorbs: ["/portfolio"] },
     { id: "performance", label: "Performance", path: "/performance", icon: "performance", absorbs: ["/what-if", "/insights", "/learn"] },

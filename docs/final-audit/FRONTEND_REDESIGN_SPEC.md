@@ -27,7 +27,7 @@ Each area is one navigation item. Former screens become **tabs** inside an area,
 | Operate | Intelligence | /market | Market (/market), Telegram channels (/channels), Signal intelligence (/quant/signals), Historical signals (/quant/knowledge), Message labels (/admin/message-labels) |
 | Operate | Opportunities | /opportunities | Candidates, detail drawer, scan now, admin ideas, review queue |
 | Operate | Research | /research | Packages (/research), Quant lab (/quant), Strategy validation (/quant/validation), Opportunity validation (/quant/opportunities), Learning (/quant/learning), Degradation alerts (/quant/alerts), Insights (/insights) |
-| Operate | Decisions | /strategies | Playbooks (/strategies), Distribution (/admin/distribution), Emergency policy (/admin/emergency-policy), Management policy (/admin/management-policy) |
+| Operate | Playbooks & policy | /strategies | Playbooks (/strategies), Distribution (/admin/distribution), Emergency policy (/admin/emergency-policy), Management policy (/admin/management-policy) |
 | Manage | Traders | /admin/traders | Traders (/admin/traders), Users & access (/admin/users) |
 | Manage | Integrations | /integrations | Hub (/integrations), Providers (/providers), Data sources (/admin/data-sources), News approvals (/admin/news-approvals), Experts (/admin/experts), Marketplace (/admin/marketplace), Datasets (/admin/datasets), Options coverage (/quant/options), Historical data (/quant/data) |
 | Manage | AI Agents | /admin/ai | Agents, models and budgets |
@@ -37,7 +37,7 @@ Each area is one navigation item. Former screens become **tabs** inside an area,
 | Group | Area | Path | Tabs |
 |---|---|---|---|
 | Trade | Overview | / | **BUILT** |
-| Trade | Opportunities | /signals | Signals sent to me, detail |
+| Trade | Signals | /signals | Signals sent to me, detail, approval inbox |
 | Trade | Decisions | /approvals | Waiting (/approvals), History (/decisions) |
 | Trade | Trading | /paper | Orders & fills (/paper), Portfolio (/portfolio) |
 | Trade | Performance | /performance | Results (/performance), What if (/what-if), Insights (/insights), Learn (/learn) |
@@ -79,3 +79,8 @@ Shared paths (/quant…, /insights, /integrations, /settings, /account, /alerts)
 
 ## 5. Integrator duties
 Register areas in `src/terminal/screens.tsx` (role-aware). Verify every route in the preview as ADMIN and as TRADER at 1440, 768 and 375 px. Run typecheck, lint, vitest, the e2e suites, and axe. Record the results in `TEST_AND_QUALITY_REPORT.md`.
+
+## 6. Naming and consolidation decisions (4 Dec, FE-16/FE-19)
+- Trader "Opportunities" is named **Signals**; admin "Decisions" is **Playbooks & policy** (no area name means different screens for the two roles).
+- Integrations data tabs: Provider status, Ingest freshness, Shared datasets, Historical imports.
+- Research merges the quant pairs into **Validation** (strategy + opportunity) and **Learning** (results vs validation + degradation alerts); former URLs open the matching inner view.

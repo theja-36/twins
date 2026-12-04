@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PublicUser } from "@twins/api-contracts";
 import { TraderSignalsRelay } from "@/bff/schemas.traders";
 import { InboxListRelay } from "@/bff/schemas.inbox";
+import { TelegramLinkRelay } from "@/bff/schemas.telegramLink";
 import { PATHS, SignalsArea } from "./SignalsArea";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }), usePathname: () => "/signals", useSearchParams: () => new URLSearchParams() }));
@@ -25,7 +26,10 @@ const item = (o: Record<string, unknown> = {}) => ({ id: ID(700), kind: "APPROVA
   deliveries: [{ channel: "IN_APP", attempt: 1, outcome: "DELIVERED", errorCode: null, nextRetryAt: null, at: T }, { channel: "TELEGRAM_BOT", attempt: 1, outcome: "SKIPPED_NOT_CONFIGURED", errorCode: "CHANNEL_NOT_CONFIGURED", nextRetryAt: null, at: T }], ...o });
 
 interface Call { url: string; method: string; body: Record<string, string> | undefined }
-function serve(o: { signals?: unknown[]; signalsStatus?: number; inbox?: unknown[]; post?: (url: string) => { status: number; json: unknown } } = {}) {
+const TG_OFF = { version: "trader-telegram-v1", bot: { enabled: false, username: null }, link: null, notes: [] };
+const TG_ON = { ...TG_OFF, bot: { enabled: true, username: "twins_test_bot" } };
+const TG_LINKED = { ...TG_ON, link: { username: "test_trader", linkedAt: T } };
+function serve(o: { signals?: unknown[]; signalsStatus?: number; inbox?: unknown[]; tg?: unknown; post?: (url: string) => { status: number; json: unknown } } = {}) {
   const calls: Call[] = [];
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
     const method = init.method ?? "GET", body = init.body ? JSON.parse(String(init.body)) as Record<string, string> : undefined; calls.push({ url, method, body });
@@ -37,6 +41,7 @@ function serve(o: { signals?: unknown[]; signalsStatus?: number; inbox?: unknown
     if (url.startsWith("/api/session/signals")) return o.signalsStatus ? json(o.signalsStatus, { error: "INTERNAL", message: "The signal service did not answer." }) : json(200, TraderSignalsRelay.parse({ signals: o.signals ?? [], note: "synthetic" }));
     if (url === "/api/session/trader/policy") return json(200, { policy: { userId: TRADER.id, version: 1, signalsEnabled: true, sources: ["TELEGRAM"], underlyings: null } });
     if (url.startsWith("/api/session/inbox")) return json(200, InboxListRelay.parse({ items: o.inbox ?? [] }));
+    if (url === "/api/session/telegram-link" && o.tg) return json(200, TelegramLinkRelay.parse(o.tg));
     if (url.startsWith("/api/session/research/candidates/")) return json(200, { candidateId: ID(1), status: null, researchAttempts: null, package: null, note: "none" });
     return json(404, { error: "NOT_FOUND", message: "not found" });
   }));
@@ -130,7 +135,7 @@ describe("Opportunities area: approval inbox (the classic inbox requests)", () =
     const calls = serve({ inbox: [item({ status: "DELIVERED", viewedAt: null })] }); mount();
     const card = await screen.findByTestId("inbox-item");
     expect(card.textContent).toContain("1 lot(s) · 75 units"); expect(card.textContent).toContain("110, 120"); expect(card.textContent).toContain("7500.00");
-    expect(within(card).getByTestId("inbox-deliveries").textContent).toMatch(/In TWINS: delivered.*Telegram: not connected/);
+    expect(within(card).getByTestId("inbox-deliveries").textContent).toMatch(/In TWINS: delivered.*Telegram: not sent by the dispatcher/);
     await waitFor(() => expect(posts(calls).filter((s) => s.url.endsWith("/viewed"))).toHaveLength(1));
     expect(calls.some((c) => c.url === "/api/session/inbox?open=true&limit=50")).toBe(true);
     expect(screen.getByRole("region", { name: "Approval inbox" })).toBeTruthy();
@@ -153,6 +158,19 @@ describe("Opportunities area: approval inbox (the classic inbox requests)", () =
     cleanup(); serve({ inbox: [item()], post: () => ({ status: 409, json: { error: "VERSION_CHANGED", message: "The recommendation changed or was withdrawn after it was sent to you. Nothing was approved.", reasons: [] } }) }); mount();
     fireEvent.click(await screen.findByRole("button", { name: "Approve…" })); fireEvent.click(within(screen.getByTestId("inbox-confirm")).getByRole("button", { name: "Confirm approval" }));
     expect((await screen.findByTestId("inbox-error")).textContent).toMatch(/changed or was withdrawn.*Nothing was approved/);
+  });
+  it("FE-03: the Telegram line comes from the trader's own link state, never a fixed 'not connected'", async () => {
+    serve({ inbox: [item()], tg: TG_OFF }); mount();
+    await waitFor(() => expect(screen.getByTestId("inbox-telegram-state").textContent).toMatch(/bot is switched off/));
+    expect(screen.getByTestId("inbox-delivery-note").textContent).toMatch(/always reach you here in TWINS.*WhatsApp and e-mail: not connected/);
+    cleanup(); serve({ inbox: [item()], tg: TG_ON }); mount();
+    await waitFor(() => expect(screen.getByTestId("inbox-telegram-state").textContent).toMatch(/bot is on, but your Telegram is not linked/));
+    expect(within(screen.getByTestId("inbox-telegram-state")).getByRole("link", { name: "Capital & risk" }).getAttribute("href")).toBe("/capital-risk#cr-t");
+    cleanup(); serve({ inbox: [item()], tg: TG_LINKED }); mount();
+    await waitFor(() => expect(screen.getByTestId("inbox-telegram-state").textContent).toMatch(/linked as @test_trader since .*also sent once to that chat by @twins_test_bot/));
+    cleanup(); serve({ inbox: [item()] }); mount(); // the link route fails: say so, claim nothing
+    await waitFor(() => expect(screen.getByTestId("inbox-telegram-state").textContent).toMatch(/could not be read just now/));
+    expect(document.body.textContent).not.toMatch(/Telegram and WhatsApp delivery are not connected/);
   });
   it("a closed item shows its outcome and offers no action", async () => {
     serve({ inbox: [item({ status: "ACTIONED", outcome: "APPROVED", closedAt: T })] }); mount();

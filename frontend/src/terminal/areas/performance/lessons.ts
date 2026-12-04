@@ -1,7 +1,8 @@
 /**
  * Learn: the static teaching content of the classic LearnScreen (src/components/learn/LearnScreen.tsx), copied VERBATIM because the classic module does not export it and shared files are
  * not edited by an area. Teaching content only: it states no market figure, no performance and no promise, and nothing here is advice. Keep it in step with the classic copy until the
- * classic screen is retired (NOTES.md).
+ * classic screen is retired (NOTES.md). ONE deliberate departure (FE-03): the "approval" lesson no longer says Telegram delivery "is not connected yet"; the trader Telegram bot
+ * (apps/api/src/traderBot.ts, migration 0101) sends open requests to a linked trader while the platform's bot is on. WhatsApp and e-mail still have no sender.
  */
 export interface Lesson { id: string; title: string; summary: string; points: string[]; inTwins: string; link?: { href: string; label: string } }
 export const MODULES: ReadonlyArray<{ id: string; title: string; lessons: readonly Lesson[] }> = [
@@ -38,7 +39,7 @@ export const MODULES: ReadonlyArray<{ id: string; title: string; lessons: readon
   { id: "process", title: "4. How TWINS decides and simulates", lessons: [
     { id: "approval", title: "Approval, and what it does not do", summary: "Approving records your decision to paper-trade one recommendation. It does not place an order and does not override any check.",
       points: ["You approve the exact version you were shown.", "The paper order is a separate, explicit request.", "Every check runs again before the order."],
-      inTwins: "From the Approval inbox you confirm twice before anything is recorded; a rejection needs a reason. External delivery by Telegram or WhatsApp is not connected yet: requests reach you in TWINS.", link: { href: "/signals", label: "Approval inbox" } },
+      inTwins: "From the Approval inbox you confirm twice before anything is recorded; a rejection needs a reason. Requests always reach you in TWINS. When the platform's Telegram signals bot is on and you have linked your Telegram on Capital & risk, each new request is also sent to your Telegram with Approve and Reject buttons that run the same checks. WhatsApp and e-mail delivery are not connected.", link: { href: "/signals", label: "Approval inbox" } },
     { id: "paper", title: "What a paper fill assumes", summary: "A paper fill is a simulation, not a broker fill.",
       points: ["The price is the latest from a registered source, under 60 seconds old.", "Slippage is a fixed adverse amount (5 basis points by default each way).", "Liquidity is assumed at that price; market impact is not modelled; a gap fills at the next observed price, which may be worse than the stop."],
       inTwins: "Every simulated fill is labelled PAPER and SIMULATED with its price source. Nothing is sent to a broker; live trading is disabled.", link: { href: "/paper", label: "Trading" } },

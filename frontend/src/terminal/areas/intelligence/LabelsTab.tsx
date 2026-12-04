@@ -3,6 +3,8 @@
  * Intelligence · Message labels (replaces classic src/components/admin/MessageLabelsScreen.tsx, TG-10). A person's BLIND labels of a reproducible sample of live Telegram messages, and how
  * often the typing rules agree with them. The rules' answer is never shown while labelling; the evaluation shows only totals. Nothing here changes a rule, a message or a decision.
  * Same hooks and request bodies as the classic screen.
+ * FE-11: the dated TG-10 pilot is a ONE-OFF. Its panel is shown only until the pilot sample exists; after that it is retired from the screen (the drawn pilot stays in the sample list with
+ * its PILOT badge). Its request is unchanged (TG10_PILOT, the classic body): generalising it would need a server-side pilot definition, which does not exist.
  */
 import { useState, type FormEvent } from "react";
 import { useCreateSample, useLabelEvaluation, useLabelNext, useMessageLabels, useRecordLabel } from "@/api/messageLabelHooks";
@@ -35,12 +37,12 @@ export function LabelsTab() {
         <>
           <Grid main>
             <div className="intelligence-stack">
-              <Panel title="TG-10 pilot (preliminary)">
+              {!pilotDrawn && <Panel title="One-off: TG-10 pilot (preliminary)">
                 <div data-testid="labels-pilot" className="intelligence-stack">
-                  <p className="ds-small"><Badge tone="warn">PILOT · PRELIMINARY</Badge> Every stored message with text in the {TG10_PILOT.days} days before {formatIst(TG10_PILOT.asOf)}: exactly {TG10_PILOT.expect}, or nothing is drawn. You label all of them; a second administrator labels only the first {TG10_PILOT.agreementSet}, for the agreement check. Its figures are never read as accuracy evidence.</p>
-                  {pilotDrawn ? <p className="ds-small" data-testid="labels-pilot-drawn">The pilot is drawn ({formatIst(pilotDrawn.createdAt)}). Open it in the list below.</p> : <div><Button variant="primary" onClick={() => setConfirm("pilot")} disabled={create.isPending}>Prepare the TG-10 pilot</Button></div>}
+                  <p className="ds-small"><Badge tone="warn">PILOT · PRELIMINARY</Badge> A one-off, dated sample: every stored message with text in the {TG10_PILOT.days} days before {formatIst(TG10_PILOT.asOf)}: exactly {TG10_PILOT.expect}, or nothing is drawn. You label all of them; a second administrator labels only the first {TG10_PILOT.agreementSet}, for the agreement check. Its figures are never read as accuracy evidence. Once drawn, this panel goes away and the pilot stays in the list below.</p>
+                  <div><Button variant="primary" onClick={() => setConfirm("pilot")} disabled={create.isPending}>Prepare the TG-10 pilot</Button></div>
                 </div>
-              </Panel>
+              </Panel>}
               <Panel title="Draw a sample">
                 <form className="intelligence-fields" onSubmit={(e: FormEvent) => { e.preventDefault(); setConfirm("sample"); }} aria-label="Draw a sample" data-testid="labels-draw">
                   <TextField id="ls-size" label="Messages" type="number" min={10} max={2000} value={size} onChange={(e) => setSize(e.target.value)} />

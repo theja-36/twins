@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PublicUser } from "@twins/api-contracts";
+import { TG10_PILOT } from "@/api/messageLabelTypes";
 import { CreateSampleBody, CreateSampleRelay, LabelEvaluationRelay, LabelNextRelay, MessageLabelsRelay, RecordLabelBody, RecordLabelRelay } from "@/bff/schemas.messageLabels";
 import { QUANT_INTEL_RELAY_SCHEMAS as Q } from "@/bff/schemas.quantIntel";
 import { RELAY_RESPONSE_SCHEMAS as R } from "@/bff/schemas";
@@ -114,6 +115,19 @@ describe("Intelligence area: message labels (primary interaction)", () => {
     const dialog = screen.getByRole("alertdialog"); expect(posts).toHaveLength(0);
     fireEvent.click(within(dialog).getByRole("button", { name: "Draw sample" }));
     await vi.waitFor(() => expect(posts).toHaveLength(1)); expect(posts[0]).toEqual({ url: "/admin/message-labels/samples", body: { size: 150, days: 14, seed: "owner-pick" } });
+  });
+});
+
+describe("Intelligence area: the dated TG-10 pilot is a one-off (FE-11)", () => {
+  it("the pilot panel shows only until the pilot sample exists; then it is retired and the pilot stays in the list with its badge", async () => {
+    serve(); mount("/admin/message-labels"); await screen.findByRole("table", { name: "Label samples" });
+    expect(screen.getByRole("region", { name: "One-off: TG-10 pilot (preliminary)" })).toBeTruthy(); expect(screen.getByRole("button", { name: "Prepare the TG-10 pilot" })).toBeTruthy();
+    cleanup();
+    const list = L["list"] as { samples: Array<Record<string, unknown>> } & Record<string, unknown>, s0 = list.samples[0]!;
+    serve({ list: { ...list, samples: [...list.samples, { ...s0, id: "00000000-0000-4000-8000-00000000f10a", seed: TG10_PILOT.seed, kind: "PILOT" }] } }); mount("/admin/message-labels");
+    await screen.findByRole("table", { name: "Label samples" });
+    expect(screen.queryByTestId("labels-pilot")).toBeNull(); expect(screen.queryByRole("button", { name: "Prepare the TG-10 pilot" })).toBeNull();
+    expect(screen.getByTestId("labels-pilot-badge")).toBeTruthy();
   });
 });
 
