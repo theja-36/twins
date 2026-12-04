@@ -163,3 +163,9 @@ Live hermes Caddyfile sha `db29751d0c92f00b` = saved copy (unchanged). Candidate
 - Ports: only `127.0.0.1:3180` (web) and `127.0.0.1:8099` (relay); 8099 NOT reachable from outside (checked from the workstation).
 - ONE host test alert (`twins-alert.sh --test`, INFO `alert.test`) → relay → **Telegram delivered** (relay status: delivered 1, failed 0, at 18:25:31 UTC). Host-level failures (local backup, disk guard, systemd OnFailure for backup and audit-verify) now reach the owner's Telegram.
 - After: capture READY, watching 3, no error; timers enabled (next 13:37 / 14:07 UTC); `/opt/twins/current` → `56541db649da`; existing services identical to after C9 except the new TWINS loopback listener 8099.
+
+## Kite schedule + RSS schedule + Telegram groups deployed (00:25 UTC 4 Dec 2026, owner yes)
+
+- Release `222955dd5cd7` (commit `222955d`): `twins.env.before-222955d`, `switches.env.before-222955d`; switches `OWNER_FEED_SCHEDULE=on`, `NEWS_FEED_SCHEDULE=on`, `NEWS_FEED_SCHEDULE_OWNERS=<feed owner>`; preflight 0 FAIL 0 WARN; pre-deploy backup `twins-vps-20261204T002530Z.dump.age`; healthy (9 services); paper mode, live disabled.
+- API log: `owner_feed.schedule.enabled` (prices and options every 5 min, 09:10-15:35 IST) and `news.feed_schedule.enabled` (1 owner). Capture carries the T2 group change; READY, watching 3.
+- Pending owner actions: register `https://twins.theja.tech/provider-return` as the Kite app's redirect URL; sign in when the 08:45 IST reminder arrives; for RSS, per eligible source Test → licence request → approve → Enable (NSE needs an nsearchives feed URL).
