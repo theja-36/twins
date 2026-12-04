@@ -43,7 +43,7 @@ describe("Performance area: tabs", () => {
     expect(PATHS).toEqual(["/performance", "/what-if", "/learn"]);
     serve(); wrap(<PerformanceArea user={TRADER} path="/what-if" />);
     expect(screen.getByRole("tab", { name: "What if" }).getAttribute("aria-selected")).toBe("true");
-    expect(screen.queryByRole("tab", { name: "Insights" })).toBeNull(); // only when the integrator routes /insights here
+    expect(screen.getByRole("tab", { name: "Insights" })).toBeTruthy(); // a trader reaches Insights from Performance (FE-17)
     fireEvent.click(screen.getByRole("tab", { name: "Learn" })); expect(replace).toHaveBeenCalledWith("/learn");
   });
   it("Results: one analytics read for the overview; a section change replaces ?section=; PAPER and LIVE UNAVAILABLE are stated", async () => {

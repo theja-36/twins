@@ -72,7 +72,7 @@ export function DataSourcesTab() {
                   means="Each scan reads market data and records the candidates it found; the data label says whether it read fixture data or a live feed (never verified here)."
                   act={<Link className="ds-btn ds-btn-sm" href="/opportunities">Opportunities</Link>} />
                 <SourceCard testId="src-providers" name="Market-data providers" pill={<Badge>Not reported</Badge>}
-                  lead="Unavailable: no provider has a health route."
+                  lead="Connection health is reported per connection in the Command Centre (Integrations tab)."
                   means="Quote, news and macro feeds are exported by operator tooling and are not reported to the API, so no age can be shown for them here. Their file-level freshness is in the feed quality panel below and on Providers."
                   act={<Link className="ds-btn ds-btn-sm" href="/admin/operations">Command Centre</Link>} />
               </Grid>

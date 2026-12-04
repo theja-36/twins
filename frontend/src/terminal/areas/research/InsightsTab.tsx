@@ -25,7 +25,7 @@ export function InsightsTab() {
   return (
     <div className="rs-stack">
       <div className="rs-row"><Badge tone="info">Advisory</Badge><Badge tone="info">Paper</Badge><Badge tone="off">Live analytics unavailable</Badge></div>
-      <Callout tone="warn">PAPER only. Every figure here comes from simulated paper trading, much of it on synthetic fixture data. None of it is live-market performance, and nothing on this page changes any setting.</Callout>
+      <Callout tone="warn">PAPER only. Every figure here comes from simulated paper trading, and figures marked “Contains test data” come from synthetic fixtures. None of it is live-market performance, and nothing on this page changes any setting.</Callout>
       <Tabs label="Analytics sections" value={tid(current.id)} onChange={pick} tabs={SECTIONS.map((s) => ({ id: tid(s.id), label: s.label }))} />
       <TabPanel id={tid(current.id)}>
         <Panel title={current.label} meta={<Badge tone="warn">Classic view</Badge>}>

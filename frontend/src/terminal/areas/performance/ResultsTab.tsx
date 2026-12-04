@@ -65,7 +65,7 @@ export function ResultsTab() {
   return (
     <div className="ds-grid">
       <div className="ds-status"><Badge tone="info">PAPER</Badge><Badge>LIVE PERFORMANCE UNAVAILABLE</Badge></div>
-      <Callout tone="info"><span data-testid="perf-about"><strong>About these results.</strong> Paper only: simulated trading, much of it on synthetic fixture data, labelled where it is. Not live performance: no real-money or live-market result is shown. Per user: results are for your whole user, not for one account (the analytics routes ignore the account). Not linked to decisions: outcomes carry no decision id, so an outcome is not linked to a decision here.</span></Callout>
+      <Callout tone="info"><span data-testid="perf-about"><strong>About these results.</strong> Paper only: simulated trading, and figures marked “Contains test data” come from synthetic fixtures, labelled where it is. Not live performance: no real-money or live-market result is shown. Per user: results are for your whole user, not for one account (the analytics routes ignore the account). Not linked to decisions: outcomes carry no decision id, so an outcome is not linked to a decision here.</span></Callout>
       <SectionTabs sections={PERFORMANCE_SECTIONS} prefix="perf" label="Performance sections" />
       <p className="ds-small ds-muted">Positions and orders are on <Link href="/paper">Orders &amp; fills</Link>. Hypothetical results of decisions not taken are on the What if tab, never part of these results.</p>
     </div>
@@ -77,7 +77,7 @@ export function InsightsTab() {
   return (
     <div className="ds-grid">
       <div className="ds-status"><Badge>Advisory</Badge><Badge tone="info">PAPER</Badge><Badge>LIVE ANALYTICS UNAVAILABLE</Badge></div>
-      <Callout tone="warn"><span>PAPER only. Every figure here comes from simulated paper trading, much of it on synthetic fixture data. None of it is live-market performance, and nothing on this page changes any setting.</span></Callout>
+      <Callout tone="warn"><span>PAPER only. Every figure here comes from simulated paper trading, and figures marked “Contains test data” come from synthetic fixtures. None of it is live-market performance, and nothing on this page changes any setting.</span></Callout>
       <SectionTabs sections={INSIGHT_SECTIONS} prefix="ins" label="Analytics sections" />
     </div>
   );

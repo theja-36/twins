@@ -15,11 +15,11 @@ import { at } from "./shared";
 
 const NOT_AVAILABLE: ReadonlyArray<[string, string]> = [
   ["Streaming quotes", "Only the feed's last snapshot price is shown, with its age; nothing here streams or refreshes faster than the feed's own refresh."],
-  ["News feed", "The platform stores no news items a trader can read; Telegram claims are parsed signals, not news."],
+  ["News feed", "News is collected only through approved news sources (Integrations → News approvals and Data sources), with its own status there; this page shows no news items. Telegram claims are parsed signals, not news."],
   ["Technical indicators", "Not served as a standalone feed. Any technical reading appears only inside a candidate’s recorded evidence."],
   ["Option Greeks", "The provider sends none, and TWINS computes none of its own until a risk-free rate is set (decision D9). The option chain and implied volatility by expiry are shown above, with any missing value said."],
   ["Economic events calendar", "No events source is connected."],
-  ["Instrument reference data", "No instrument master route exists; instruments appear only as named on a candidate."],
+  ["Instrument reference data", "No general instrument master is shown here; an options contract master can be imported under Integrations → Datasets. Elsewhere instruments appear as named on a candidate."],
 ];
 const FRESH_BAD = new Set(["STALE", "SILENT", "NO_DATA"]);
 const HEALTH_TONE: Record<string, Tone> = { ACTIVE: "ok", STALE: "warn", SILENT: "warn", NO_DATA: "off" };

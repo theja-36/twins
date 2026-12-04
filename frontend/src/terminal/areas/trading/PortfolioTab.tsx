@@ -70,7 +70,7 @@ export function PortfolioTab() {
       <Panel title="Not available">
         <ul className="ds-small">
           <li><Badge>Unavailable</Badge> <strong>Unrealised result without a fresh price.</strong> An open position is valued only from a fresh price of the configured source (the same rule as Orders &amp; fills); without one it is counted, never valued.</li>
-          <li className="ds-mt-2"><Badge>Unavailable</Badge> <strong>Live balance.</strong> No broker account is connected. Capital shown above comes from the stored capital profile, not from a broker.</li>
+          <li className="ds-mt-2"><Badge>Unavailable</Badge> <strong>Live balance.</strong> Broker balances are not used for paper trading (broker connections are read-only). Capital shown above comes from the stored capital profile, not from a broker.</li>
         </ul>
       </Panel>
     </div>

@@ -75,7 +75,7 @@ export function OrdersTab() {
   const cancelErr = cancel.isError ? tradeError(cancel.error) : null;
   return (
     <div className="ds-grid">
-      <Callout tone="info"><span><strong>Paper trading only.</strong> Live trading is disabled and no broker is connected. Fills are modelled against stored prices; the price source is shown on each fill and FIXTURE means synthetic data.</span></Callout>
+      <Callout tone="info"><span><strong>Paper trading only.</strong> Live trading is disabled and no order ever reaches a broker (broker connections are read-only). Fills are modelled against stored prices; the price source is shown on each fill and FIXTURE means synthetic data.</span></Callout>
       <Metrics label="Paper activity in the loaded rows">
         <Metric label="Open positions" source="Paper positions (loaded rows)" value={n(pos.filter((p) => p.status === "OPEN").length, !!pq.data)} sub="in the loaded rows" missingReason="Not loaded" />
         <Metric label="Closed positions" source="Paper positions (loaded rows)" value={n(pos.filter((p) => p.status === "CLOSED").length, !!pq.data)} sub="in the loaded rows" missingReason="Not loaded" />

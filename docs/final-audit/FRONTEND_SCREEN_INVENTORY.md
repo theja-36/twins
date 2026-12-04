@@ -132,3 +132,65 @@ Resolution for every frontend gap in this file: the terminal rebuild on branch `
 - Candidates for removal or merge: Users & Access (into Trader Management), Workers & Queues and Alerts & Notifications (into Operations Centre), Performance (into Learning Insights or vice versa), Opportunity Validation (into Strategy Validation), Degradation Alerts (into Learning & Performance), Message labels (pilot tool), Marketplace Review / Integration Experts (low relevance to trading).
 
 Financial risk policy impact: NO CHANGE
+
+## Terminal rebuild mapping (4 Dec 2026)
+
+Where each of the 47 registered routes (`frontend/src/nav/registry.ts`) opens in the terminal interface (cookie `twins_ui=terminal`; branch `feat/final-audit-ui`, NOT DEPLOYED; the classic interface stays the default and unchanged until retirement, see `OLD_FRONTEND_RETIREMENT_PLAN.md`). Derived from code, not from a preview:
+
+- Gate: the router (`app/(shell)/[[...slug]]/page.tsx:61-64`) redirects an ADMIN's `/` to `/admin/system`, then applies `canView(role, screen)` (`registry.ts:90-95`, permissions from `packages/api-contracts/src/roles.ts`) BEFORE consulting `terminalScreen(path, role)` (`terminal/screens.tsx:60`). "Not viewable by role" means the BlockedPanel is shown in both interfaces, even where `screens.tsx` has an entry for that role (ADMIN `/settings`, `/alerts`).
+- Area = navigation item (`terminal/nav.ts`); Tab = the tab the area opens on for that path (each area's `TABS` / `TAB_FOR`, tabs themselves filtered with `canView`).
+- Counts: ADMIN can view 34 routes, TRADER 15; `/account` and `/integrations` are viewable by both; every viewable route has a terminal screen for its role (no classic fallback among the 47).
+
+| # | Route | Registry title | ADMIN: area › tab | TRADER: area › tab |
+|---|---|---|---|---|
+| 1 | `/` | Home | not viewable by role (redirect to `/admin/system` → Command Centre › Overview) | Overview (`TraderOverview`, no tabs) |
+| 2 | `/opportunities` | Opportunities | Opportunities › Candidates | not viewable by role (audience ADMIN) |
+| 3 | `/research` | Research | Research › Research packages | not viewable by role (audience ADMIN) |
+| 4 | `/approvals` | Approval Center | not viewable by role (decisions:read is private) | Decisions › Waiting for you |
+| 5 | `/signals` | Signals | not viewable by role | Opportunities (`SignalsArea`, one view; status filter, Approval inbox panel) |
+| 6 | `/paper` | Trading | not viewable by role | Trading › Orders & fills |
+| 7 | `/portfolio` | Portfolio | not viewable by role | Trading › Portfolio |
+| 8 | `/performance` | Performance | not viewable by role | Performance › Results |
+| 9 | `/learn` | Learn | not viewable by role | Performance › Learn |
+| 10 | `/what-if` | What if | not viewable by role | Performance › What if |
+| 11 | `/capital-risk` | Capital & Risk | not viewable by role | Account & Risk › Capital & risk |
+| 12 | `/settings` | Settings | not viewable by role (capital:read is private; `screens.tsx` maps it to System & Audit › Settings, never reached) | Account & Risk › Settings |
+| 13 | `/strategies` | Playbooks | Decisions › Playbooks | not viewable by role (audience ADMIN) |
+| 14 | `/channels` | Telegram Channels | Intelligence › Telegram channels | not viewable by role (audience ADMIN) |
+| 15 | `/market` | Market Intelligence | Intelligence › Market | not viewable by role (audience ADMIN) |
+| 16 | `/providers` | Data Providers | Integrations › Providers | not viewable by role (audience ADMIN) |
+| 17 | `/insights` | Learning Insights | not viewable by role (analytics:read is private; listed in the admin Research area but never shown) | Performance › Insights (tab shown only on this path) |
+| 18 | `/quant` | Quant Lab | Research › Quant lab | not viewable by role (no quant:*; the trader nav's Research area is filtered out) |
+| 19 | `/quant/knowledge` | Historical Signal Intelligence | Intelligence › Historical signals | not viewable by role (no quant:*) |
+| 20 | `/quant/signals` | Signal Intelligence | Intelligence › Signal intelligence | not viewable by role (no quant:*) |
+| 21 | `/quant/data` | Historical Data Centre | Integrations › Historical data | not viewable by role (no quant:*) |
+| 22 | `/quant/validation` | Strategy Validation | Research › Strategy validation | not viewable by role (no quant:*) |
+| 23 | `/quant/opportunities` | Opportunity Validation | Research › Opportunity validation | not viewable by role (no quant:*) |
+| 24 | `/quant/learning` | Learning & Performance | Research › Learning | not viewable by role (no quant:*) |
+| 25 | `/quant/alerts` | Degradation Alerts | Research › Degradation alerts | not viewable by role (no quant:*) |
+| 26 | `/quant/options` | Options Data Coverage | Integrations › Options coverage | not viewable by role (no quant:*) |
+| 27 | `/decisions` | Decision History | not viewable by role | Decisions › History |
+| 28 | `/account` | Account | System & Audit › Account | Account & Risk › Account |
+| 29 | `/integrations` | Integration Hub | Integrations › Hub (all 9 tabs offered) | Integrations area component, Hub tab only; highlighted under Account & Risk in the nav (linked beside its tabs) |
+| 30 | `/alerts` | Alerts | not viewable by role (decisions:read is private; `screens.tsx` maps it to Command Centre › Alerts, never reached) | Account & Risk › Alerts |
+| 31 | `/admin/system` | Platform overview | Command Centre › Overview (admin landing) | not viewable by role (admin screen) |
+| 32 | `/admin/traders` | Trader Management | Traders › Traders | not viewable by role |
+| 33 | `/admin/distribution` | Distribution | Decisions › Distribution | not viewable by role |
+| 34 | `/admin/users` | Users & Access | Traders › Users & access | not viewable by role |
+| 35 | `/admin/alerts` | Alerts & Notifications | Command Centre › Alerts (Platform events) | not viewable by role |
+| 36 | `/admin/operations` | Operations Centre | Command Centre › Overview | not viewable by role |
+| 37 | `/admin/management-policy` | Management policy | Decisions › Management policy | not viewable by role |
+| 38 | `/admin/emergency-policy` | Emergency policy | Decisions › Emergency policy | not viewable by role |
+| 39 | `/admin/message-labels` | Message labels | Intelligence › Message labels | not viewable by role |
+| 40 | `/admin/observability` | Workers & Queues | Command Centre › Workers & queues | not viewable by role |
+| 41 | `/admin/audit` | Audit Trail | System & Audit › Audit trail | not viewable by role |
+| 42 | `/admin/data-sources` | Data Sources | Integrations › Data sources | not viewable by role |
+| 43 | `/admin/news-approvals` | News Source Approvals | Integrations › News approvals | not viewable by role |
+| 44 | `/admin/ai` | AI control centre | AI Agents › Agents | not viewable by role |
+| 45 | `/admin/experts` | Integration Experts | Integrations › Experts | not viewable by role |
+| 46 | `/admin/marketplace` | Marketplace Review | Integrations › Marketplace | not viewable by role |
+| 47 | `/admin/datasets` | Platform Datasets | Integrations › Datasets | not viewable by role |
+
+Not in the table (not registry entries): the detail routes `/opportunities/[id]`, `/research/[id]`, `/decisions/[id]`, `/strategies/[id]` have their own `app/(shell)/…/[id]/page.tsx` and render their CLASSIC components inside whichever frame is active (FE-05 and FE-07 remain there). Command Centre also carries tabs with no route of their own (Services, Scheduler, Integrations, Telegram capture, AI & Apify spend, Canary & backups, Operational audit), as do Opportunities (Scan now, Admin ideas, Review queue, Auto-release rule; the "Options context" tab and `OptionsTab.tsx` named in that area's NOTES.md are not in the code, `OpportunitiesArea.tsx:38-39`) and AI Agents (Models & providers, Budget, Spend & monitoring). The terminal status of every FE gap is in `GAP_REGISTER.md` (FIXED (terminal) 5, PARTIAL (terminal) 10, OPEN 8, OWNER DECISION 1).
+
+Financial risk policy impact: NO CHANGE

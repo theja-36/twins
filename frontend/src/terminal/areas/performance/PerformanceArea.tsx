@@ -23,7 +23,7 @@ const TABS = [
 type TabId = (typeof TABS)[number]["id"];
 export const PATHS: string[] = ["/performance", "/what-if", "/learn"];
 
-export function PerformanceArea({ user, path, includeInsights = false }: { user: PublicUser; path: string; includeInsights?: boolean }) {
+export function PerformanceArea({ user, path, includeInsights = true }: { user: PublicUser; path: string; includeInsights?: boolean }) {
   const router = useRouter(), params = useSearchParams();
   const allowed = TABS.filter((t) => (t.id !== "insights" || includeInsights || path === "/insights") && (() => { const s = findScreen(t.path); return !!s && canView(user.role, s); })());
   const fromPath = (allowed.find((t) => t.path === path) ?? allowed[0])?.id;
