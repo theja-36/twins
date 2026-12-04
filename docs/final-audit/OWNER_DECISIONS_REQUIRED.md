@@ -10,7 +10,7 @@ Financial risk policy impact: NO CHANGE. No option below changes capital, sizing
 |---|---|---|---|
 | OD-01 | Restore the owner market feed (daily Kite sign-in) and fix the failing schedules | I-8, B-18, AI-02, AI-03, I-14, ADM-06, ADM-08 | High (P1) |
 | OD-02 | Market-data licence scope (`FEED_OWNER`, co-holders) | ADM-07, TRD-03, TRD-10 | High (P1) |
-| OD-03 | Caddy trusted client-IP header (needs a Caddy restart on the shared host) | SA-01, SA-05 | Medium (P2) |
+| OD-03 | Caddy trusted client-IP header and origin certificate (one Caddy restart on the shared host) | SA-01, SA-05, SA-19 | Medium (P2) |
 | OD-04 | Alert delivery for CRITICAL and capture alerts | SA-12, T-7, ADM-15 | Medium (P2) |
 | OD-05 | Key escrow for backups and the credential vault | SA-15, D-15, D-16 | Medium (P2) |
 | OD-06 | Superuser role in dedicated database mode | SA-03, D-04, SA-04 | Low (P3) |
@@ -22,7 +22,7 @@ Financial risk policy impact: NO CHANGE. No option below changes capital, sizing
 | OD-12 | Pushing history and branches to the public repository | SA-02, SA-07 | Low (P3) |
 | OD-13 | Telegram history and media handling | T-4, T-9, T-10 | Medium (P2) |
 | OD-14 | Stale connections and news sources | AI-05, I-9, I-10 | Low (P3) |
-| OD-15 | Host-level items outside TWINS (CrowdSec, firewall, HSTS, uptime probe) | SA-08, SA-17, INF-R1, INF-R4, INF-R6 | Low (P3) |
+| OD-15 | Host-level items outside TWINS (CrowdSec, SSH exposure, panel firewall, HSTS, uptime probe) | SA-08, SA-17, INF-R1, INF-R4, INF-R6 | Low (P3) |
 
 ## Decisions
 
@@ -41,8 +41,8 @@ Financial risk policy impact: NO CHANGE. No option below changes capital, sizing
 - **If no decision:** the multi-trader product cannot work; traders get nothing actionable.
 
 ### OD-03 Caddy trusted client-IP header (SA-01)
-- **Evidence:** `twins-web` has no trusted client-IP header, so every client shares one throttle bucket. 30 sign-in attempts in 10 min by anyone block sign-in for everyone, and the shared write bucket includes position exit/stop.
-- **Options:** (a) configure the shared Caddy (`hos-caddy`) to pass a trusted client IP, set `TWINS_TRUST_PROXY_HEADER`, and restart Caddy in a quiet window; (b) trust `cf-connecting-ip` only after locking the origin to Cloudflare; (c) accept the risk.
+- **Evidence:** `twins-web` has no trusted client-IP header, so every client shares one throttle bucket. Confirmed live 4 Dec 09:33 UTC: the TWINS Caddy block forwards only `X-Forwarded-Proto`, and `twins-web` has no `TWINS_TRUST_PROXY_HEADER`. The same block uses `tls internal`, so Cloudflare cannot validate the origin certificate (SA-19); both fixes need the same Caddy edit and restart. 30 sign-in attempts in 10 min by anyone block sign-in for everyone, and the shared write bucket includes position exit/stop.
+- **Options:** (a) configure the shared Caddy (`hos-caddy`) to pass a trusted client IP, set `TWINS_TRUST_PROXY_HEADER`, optionally install a Cloudflare origin certificate with "Full (strict)", and restart Caddy in a quiet window; (b) trust `cf-connecting-ip` only after locking the origin to Cloudflare; (c) accept the risk.
 - **Recommendation:** (a), with exit/stop exempt from the shared write bucket. The Caddy restart briefly affects other products on the host, so it is the owner's call.
 - **Risk:** a Caddy restart is a short outage for every site behind it. A misconfigured header lets clients spoof their IP.
 - **If no decision:** anyone can deny sign-in to all users at will.
@@ -122,7 +122,7 @@ Financial risk policy impact: NO CHANGE. No option below changes capital, sizing
 - **If no decision:** the Hub shows misleading state, and an extra API key stays live.
 
 ### OD-15 Host items outside TWINS
-- **Evidence:** CrowdSec (not TWINS) banned the operator's address on 4 Dec after the audit's failed SSH attempts; the ban expired at about 05:10 UTC. ufw and CrowdSec configuration were not read. There is no Hostinger panel firewall. Edge HSTS lacks includeSubDomains. There is no external uptime probe.
+- **Evidence:** CrowdSec (not TWINS) banned the operator's address on 4 Dec after the audit's failed SSH attempts; the ban expired at about 05:10 UTC. Live 4 Dec 09:33 UTC: ufw is active with default deny and allows only 22/tcp, 80/tcp, 443/tcp and 443/udp from anywhere; only sshd and Caddy listen publicly. CrowdSec was not read. There is no Hostinger panel firewall, so SSH accepts connections from any address (fail2ban guards it). Edge HSTS lacks includeSubDomains. There is no external uptime probe.
 - **Options:** for each item, act or accept.
-- **Recommendation:** add an external uptime probe, and align HSTS at the edge. Leave CrowdSec to its owner.
+- **Recommendation:** add an external uptime probe, align HSTS at the edge, and consider limiting SSH to known sources (panel firewall). Leave CrowdSec to its owner.
 - **If no decision:** an outage of the whole host raises no alert.

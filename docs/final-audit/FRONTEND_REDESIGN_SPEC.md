@@ -23,26 +23,28 @@ Each area is one navigation item. Former screens become **tabs** inside an area,
 ### Admin
 | Group | Area | Path | Tabs (absorbed former routes) |
 |---|---|---|---|
-| Operate | Command Centre | /admin/operations | Overview (/admin/system), Alerts (/admin/alerts, /alerts), Workers & queues (/admin/observability), Backups, Operational audit — **BUILT** |
+| Operate | Command Centre | /admin/operations | Overview (/admin/system), Alerts (/admin/alerts, /alerts), Services, Workers & queues (/admin/observability), Scheduler, Integrations, Telegram capture, AI & Apify spend, Canary & backups, Operational audit — **BUILT** |
 | Operate | Intelligence | /market | Market (/market), Telegram channels (/channels), Signal intelligence (/quant/signals), Historical signals (/quant/knowledge), Message labels (/admin/message-labels) |
 | Operate | Opportunities | /opportunities | Candidates, detail drawer, scan now, admin ideas, review queue |
-| Operate | Research | /research | Packages (/research), Quant lab (/quant), Strategy validation (/quant/validation), Opportunity validation (/quant/opportunities), Learning (/quant/learning), Degradation alerts (/quant/alerts), Insights (/insights) |
+| Operate | Research | /research | Research packages (/research), Quant lab (/quant), Validation [Strategy validation (/quant/validation), Opportunity validation (/quant/opportunities)], Learning [Paper results against validation (/quant/learning), Degradation alerts (/quant/alerts)], Insights (/insights) |
 | Operate | Playbooks & policy | /strategies | Playbooks (/strategies), Distribution (/admin/distribution), Emergency policy (/admin/emergency-policy), Management policy (/admin/management-policy) |
 | Manage | Traders | /admin/traders | Traders (/admin/traders), Users & access (/admin/users) |
-| Manage | Integrations | /integrations | Hub (/integrations), Providers (/providers), Data sources (/admin/data-sources), News approvals (/admin/news-approvals), Experts (/admin/experts), Marketplace (/admin/marketplace), Datasets (/admin/datasets), Options coverage (/quant/options), Historical data (/quant/data) |
-| Manage | AI Agents | /admin/ai | Agents, models and budgets |
+| Manage | Integrations | /integrations | Hub (/integrations), Provider status (/providers), Ingest freshness (/admin/data-sources), News approvals (/admin/news-approvals), Experts (/admin/experts), Marketplace (/admin/marketplace), Shared datasets (/admin/datasets), Options coverage (/quant/options), Historical imports (/quant/data) |
+| Manage | AI Agents | /admin/ai | Agents, Models & providers, Budget, Spend & monitoring |
 | Manage | System & Audit | /admin/audit | Audit trail (/admin/audit), Settings (/settings), Account (/account) |
 
 ### Trader
 | Group | Area | Path | Tabs |
 |---|---|---|---|
 | Trade | Overview | / | **BUILT** |
-| Trade | Signals | /signals | Signals sent to me, detail, approval inbox |
+| Trade | Signals | /signals | Signals sent to me, detail drawer, approval inbox |
 | Trade | Decisions | /approvals | Waiting (/approvals), History (/decisions) |
 | Trade | Trading | /paper | Orders & fills (/paper), Portfolio (/portfolio) |
 | Trade | Performance | /performance | Results (/performance), What if (/what-if), Insights (/insights), Learn (/learn) |
 | Research | Research | /quant | The same research area as the admin, filtered by permission |
 | Account | Account & Risk | /capital-risk | Capital & risk (/capital-risk), Settings (/settings), Account (/account), Integrations (/integrations), Alerts (/alerts) |
+
+Detail routes `/decisions/[id]`, `/opportunities/[id]`, `/research/[id]` and `/strategies/[id]` render terminal pages (`src/terminal/areas/detail/`, `detail2/`) when the browser uses the terminal, after the unchanged server checks.
 
 Shared paths (/quant…, /insights, /integrations, /settings, /account, /alerts) are role-aware: the same path opens the admin area for an ADMIN and the trader area for a TRADER (`screens.tsx` resolves by role).
 

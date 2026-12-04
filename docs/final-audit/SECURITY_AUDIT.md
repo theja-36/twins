@@ -2,7 +2,7 @@
 
 Auditor: security sub-agent, READ-ONLY. Scope: repo worktree `p5-step37` (branch `feat/final-audit-ui`, HEAD `2cde28e`), the public site `https://twins.theja.tech`, GitHub `theja-36/twins` (PUBLIC), and the production VPS `168.231.114.40`.
 
-**Limit on the first pass (early 4 Dec):** SSH to the VPS was **BLOCKED**. `ssh -o BatchMode=yes root@168.231.114.40` answered `Permission denied (publickey)` (no identity was loaded in this session's agent), and the session's permission policy refused the attempts to use other local keys or agents. Everything that needs the host (`docker inspect`, `/opt/twins/secrets` modes, `ufw status`, CrowdSec, volume permissions, timers, restore evidence, relay status files) is therefore **BLOCKED**. Where the repo configures a control, it is marked **PARTIALLY VERIFIED (config only)**. The claims in `docs/twins/DEPLOYMENT_GATE_REPORT_2026-12-03-vps.md` are quoted as *reported* and were **not** re-verified. These sources were used:
+**Limit on the first pass (early 4 Dec; superseded by the two host sessions below):** SSH to the VPS was **BLOCKED**. `ssh -o BatchMode=yes root@168.231.114.40` answered `Permission denied (publickey)` (no identity was loaded in this session's agent), and the session's permission policy refused the attempts to use other local keys or agents. Everything that needs the host (`docker inspect`, `/opt/twins/secrets` modes, `ufw status`, CrowdSec, volume permissions, timers, restore evidence, relay status files) is therefore **BLOCKED**. Where the repo configures a control, it is marked **PARTIALLY VERIFIED (config only)**. The claims in `docs/twins/DEPLOYMENT_GATE_REPORT_2026-12-03-vps.md` are quoted as *reported* and were **not** re-verified. These sources were used:
 - repo code, with file:line references;
 - 8 unauthenticated HTTPS requests to the public site;
 - the Hostinger API, read-only (VM list, panel firewall list);
@@ -11,7 +11,9 @@ Auditor: security sub-agent, READ-ONLY. Scope: repo worktree `p5-step37` (branch
 - `git grep` and `git log -G` secret scans;
 - Keychain item *presence* checks (no values).
 
-**Production evidence (4 Dec 2026 07:54 UTC).** A second, read-only collection on the VPS (no restarts, no writes, no secret values read) covered: PostgreSQL roles (`rolsuper`, `rolbypassrls`), live RLS flags and policy count, secret-file *presence* (non-empty yes/no only) under `/opt/twins/secrets`, Telegram volume modes, systemd timers and their last runs, local and off-host backup status files, the audit-verify status file, the alert-relay status file and logs, `ops_alerts`, container state, `fail2ban` sshd status, and API environment variable *names* plus non-secret switches. It did **not** cover: secret-file modes, `ufw`, CrowdSec, the Caddy configuration, or `docker inspect` hardening fields. Those items stay **BLOCKED**. The first-pass text below has been updated item by item; anything not mentioned keeps its first-pass status.
+**Production evidence (4 Dec 2026 07:54 UTC).** A second, read-only collection on the VPS (no restarts, no writes, no secret values read) covered: PostgreSQL roles (`rolsuper`, `rolbypassrls`), live RLS flags and policy count, secret-file *presence* (non-empty yes/no only) under `/opt/twins/secrets`, Telegram volume modes, systemd timers and their last runs, local and off-host backup status files, the audit-verify status file, the alert-relay status file and logs, `ops_alerts`, container state, `fail2ban` sshd status, and API environment variable *names* plus non-secret switches. It did **not** cover: secret-file modes, `ufw`, CrowdSec, the Caddy configuration, or `docker inspect` hardening fields.
+
+**Production evidence, session 2 (4 Dec 2026 09:33 UTC).** A second read-only host session (script `q_blocked.sh`, output `vps-evidence-blocked-20261204.txt` in the audit scratchpad; nothing written, restarted or deleted; no secret value read or printed) answered most of what was left: `ufw status verbose`; public listening sockets (`ss -tlnp`); the TWINS site block of the shared Caddyfile (lines containing token/secret/key/password filtered out); `ls -la` of `/opt/twins/secrets` (modes and owners only); `docker inspect` hardening fields for all nine TWINS containers; membership of every `twins_*` Docker network; environment variable NAMES of `twins-worker`, `twins-scheduler`, `twins-capture` and `twins-web`; Redis/BullMQ queue counts; per-role table grants; per-user tables without RLS. **Still not read:** CrowdSec (Hermes-owned) and a restore drill. The text below has been updated item by item; anything not mentioned keeps its earlier status. No item in this report is BLOCKED any more.
 
 Financial risk policy impact: NO CHANGE
 
@@ -21,21 +23,24 @@ Status vocabulary: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, NOT IMPLEMENTED, BL
 
 | ID | Area | Finding | Severity | Status |
 |----|------|---------|----------|--------|
-| SA-01 | Rate limiting (BFF) | `TWINS_TRUST_PROXY_HEADER` is not set for `twins-web`, so every client shares one throttle bucket (`"shared"`). As a result, 30 sign-in POSTs per 10 min from anyone block sign-in for everybody. 30 writes/min are also shared across all signed-in users, and that includes position exit/stop. | **P2** | VERIFIED (code + compose) |
+| SA-01 | Rate limiting (BFF) | `TWINS_TRUST_PROXY_HEADER` is not set for `twins-web`, so every client shares one throttle bucket (`"shared"`). As a result, 30 sign-in POSTs per 10 min from anyone block sign-in for everybody. 30 writes/min are also shared across all signed-in users, and that includes position exit/stop. Live 4 Dec 09:33 UTC: the TWINS Caddy site block forwards only `header_up X-Forwarded-Proto https` (no client-IP header), and `twins-web` has no `TWINS_TRUST_PROXY_HEADER` among its env names. | **P2** | VERIFIED (code + compose + live Caddy block and env names) |
 | SA-02 | Infrastructure / dependencies | The default branch `main` (public) is 195 commits behind the deployed line. It pins `fastify 4.29.1` / `find-my-way 8.2.2`, so 16 runtime Dependabot alerts (5 high) are open against it. The deployed branch has `fastify 5.12.7` / `find-my-way 9.10.0`, which are patched. | P3 | VERIFIED |
 | SA-03 | Database privilege | `twins_owner` is the `POSTGRES_USER` of the dedicated container, which makes it a superuser. The one-shots `migrate`, `ops`, `backup` and `audit-verify` use it. The audit verifier therefore runs as a role that could rewrite the chain it checks. Live 4 Dec: `twins_owner` has `rolsuper=t`, `rolbypassrls=t`; every other `twins_*` role has both `f`. | P3 | VERIFIED (live roles) |
 | SA-04 | Audit chain | The hash chain is unkeyed SHA-256. Tamper evidence holds against every non-superuser role. Against root or superuser it depends only on the anchor file (`/monitor/audit-anchor.json`, same host) and on off-host backups. | P3 | VERIFIED (design) |
 | SA-05 | Authentication | The per-account DB lockout (5 failures / 15 min, keyed by e-mail or Trader ID) can be triggered by anyone who knows an admin e-mail. This is a targeted sign-in denial. It is the standard trade-off and the BFF answers lockout like a wrong password. | P3 | VERIFIED |
 | SA-06 | SSRF (news feeds) | `feedFetch` checks DNS (`assertPublicResolution`) and then calls `fetch`, which resolves again. The address is not pinned, so a DNS-rebinding TOCTOU exists. It is mitigated by https-only, no redirects followed, the allow-list, and admin-only source creation. The web crawler does pin the address. | P4 | VERIFIED |
 | SA-07 | Privacy / git | The owner's Telegram chat id (10 digits) was removed in `cba56ea`. Its parent commit, which still contains it, is on the pushed branch `origin/feat/p5-step37-emergency-policy` of a PUBLIC repo. The id is not a credential, and the bot token was never committed. | P4 | VERIFIED |
-| SA-08 | HSTS | The live HSTS header is `max-age=31536000` with no `includeSubDomains`. The app's own `max-age=63072000; includeSubDomains` is replaced upstream (hos-caddy or Cloudflare). | P4 | VERIFIED (live) |
+| SA-08 | HSTS | The live HSTS header is `max-age=31536000` with no `includeSubDomains`. The app's own `max-age=63072000; includeSubDomains` is replaced upstream. Live 4 Dec 09:33 UTC: the source is the TWINS site block in the shared Caddyfile (`/opt/hermes-os/caddy/Caddyfile`), which sets `Strict-Transport-Security "max-age=31536000"`. | P4 | VERIFIED (live header + Caddy block) |
 | SA-09 | Dev dependencies | Critical/medium alerts on `tinypool`, `vitest`, `vite`, `esbuild`, `minimatch`. All are dev-only and not reachable at runtime. `npm audit --omit=dev` (root) shows 8 moderate, all `minimatch` via `@crawlee/*` (crawling is OFF); the frontend shows 0. | P4 | VERIFIED |
-| SA-10 | VPS host controls | 4 Dec 07:54 UTC: timers, backups (local + off-host upload), audit-verify, alert relay, Telegram volume modes, secret-file presence and fail2ban sshd were read and are as configured (§2.6–2.20). Still not read: secret-file modes, `docker inspect` hardening, ufw, CrowdSec, Caddy config; the R2 restore drill was not re-run. | P3 | PARTIALLY VERIFIED (rest BLOCKED) |
+| SA-10 | VPS host controls | 4 Dec 07:54 UTC: timers, backups (local + off-host upload), audit-verify, alert relay, Telegram volume modes, secret-file presence and fail2ban sshd were read and are as configured (§2.6–2.20). 4 Dec 09:33 UTC: secret directory 0700 root and every listed secret file 0400 (§2.6), `docker inspect` hardening of all nine containers (§2.17), ufw and public sockets (§2.18) and the Caddy site block were read and match the configuration. Still not read: CrowdSec (Hermes-owned) and the secret files that sort after `redis_password` (listing truncated at 30 lines); the R2 restore drill was not re-run. | P3 | PARTIALLY VERIFIED (CrowdSec UNVERIFIED; drill not re-run) |
 | SA-12 | Alert delivery (in-app) | `ops_alerts` rows are recorded, but delivery state is `NOT_CONFIGURED` for every rule except `ops.schedule.missed` (`DELIVERED`, last 00:29:01 UTC 4 Dec) and `ops.backup.status_unavailable` (`NOT_REQUIRED`). This includes the CRITICAL `security.integrity_failed` (3 Dec 14:45:32 UTC, during the restore, RESOLVED, 0 delivery attempts) and CRITICAL `ops.component.heartbeat_missing` (7 rows). One WARNING `ops.capture.gap` is OPEN (1738 occurrences, last 07:54:00 UTC 4 Dec), also undelivered. | P2 | VERIFIED (live) |
 | SA-13 | Mail delivery | The SMTP secret files (`smtp_host`, `smtp_port`, `smtp_user`, `smtp_password`, `smtp_security`, `mail_from`, `mail_from_name`) are present but EMPTY, as are `alert_webhook_url` and `alert_webhook_secret`. `/api/auth/capabilities` still reports `emailDelivery:true, emailOutbox:true`, so mail presumably goes to the file outbox; the transport value was not read. Password-reset and e-mail codes cannot leave the host. | P3 | PARTIALLY VERIFIED |
+| SA-17 | Host firewall | Live 4 Dec 09:33 UTC: ufw active, default deny incoming / allow outgoing / deny routed; allowed in: 22/tcp, 80/tcp, 443/tcp, 443/udp (IPv4 and IPv6, from anywhere). Public listeners: `sshd` on 0.0.0.0:22 and `caddy` on *:80 / *:443 only (plus the local resolver on 127.0.0.53/54). SSH is open to any address (protected by fail2ban, and by CrowdSec, which was not read); 0 Hostinger panel firewalls. | P3 | PARTIALLY VERIFIED (ufw VERIFIED; CrowdSec UNVERIFIED) |
+| SA-18 | Container exceptions | `twins-postgres` is the only TWINS container without a read-only root filesystem and without a fixed non-root `User` (the official entrypoint starts as root and drops to `postgres`); it keeps five capabilities (CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID) on top of `cap_drop: ALL`, with `no-new-privileges`, pids 256, 1 GiB memory and only the internal `twins_db_local` network. This is expected for the database image. | P4 | VERIFIED (accepted) |
+| SA-19 | Edge to origin TLS | The TWINS site block uses `tls internal` (Caddy's own CA). Cloudflare can only reach it in "Full" (not "Full (strict)") mode, so the Cloudflare→origin hop is encrypted but the origin certificate is not validated. The Cloudflare setting itself was not read; the 3 Dec deployment notes record "Full". | P3 | VERIFIED (Caddy block); Cloudflare mode UNVERIFIED |
 | SA-11 | Committed dev DSNs | Docs, README and CI contain `postgresql://twins:<18-char dev password>@127.0.0.1:15432/twins_dev` and CI `twins_ci` placeholders. These are disposable local/CI databases, not the runtime secrets (those are hex values from the Keychain). | P4 | VERIFIED |
 
-**No P0 or P1 finding** was established from the evidence reached, including the 4 Dec host evidence. The verdict still does not cover the host firewall, CrowdSec, Caddy or container hardening fields (SA-10, remainder BLOCKED).
+**No P0 or P1 finding** was established from the evidence reached, including both 4 Dec host sessions (07:54 and 09:33 UTC). The verdict now covers the host firewall (ufw), the public listeners, the Caddy site block, secret-file modes and container hardening. It does not cover CrowdSec (not read, Hermes-owned) or a restore drill (not re-run).
 
 ## 2. Evidence by area
 
@@ -113,6 +118,8 @@ Status vocabulary: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, NOT IMPLEMENTED, BL
 
 **Live flags (4 Dec 07:54 UTC) — VERIFIED.** Of 222 public tables, 105 have RLS enabled and 103 have it forced; `pg_policies` holds 149 public policies. The live counts are higher than the static `ENABLE`/`FORCE` count above, so some tables are switched on by statements the static grep missed (for example inside `DO` blocks). **Still not run:** `verify-db` (reported 59/59 at C5); the per-policy content check is **UNVERIFIED** in production.
 
+**Per-user tables without RLS, live 4 Dec 09:33 UTC — VERIFIED.** Of the public tables that carry a per-user column (`user_id`, `owner_user_id`, `trader_id`, `owner_id` or `admin_id`), only `budget_reconciliations` and `user_sessions` have RLS off. This matches the throwaway-database result (`IMPLEMENTATION_PROGRESS.md`): both are on the app role's deny-list, and live grants confirm it (§2.5).
+
 ### 2.5 Database permissions — PARTIALLY VERIFIED (config)
 
 **Runtime roles.** `twins_app`, `twins_auth`, `twins_platform`, `twins_system` and `twins_trader_bot` are forced to `LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS` on every deploy (`infrastructure/vps-hostinger/roles.sh:20-27`).
@@ -124,11 +131,14 @@ Status vocabulary: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, NOT IMPLEMENTED, BL
 
 **Who can BYPASSRLS.** Only `twins_owner`, which is the superuser created by `POSTGRES_USER` (`infrastructure/vps-hostinger/compose.db-dedicated.yml`). Live 4 Dec: VERIFIED — `twins_owner` `rolsuper=t rolbypassrls=t`; `twins_app`, `twins_auth`, `twins_platform`, `twins_system`, `twins_trader_bot` (LOGIN) and the NOLOGIN doors (`twins_*_door`, `twins_control_writer`, `twins_usage_reader`) all `f/f`. This is **SA-03**. Suggestion: a non-superuser owner role, plus a read-only verifier role for `audit-verify`.
 
+**Per-role table grants, live 4 Dec 09:33 UTC — VERIFIED** (`information_schema.role_table_grants`, schema `public`; SELECT count | INSERT/UPDATE/DELETE count): `twins_app` 186 | 226; `twins_auth` 2 | 3; `twins_platform` 49 | 2; `twins_system` 201 | 244; `twins_trader_bot` 184 | 222; `twins_owner` 226 | 678; NOLOGIN doors: `twins_budget_door` 9 | 6, `twins_control_writer` 1 | 1, `twins_marketplace_door` 1 | 2, `twins_ops_door` 3 | 3, `twins_telegram_door` 2 | 2, `twins_usage_reader` 6 | 0, `twins_web_door` 2 | 1. Of the four sensitive tables `users`, `user_sessions`, `budget_reconciliations` and `audit_events`, the runtime app role holds SELECT only on `audit_events` (which has RLS since 0087/0105). It cannot read `users`, `user_sessions` or `budget_reconciliations` directly. Each grant row was not compared line by line against `app-role.sql`.
+
 ### 2.6 Secret management
 
-**VPS** — PARTIALLY VERIFIED (presence live 4 Dec) / BLOCKED (modes):
-- Every credential is a Docker secret file under `/opt/twins/secrets`. `entry.sh` exports only the files each process names, so nothing secret is in compose, env files, `docker inspect` or argv (`docker-compose.vps.yml` header and `secrets:` block).
-- *Reported* (C1): `/opt/twins/secrets` root 0700, 38 files 0400. Modes not re-read: **BLOCKED**.
+**VPS** — VERIFIED (presence 07:54 UTC; modes 09:33 UTC, partial listing):
+- Every credential is a Docker secret file under `/opt/twins/secrets`. `entry.sh` exports only the files each process names, so nothing secret is in compose, env files, `docker inspect` or argv (`docker-compose.vps.yml` header and `secrets:` block). Live 09:33 UTC: the environment NAMES of `twins-worker`, `twins-scheduler`, `twins-capture` and `twins-web` contain no credential name (switches, paths and URLs only), which matches this design.
+- *Reported* (C1): `/opt/twins/secrets` root 0700, 38 files 0400.
+- Live 4 Dec 09:33 UTC (`ls -la`, modes and owners only): the directory and its parent are `drwx------ root root`. The listing was cut at 30 lines, so it shows the first 26 files alphabetically (`alert_relay_token` … `redis_password`); every one is `-r--------` (0400). Owners: uid 1000 (the app user) for 24 files, uid 70 for `postgres_init_password` (the `postgres` user of the alpine image), and the Redis container's uid for `redis_password` (shown under a host account name that happens to share that uid). Files sorting after `redis_password` (for example `smtp_*`, the Telegram and vault files) were not in the output: their modes stay *reported* only.
 - Live 4 Dec (names and non-empty yes/no only): database, Redis, vault, capture-ingest, webhook, Telegram API/session, alert-bot and off-host S3 files are non-empty. Empty: all `smtp_*`, `mail_from`, `mail_from_name`, `mail_access_code_in_email`, `alert_webhook_url`, `alert_webhook_secret` (SA-13).
 
 **Mac Keychain** (service `twins-local`, presence only, no values read):
@@ -241,7 +251,7 @@ Source: Dependabot open alerts, which are computed against the default branch `m
 
 `npm audit --omit=dev` in `frontend/` found 0 vulnerabilities (Next 15.5.29, React 19.3.1).
 
-### 2.17 Container security — PARTIALLY VERIFIED (config + runtime state) / BLOCKED (inspect fields)
+### 2.17 Container security — VERIFIED (config + live `docker inspect`, 4 Dec 09:33 UTC)
 
 **Compose anchor `x-hardening`** (`infrastructure/vps-hostinger/docker-compose.vps.yml:26-35`) sets:
 - `no-new-privileges`, `cap_drop: ALL`, `read_only: true`;
@@ -259,14 +269,33 @@ Source: Dependabot open alerts, which are computed against the default branch `m
 - Images are pinned by digest (redis, postgres).
 - Memory and CPU limits apply to every service.
 
-**Live 4 Dec:** all nine TWINS containers `running`, `healthy`, `restarts=0`, started 00:55:42 UTC 4 Dec (after a host reboot; uptime 6:58 at 07:54 UTC). Every container has a memory limit (`unlimited=0`). **Reported, not re-verified:** G9 "11 of 12 read-only, no privileged". `docker inspect` hardening fields: **BLOCKED**.
+**Live 4 Dec:** all nine TWINS containers `running`, `healthy`, `restarts=0`, started 00:55:42 UTC 4 Dec (after a host reboot; uptime 6:58 at 07:54 UTC). Every container has a memory limit (`unlimited=0`). *Reported* (3 Dec): G9 "11 of 12 read-only, no privileged".
 
-### 2.18 Firewall — BLOCKED (ufw, CrowdSec) / VERIFIED (fail2ban sshd)
+**Live `docker inspect`, 4 Dec 09:33 UTC — VERIFIED:**
 
-- `ufw status numbered` and CrowdSec (reported to have appeared 3 Dec) were not read in either pass: **BLOCKED**.
-- Live 4 Dec: the `fail2ban` `sshd` jail is loaded, with 0 currently failed, 0 total failed, 0 banned (counters since the reboot).
-- Hostinger API (read-only): the VM `srv1789481` (Ubuntu 24.04) has `firewall_group_id: null`, and `vps_firewall_list` returned **0 panel firewalls**. All host filtering therefore depends on ufw/CrowdSec, which is unverified.
-- What this means: the app's own exposure is loopback-only by config, but the host's other services (hermes-os) are outside TWINS scope and unverified.
+| Container | User | Read-only rootfs | Privileged | CapDrop / CapAdd | no-new-privileges | pids | Memory | Networks | Published |
+|---|---|---|---|---|---|---|---|---|---|
+| twins-api | node | yes | no | ALL / none | yes | 256 | 768 MiB | api_egress, backend, capture_api, db_local, web | none |
+| twins-worker | node | yes | no | ALL / none | yes | 256 | 1 GiB | backend, db_local | none |
+| twins-scheduler | node | yes | no | ALL / none | yes | 256 | 256 MiB | backend, db_local | none |
+| twins-web | node | yes | no | ALL / none | yes | 256 | 512 MiB | web, web_publish | 3000/tcp → 127.0.0.1:3180 |
+| twins-alert-relay | node | yes | no | ALL / none | yes | 256 | 128 MiB | alert_egress, backend | 8099/tcp → 127.0.0.1:8099 |
+| twins-capture | 1000:1000 | yes | no | ALL / none | yes | 256 | 512 MiB | capture_internal | none |
+| twins-capture-egress | 1000:1000 | yes | no | ALL / none | yes | 256 | 128 MiB | capture_api, capture_egress, capture_internal | none |
+| twins-redis | redis | yes | no | ALL / none | yes | 256 | 320 MiB | backend | none |
+| twins-postgres | (image default: root entrypoint, drops to `postgres`) | **no** | no | ALL / CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID | yes | 256 | 1 GiB | db_local | none |
+
+All nine use restart policy `unless-stopped`. Eight of nine run as a non-root user with a read-only root filesystem and no added capability. `twins-postgres` is the only exception, as expected for the database image (SA-18). Nothing TWINS publishes on a public address. Network membership (`docker network inspect`): every `twins_*` network holds only TWINS containers; `twins_backup_egress` was empty at collection time (it is used by the one-shot backup job). No non-TWINS container shares a TWINS network.
+
+### 2.18 Firewall — VERIFIED (ufw, public sockets, fail2ban sshd) / UNVERIFIED (CrowdSec)
+
+- **ufw, live 4 Dec 09:33 UTC — VERIFIED:** `Status: active`, logging low, `Default: deny (incoming), allow (outgoing), deny (routed)`. Allowed in, IPv4 and IPv6, from anywhere: 22/tcp (SSH), 80/tcp and 443/tcp (Caddy), 443/udp (HTTP/3). Nothing else.
+- **Public listening sockets (`ss -tlnp`), 09:33 UTC — VERIFIED:** `sshd` on 0.0.0.0:22, `caddy` on *:80 and *:443, and the local resolver on 127.0.0.53/127.0.0.54. No TWINS process listens on a public address; TWINS publishes only on 127.0.0.1 (§2.17).
+- **Caddy TWINS site block, 09:33 UTC — VERIFIED:** in `/opt/hermes-os/caddy/Caddyfile` (shared, Hermes-owned file): `tls internal`; `encode zstd gzip`; headers `Strict-Transport-Security "max-age=31536000"` and `-Server`; `reverse_proxy 127.0.0.1:3180` with `header_up X-Forwarded-Proto https`, `health_uri /login` every 30 s with the site's Host header. No client-IP header is forwarded (confirms SA-01), the API and `/webhooks/telegram` are not routed, and the live block has no access-log directive.
+- CrowdSec (installed by another party on 3 Dec) was not read: **UNVERIFIED** (Hermes-owned; reading or changing it is the owner's call).
+- Live 4 Dec 07:54 UTC: the `fail2ban` `sshd` jail is loaded, with 0 currently failed, 0 total failed, 0 banned (counters since the reboot).
+- Hostinger API (read-only): the VM `srv1789481` (Ubuntu 24.04) has `firewall_group_id: null`, and `vps_firewall_list` returned **0 panel firewalls**. Host filtering is therefore ufw (verified) plus fail2ban and CrowdSec.
+- What this means: the app's own exposure is loopback-only, confirmed live; the only public ports are SSH and the shared Caddy. SSH accepts connections from any address (SA-17); whether password authentication is disabled was not read.
 
 ### 2.19 Backup encryption and restore verification — PARTIALLY VERIFIED (code + live backups; drill not re-run)
 
@@ -301,14 +330,16 @@ Source: Dependabot open alerts, which are computed against the default branch `m
 ## 3. Recommendations (in order)
 
 1. **SA-01:** set a trusted client-IP header for `twins-web`. Use `cf-connecting-ip`, only once hos-caddy accepts connections solely from Cloudflare ranges, or have Caddy set a header from `{client_ip}` with `trusted_proxies cloudflare`. Pass it through compose (`TWINS_TRUST_PROXY_HEADER`). Exempt risk-reducing writes (exit/stop) from the shared write bucket.
-2. **SA-10 (remainder):** read on the host, read-only:
-   - `stat` of `/opt/twins/secrets` (expect 0700 / 0400);
-   - `docker inspect` (ReadonlyRootfs, CapDrop, User, Privileged, PortBindings);
-   - `ufw status numbered` and `cscli` status;
-   - re-run the off-host restore drill.
-   (Volume ownership and the status files were read on 4 Dec.)
-3. **SA-12:** configure in-app delivery for CRITICAL rules (at least `security.integrity_failed`, `ops.component.heartbeat_missing`) through the relay, and for `ops.capture.gap`.
-4. **SA-02:** merge or fast-forward the deployed line to `main` (or set the deployed branch as default). Until then, the public default branch advertises vulnerable runtime pins and the alerts are stale.
-5. **SA-03/SA-04:** give `audit-verify` a read-only non-superuser role. Ship the audit anchor off-host with each backup and compare against it in the drill.
-6. Wire `npm run scan:secrets` into CI. Confirm off-host escrow of the age private key and the vault key ring.
-7. SA-13: owner decides whether SMTP is wanted. P4 items: rewriting history for SA-07 is optional (owner decision, low value). For SA-08, align HSTS at the edge. Pin DNS in `feedFetch` (SA-06).
+2. **SA-10 (remainder):** secret-file modes (first 26 files), `docker inspect`, ufw and the Caddy block were read on 4 Dec 09:33 UTC. Still to do, read-only: list the secret files after `redis_password` (`ls -la /opt/twins/secrets | tail -n +30`), read `cscli decisions list` / `cscli metrics` with the owner's yes (CrowdSec is Hermes-owned), check `sshd -T | grep -i passwordauthentication`, and re-run the off-host restore drill.
+3. **SA-19:** decide whether Cloudflare→origin should be certificate-validated (a Cloudflare origin certificate in place of `tls internal`, with "Full (strict)"); any change edits the shared Caddyfile and needs a hos-caddy restart (owner).
+4. **SA-12:** configure in-app delivery for CRITICAL rules (at least `security.integrity_failed`, `ops.component.heartbeat_missing`) through the relay, and for `ops.capture.gap`.
+5. **SA-02:** merge or fast-forward the deployed line to `main` (or set the deployed branch as default). Until then, the public default branch advertises vulnerable runtime pins and the alerts are stale.
+6. **SA-03/SA-04:** give `audit-verify` a read-only non-superuser role. Ship the audit anchor off-host with each backup and compare against it in the drill.
+7. Wire `npm run scan:secrets` into CI. Confirm off-host escrow of the age private key and the vault key ring.
+8. SA-13: owner decides whether SMTP is wanted. P4 items: rewriting history for SA-07 is optional (owner decision, low value). For SA-08, align HSTS at the edge. Pin DNS in `feedFetch` (SA-06).
+
+## Evidence session 3 (4 Dec 2026, read-only)
+- VERIFIED: all files in `/opt/twins/secrets` are mode 0400 (remaining 12 files after `redis_url` confirmed; directory 0700 root).
+- VERIFIED: sshd `passwordauthentication no`, `kbdinteractiveauthentication no`, `permitrootlogin without-password` (key-only root).
+- VERIFIED (from the separate read-only CrowdSec investigation, 4 Dec): CrowdSec 1.8.2 with the nftables bouncer runs on the host, installed and owned by Hermes OS (item FC-X04); it reads auth.log, syslog and the shared Caddy access log; a ban drops ALL ports for the banned source (input and forward chains); ban length 4 h; signal sharing to CrowdSec central ON. A 4-hour ban of the audit host on 4 Dec 01:10 UTC was caused by this audit's own failed SSH attempts (resolved by expiry; lesson: VPS checks from one session only). Not a TWINS component: changes are the owner's/Hermes' decision.
+- Financial risk policy impact: NO CHANGE.

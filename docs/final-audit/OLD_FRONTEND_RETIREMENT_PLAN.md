@@ -65,6 +65,10 @@ After removal, `twins_ui` and `TWINS_UI_DEFAULT` can be kept as harmless no-ops 
 
 ## 6. Open items before stage 1
 
-- Areas still being built (execution checklist items 3–5 in `IMPLEMENTATION_PROGRESS.md`).
-- Frontend gaps FE-01 to FE-24, ADM-09/10/14/19 and TRD-01/02/06/09/11 are IN PROGRESS through the terminal rebuild (`GAP_REGISTER.md`).
+Status on 4 Dec 2026 (branch `feat/final-audit-ui` at `20c2104`):
+- Stage 0 exit condition met: the 14 areas are built and registered role-aware, and the four detail routes render terminal pages (`IMPLEMENTATION_PROGRESS.md`, `FRONTEND_SCREEN_INVENTORY.md`).
+- G1 Tests: typecheck, lint and vitest clean; route sweep 0 failures; classic e2e run 1 1372/1376 with the 4 failures fixed (6ec5ed6). **E2E run 2 (fresh build with all fixes + terminal specs) is PENDING** (`TEST_AND_QUALITY_REPORT.md`).
+- G2 Coverage: 47 routes × ADMIN/TRADER × 1440/768/375 px swept by `frontend/scripts/terminal-sweep.mjs` (stub backend), 0 horizontal overflow. Owner review in the preview not yet done.
+- G3 Financial safety: no backend, API, BFF handler, allowlist, hook or registry change on the branch against the deployed base `2cde28e` (`TEST_AND_QUALITY_REPORT.md` §6).
+- Frontend gaps still PARTIAL (terminal): FE-11, FE-14, FE-16, FE-17, FE-20, FE-21; FE-13 OPEN; FE-23 OWNER DECISION. ADM-09/10/14/19 and TRD-01/02/06/09/11 are still listed IN PROGRESS in `GAP_REGISTER.md` (not re-checked).
 - The classic interface's contradictory copy (FE-01 to FE-03, FE-06 to FE-10) remains in classic during stages 2–3. Correcting it there is optional and needs the owner's yes, because stage 4 freezes classic.

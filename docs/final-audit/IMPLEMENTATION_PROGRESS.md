@@ -51,7 +51,7 @@ Persistent record so the work can resume after context limits. Newest entries la
 | 7 | Financial safety verification (no risk/paper/live/broker change) | TODO |
 | 8 | Storage measured Mac + VPS (read-only, 4 Dec 07:54–08:00 UTC) | DONE (evidence held privately; summarised in STORAGE report) |
 | 9 | VPS production evidence (blocked earlier by the ban) collected in one read-only session 07:54 UTC | DONE; folded into reports 4 Dec |
-| 10 | Finalise 20 reports + acceptance package | IN PROGRESS (reports finalised with production evidence 4 Dec; acceptance package pending) |
+| 10 | Finalise 20 reports + acceptance package | DONE except e2e run 2 results (all 20 reports + README index exist; TEST_AND_QUALITY_REPORT §5 and FINAL_ACCEPTANCE_REPORT criterion 6 PENDING) |
 
 ## Milestone log (4 Dec, after the execution reset)
 - 08:05–08:30 UTC: 13 areas built by parallel builders (one folder each), every write via the classic hook and body (byte-identical tests for policy, approvals, reassign, auto-release, access codes, reconciliation). Capability records (area NOTES.md): 293 rows — 249 EQUIVALENT, 33 PARTIAL (mostly embedded classic charts/wizards and bar visuals the CSP blocks), 8 NOT CARRIED with reasons, 3 FIXED classic defects.
@@ -68,3 +68,14 @@ Persistent record so the work can resume after context limits. Newest entries la
 - Classic e2e regression run 1 (build before 6ec5ed6): 1372/1376 passed; the 4 failures were the scope collision (fixed). Run 2 on a fresh build with all fixes + 26 new terminal specs: IN PROGRESS.
 - VPS read-only evidence session 2 (09:33 UTC): ufw, Caddy TWINS block, container hardening, secret modes, grants, RLS gaps, Redis queues, Telegram/AI counts — folded into reports by the report pass (in progress).
 - Next task: read e2e run 2; fix genuine failures (never weaken tests); re-run failing specs; finish TEST_AND_QUALITY_REPORT and FINAL_ACCEPTANCE_REPORT with the results; final screenshots (classic vs terminal) for the acceptance package.
+- Report pass (4 Dec, after 09:33 UTC): the 09:33 evidence was folded into SECURITY, INFRASTRUCTURE, DATABASE, BACKEND_AND_API, TELEGRAM_AND_DATA_PIPELINE, AI_AGENT and INTEGRATION. Every item that was BLOCKED for lack of evidence is now answered:
+  - ufw, public sockets, the Caddy block (`tls internal`, no client-IP header, which confirms SA-01), secret modes, docker hardening and network isolation;
+  - per-role grants and per-user tables without RLS (only `budget_reconciliations`, `user_sessions`);
+  - Redis queues (4 queues, 0 waiting/failed; `signal_queue` 137 completed);
+  - worker/scheduler/capture/web env names (options-only gate OFF by default);
+  - users 2 ADMIN + 2 TRADER.
+- Still not read: CrowdSec, a restore drill, the three Telegram counts (T-11).
+- Gap register recount: 143 unique gaps (P1 5, P2 23, P3 62, P4 53). D-03, D-17, B-14 and B-16 moved to confirmed controls; SA-19 (edge TLS) added; SA-18 (postgres container exception) recorded as accepted. BLOCKED now only AI-07 (by design) and ADM-07 (owner licence decision).
+- ADMIN and TRADER audits gained "Terminal interface (4 Dec 2026)" sections; the screen inventory mapping reflects the renamed areas and the four terminal detail routes.
+- New: EXECUTIVE_SUMMARY, TEST_AND_QUALITY_REPORT (run 2 placeholder), FINAL_ACCEPTANCE_REPORT (8 PASS, 3 PARTIAL, 1 PENDING), README index.
+- Financial risk policy impact: NO CHANGE

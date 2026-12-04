@@ -10,7 +10,7 @@ Financial risk policy impact: NO CHANGE
 
 | Item | Evidence | Status |
 |---|---|---|
-| Users | `users` = 4 (role split not captured: the query used a non-existent `status` column) | VERIFIED (count only) |
+| Users | `users` = 4; role split read in session 2 (09:33 UTC): 2 TRADER, 2 ADMIN | VERIFIED |
 | Decisions | `decisions` = 0 | VERIFIED |
 | Signals | `signals` = 2 (last 25 Nov 23:42 UTC); 0 since the 3 Dec capture start | VERIFIED |
 | Paper orders | `paper_orders` by mode: no rows returned | VERIFIED (no rows returned) |
@@ -105,3 +105,27 @@ No trader-reachable route returning another trader's data was found.
 | Missing | Market overview for traders (by design) | registry.ts:8 |
 | Hidden but essential | Capital & Risk, Approval Center, Alerts, Integration Hub (broker), Decision History are not in the rail | registry.ts (`hidden: true`) |
 | Unnecessary / merge | Performance (merge with Insights), Settings (merge with Capital & Risk), Approval Center (merge into Signals) | - |
+
+## Terminal interface (4 Dec 2026)
+
+Where each trader workflow lives in the rebuilt terminal interface (branch `feat/final-audit-ui`, NOT DEPLOYED; per browser with the cookie `twins_ui=terminal`; the classic interface stays the default and unchanged). Counts are the number of rows in each area's `frontend/src/terminal/areas/<area>/NOTES.md` capability table whose status contains the mark (a row can carry two marks, so counts are indicative). Every write uses the classic hook and the classic request body; approve, reject, cancel, paper orders (market, limit, stop), position management and capital/risk saves were proven byte-identical to classic in the area tests. PAPER is labelled in the header and in every dialog; no control sends LIVE.
+
+| # | Workflow (capability table above) | Where it lives now (area › tab; route) | Terminal capability status (NOTES.md) | What is PARTIAL or not carried |
+|---|---|---|---|---|
+| 1–2 | Sign-in with Access Code, onboarding | Outside the terminal: `/login` (unchanged; Trader / Administrator switch, FE-24) and `/register` | n/a | TRD-01 (three identifiers, no "forgot Access Code") unchanged |
+| 3 | Account overview | **Overview** (`/`) | trader NOTES.md: 18 EQUIVALENT, 1 PARTIAL, 1 FIXED, 1 KEPT; Command Centre and Trader Overview reached classic equivalence (commit e237351) | PARTIAL: trade levels shown as values, not the classic scale drawing. FIXED: workflow stages link only to pages a trader may open (FE-05) |
+| 4 | Paper / Live presentation | Top-bar PAPER pill (relay schema allows only `effective: "PAPER"`, FE-06); Account & Risk › Capital & risk (trading-mode card: LIVE radio disabled) | account NOTES.md (see #19) | — |
+| 5, 8 | Market overview, signal intelligence | Not offered to traders (by design, D25; `quant:*` is admin-only) | — | NOT IMPLEMENTED (by design) |
+| 6, 10 | Signals and approvals from the inbox | **Signals** (`/signals`; status filter, sortable table, detail drawer, Approval inbox panel) | signals NOTES.md: 11 EQUIVALENT, 2 PARTIAL | PARTIAL: a sortable table + drawer replaces the one-record pager; the trade-levels graphic is a "Levels as sent" table. The Telegram line now reads the trader's own link state (FE-03 FIXED) |
+| 9–10 | Approval queue, decision history, decision explanation | **Decisions** (`/approvals` Waiting for you, `/decisions` History); detail `/decisions/[id]` is a terminal page (`areas/detail/`) | approvals NOTES.md: 14 EQUIVALENT, 1 PARTIAL, 1 NOT CARRIED; detail NOTES.md (decision page, per the progress log): 16 EQUIVALENT, 2 PARTIAL, 2 FIXED | PARTIAL: candidate link moved into the row drawer; trade levels as text; no per-row Approval Center link in the drawer table. NOT CARRIED: classic HomeTabs strip. FIXED: progress steps read the decision's own orders and positions (FE-07). Two approval paths with two counts remain (FE-14 PARTIAL) |
+| 11–14 | Orders, fills, positions, portfolio | **Trading** (`/paper` Orders & fills, `/portfolio` Portfolio); order entry stays on the decision page | trading NOTES.md: 12 EQUIVALENT, 1 PARTIAL, 1 NOT CARRIED | PARTIAL: allocation meters as "X of Y" text. NOT CARRIED: classic page decoration ids. Orders still only from a decision (TRD-04, by design); targets not editable (TRD-05, by design) |
+| 15–17 | Performance, trade history, outcome analysis | **Performance** (`/performance` Results, `/what-if` What if, `/learn` Learn; Insights tab on `/insights`) | performance NOTES.md: 7 EQUIVALENT, 2 PARTIAL, 1 FIXED | PARTIAL: Results and Insights section bodies are the classic components embedded (FE-17). FIXED: lesson links only to pages a trader may open; fixture wording only for figures marked "Contains test data" (FE-10). A single decision→order→fill→position→outcome ledger is still missing (TRD-06 IN PROGRESS) |
+| 18 | Notifications | Top-bar inbox entry with open and not-yet-seen counts (FE-04); **Account & Risk › Alerts** (`/alerts`) lists open inbox requests and failed Telegram deliveries (FE-21) | account NOTES.md | PARTIAL (FE-21): alerts are still derived in the browser from the first 50 open requests; there is no server-side alert feed |
+| 19 | Settings, capital and risk | **Account & Risk** (`/capital-risk` Capital & risk, `/settings` Settings, `/account` Account, `/alerts` Alerts; Integrations as a link) | account NOTES.md: 12 EQUIVALENT, 2 PARTIAL, 2 FIXED, 1 KEPT | PARTIAL: exposure/utilisation as "X of Y" text (no meters); the classic AccountPanel is embedded for the non-trader password case. FIXED: the false "no write route" note (FE-02) and the false "no notification inbox" note. Settings and Capital & risk remain two tabs (FE-17 PARTIAL) |
+| 20 | Session management | Account & Risk › Account | account NOTES.md | No sessions/devices list (TRD-08 OPEN; no API route) |
+| 21–22 | Permissions and isolation | Every area and tab filtered with `canView`; an ADMIN gets a permission state and no request in trader-private areas; server checks unchanged | `screens.test.ts`; area tests | Switching interface grants nothing |
+| — | Research | Trader **Research** area (`/quant…`) is filtered out: traders hold no `quant:*` permission | — | By design |
+
+Every one of the 15 routes a TRADER may view opens a terminal area or tab, and the trader-viewable detail pages (`/decisions/[id]`, `/opportunities/[id]`, `/research/[id]`) render terminal pages whose back-links point only at pages a trader may open (FE-05). The route sweep visited every route as TRADER at 1440, 768 and 375 px with 0 failures (`TEST_AND_QUALITY_REPORT.md`). In production today the trader screens would still show empty states: 0 decisions and OWNER_ONLY feed scope (ADM-07).
+
+Financial risk policy impact: NO CHANGE

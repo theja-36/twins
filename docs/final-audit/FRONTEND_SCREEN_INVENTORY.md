@@ -135,7 +135,7 @@ Financial risk policy impact: NO CHANGE
 
 ## Terminal rebuild mapping (4 Dec 2026)
 
-Where each of the 47 registered routes (`frontend/src/nav/registry.ts`) opens in the terminal interface (cookie `twins_ui=terminal`; branch `feat/final-audit-ui`, NOT DEPLOYED; the classic interface stays the default and unchanged until retirement, see `OLD_FRONTEND_RETIREMENT_PLAN.md`). Derived from code, not from a preview:
+Where each of the 47 registered routes (`frontend/src/nav/registry.ts`) opens in the terminal interface (cookie `twins_ui=terminal`; branch `feat/final-audit-ui` at `20c2104`, NOT DEPLOYED; the classic interface stays the default and unchanged until retirement, see `OLD_FRONTEND_RETIREMENT_PLAN.md`). Derived from code, not from a preview:
 
 - Gate: the router (`app/(shell)/[[...slug]]/page.tsx:61-64`) redirects an ADMIN's `/` to `/admin/system`, then applies `canView(role, screen)` (`registry.ts:90-95`, permissions from `packages/api-contracts/src/roles.ts`) BEFORE consulting `terminalScreen(path, role)` (`terminal/screens.tsx:60`). "Not viewable by role" means the BlockedPanel is shown in both interfaces, even where `screens.tsx` has an entry for that role (ADMIN `/settings`, `/alerts`).
 - Area = navigation item (`terminal/nav.ts`); Tab = the tab the area opens on for that path (each area's `TABS` / `TAB_FOR`, tabs themselves filtered with `canView`).
@@ -147,7 +147,7 @@ Where each of the 47 registered routes (`frontend/src/nav/registry.ts`) opens in
 | 2 | `/opportunities` | Opportunities | Opportunities › Candidates | not viewable by role (audience ADMIN) |
 | 3 | `/research` | Research | Research › Research packages | not viewable by role (audience ADMIN) |
 | 4 | `/approvals` | Approval Center | not viewable by role (decisions:read is private) | Decisions › Waiting for you |
-| 5 | `/signals` | Signals | not viewable by role | Opportunities (`SignalsArea`, one view; status filter, Approval inbox panel) |
+| 5 | `/signals` | Signals | not viewable by role | **Signals** (`SignalsArea`, one view; status filter, Approval inbox panel; renamed from "Opportunities", FE-19) |
 | 6 | `/paper` | Trading | not viewable by role | Trading › Orders & fills |
 | 7 | `/portfolio` | Portfolio | not viewable by role | Trading › Portfolio |
 | 8 | `/performance` | Performance | not viewable by role | Performance › Results |
@@ -155,42 +155,53 @@ Where each of the 47 registered routes (`frontend/src/nav/registry.ts`) opens in
 | 10 | `/what-if` | What if | not viewable by role | Performance › What if |
 | 11 | `/capital-risk` | Capital & Risk | not viewable by role | Account & Risk › Capital & risk |
 | 12 | `/settings` | Settings | not viewable by role (capital:read is private; `screens.tsx` maps it to System & Audit › Settings, never reached) | Account & Risk › Settings |
-| 13 | `/strategies` | Playbooks | Decisions › Playbooks | not viewable by role (audience ADMIN) |
+| 13 | `/strategies` | Playbooks | **Playbooks & policy** › Playbooks (area renamed from "Decisions", FE-19) | not viewable by role (audience ADMIN) |
 | 14 | `/channels` | Telegram Channels | Intelligence › Telegram channels | not viewable by role (audience ADMIN) |
 | 15 | `/market` | Market Intelligence | Intelligence › Market | not viewable by role (audience ADMIN) |
-| 16 | `/providers` | Data Providers | Integrations › Providers | not viewable by role (audience ADMIN) |
+| 16 | `/providers` | Data Providers | Integrations › **Provider status** | not viewable by role (audience ADMIN) |
 | 17 | `/insights` | Learning Insights | not viewable by role (analytics:read is private; listed in the admin Research area but never shown) | Performance › Insights (tab shown only on this path) |
 | 18 | `/quant` | Quant Lab | Research › Quant lab | not viewable by role (no quant:*; the trader nav's Research area is filtered out) |
 | 19 | `/quant/knowledge` | Historical Signal Intelligence | Intelligence › Historical signals | not viewable by role (no quant:*) |
 | 20 | `/quant/signals` | Signal Intelligence | Intelligence › Signal intelligence | not viewable by role (no quant:*) |
-| 21 | `/quant/data` | Historical Data Centre | Integrations › Historical data | not viewable by role (no quant:*) |
-| 22 | `/quant/validation` | Strategy Validation | Research › Strategy validation | not viewable by role (no quant:*) |
-| 23 | `/quant/opportunities` | Opportunity Validation | Research › Opportunity validation | not viewable by role (no quant:*) |
-| 24 | `/quant/learning` | Learning & Performance | Research › Learning | not viewable by role (no quant:*) |
-| 25 | `/quant/alerts` | Degradation Alerts | Research › Degradation alerts | not viewable by role (no quant:*) |
+| 21 | `/quant/data` | Historical Data Centre | Integrations › **Historical imports** | not viewable by role (no quant:*) |
+| 22 | `/quant/validation` | Strategy Validation | Research › **Validation** › Strategy validation (merged tab, FE-16) | not viewable by role (no quant:*) |
+| 23 | `/quant/opportunities` | Opportunity Validation | Research › **Validation** › Opportunity validation | not viewable by role (no quant:*) |
+| 24 | `/quant/learning` | Learning & Performance | Research › **Learning** › Paper results against validation (merged tab, FE-16) | not viewable by role (no quant:*) |
+| 25 | `/quant/alerts` | Degradation Alerts | Research › **Learning** › Degradation alerts | not viewable by role (no quant:*) |
 | 26 | `/quant/options` | Options Data Coverage | Integrations › Options coverage | not viewable by role (no quant:*) |
 | 27 | `/decisions` | Decision History | not viewable by role | Decisions › History |
 | 28 | `/account` | Account | System & Audit › Account | Account & Risk › Account |
-| 29 | `/integrations` | Integration Hub | Integrations › Hub (all 9 tabs offered) | Integrations area component, Hub tab only; highlighted under Account & Risk in the nav (linked beside its tabs) |
+| 29 | `/integrations` | Integration Hub | Integrations › Hub (all 9 tabs offered) | Integrations area component, Hub tab only (the other eight tabs are admin-only); highlighted under Account & Risk in the nav (linked beside its tabs) |
 | 30 | `/alerts` | Alerts | not viewable by role (decisions:read is private; `screens.tsx` maps it to Command Centre › Alerts, never reached) | Account & Risk › Alerts |
 | 31 | `/admin/system` | Platform overview | Command Centre › Overview (admin landing) | not viewable by role (admin screen) |
 | 32 | `/admin/traders` | Trader Management | Traders › Traders | not viewable by role |
-| 33 | `/admin/distribution` | Distribution | Decisions › Distribution | not viewable by role |
+| 33 | `/admin/distribution` | Distribution | Playbooks & policy › Distribution | not viewable by role |
 | 34 | `/admin/users` | Users & Access | Traders › Users & access | not viewable by role |
 | 35 | `/admin/alerts` | Alerts & Notifications | Command Centre › Alerts (Platform events) | not viewable by role |
 | 36 | `/admin/operations` | Operations Centre | Command Centre › Overview | not viewable by role |
-| 37 | `/admin/management-policy` | Management policy | Decisions › Management policy | not viewable by role |
-| 38 | `/admin/emergency-policy` | Emergency policy | Decisions › Emergency policy | not viewable by role |
+| 37 | `/admin/management-policy` | Management policy | Playbooks & policy › Management policy | not viewable by role |
+| 38 | `/admin/emergency-policy` | Emergency policy | Playbooks & policy › Emergency policy | not viewable by role |
 | 39 | `/admin/message-labels` | Message labels | Intelligence › Message labels | not viewable by role |
 | 40 | `/admin/observability` | Workers & Queues | Command Centre › Workers & queues | not viewable by role |
 | 41 | `/admin/audit` | Audit Trail | System & Audit › Audit trail | not viewable by role |
-| 42 | `/admin/data-sources` | Data Sources | Integrations › Data sources | not viewable by role |
+| 42 | `/admin/data-sources` | Data Sources | Integrations › **Ingest freshness** | not viewable by role |
 | 43 | `/admin/news-approvals` | News Source Approvals | Integrations › News approvals | not viewable by role |
 | 44 | `/admin/ai` | AI control centre | AI Agents › Agents | not viewable by role |
 | 45 | `/admin/experts` | Integration Experts | Integrations › Experts | not viewable by role |
 | 46 | `/admin/marketplace` | Marketplace Review | Integrations › Marketplace | not viewable by role |
-| 47 | `/admin/datasets` | Platform Datasets | Integrations › Datasets | not viewable by role |
+| 47 | `/admin/datasets` | Platform Datasets | Integrations › **Shared datasets** | not viewable by role |
 
-Not in the table (not registry entries): the detail routes `/opportunities/[id]`, `/research/[id]`, `/decisions/[id]`, `/strategies/[id]` have their own `app/(shell)/…/[id]/page.tsx` and render their CLASSIC components inside whichever frame is active (FE-05 and FE-07 remain there). Command Centre also carries tabs with no route of their own (Services, Scheduler, Integrations, Telegram capture, AI & Apify spend, Canary & backups, Operational audit), as do Opportunities (Scan now, Admin ideas, Review queue, Auto-release rule; the "Options context" tab and `OptionsTab.tsx` named in that area's NOTES.md are not in the code, `OpportunitiesArea.tsx:38-39`) and AI Agents (Models & providers, Budget, Spend & monitoring). The terminal status of every FE gap is in `GAP_REGISTER.md` (FIXED (terminal) 5, PARTIAL (terminal) 10, OPEN 8, OWNER DECISION 1).
+Rename summary (FE-19, FE-16; `terminal/nav.ts:3-5`): the TRADER area for `/signals` is **Signals** (was "Opportunities"); the ADMIN area for `/strategies` is **Playbooks & policy** (was "Decisions"; "Decisions" now means only the TRADER's approval queue and history); the four Integrations data tabs are **Provider status** (`/providers`), **Ingest freshness** (`/admin/data-sources`), **Shared datasets** (`/admin/datasets`) and **Historical imports** (`/quant/data`); Research shows one **Validation** tab (strategy + opportunity views) and one **Learning** tab (paper results against validation + degradation alerts), each with an inner switch that keeps the former URL (`areas/research/ResearchArea.tsx`).
+
+**Detail routes (not registry entries) are now terminal pages (commit 20c2104).** Each `app/(shell)/…/[id]/page.tsx` keeps every server check unchanged (UUID → 404, session → `/login?expired=1`, `findScreen`, then `canViewDetail` or `canView` → BlockedPanel) and only then, when the `twins_ui` cookie says `terminal`, renders the terminal component; otherwise the classic component, unchanged:
+
+| Detail route | Terminal component | Capability record (NOTES.md: EQUIVALENT / PARTIAL / NOT CARRIED / FIXED) | Notes |
+|---|---|---|---|
+| `/decisions/[id]` | `terminal/areas/detail/DecisionDetail.tsx` (+ `DecisionExecution.tsx`, `DecisionRecords.tsx`) | 16 / 2 / 0 / 2 | Approve / reject / cancel and the paper order request (market, limit, stop) proven byte-identical to classic (`DecisionDetail.test.tsx`); progress steps from the decision's own orders and positions (FE-07 FIXED) |
+| `/opportunities/[id]` | `terminal/areas/detail/OpportunityDetail.tsx` | 14 / 2 / 0 / 1 | Read-only; back-link to the first list the role may open (FE-05 FIXED) |
+| `/research/[id]` | `terminal/areas/detail2/ResearchDetail.tsx` | 17 / 1 / 1 / 1 | Contract choice uses the classic hook and the same request body; role-gated back-links (`detail2/links.ts`) |
+| `/strategies/[id]` | `terminal/areas/detail2/PlaybookDetail.tsx` | 10 / 0 / 0 / 1 | Read-only playbook page |
+
+Command Centre also carries tabs with no route of their own (Services, Scheduler, Integrations, Telegram capture, AI & Apify spend, Canary & backups, Operational audit), as do Opportunities (Scan now, Admin ideas, Review queue, Auto-release rule; the "Options context" tab and `OptionsTab.tsx` named in that area's NOTES.md are not in the code, `OpportunitiesArea.tsx:38-39`) and AI Agents (Models & providers, Budget, Spend & monitoring). The terminal status of every FE gap is in `GAP_REGISTER.md` (4 Dec recount: FIXED 16 — FE-01–FE-10, FE-12, FE-15, FE-18, FE-19, FE-22, FE-24; PARTIAL (terminal) 6 — FE-11, FE-14, FE-16, FE-17, FE-20, FE-21; OPEN 1 — FE-13; OWNER DECISION 1 — FE-23).
 
 Financial risk policy impact: NO CHANGE
