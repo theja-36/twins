@@ -59,3 +59,12 @@ Persistent record so the work can resume after context limits. Newest entries la
 - Route sweep (`frontend/scripts/terminal-sweep.mjs`): 47 routes × ADMIN/TRADER × 1440/768/375 = 282 visits. Final run: 0 failures, 0 page errors, 0 horizontal overflow, terminal frame on every route; axe clean apart from embedded classic components. Fixes from the sweep: contrast token, link underlines, aria-controls, SSR/CSR id drift, grid overflow (commit cbba3de).
 - Unit tests: 132 files / 1083 tests before integration (all pass); terminal suites 14 files / 152 tests pass; eslint clean; tsc clean.
 - In progress: Command Centre + Trader Overview equivalence pass; production build + full classic e2e regression.
+
+## Milestone log (4 Dec, continued)
+- FE gap reconciliation (24 rows): FIXED 16 (FE-01,02,03,04,05,06,07,08,09,10,12,15,18,19,22,24), PARTIAL 6 (FE-11,14,16,17,20,21 — reasons in GAP_REGISTER), OPEN 1 (FE-13 unused relayed routes: allowlist change is a BFF change, left for an owner/engineering decision), OWNER DECISION 1 (FE-23).
+- Detail routes now terminal (commit 20c2104): /decisions/[id] (16 EQ, 2 PARTIAL, 2 FIXED), /opportunities/[id] (14/2/0/1), /research/[id] (17/1/1/1), /strategies/[id] (10/0/0/1). Paper order (market/limit/stop), approve/reject/cancel proven byte-identical to classic.
+- Command Centre (10 tabs) and Trader Overview at classic equivalence (commit e237351).
+- Design system: `.tw-ds` scope (collision with classic `.ds` fixed, 6ec5ed6), focus trap + focus return in dialogs, Home/End in tabs, stale data kept on a failed refresh.
+- Classic e2e regression run 1 (build before 6ec5ed6): 1372/1376 passed; the 4 failures were the scope collision (fixed). Run 2 on a fresh build with all fixes + 26 new terminal specs: IN PROGRESS.
+- VPS read-only evidence session 2 (09:33 UTC): ufw, Caddy TWINS block, container hardening, secret modes, grants, RLS gaps, Redis queues, Telegram/AI counts — folded into reports by the report pass (in progress).
+- Next task: read e2e run 2; fix genuine failures (never weaken tests); re-run failing specs; finish TEST_AND_QUALITY_REPORT and FINAL_ACCEPTANCE_REPORT with the results; final screenshots (classic vs terminal) for the acceptance package.
