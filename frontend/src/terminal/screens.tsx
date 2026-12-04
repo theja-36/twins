@@ -7,19 +7,40 @@ import type { ComponentType } from "react";
 import type { PublicUser, Role } from "@twins/api-contracts";
 import { CommandCentre } from "./areas/admin/CommandCentre";
 import { TraderOverview } from "./areas/trader/TraderOverview";
-import { IntelligenceArea, PATHS as INTELLIGENCE } from "./areas/intelligence/Intelligence";
-import { OpportunitiesArea, PATHS as OPPORTUNITIES } from "./areas/opportunities/OpportunitiesArea";
-import { ResearchArea, PATHS as RESEARCH } from "./areas/research/ResearchArea";
-import { DecisionsArea, PATHS as DECISIONS } from "./areas/decisions/DecisionsArea";
-import { TradersArea, PATHS as TRADERS } from "./areas/traders/TradersArea";
-import { SystemArea, PATHS as SYSTEM } from "./areas/system/SystemArea";
-import { IntegrationsArea, PATHS as INTEGRATIONS } from "./areas/integrations/Integrations";
-import { AgentsArea, PATHS as AGENTS } from "./areas/agents/AgentsArea";
-import { SignalsArea, PATHS as SIGNALS } from "./areas/signals/SignalsArea";
-import { ApprovalsArea, PATHS as APPROVALS } from "./areas/approvals/ApprovalsArea";
-import { TradingArea, PATHS as TRADING } from "./areas/trading/TradingArea";
-import { PerformanceArea, PATHS as PERFORMANCE } from "./areas/performance/PerformanceArea";
-import { AccountArea, PATHS as ACCOUNT } from "./areas/account/AccountArea";
+import { IntelligenceArea } from "./areas/intelligence/Intelligence";
+import { OpportunitiesArea } from "./areas/opportunities/OpportunitiesArea";
+import { ResearchArea } from "./areas/research/ResearchArea";
+import { DecisionsArea } from "./areas/decisions/DecisionsArea";
+import { TradersArea } from "./areas/traders/TradersArea";
+import { SystemArea } from "./areas/system/SystemArea";
+import { IntegrationsArea } from "./areas/integrations/Integrations";
+import { AgentsArea } from "./areas/agents/AgentsArea";
+import { SignalsArea } from "./areas/signals/SignalsArea";
+import { ApprovalsArea } from "./areas/approvals/ApprovalsArea";
+import { TradingArea } from "./areas/trading/TradingArea";
+import { PerformanceArea } from "./areas/performance/PerformanceArea";
+import { AccountArea } from "./areas/account/AccountArea";
+
+/**
+ * Paths per area. Kept HERE as literals because this module runs on the server: a server component that imports a plain value from a "use client" module receives
+ * a client reference, not the array. `screens.test.ts` asserts each list equals the area's own exported `PATHS`, so they cannot drift.
+ */
+export const AREA_PATHS = {
+  INTELLIGENCE: ["/market", "/channels", "/quant/signals", "/quant/knowledge", "/admin/message-labels"],
+  OPPORTUNITIES: ["/opportunities"],
+  RESEARCH: ["/research", "/quant", "/quant/validation", "/quant/opportunities", "/quant/learning", "/quant/alerts", "/insights"],
+  DECISIONS: ["/strategies", "/admin/distribution", "/admin/emergency-policy", "/admin/management-policy"],
+  TRADERS: ["/admin/traders", "/admin/users"],
+  SYSTEM: ["/admin/audit", "/settings", "/account"],
+  INTEGRATIONS: ["/integrations", "/providers", "/admin/data-sources", "/admin/news-approvals", "/admin/experts", "/admin/marketplace", "/admin/datasets", "/quant/options", "/quant/data"],
+  AGENTS: ["/admin/ai"],
+  SIGNALS: ["/signals"],
+  APPROVALS: ["/approvals", "/decisions"],
+  TRADING: ["/paper", "/portfolio"],
+  PERFORMANCE: ["/performance", "/what-if", "/learn"],
+  ACCOUNT: ["/capital-risk", "/settings", "/account", "/alerts"],
+} as const;
+const { INTELLIGENCE, OPPORTUNITIES, RESEARCH, DECISIONS, TRADERS, SYSTEM, INTEGRATIONS, AGENTS, SIGNALS, APPROVALS, TRADING, PERFORMANCE, ACCOUNT } = AREA_PATHS;
 
 export type TerminalScreen = ComponentType<{ user: PublicUser; path: string }>;
 const COMMAND = ["/admin/operations", "/admin/system", "/admin/observability", "/admin/alerts"];
