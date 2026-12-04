@@ -4,6 +4,14 @@
     {
       "name": "twins-app",
       "url": "http://localhost:3180"
+    },
+    {
+      "name": "twins-ui-preview",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "frontend/scripts/preview-dev.mjs"
+      ],
+      "port": 3170
     }
   ]
 }

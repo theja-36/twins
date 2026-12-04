@@ -1,4 +1,4 @@
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { serverSession } from "@/bff/handlers";
 import { AccountPanel } from "@/components/AccountPanel";
@@ -48,6 +48,8 @@ import { DistributionScreen } from "@/components/admin/DistributionScreen";
 import { SignalsScreen } from "@/components/signals/SignalsScreen";
 import { LearnScreen } from "@/components/learn/LearnScreen";
 import { canView, findScreen, landingFor } from "@/nav/registry";
+import { UI_COOKIE, parseUiMode } from "@/lib/uiMode";
+import { terminalScreen } from "@/terminal/screens";
 
 export default async function ScreenPage({ params }: { params: Promise<{ slug?: string[] }> }) {
   const path = `/${((await params).slug ?? []).join("/")}`, screen = findScreen(path);
@@ -58,6 +60,8 @@ export default async function ScreenPage({ params }: { params: Promise<{ slug?: 
   // An ADMIN has no private permission, so the Overview is not theirs: send them to their own landing page. Any other mismatch shows an explicit panel.
   if (screen.path === "/" && role === "ADMIN") redirect(landingFor(role));
   if (!canView(role, screen)) return <BlockedPanel role={role} screen={screen} />;
+  // Final rebuild (Dec 2026): a rebuilt terminal screen when this browser uses the terminal interface; screens not rebuilt yet fall through to their classic version.
+  if (parseUiMode((await cookies()).get(UI_COOKIE)?.value) === "terminal") { const T = terminalScreen(screen.path); if (T) return <T user={s.user} path={screen.path} />; }
   if (screen.path === "/account") return <AccountPanel user={s.user} />;
   if (screen.path === "/settings") return <SettingsScreen user={s.user} />;
   if (screen.path === "/") return <OverviewScreen user={s.user} />;
