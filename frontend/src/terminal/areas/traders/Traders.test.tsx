@@ -58,7 +58,7 @@ function serve(over: Record<string, Answer> = {}) {
   });
   vi.stubGlobal("fetch", f); return f;
 }
-const mount = (path = "/admin/traders") => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><div className="ds"><TradersArea user={ADMIN} path={path} /></div></QueryClientProvider>);
+const mount = (path = "/admin/traders") => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><div className="tw-ds"><TradersArea user={ADMIN} path={path} /></div></QueryClientProvider>);
 const lastPost = (suffix: string) => [...posts].reverse().find((x) => x.path.endsWith(suffix));
 /** The body must be what the BFF strict schema accepts, exactly as the classic screen sent it. */
 const strict = (k: keyof typeof TRADER_WRITE_BODIES, body: unknown) => expect(() => TRADER_WRITE_BODIES[k].parse(body)).not.toThrow();

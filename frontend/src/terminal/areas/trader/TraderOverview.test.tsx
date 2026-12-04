@@ -54,7 +54,7 @@ function serve(o: Opts = {}) {
   }));
   return calls;
 }
-const mount = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><div className="ds"><TraderOverview user={TRADER} path="/" /></div></QueryClientProvider>);
+const mount = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><div className="tw-ds"><TraderOverview user={TRADER} path="/" /></div></QueryClientProvider>);
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); nav.search = ""; });
 
 describe("Trader Overview", () => {

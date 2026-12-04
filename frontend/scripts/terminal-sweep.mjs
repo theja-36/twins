@@ -48,10 +48,10 @@ for (const who of [{ role: "ADMIN", email: "admin@example.test", password: "admi
         Object.assign(r, await page.evaluate(() => {
           const t = document.body.innerText;
           return {
-            finalPath: location.pathname, terminal: !!document.querySelector(".ds .ds-app"), h1: document.querySelector("main h1")?.textContent?.trim() ?? null,
-            inlineStyles: document.querySelectorAll(".ds [style]").length, overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+            finalPath: location.pathname, terminal: !!document.querySelector(".tw-ds .ds-app"), h1: document.querySelector("main h1")?.textContent?.trim() ?? null,
+            inlineStyles: document.querySelectorAll(".tw-ds [style]").length, overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
             loadErrors: (t.match(/This could not be loaded/g) ?? []).length, permission: /Not available to your role|not available to your role/.test(t),
-            classicEmbedded: document.querySelectorAll(".ds main .panel, .ds main .page-head").length,
+            classicEmbedded: document.querySelectorAll(".tw-ds main .panel, .tw-ds main .page-head").length,
           };
         }));
         if (vp.name === "desktop") {

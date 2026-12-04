@@ -22,7 +22,7 @@ export function TerminalShell({ initialUser, children }: { initialUser: PublicUs
   const groups = areasFor(user.role), area = areaOf(user.role, path), admin = user.role === "ADMIN";
   useEffect(() => { setOpen(false); }, [path]);
   return (
-    <div className="ds">
+    <div className="tw-ds">
       <UserCacheGuard userId={user.id} />
       <a className="ds-sr ds-skip" href="#main">Skip to content</a>
       <div className="ds-app">

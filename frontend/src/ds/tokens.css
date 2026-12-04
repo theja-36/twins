@@ -1,9 +1,9 @@
 /*
  * TWINS design system "Terminal" (final rebuild, Dec 2026). One source of truth for colour, type, space and motion.
- * Everything lives under `.ds` so the new interface can run beside the previous one (desk.css + v7..v10 layers) without either touching the other.
+ * Everything lives under `.tw-ds` so the new interface can run beside the previous one (desk.css + v7..v10 layers) without either touching the other.
  * Light by default (owner decision, 4 Dec 2026). Green/red are reserved for trading and status semantics; blue is the only accent.
  */
-.ds {
+.tw-ds {
   /* surface */
   --ds-bg: #ffffff;
   --ds-bg-subtle: #f8fafc;
@@ -59,18 +59,18 @@
   min-height: 100vh;
 }
 /* the previous layers style bare elements; inside the new interface every element starts neutral */
-.ds h1, .ds h2, .ds h3, .ds h4, .ds p, .ds ul, .ds ol, .ds dl, .ds dd, .ds figure { margin: 0; padding: 0; font: inherit; color: inherit; letter-spacing: normal; text-transform: none; }
-.ds ul, .ds ol { list-style: none; }
-.ds a { color: var(--ds-accent); text-decoration: none; }
-.ds a:hover { text-decoration: underline; text-underline-offset: 2px; }
-.ds button, .ds input, .ds select, .ds textarea { font: inherit; color: inherit; }
-.ds table { border-collapse: collapse; width: 100%; }
-.ds :focus-visible { outline: none; box-shadow: var(--ds-focus); border-radius: var(--ds-radius-sm); }
-.ds .ds-mono { font-family: var(--ds-mono); font-size: 0.92em; }
-.ds .ds-num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
-.ds .ds-muted { color: var(--ds-text-2); }
-.ds .ds-faint { color: var(--ds-text-3); }
-.ds .ds-up { color: var(--ds-up); }
-.ds .ds-down { color: var(--ds-down); }
-.ds .ds-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-@media (prefers-reduced-motion: reduce) { .ds * { transition: none !important; animation: none !important; } }
+.tw-ds h1, .tw-ds h2, .tw-ds h3, .tw-ds h4, .tw-ds p, .tw-ds ul, .tw-ds ol, .tw-ds dl, .tw-ds dd, .tw-ds figure { margin: 0; padding: 0; font: inherit; color: inherit; letter-spacing: normal; text-transform: none; }
+.tw-ds ul, .tw-ds ol { list-style: none; }
+.tw-ds a { color: var(--ds-accent); text-decoration: none; }
+.tw-ds a:hover { text-decoration: underline; text-underline-offset: 2px; }
+.tw-ds button, .tw-ds input, .tw-ds select, .tw-ds textarea { font: inherit; color: inherit; }
+.tw-ds table { border-collapse: collapse; width: 100%; }
+.tw-ds :focus-visible { outline: none; box-shadow: var(--ds-focus); border-radius: var(--ds-radius-sm); }
+.tw-ds .ds-mono { font-family: var(--ds-mono); font-size: 0.92em; }
+.tw-ds .ds-num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.tw-ds .ds-muted { color: var(--ds-text-2); }
+.tw-ds .ds-faint { color: var(--ds-text-3); }
+.tw-ds .ds-up { color: var(--ds-up); }
+.tw-ds .ds-down { color: var(--ds-down); }
+.tw-ds .ds-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .tw-ds * { transition: none !important; animation: none !important; } }

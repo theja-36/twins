@@ -33,7 +33,7 @@ function serve(o: { manifests?: unknown[]; instances?: unknown[]; routes?: Recor
   }));
   return posts;
 }
-const mount = (user: PublicUser, path: string) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><div className="ds"><IntegrationsArea user={user} path={path} /></div></QueryClientProvider>);
+const mount = (user: PublicUser, path: string) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><div className="tw-ds"><IntegrationsArea user={user} path={path} /></div></QueryClientProvider>);
 const tabNames = () => within(screen.getByRole("tablist", { name: "Integrations sections" })).getAllByRole("tab").map((t) => t.textContent);
 beforeAll(() => { HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.setAttribute("open", ""); }; HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.removeAttribute("open"); }; });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); replace.mockReset(); window.history.replaceState(null, "", "/"); });

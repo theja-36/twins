@@ -9,7 +9,7 @@ Financial risk policy impact: NO CHANGE. Pages read and write only through the e
 - Routing: `src/app/(shell)/[[...slug]]/page.tsx` checks `canView`, then, in terminal mode, renders `terminalScreen(path)` from `src/terminal/screens.tsx`. A path not mapped there renders its classic screen inside the terminal frame.
 
 ## 2. Visual system
-- Light theme. Tokens are in `src/ds/tokens.css`, scoped to `.ds`:
+- Light theme. Tokens are in `src/ds/tokens.css`, scoped to `.tw-ds` (renamed from `.ds`, which collided with a classic class):
   - background `#FFFFFF`, subtle background `#F8FAFC`;
   - accent `#2563EB`, text `#111827`, secondary text `#64748B`, borders `#E5E7EB`;
   - Geist and Geist Mono; a 4 px spacing scale.

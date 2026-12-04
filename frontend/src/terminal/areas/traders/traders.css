@@ -1,25 +1,25 @@
-/* Traders area (terminal). Local layout classes only, all scoped under .ds and prefixed tr-; colours come from the ds tokens. No inline style attributes (CSP). */
-.ds .tr-stack { display: flex; flex-direction: column; gap: var(--ds-3); min-width: 0; }
-.ds .tr-stack-tight { display: flex; flex-direction: column; gap: var(--ds-2); min-width: 0; }
-.ds .tr-row { display: flex; align-items: flex-end; gap: var(--ds-2); flex-wrap: wrap; }
-.ds .tr-row-center { display: flex; align-items: center; gap: var(--ds-2); flex-wrap: wrap; }
-.ds .tr-section-title { font-size: var(--ds-fs-13); font-weight: 600; }
-.ds .tr-card { display: flex; flex-direction: column; gap: var(--ds-2); padding: var(--ds-3); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); background: var(--ds-bg); min-width: 0; }
-.ds .tr-confirm { display: flex; flex-direction: column; gap: var(--ds-2); padding: var(--ds-3); border: 1px solid var(--ds-warn-border); border-radius: var(--ds-radius); background: var(--ds-warn-soft); font-size: var(--ds-fs-13); }
-.ds .tr-onetime { display: flex; flex-direction: column; gap: var(--ds-2); padding: var(--ds-3); border: 1px solid var(--ds-info-border); border-radius: var(--ds-radius-lg); background: var(--ds-info-soft); font-size: var(--ds-fs-13); }
-.ds .tr-code { font-family: var(--ds-mono); font-size: var(--ds-fs-16); font-weight: 600; letter-spacing: 0.04em; padding: 4px 8px; border: 1px solid var(--ds-border); border-radius: var(--ds-radius); background: var(--ds-bg); overflow-wrap: anywhere; user-select: all; }
-.ds .tr-id { font-family: var(--ds-mono); font-size: var(--ds-fs-12); padding: 2px 6px; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-sm); background: var(--ds-bg-subtle); }
-.ds .tr-check { display: inline-flex; align-items: center; gap: 6px; font-size: var(--ds-fs-13); }
-.ds .tr-fieldset { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--ds-3); padding: var(--ds-3); border: 1px solid var(--ds-border); border-radius: var(--ds-radius); min-width: 0; }
-.ds .tr-fieldset > legend { padding: 0 4px; font-size: var(--ds-fs-12); color: var(--ds-text-2); }
-.ds .tr-fieldset-wide { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--ds-3); }
-.ds .tr-steps { display: flex; gap: var(--ds-3); flex-wrap: wrap; font-size: var(--ds-fs-12); color: var(--ds-text-2); }
-.ds .tr-steps > li[aria-current="step"] { color: var(--ds-accent); font-weight: 600; }
-.ds .tr-chips { display: flex; flex-wrap: wrap; gap: var(--ds-2); }
-.ds .tr-chip { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 4px 0 8px; border: 1px solid var(--ds-border); border-radius: 12px; font-size: var(--ds-fs-12); }
-.ds .tr-day { padding: var(--ds-2) var(--ds-4) 0; font-size: var(--ds-fs-12); font-weight: 600; color: var(--ds-text-2); }
-.ds .tr-roles { width: 100%; font-size: var(--ds-fs-13); }
-.ds .tr-roles th, .ds .tr-roles td { padding: 6px var(--ds-2); border-bottom: 1px solid var(--ds-border); text-align: left; vertical-align: top; }
-.ds .tr-roles summary { cursor: pointer; }
-.ds .tr-perm-list { display: block; margin-top: 4px; overflow-wrap: anywhere; }
-@media (max-width: 560px) { .ds .tr-fieldset { grid-template-columns: minmax(0, 1fr); } }
+/* Traders area (terminal). Local layout classes only, all scoped under .tw-ds and prefixed tr-; colours come from the ds tokens. No inline style attributes (CSP). */
+.tw-ds .tr-stack { display: flex; flex-direction: column; gap: var(--ds-3); min-width: 0; }
+.tw-ds .tr-stack-tight { display: flex; flex-direction: column; gap: var(--ds-2); min-width: 0; }
+.tw-ds .tr-row { display: flex; align-items: flex-end; gap: var(--ds-2); flex-wrap: wrap; }
+.tw-ds .tr-row-center { display: flex; align-items: center; gap: var(--ds-2); flex-wrap: wrap; }
+.tw-ds .tr-section-title { font-size: var(--ds-fs-13); font-weight: 600; }
+.tw-ds .tr-card { display: flex; flex-direction: column; gap: var(--ds-2); padding: var(--ds-3); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); background: var(--ds-bg); min-width: 0; }
+.tw-ds .tr-confirm { display: flex; flex-direction: column; gap: var(--ds-2); padding: var(--ds-3); border: 1px solid var(--ds-warn-border); border-radius: var(--ds-radius); background: var(--ds-warn-soft); font-size: var(--ds-fs-13); }
+.tw-ds .tr-onetime { display: flex; flex-direction: column; gap: var(--ds-2); padding: var(--ds-3); border: 1px solid var(--ds-info-border); border-radius: var(--ds-radius-lg); background: var(--ds-info-soft); font-size: var(--ds-fs-13); }
+.tw-ds .tr-code { font-family: var(--ds-mono); font-size: var(--ds-fs-16); font-weight: 600; letter-spacing: 0.04em; padding: 4px 8px; border: 1px solid var(--ds-border); border-radius: var(--ds-radius); background: var(--ds-bg); overflow-wrap: anywhere; user-select: all; }
+.tw-ds .tr-id { font-family: var(--ds-mono); font-size: var(--ds-fs-12); padding: 2px 6px; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-sm); background: var(--ds-bg-subtle); }
+.tw-ds .tr-check { display: inline-flex; align-items: center; gap: 6px; font-size: var(--ds-fs-13); }
+.tw-ds .tr-fieldset { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--ds-3); padding: var(--ds-3); border: 1px solid var(--ds-border); border-radius: var(--ds-radius); min-width: 0; }
+.tw-ds .tr-fieldset > legend { padding: 0 4px; font-size: var(--ds-fs-12); color: var(--ds-text-2); }
+.tw-ds .tr-fieldset-wide { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--ds-3); }
+.tw-ds .tr-steps { display: flex; gap: var(--ds-3); flex-wrap: wrap; font-size: var(--ds-fs-12); color: var(--ds-text-2); }
+.tw-ds .tr-steps > li[aria-current="step"] { color: var(--ds-accent); font-weight: 600; }
+.tw-ds .tr-chips { display: flex; flex-wrap: wrap; gap: var(--ds-2); }
+.tw-ds .tr-chip { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 4px 0 8px; border: 1px solid var(--ds-border); border-radius: 12px; font-size: var(--ds-fs-12); }
+.tw-ds .tr-day { padding: var(--ds-2) var(--ds-4) 0; font-size: var(--ds-fs-12); font-weight: 600; color: var(--ds-text-2); }
+.tw-ds .tr-roles { width: 100%; font-size: var(--ds-fs-13); }
+.tw-ds .tr-roles th, .tw-ds .tr-roles td { padding: 6px var(--ds-2); border-bottom: 1px solid var(--ds-border); text-align: left; vertical-align: top; }
+.tw-ds .tr-roles summary { cursor: pointer; }
+.tw-ds .tr-perm-list { display: block; margin-top: 4px; overflow-wrap: anywhere; }
+@media (max-width: 560px) { .tw-ds .tr-fieldset { grid-template-columns: minmax(0, 1fr); } }

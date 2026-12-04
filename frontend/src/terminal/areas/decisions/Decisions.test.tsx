@@ -75,7 +75,7 @@ function serve(over: Record<string, Answer> = {}, post: Record<string, Answer> =
 }
 const ADMIN: PublicUser = { id: ID(99), email: "owner@example.test", displayName: "Owner", role: "ADMIN", isActive: true };
 const TRADER: PublicUser = { ...ADMIN, role: "TRADER" };
-const wrap = (ui: ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><div className="ds">{ui}</div></QueryClientProvider>);
+const wrap = (ui: ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><div className="tw-ds">{ui}</div></QueryClientProvider>);
 const area = (path: string, user: PublicUser = ADMIN) => wrap(<DecisionsArea user={user} path={path} />);
 const choose = (group: string, option: string) => fireEvent.click(within(screen.getByRole("radiogroup", { name: group })).getByRole("radio", { name: option }));
 const fetched = () => (vi.mocked(fetch).mock.calls as unknown as Array<[string, RequestInit | undefined]>).map(([u]) => String(u));

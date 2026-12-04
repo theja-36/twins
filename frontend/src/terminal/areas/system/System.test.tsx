@@ -40,7 +40,7 @@ function serve(over: Record<string, Answer> = {}) {
   });
   vi.stubGlobal("fetch", f); return f;
 }
-const mount = (path: string, user: typeof ADMIN | typeof USER = ADMIN) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><div className="ds"><SystemArea user={user} path={path} /></div></QueryClientProvider>);
+const mount = (path: string, user: typeof ADMIN | typeof USER = ADMIN) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><div className="tw-ds"><SystemArea user={user} path={path} /></div></QueryClientProvider>);
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); posts.length = 0; gets.length = 0; replace.mockReset(); refresh.mockReset(); });
 
 describe("System & Audit: tabs", () => {

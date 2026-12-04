@@ -62,7 +62,7 @@ function serve(o: Over = {}) {
   return reqs;
 }
 const USER = { id: "u1", email: "owner@example.test", displayName: "Owner", role: "ADMIN" } as unknown as PublicUser;
-const wrap = (ui: ReactElement) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false }, queries: { retry: false } } })}><div className="ds">{ui}</div></QueryClientProvider>);
+const wrap = (ui: ReactElement) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false }, queries: { retry: false } } })}><div className="tw-ds">{ui}</div></QueryClientProvider>);
 const mount = () => wrap(<AgentsArea user={USER} path="/admin/ai" />);
 const tab = (name: string) => fireEvent.click(screen.getByRole("tab", { name }));
 const posted = (reqs: Req[], path: string) => reqs.filter((r) => r.method === "POST" && r.url.endsWith(path)).at(-1)?.body;

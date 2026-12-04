@@ -1,13 +1,13 @@
-/* TRADER · Overview (terminal). Layout only; every class is prefixed `tr-` and scoped under `.ds` (the CSP forbids inline style attributes). */
-.ds .tr-sections { display: flex; flex-wrap: wrap; gap: var(--ds-4); margin: 0 0 var(--ds-4); font-size: var(--ds-fs-13); }
-.ds .tr-sections a { display: inline-flex; align-items: center; gap: var(--ds-1); }
-.ds .tr-next { display: flex; flex-direction: column; gap: var(--ds-3); }
-.ds .tr-next-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-2); font-size: var(--ds-fs-14); }
-.ds .tr-pager { display: inline-flex; align-items: center; gap: var(--ds-2); margin-left: auto; }
-.ds .tr-meter { display: flex; flex-direction: column; gap: var(--ds-1); margin-top: var(--ds-3); }
-.ds .tr-meter meter { width: 100%; height: 8px; }
-.ds .tr-flow { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--ds-3); }
-.ds .tr-flow li { display: flex; flex-direction: column; gap: var(--ds-1); min-width: 0; }
+/* TRADER · Overview (terminal). Layout only; every class is prefixed `tr-` and scoped under `.tw-ds` (the CSP forbids inline style attributes). */
+.tw-ds .tr-sections { display: flex; flex-wrap: wrap; gap: var(--ds-4); margin: 0 0 var(--ds-4); font-size: var(--ds-fs-13); }
+.tw-ds .tr-sections a { display: inline-flex; align-items: center; gap: var(--ds-1); }
+.tw-ds .tr-next { display: flex; flex-direction: column; gap: var(--ds-3); }
+.tw-ds .tr-next-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-2); font-size: var(--ds-fs-14); }
+.tw-ds .tr-pager { display: inline-flex; align-items: center; gap: var(--ds-2); margin-left: auto; }
+.tw-ds .tr-meter { display: flex; flex-direction: column; gap: var(--ds-1); margin-top: var(--ds-3); }
+.tw-ds .tr-meter meter { width: 100%; height: 8px; }
+.tw-ds .tr-flow { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--ds-3); }
+.tw-ds .tr-flow li { display: flex; flex-direction: column; gap: var(--ds-1); min-width: 0; }
 @media (max-width: 560px) {
-  .ds .tr-pager { margin-left: 0; }
+  .tw-ds .tr-pager { margin-left: 0; }
 }

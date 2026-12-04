@@ -51,7 +51,7 @@ function serve(o: Over = {}) {
   }));
   return calls;
 }
-const mount = (path = "/admin/operations") => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><div className="ds"><CommandCentre user={ADMIN} path={path} /></div></QueryClientProvider>);
+const mount = (path = "/admin/operations") => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><div className="tw-ds"><CommandCentre user={ADMIN} path={path} /></div></QueryClientProvider>);
 const tab = (name: string) => fireEvent.click(screen.getByRole("tab", { name: new RegExp(`^${name}`) }));
 const selected = () => screen.getAllByRole("tab").filter((t) => t.getAttribute("aria-selected") === "true").map((t) => t.textContent);
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); try { window.localStorage.clear(); } catch { /* none */ } });

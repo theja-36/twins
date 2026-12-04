@@ -54,7 +54,7 @@ function serve(o: Over = {}) {
   }));
   return posts;
 }
-const mount = (path: string, user = ADMIN) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><div className="ds"><IntelligenceArea user={user} path={path} /></div></QueryClientProvider>);
+const mount = (path: string, user = ADMIN) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><div className="tw-ds"><IntelligenceArea user={user} path={path} /></div></QueryClientProvider>);
 const selected = () => screen.getByRole("tablist", { name: "Intelligence sections" }).querySelector("[aria-selected='true']")?.textContent;
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); replace.mockClear(); });
 
