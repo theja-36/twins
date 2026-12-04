@@ -213,12 +213,13 @@ class Controller(object):
             if chat_type.get("@type") != "chatTypeSupergroup" or not isinstance(supergroup_id, int):
                 return dict(out, outcome="NOT_A_CHANNEL", isChannel=False)
             supergroup = session.request("getSupergroup", supergroup_id=supergroup_id)
-            if not isinstance(supergroup, dict) or supergroup.get("is_channel") is not True:
+            if not isinstance(supergroup, dict):
                 return dict(out, outcome="NOT_A_CHANNEL", isChannel=False)
+            # T2 (3 Dec 2026): a broadcast channel or a group (supergroup) the administrator selected; basic groups are refused above
             status = supergroup.get("status") if isinstance(supergroup.get("status"), dict) else {}
             member = status.get("@type") in _MEMBER_OK
             protected = chat.get("has_protected_content") is True
-            out.update(isChannel=True, isMember=member, hasProtectedContent=protected)
+            out.update(isChannel=supergroup.get("is_channel") is True, isMember=member, hasProtectedContent=protected)
             if not member:
                 return dict(out, outcome="NOT_A_MEMBER")
             if protected:

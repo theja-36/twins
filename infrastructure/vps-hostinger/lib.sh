@@ -67,19 +67,20 @@ load_switches() {
   while IFS= read -r line || [ -n "$line" ]; do
     case "$line" in ''|'#'*) continue;; esac
     name="${line%%=*}"
-    case "$name" in FEED_OWNER|FEED_COHOLDERS|PIPELINE|SCHEDULER|WEB_CRAWL|LEDGER_EXPORT|CAPTURE|TRADER_BOT|NEWS_FEED_SCHEDULE|NEWS_FEED_SCHEDULE_OWNERS) ;; *) die "$SWITCHES_FILE: '$name' is not a switch";; esac
+    case "$name" in FEED_OWNER|FEED_COHOLDERS|PIPELINE|SCHEDULER|WEB_CRAWL|LEDGER_EXPORT|CAPTURE|TRADER_BOT|NEWS_FEED_SCHEDULE|NEWS_FEED_SCHEDULE_OWNERS|OWNER_FEED_SCHEDULE) ;; *) die "$SWITCHES_FILE: '$name' is not a switch";; esac
   done <"$SWITCHES_FILE"
   SW_FEED_OWNER="$(kv "$SWITCHES_FILE" FEED_OWNER)"; SW_COHOLDERS="$(kv "$SWITCHES_FILE" FEED_COHOLDERS)"
   SW_PIPELINE="$(kv "$SWITCHES_FILE" PIPELINE)"; SW_SCHEDULER="$(kv "$SWITCHES_FILE" SCHEDULER)"; SW_WEB_CRAWL="$(kv "$SWITCHES_FILE" WEB_CRAWL)"
-  SW_LEDGER="$(kv "$SWITCHES_FILE" LEDGER_EXPORT)"; SW_CAPTURE="$(kv "$SWITCHES_FILE" CAPTURE)"; SW_TRADER_BOT="$(kv "$SWITCHES_FILE" TRADER_BOT)"; SW_NEWS="$(kv "$SWITCHES_FILE" NEWS_FEED_SCHEDULE)"; SW_NEWS_OWNERS="$(kv "$SWITCHES_FILE" NEWS_FEED_SCHEDULE_OWNERS)"
-  SW_PIPELINE="${SW_PIPELINE:-off}"; SW_SCHEDULER="${SW_SCHEDULER:-off}"; SW_WEB_CRAWL="${SW_WEB_CRAWL:-off}"; SW_LEDGER="${SW_LEDGER:-off}"; SW_CAPTURE="${SW_CAPTURE:-off}"; SW_TRADER_BOT="${SW_TRADER_BOT:-off}"; SW_NEWS="${SW_NEWS:-off}"
+  SW_LEDGER="$(kv "$SWITCHES_FILE" LEDGER_EXPORT)"; SW_CAPTURE="$(kv "$SWITCHES_FILE" CAPTURE)"; SW_TRADER_BOT="$(kv "$SWITCHES_FILE" TRADER_BOT)"; SW_NEWS="$(kv "$SWITCHES_FILE" NEWS_FEED_SCHEDULE)"; SW_NEWS_OWNERS="$(kv "$SWITCHES_FILE" NEWS_FEED_SCHEDULE_OWNERS)"; SW_OWNER_FEED="$(kv "$SWITCHES_FILE" OWNER_FEED_SCHEDULE)"
+  SW_PIPELINE="${SW_PIPELINE:-off}"; SW_SCHEDULER="${SW_SCHEDULER:-off}"; SW_WEB_CRAWL="${SW_WEB_CRAWL:-off}"; SW_LEDGER="${SW_LEDGER:-off}"; SW_CAPTURE="${SW_CAPTURE:-off}"; SW_TRADER_BOT="${SW_TRADER_BOT:-off}"; SW_NEWS="${SW_NEWS:-off}"; SW_OWNER_FEED="${SW_OWNER_FEED:-off}"
   [ -z "$SW_FEED_OWNER" ] || [[ "$SW_FEED_OWNER" =~ $UUID_RE ]] || die "FEED_OWNER is not a user id (fail closed, as the launcher)"
   local id; for id in ${SW_COHOLDERS//,/ }; do [[ "$id" =~ $UUID_RE ]] || die "FEED_COHOLDERS must be user ids separated by commas"; done
-  local v; for v in "$SW_PIPELINE" "$SW_SCHEDULER" "$SW_WEB_CRAWL" "$SW_CAPTURE" "$SW_TRADER_BOT" "$SW_NEWS"; do case "$v" in on|off) ;; *) die "PIPELINE, SCHEDULER, WEB_CRAWL, CAPTURE, TRADER_BOT and NEWS_FEED_SCHEDULE must be on or off";; esac; done
+  local v; for v in "$SW_PIPELINE" "$SW_SCHEDULER" "$SW_WEB_CRAWL" "$SW_CAPTURE" "$SW_TRADER_BOT" "$SW_NEWS" "$SW_OWNER_FEED"; do case "$v" in on|off) ;; *) die "PIPELINE, SCHEDULER, WEB_CRAWL, CAPTURE, TRADER_BOT, NEWS_FEED_SCHEDULE and OWNER_FEED_SCHEDULE must be on or off";; esac; done
   case "$SW_LEDGER" in off|export|agent) ;; *) die "LEDGER_EXPORT must be off, export or agent";; esac
   # RSS feed schedule (apps/api/src/news/feedSchedule.ts): the owners whose news-feed connections are collected, 1-10 user ids; required when on
   local n=0; for id in ${SW_NEWS_OWNERS//,/ }; do [[ "$id" =~ $UUID_RE ]] || die "NEWS_FEED_SCHEDULE_OWNERS must be user ids separated by commas"; n=$((n + 1)); done
   [ "$n" -le 10 ] || die "NEWS_FEED_SCHEDULE_OWNERS lists at most 10 user ids"
+  [ "$SW_OWNER_FEED" != on ] || [ -n "$SW_FEED_OWNER" ] || die "OWNER_FEED_SCHEDULE=on needs FEED_OWNER (the Kite connection it refreshes belongs to the feed owner)"
   [ "$SW_NEWS" != on ] || [ "$n" -ge 1 ] || die "NEWS_FEED_SCHEDULE=on needs NEWS_FEED_SCHEDULE_OWNERS (the admins whose news-feed connections are collected)"
 }
 # render_env <agents true|false>: writes $GEN_DIR/{common,api,worker}.env (0600) atomically.
@@ -117,6 +118,8 @@ TWINS_QUANT_OPPORTUNITY_GATE=annotate"
     # the trader Telegram bot polls ONE bot token: it runs in exactly one place. Off until the owner switches it on after the Mac API is stopped (cut-over).
     [ "$SW_TRADER_BOT" = on ] || echo "TWINS_TRADER_BOT=off"
     # RSS/Atom collection on schedule (the API fetches; each feed still needs its APPROVED licence and an enabled connection)
+    # The owner feed during market hours + the daily Kite sign-in reminder (apps/api/src/integrations/ownerFeedSchedule.ts)
+    [ "$SW_OWNER_FEED" != on ] || echo "TWINS_OWNER_FEED_SCHEDULE=on"
     if [ "$SW_NEWS" = on ]; then echo "TWINS_NEWS_FEED_SCHEDULE=on"; echo "TWINS_NEWS_FEED_SCHEDULE_OWNERS=$SW_NEWS_OWNERS"; fi
     if [ -s "$SECRETS_DIR/smtp_host" ]; then echo "TWINS_MAIL_TRANSPORT=smtp"
     else echo "TWINS_MAIL_TRANSPORT=outbox"; echo "TWINS_MAIL_OUTBOX_DIR=/var/lib/twins/outbox"; echo "TWINS_MAIL_FROM=no-reply@twins.invalid"; fi

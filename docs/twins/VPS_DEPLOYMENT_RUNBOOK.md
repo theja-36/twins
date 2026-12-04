@@ -227,3 +227,14 @@ systemctl daemon-reload && systemctl enable --now twins-backup.timer twins-audit
 - **Not ported:** canary and restore rehearsal. Off-host drills (`offhost-backup.ts drill`) need the private key and stay off the VPS by design.
 - **Image digests.** `postgres:17-alpine`, `postgres:{16,17}-bookworm` (backup base) and `caddy` are not digest-pinned here. Pin them on the VPS after the first pull.
 - **Shellcheck** has not been run (not installed on the authoring Mac). `bash -n`, `dash -n` and a functional test of `entry.sh` and `roles.sh` were run.
+
+## 7. Market data, news and groups on the VPS (owner decisions, 3 Dec 2026)
+
+**Kite market data (`OWNER_FEED_SCHEDULE=on`).** All prices come from the feed owner's own Kite Connect app (`TWINS_MARKET_FEED_OWNER`); traders' Kite connections are read-only views of their own accounts. Zerodha expires every access token at 06:00 IST ("regulatory requirement", kite.trade/docs/connect/v3/user/) and gives individual apps no refresh token, so the owner signs in once each trading morning; automating that sign-in (storing the Zerodha password or TOTP) is not done.
+1. Once, in the Kite developer console: set the app's redirect URL to `https://twins.theja.tech/provider-return`.
+2. `switches.env`: `OWNER_FEED_SCHEDULE=on` (needs `FEED_OWNER`); redeploy.
+3. Each trading day from 08:45 IST, if no usable Kite connection exists, ONE Telegram reminder carries `https://twins.theja.tech/integrations`; the owner signs in on Zerodha's page. The schedule then proves the new token with the connection's own read-only test and refreshes prices (every `TWINS_OWNER_FEED_SCHEDULE_MINUTES`, default 5) and option data (`TWINS_OWNER_FEED_OPTION_MINUTES`, default 5) from 09:10 to 15:35 IST, using exactly the Hub buttons' code (`apps/api/src/integrations/ownerFeedRun.ts`). Weekends and `TWINS_KITE_HOLIDAYS` are skipped; failures back off; an expired token stops refreshes until a later verified sign-in.
+
+**RSS news (`NEWS_FEED_SCHEDULE=on`, `NEWS_FEED_SCHEDULE_OWNERS=<admin user id>`).** The API collects each ENABLED news-feed connection with an APPROVED licence. Only Fed, NSE, BSE and generic feeds can be approved; RBI (ACCESS_DENIED), SEBI (PERMISSION_REQUIRED) and PIB (BLOCKED_BY_ROBOTS) stay blocked by the source access register until written permission. Per source in the Hub: Test → licence request (NSE: an `nsearchives.nseindia.com/content/RSS/...` feed URL with declared dates, +05:30) → approve in News Source Approvals after reading the publisher's terms → Enable.
+
+**Telegram groups (T2: "whatever the admin selects").** The capture client accepts a registry entry that is a broadcast channel OR a group (Telegram supergroup) the owner is a member of; basic groups and protected-content chats stay refused. No sender id or name is stored; Telegram content never reaches AI (compliance gate).

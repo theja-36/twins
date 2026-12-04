@@ -20,7 +20,7 @@ load_config
 load_switches
 exec > >(tee -a "$STATE_DIR/deploy-$IMAGE_TAG-$(date -u +%Y%m%dT%H%M%SZ).log") 2>&1
 say "TWINS deploy of $IMAGE_TAG ($MODE database) at $(date -u +%FT%TZ)"
-echo "  switches: pipeline=$SW_PIPELINE scheduler=$SW_SCHEDULER web_crawl=$SW_WEB_CRAWL ledger_export=$SW_LEDGER capture=$SW_CAPTURE trader_bot=$SW_TRADER_BOT news_feed_schedule=$SW_NEWS feed_owner=${SW_FEED_OWNER:-none}"
+echo "  switches: pipeline=$SW_PIPELINE scheduler=$SW_SCHEDULER web_crawl=$SW_WEB_CRAWL ledger_export=$SW_LEDGER capture=$SW_CAPTURE trader_bot=$SW_TRADER_BOT news_feed_schedule=$SW_NEWS owner_feed_schedule=$SW_OWNER_FEED feed_owner=${SW_FEED_OWNER:-none}"
 [ "$SW_WEB_CRAWL" != on ] || echo "  NOTE: WEB_CRAWL=on, but the worker has no route out on the VPS (internal networks only): crawls fail closed. See the runbook, Known gaps."
 
 # host directories (owned by the app user where a container writes; nothing else changes)

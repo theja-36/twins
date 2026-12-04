@@ -121,6 +121,13 @@ class Verification(unittest.TestCase):
         self.assertEqual(self.run_verify({"channelId": CH1, "kind": "VERIFY", "chatId": str(OTHER_CHAT)}, member="chatMemberStatusLeft")[0][0]["outcome"], "NOT_A_MEMBER")
         self.assertEqual(self.run_verify({"channelId": CH1, "kind": "VERIFY", "chatId": str(OTHER_CHAT)}, protected=True)[0][0]["outcome"], "PROTECTED_CONTENT")
 
+    def test_a_group_the_admin_selected_is_ok_and_a_basic_group_is_refused(self):  # T2 (owner decision 3 Dec 2026)
+        reports, _, _ = self.run_verify({"channelId": CH1, "kind": "VERIFY", "chatId": str(OTHER_CHAT)}, is_channel=False)
+        self.assertEqual(reports[0]["outcome"], "OK")
+        self.assertIs(reports[0]["isChannel"], False)
+        self.assertEqual(self.run_verify({"channelId": CH1, "kind": "VERIFY", "chatId": str(OTHER_CHAT)}, chat_type="chatTypeBasicGroup")[0][0]["outcome"], "NOT_A_CHANNEL")
+        self.assertEqual(self.run_verify({"channelId": CH1, "kind": "VERIFY", "chatId": str(OTHER_CHAT)}, is_channel=False, member="chatMemberStatusLeft")[0][0]["outcome"], "NOT_A_MEMBER")
+
     def test_by_public_username_and_an_unknown_username(self):
         e = Env()
         try:

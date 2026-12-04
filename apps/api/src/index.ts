@@ -39,6 +39,8 @@ import { createApifyAdapter } from "./integrations/adapters/apify.js";
 import { createNewsFeedAdapter } from "./integrations/adapters/newsFeed.js";
 import { NewsSourceService } from "./news/sourceService.js";
 import { loadFeedScheduleConfig, startFeedSchedule } from "./news/feedSchedule.js";
+import { loadOwnerFeedScheduleConfig, startOwnerFeedSchedule } from "./integrations/ownerFeedSchedule.js";
+import { runMarketFeedRefresh, runOptionDataRefresh } from "./integrations/ownerFeedRun.js";
 import { listCollectionRuns, listIntegrationInstances } from "@twins/database";
 import { createTelegramAdapter } from "./integrations/adapters/telegramBot.js";
 import { createFredAdapter } from "./integrations/adapters/fred.js";
@@ -110,7 +112,7 @@ import { ProviderDataError } from "@twins/types";
 import { buildMessageOutboxInput, createRegistryIntakePolicy, OUTBOX_JOB_ID, OUTBOX_JOB_RETENTION, OUTBOX_QUEUE_JOB_NAME, PgIntakeOutbox, type IntakeOutbox } from "@twins/ingestion";
 import { registerInternalCapture } from "./internalCapture.js";
 import { createTelegramChannelService, registerTelegramChannelRoutes } from "./telegramChannelsApi.js";
-import { observe, recordProcessStart } from "@twins/alerting";
+import { alerterFromEnv, observe, recordProcessStart } from "@twins/alerting";
 import { currentRuntimeState } from "@twins/runtime-state";
 import { buildStatus } from "./statusSurface.js";
 import { registerReadinessRoute } from "./readiness.js"; // Phase C: GET /health/ready (readiness, distinct from liveness)
@@ -575,7 +577,24 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
         openToken: async (src) => { const env = await traderBotCredential(traderBotDb as never); if (!env || env.instanceId !== src.instanceId || env.userId !== src.userId || env.version !== src.version) throw new Error("token_unreadable"); return String(cipher.open(env.envelope, secretAad({ userId: src.userId, instanceId: src.instanceId, version: env.version, providerId: "telegram-signals" }))["bot_token"] ?? ""); } });
       app.addHook("onClose", async () => { await bot.stop(); });
     }
-    registerIntegrationRoutes(app, { auth: authService, catalogue, cipher, service: integrations, ownerFeed: { scope: marketFeed, dir: process.env["TWINS_OWNER_FEED_DIR"] || null } });
+    const ownerFeedCfg = { scope: marketFeed, dir: process.env["TWINS_OWNER_FEED_DIR"] || null };
+    registerIntegrationRoutes(app, { auth: authService, catalogue, cipher, service: integrations, ownerFeed: ownerFeedCfg });
+    { // The owner feed on schedule during market hours + the daily Kite sign-in reminder (./integrations/ownerFeedSchedule.ts); OFF unless TWINS_OWNER_FEED_SCHEDULE=on and a feed owner is set
+      const schedCfg = loadOwnerFeedScheduleConfig(process.env);
+      if (schedCfg.enabled && marketFeed.mode === "OWNER_ONLY") {
+        const alerter = alerterFromEnv(process.env, "api");
+        const stopOwnerFeed = startOwnerFeedSchedule(schedCfg, {
+          owner: marketFeed.ownerUserId, calendar: loadExchangeCalendar(process.env), publicOrigin: process.env["TWINS_PUBLIC_ORIGIN"]?.startsWith("https://") ? process.env["TWINS_PUBLIC_ORIGIN"] : null,
+          listInstances: (owner) => listIntegrationInstances(db as never, owner),
+          refreshPrices: (owner, id) => runMarketFeedRefresh(integrations, ownerFeedCfg, owner, id),
+          refreshOptions: (owner, id) => runOptionDataRefresh(integrations, ownerFeedCfg, owner, id),
+          verify: async (owner, id) => (await integrations.test(owner, id)).result.ok,
+          remind: (summary, reason) => alerter.alert({ event: "market_feed.signin_required", severity: "WARNING", code: "KITE_SIGNIN_REQUIRED", summary, details: { reason } }),
+          log: (event, fields) => app.log.info({ event, ...fields }, event),
+        });
+        app.addHook("onClose", async () => { stopOwnerFeed(); });
+      } else app.log.info({ event: "owner_feed.schedule.disabled", reason: schedCfg.enabled ? "no_feed_owner" : "switch_off" }, "owner_feed.schedule.disabled");
+    }
     registerNewsSourceRoutes(app, { auth: authService, service: newsService, integrations });
     // Web Intelligence (Crawlee, 20 Nov 2026): rules, previews, versions, crawl jobs (queued for the worker), holds and monitoring. Administrators only. The queue is optional: without Redis the job rows are durable and the worker's loop queues them.
     const webBull = ownedRedis ? new Queue("web_crawl_queue", { connection: ownedRedis }) : null;

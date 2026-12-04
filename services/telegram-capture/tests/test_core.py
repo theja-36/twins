@@ -224,6 +224,16 @@ class ChannelChecks(unittest.TestCase):
         self.assertIs(env.state.protected_content(), True)
         env.close()
 
+    def test_a_group_supergroup_resolves_and_a_basic_group_is_refused(self):  # T2 (owner decision 3 Dec 2026)
+        env, session = self.build(is_channel=False)
+        session.resolve_chats()
+        env.close()
+        env, session = self.build(chat_type="chatTypeBasicGroup")
+        with self.assertRaises(ChatUnavailable) as ctx:
+            session.resolve_chats()
+        self.assertEqual(ctx.exception.reason, "not_a_channel")
+        env.close()
+
     def test_a_change_of_the_flag_is_logged(self):
         env, session = self.build()
         session.resolve_chats()

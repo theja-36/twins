@@ -48,7 +48,7 @@ export const BACKFILL_ERROR_EXPLANATIONS: Readonly<Record<string, string>> = {
   CONNECTION_STALE: "The capture client's connection to Telegram had gone stale.",
   AUTH_FAILED: "The capture account is not signed in (or its session ended).",
   CHAT_NOT_FOUND: "Telegram does not know this channel for the capture account.",
-  NOT_A_CHANNEL: "The chat is not a broadcast channel.",
+  NOT_A_CHANNEL: "The chat is not a channel or a group (supergroup). Older basic groups are not supported; Telegram upgrades a group to a supergroup when it grows or gets public settings.",
   NOT_A_MEMBER: "The capture account is not a member of the channel.",
   PROTECTED_CONTENT: "The channel's owner forbids saving its content; TWINS does not collect it.",
   CHAT_NOT_APPROVED: "The capture client refused to read a chat that is not on its approved list.",

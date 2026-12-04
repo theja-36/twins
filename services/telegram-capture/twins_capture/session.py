@@ -241,8 +241,10 @@ class Session(object):
             if chat_type.get("@type") != "chatTypeSupergroup" or not isinstance(supergroup_id, int):
                 raise ChatUnavailable("not_a_channel")
             supergroup = self.request("getSupergroup", supergroup_id=supergroup_id)  # membership = the current user's OWN status; no member list
-            if not isinstance(supergroup, dict) or supergroup.get("is_channel") is not True:
-                raise ChatUnavailable("not_a_broadcast_channel")
+            # Owner decision (3 Dec 2026, T2): a broadcast channel OR a group (Telegram supergroup) the administrator selected in the registry. Basic groups stay
+            # unsupported (not_a_channel). Group messages are written by individuals: the mapping keeps no sender id or name (mapping.py), only the text.
+            if not isinstance(supergroup, dict):
+                raise ChatUnavailable("not_a_channel")
             status = supergroup.get("status") if isinstance(supergroup.get("status"), dict) else {}
             if status.get("@type") not in _MEMBER_OK:
                 raise ChatUnavailable("not_a_member")

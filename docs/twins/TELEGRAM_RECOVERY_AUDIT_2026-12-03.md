@@ -131,3 +131,10 @@ Current implementation already respects: own api_id, member-only chats, approved
 R1 + R2 verification (3 Dec): unit 5977/5977, frontend 947/947, integration 2121 passed / 0 failed / 58 skipped (throwaway PostgreSQL 16 CI database, removed), catalogue/provider/AI integration files re-run after the last change 90/90, typecheck clean, lint 0 errors.
 
 Financial risk policy impact: **NO CHANGE**. Live trading: **LOCKED**. Paper auto-execution: **UNCHANGED**.
+
+## 11. Owner decisions after the audit (3 Dec 2026)
+
+- T1: AI stays off for Telegram-sourced content (R1 deployed in `c6106d744606`).
+- T2: "whatever the admin selects": groups (Telegram supergroups) the administrator adds to the registry are captured like channels; basic groups and protected content stay refused; no sender identity is stored (`session.py`, `control.py`; tests in `services/telegram-capture/tests`).
+- T4: Bot API webhook stays unused (R2 relabelling deployed).
+- Imported history keeps feeding the live decision stage ("Leave as is").

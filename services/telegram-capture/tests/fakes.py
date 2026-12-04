@@ -55,10 +55,11 @@ class Clock(object):
 class FakeTransport(object):
     """Scripted TDLib. Records every request; answers from `messages`, `chats`, `auth_script`; updates come from `inbox`."""
 
-    def __init__(self, clock, ready=True, protected=False, member="chatMemberStatusMember", commit=PINNED_TDLIB_COMMIT, version="1.8.68"):
+    def __init__(self, clock, ready=True, protected=False, member="chatMemberStatusMember", commit=PINNED_TDLIB_COMMIT, version="1.8.68", is_channel=True, chat_type="chatTypeSupergroup"):
         self.clock, self.sent, self.executed, self.inbox = clock, [], [], collections.deque()
         self.messages, self.errors = {}, {}
         self.ready, self.protected, self.member, self.commit, self.version = ready, protected, member, commit, version
+        self.is_channel, self.chat_type = is_channel, chat_type  # T2: a group is a supergroup with is_channel False; a basic group has another chat type
         self.auth_after_params = "authorizationStateReady" if ready else "authorizationStateWaitCode"
         self.client_ids = 0
         self.closing, self.close_polls, self.close_delay_polls, self.never_close = False, 0, 2, False
@@ -116,9 +117,9 @@ class FakeTransport(object):
                 return
             reply = {"@type": "chat", "id": chat_id, "title": "Public", "type": {"@type": "chatTypeSupergroup", "supergroup_id": 1}, "has_protected_content": self.protected}
         elif kind == "getChat":
-            reply = {"@type": "chat", "id": request["chat_id"], "title": "T", "type": {"@type": "chatTypeSupergroup", "supergroup_id": 1}, "has_protected_content": self.protected}
+            reply = {"@type": "chat", "id": request["chat_id"], "title": "T", "type": {"@type": self.chat_type, "supergroup_id": 1} if self.chat_type == "chatTypeSupergroup" else {"@type": self.chat_type, "basic_group_id": 7}, "has_protected_content": self.protected}
         elif kind == "getSupergroup":
-            reply = {"@type": "supergroup", "id": request["supergroup_id"], "is_channel": True, "status": {"@type": self.member}}
+            reply = {"@type": "supergroup", "id": request["supergroup_id"], "is_channel": self.is_channel, "status": {"@type": self.member}}
         elif kind == "getChatHistory":
             self.history_requests.append({k: v for k, v in request.items() if k != "@extra"})
             ordered = sorted(self.history, key=lambda m: m["id"], reverse=True)
