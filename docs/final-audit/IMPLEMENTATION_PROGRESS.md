@@ -35,3 +35,17 @@ Persistent record so the work can resume after context limits. Newest entries la
 - Found + fixed during Stage C: the app CSP (`style-src` without `'unsafe-inline'`) silently drops every server-rendered `style={…}` attribute. The design system and terminal now use classes only (0 `[style]` attributes inside `.ds`, checked in the DOM). Rule for every rebuilt screen: no inline `style`.
 - Phone layout fixes in the design system: stacked tables are blocks at ≤560 px (were 16 px wider than their panel); cells wrap; mode pill never wraps; metric captions wrap.
 - 4 Dec 07:16 UTC: the CrowdSec ban had expired (4 h, ~05:10 UTC). CrowdSec is Hermes-owned (FC-X04); a read-only investigation confirmed the 9 triggering events were this audit's sub-agents. Personal IP addresses are kept out of this public repository; the evidence report is held privately.
+
+## Execution checklist (authoritative, from 4 Dec 07:30 UTC "execution reset")
+| # | Item | Status |
+|---|---|---|
+| 1 | Reconcile state (branch feat/final-audit-ui @518e6e2, clean; backup ref refs/backup/feat-final-audit-ui-pre-ip-redact-20261204; 12 report drafts; 2 of 14 areas built) | DONE |
+| 2 | Redesign spec + build rules (`FRONTEND_REDESIGN_SPEC.md`) | DONE |
+| 3 | Admin areas: Intelligence, Opportunities, Research (shared), Decisions, Traders, System, Integrations (shared), AI Agents | IN PROGRESS (parallel builders, one folder each under src/terminal/areas/) |
+| 4 | Trader areas: Opportunities (signals), Decisions (approvals), Trading, Performance, Account & Risk | IN PROGRESS |
+| 5 | Register screens role-aware; verify every route ADMIN + TRADER at 1440/768/375 | TODO |
+| 6 | typecheck, lint, vitest, e2e, axe, responsive, regression | TODO |
+| 7 | Financial safety verification (no risk/paper/live/broker change) | TODO |
+| 8 | Storage measured Mac + VPS (read-only, 4 Dec 07:54–08:00 UTC) | DONE (evidence held privately; summarised in STORAGE report) |
+| 9 | VPS production evidence (blocked earlier by the ban) collected in one read-only session 07:54 UTC | DONE; to be folded into reports |
+| 10 | Finalise 20 reports + acceptance package | TODO |
