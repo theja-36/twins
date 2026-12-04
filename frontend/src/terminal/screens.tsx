@@ -33,7 +33,7 @@ function map(entries: Array<[readonly string[], TerminalScreen]>): Record<string
 const COMMON = map([[RESEARCH, ResearchArea], [INTEGRATIONS, IntegrationsArea], [SIGNALS, SignalsArea], [APPROVALS, ApprovalsArea], [TRADING, TradingArea], [PERFORMANCE, PerformanceArea]]);
 const BY_ROLE: Record<Role, Record<string, TerminalScreen>> = {
   ADMIN: { ...COMMON, ...map([[COMMAND, CommandCentre], [["/alerts"], CommandCentre], [INTELLIGENCE, IntelligenceArea], [OPPORTUNITIES, OpportunitiesArea], [DECISIONS, DecisionsArea], [TRADERS, TradersArea], [AGENTS, AgentsArea], [SYSTEM, SystemArea]]) },
-  TRADER: { ...COMMON, ...map([[["/"], TraderOverview], [ACCOUNT, AccountArea]]) },
+  TRADER: { ...COMMON, ...map([[["/"], TraderOverview], [["/insights"], PerformanceArea], [ACCOUNT, AccountArea]]) },
 } as Record<Role, Record<string, TerminalScreen>>;
 
 export function terminalScreen(path: string, role: Role): TerminalScreen | null { return BY_ROLE[role]?.[path] ?? null; }
