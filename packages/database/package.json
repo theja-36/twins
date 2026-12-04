@@ -6,10 +6,10 @@
   "main": "src/index.ts",
   "types": "src/index.ts",
   "scripts": {
-    "db:generate": "drizzle-kit generate",
+    "db:generate": "node scripts/refuse-drizzle-kit.mjs generate",
     "db:migrate": "tsx src/migrate.ts",
-    "db:push": "drizzle-kit push",
-    "db:studio": "drizzle-kit studio"
+    "db:push": "node scripts/refuse-drizzle-kit.mjs push",
+    "db:studio": "node scripts/refuse-drizzle-kit.mjs studio"
   },
   "dependencies": {
     "@twins/config": "*",
