@@ -2,7 +2,7 @@
 
 Auditor: security sub-agent, READ-ONLY. Scope: repo worktree `p5-step37` (branch `feat/final-audit-ui`, HEAD `2cde28e`), the public site `https://twins.theja.tech`, GitHub `theja-36/twins` (PUBLIC), and the production VPS `168.231.114.40`.
 
-**Limit on this audit:** SSH to the VPS was **BLOCKED**. `ssh -o BatchMode=yes root@168.231.114.40` answered `Permission denied (publickey)` (no identity was loaded in this session's agent), and the session's permission policy refused the attempts to use other local keys or agents. Everything that needs the host (`docker inspect`, `/opt/twins/secrets` modes, `ufw status`, CrowdSec, volume permissions, timers, restore evidence, relay status files) is therefore **BLOCKED**. Where the repo configures a control, it is marked **PARTIALLY VERIFIED (config only)**. The claims in `docs/twins/DEPLOYMENT_GATE_REPORT_2026-12-03-vps.md` are quoted as *reported* and were **not** re-verified. These sources were used:
+**Limit on the first pass (early 4 Dec):** SSH to the VPS was **BLOCKED**. `ssh -o BatchMode=yes root@168.231.114.40` answered `Permission denied (publickey)` (no identity was loaded in this session's agent), and the session's permission policy refused the attempts to use other local keys or agents. Everything that needs the host (`docker inspect`, `/opt/twins/secrets` modes, `ufw status`, CrowdSec, volume permissions, timers, restore evidence, relay status files) is therefore **BLOCKED**. Where the repo configures a control, it is marked **PARTIALLY VERIFIED (config only)**. The claims in `docs/twins/DEPLOYMENT_GATE_REPORT_2026-12-03-vps.md` are quoted as *reported* and were **not** re-verified. These sources were used:
 - repo code, with file:line references;
 - 8 unauthenticated HTTPS requests to the public site;
 - the Hostinger API, read-only (VM list, panel firewall list);
@@ -10,6 +10,10 @@ Auditor: security sub-agent, READ-ONLY. Scope: repo worktree `p5-step37` (branch
 - `npm audit --omit=dev`;
 - `git grep` and `git log -G` secret scans;
 - Keychain item *presence* checks (no values).
+
+**Production evidence (4 Dec 2026 07:54 UTC).** A second, read-only collection on the VPS (no restarts, no writes, no secret values read) covered: PostgreSQL roles (`rolsuper`, `rolbypassrls`), live RLS flags and policy count, secret-file *presence* (non-empty yes/no only) under `/opt/twins/secrets`, Telegram volume modes, systemd timers and their last runs, local and off-host backup status files, the audit-verify status file, the alert-relay status file and logs, `ops_alerts`, container state, `fail2ban` sshd status, and API environment variable *names* plus non-secret switches. It did **not** cover: secret-file modes, `ufw`, CrowdSec, the Caddy configuration, or `docker inspect` hardening fields. Those items stay **BLOCKED**. The first-pass text below has been updated item by item; anything not mentioned keeps its first-pass status.
+
+Financial risk policy impact: NO CHANGE
 
 Status vocabulary: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, NOT IMPLEMENTED, BLOCKED, BROKEN, REDUNDANT. Severity P0 (critical) to P4 (informational).
 
@@ -19,17 +23,19 @@ Status vocabulary: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, NOT IMPLEMENTED, BL
 |----|------|---------|----------|--------|
 | SA-01 | Rate limiting (BFF) | `TWINS_TRUST_PROXY_HEADER` is not set for `twins-web`, so every client shares one throttle bucket (`"shared"`). As a result, 30 sign-in POSTs per 10 min from anyone block sign-in for everybody. 30 writes/min are also shared across all signed-in users, and that includes position exit/stop. | **P2** | VERIFIED (code + compose) |
 | SA-02 | Infrastructure / dependencies | The default branch `main` (public) is 195 commits behind the deployed line. It pins `fastify 4.29.1` / `find-my-way 8.2.2`, so 16 runtime Dependabot alerts (5 high) are open against it. The deployed branch has `fastify 5.12.7` / `find-my-way 9.10.0`, which are patched. | P3 | VERIFIED |
-| SA-03 | Database privilege | `twins_owner` is the `POSTGRES_USER` of the dedicated container, which makes it a superuser. The one-shots `migrate`, `ops`, `backup` and `audit-verify` use it. The audit verifier therefore runs as a role that could rewrite the chain it checks. | P3 | PARTIALLY VERIFIED (config) |
+| SA-03 | Database privilege | `twins_owner` is the `POSTGRES_USER` of the dedicated container, which makes it a superuser. The one-shots `migrate`, `ops`, `backup` and `audit-verify` use it. The audit verifier therefore runs as a role that could rewrite the chain it checks. Live 4 Dec: `twins_owner` has `rolsuper=t`, `rolbypassrls=t`; every other `twins_*` role has both `f`. | P3 | VERIFIED (live roles) |
 | SA-04 | Audit chain | The hash chain is unkeyed SHA-256. Tamper evidence holds against every non-superuser role. Against root or superuser it depends only on the anchor file (`/monitor/audit-anchor.json`, same host) and on off-host backups. | P3 | VERIFIED (design) |
 | SA-05 | Authentication | The per-account DB lockout (5 failures / 15 min, keyed by e-mail or Trader ID) can be triggered by anyone who knows an admin e-mail. This is a targeted sign-in denial. It is the standard trade-off and the BFF answers lockout like a wrong password. | P3 | VERIFIED |
 | SA-06 | SSRF (news feeds) | `feedFetch` checks DNS (`assertPublicResolution`) and then calls `fetch`, which resolves again. The address is not pinned, so a DNS-rebinding TOCTOU exists. It is mitigated by https-only, no redirects followed, the allow-list, and admin-only source creation. The web crawler does pin the address. | P4 | VERIFIED |
 | SA-07 | Privacy / git | The owner's Telegram chat id (10 digits) was removed in `cba56ea`. Its parent commit, which still contains it, is on the pushed branch `origin/feat/p5-step37-emergency-policy` of a PUBLIC repo. The id is not a credential, and the bot token was never committed. | P4 | VERIFIED |
 | SA-08 | HSTS | The live HSTS header is `max-age=31536000` with no `includeSubDomains`. The app's own `max-age=63072000; includeSubDomains` is replaced upstream (hos-caddy or Cloudflare). | P4 | VERIFIED (live) |
 | SA-09 | Dev dependencies | Critical/medium alerts on `tinypool`, `vitest`, `vite`, `esbuild`, `minimatch`. All are dev-only and not reachable at runtime. `npm audit --omit=dev` (root) shows 8 moderate, all `minimatch` via `@crawlee/*` (crawling is OFF); the frontend shows 0. | P4 | VERIFIED |
-| SA-10 | VPS host controls | Secrets modes, container hardening at runtime, ufw/CrowdSec, Telegram session volume, timers, alert relay, R2 restore: not re-checked (no SSH). | n/a | **BLOCKED** |
+| SA-10 | VPS host controls | 4 Dec 07:54 UTC: timers, backups (local + off-host upload), audit-verify, alert relay, Telegram volume modes, secret-file presence and fail2ban sshd were read and are as configured (§2.6–2.20). Still not read: secret-file modes, `docker inspect` hardening, ufw, CrowdSec, Caddy config; the R2 restore drill was not re-run. | P3 | PARTIALLY VERIFIED (rest BLOCKED) |
+| SA-12 | Alert delivery (in-app) | `ops_alerts` rows are recorded, but delivery state is `NOT_CONFIGURED` for every rule except `ops.schedule.missed` (`DELIVERED`, last 00:29:01 UTC 4 Dec) and `ops.backup.status_unavailable` (`NOT_REQUIRED`). This includes the CRITICAL `security.integrity_failed` (3 Dec 14:45:32 UTC, during the restore, RESOLVED, 0 delivery attempts) and CRITICAL `ops.component.heartbeat_missing` (7 rows). One WARNING `ops.capture.gap` is OPEN (1738 occurrences, last 07:54:00 UTC 4 Dec), also undelivered. | P2 | VERIFIED (live) |
+| SA-13 | Mail delivery | The SMTP secret files (`smtp_host`, `smtp_port`, `smtp_user`, `smtp_password`, `smtp_security`, `mail_from`, `mail_from_name`) are present but EMPTY, as are `alert_webhook_url` and `alert_webhook_secret`. `/api/auth/capabilities` still reports `emailDelivery:true, emailOutbox:true`, so mail presumably goes to the file outbox; the transport value was not read. Password-reset and e-mail codes cannot leave the host. | P3 | PARTIALLY VERIFIED |
 | SA-11 | Committed dev DSNs | Docs, README and CI contain `postgresql://twins:<18-char dev password>@127.0.0.1:15432/twins_dev` and CI `twins_ci` placeholders. These are disposable local/CI databases, not the runtime secrets (those are hex values from the Keychain). | P4 | VERIFIED |
 
-**No P0 or P1 finding** was established from the evidence I could reach. This verdict does **not** cover the VPS host itself (SA-10 is BLOCKED).
+**No P0 or P1 finding** was established from the evidence reached, including the 4 Dec host evidence. The verdict still does not cover the host firewall, CrowdSec, Caddy or container hardening fields (SA-10, remainder BLOCKED).
 
 ## 2. Evidence by area
 
@@ -105,7 +111,7 @@ Status vocabulary: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, NOT IMPLEMENTED, BL
 
 **Migrations.** 86 tables have `ENABLE ROW LEVEL SECURITY` and 85 have `FORCE` (out of 221 tables, most of them shared or reference tables). The two without FORCE in my static diff are `audit_events` and `twins_txn_identity`; this may be a naming artifact. 0087 (G-19) added audit RLS.
 
-**Not verified.** The live policy set (`verify-db`, reported 59/59 and "ALL CHECKS PASSED" on the VPS at C5) needs DB access: **BLOCKED**.
+**Live flags (4 Dec 07:54 UTC) — VERIFIED.** Of 222 public tables, 105 have RLS enabled and 103 have it forced; `pg_policies` holds 149 public policies. The live counts are higher than the static `ENABLE`/`FORCE` count above, so some tables are switched on by statements the static grep missed (for example inside `DO` blocks). **Still not run:** `verify-db` (reported 59/59 at C5); the per-policy content check is **UNVERIFIED** in production.
 
 ### 2.5 Database permissions — PARTIALLY VERIFIED (config)
 
@@ -116,13 +122,14 @@ Status vocabulary: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, NOT IMPLEMENTED, BL
 
 **SECURITY DEFINER.** 158 definitions in `packages/database/drizzle/*.sql`, and all 158 have `SET search_path`. Since 0057, the doors are owned by NOLOGIN roles without BYPASSRLS.
 
-**Who can BYPASSRLS.** Only `twins_owner`, which is the superuser created by `POSTGRES_USER` (`infrastructure/vps-hostinger/compose.db-dedicated.yml`). This is **SA-03**. Suggestion: a non-superuser owner role, plus a read-only verifier role for `audit-verify`.
+**Who can BYPASSRLS.** Only `twins_owner`, which is the superuser created by `POSTGRES_USER` (`infrastructure/vps-hostinger/compose.db-dedicated.yml`). Live 4 Dec: VERIFIED — `twins_owner` `rolsuper=t rolbypassrls=t`; `twins_app`, `twins_auth`, `twins_platform`, `twins_system`, `twins_trader_bot` (LOGIN) and the NOLOGIN doors (`twins_*_door`, `twins_control_writer`, `twins_usage_reader`) all `f/f`. This is **SA-03**. Suggestion: a non-superuser owner role, plus a read-only verifier role for `audit-verify`.
 
 ### 2.6 Secret management
 
-**VPS** — PARTIALLY VERIFIED (config) / BLOCKED (runtime):
+**VPS** — PARTIALLY VERIFIED (presence live 4 Dec) / BLOCKED (modes):
 - Every credential is a Docker secret file under `/opt/twins/secrets`. `entry.sh` exports only the files each process names, so nothing secret is in compose, env files, `docker inspect` or argv (`docker-compose.vps.yml` header and `secrets:` block).
-- *Reported* (C1): `/opt/twins/secrets` root 0700, 38 files 0400. Not re-verified.
+- *Reported* (C1): `/opt/twins/secrets` root 0700, 38 files 0400. Modes not re-read: **BLOCKED**.
+- Live 4 Dec (names and non-empty yes/no only): database, Redis, vault, capture-ingest, webhook, Telegram API/session, alert-bot and off-host S3 files are non-empty. Empty: all `smtp_*`, `mail_from`, `mail_from_name`, `mail_access_code_in_email`, `alert_webhook_url`, `alert_webhook_secret` (SA-13).
 
 **Mac Keychain** (service `twins-local`, presence only, no values read):
 - Present: `pg-owner`, `pg-app`, `pg-auth`, `pg-platform`, `pg-system`, `redis`, `api-service-key`, `telegram-webhook-secret`, `vault-key-ids`, `vault-active`, `capture-ingest-token`, `tg-api-id`, `tg-api-hash`, `tg-session-key`, `alert-telegram-bot-token`, `alert-telegram-chat-id`, `offhost-s3-access-key-id`, `offhost-s3-secret-access-key`.
@@ -134,7 +141,7 @@ Status vocabulary: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, NOT IMPLEMENTED, BL
 - `git log --all -G` for high-signal patterns found 10 commits, all in `tests/**`. They are synthetic values: bot tokens `12345…` with repeated characters, AWS example-style keys, and private-key *header lines only*.
 - `scripts/ci/secret-scan.mjs` exists (`npm run scan:secrets`), but I found **no CI workflow step that invokes it** (`grep .github/workflows` = none). Worth wiring into CI. Severity P4.
 
-### 2.7 Encryption — VERIFIED (code) / BLOCKED (runtime)
+### 2.7 Encryption — VERIFIED (code) / PARTIALLY VERIFIED (runtime: volume modes live 4 Dec; vault-check not re-run)
 
 **Credential vault.** Envelope encryption: a per-secret 256-bit DEK under AES-256-GCM, wrapped by a KEK from the key ring, also AES-256-GCM (`apps/api/src/integrations/secretCipher.ts:1-60`).
 - Each secret uses a fresh 96-bit IV. The AAD binds user, instance, version and provider.
@@ -144,14 +151,14 @@ Status vocabulary: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, NOT IMPLEMENTED, BL
 
 **Backups.** `pg_dump -Fc`, checked with `pg_restore --list`, then age-encrypted to a PUBLIC recipient (`age1…` enforced). The plaintext is deleted. The process refuses to run if a private age key is present in its environment (`infrastructure/vps-hostinger/local-encrypted-dump.mjs:1-20`, `backup-vps.sh:18`). The plaintext dump exists briefly on the backup volume before encryption.
 
-**TDLib session.** Encrypted with `tg_session_key` (secret file). The volume `twins_tg_session` is "never copied, printed or backed up" (compose comment). Volume ownership and mode: **BLOCKED**. Note that `init-volumes` chowns only the feed, news-ledger and outbox volumes, not the `twins_tg_*` volumes, so their 0700/uid 1000 state could not be confirmed.
+**TDLib session.** Encrypted with `tg_session_key` (secret file). The volume `twins_tg_session` is "never copied, printed or backed up" (compose comment). Volume ownership and mode, live 4 Dec — **VERIFIED**: `twins_tg_session` and `twins_tg_state` data directories are mode 700, owner uid/gid 1000. Inside the session directory `td.binlog` is 0600 while `db.sqlite`, `db.sqlite-shm` and `db.sqlite-wal` are 0644; the 0700 directory is what keeps other host users out (P4 note).
 
-### 2.8 Telegram session protection — BLOCKED (runtime) / PARTIALLY VERIFIED (config)
+### 2.8 Telegram session protection — PARTIALLY VERIFIED (config + volume modes live 4 Dec)
 
 - The capture client runs as uid 1000 on an `internal` network. Its only egress is the SOCKS proxy restricted to Telegram's published CIDRs, plus a relay to the API ingest (`docker-compose.vps.yml` `capture-egress`/`capture`).
 - Ingest uses a dedicated ≥ 32-character token that must differ from the API key and the webhook secret (`apps/api/src/index.ts:334`).
 
-### 2.9 Audit-chain integrity — VERIFIED (design) / BLOCKED (live run)
+### 2.9 Audit-chain integrity — VERIFIED (design and last live run)
 
 **Mechanism** (`packages/database/drizzle/0010_audit_immutability_hash_chain.sql:1-18,142-180`, `packages/audit-chain/src/hash.ts`):
 - `BEFORE INSERT` triggers assign `chain_index`, `previous_hash`, `payload_hash` and `event_hash` (SHA-256, domain `TWINS-AUDIT-V1`).
@@ -160,7 +167,7 @@ Status vocabulary: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, NOT IMPLEMENTED, BL
 
 **Append-only tables.** Many further `*_no_update_delete` triggers exist (policies, distribution, AI cost and others).
 
-**Verifier.** `scripts/ops/verify-audit-chain.ts --require-ddl-watch --anchor-file` runs daily (systemd timer, *reported* C9). The last-run status is **BLOCKED**. Limits are described in SA-03 and SA-04.
+**Verifier.** `scripts/ops/verify-audit-chain.ts --require-ddl-watch --anchor-file` runs daily (systemd timer, *reported* C9). Last run, live 4 Dec — **VERIFIED**: `audit-verify.json` `ok:true` at 2026-12-03T18:14:34Z, `first_failure: null`; `audit_events` rows=1103 head=1103, `telegram_messages` 261, `risk_decisions` 121, `options_claims` 54, `agent_runs` 650, all chains ok. The anchor file was refreshed at 2026-12-03T18:14:33Z. The timer's next run was 14:09:03 UTC 4 Dec. `count(*)` of `audit_events` was 1131 at 07:54 UTC 4 Dec, i.e. 28 rows written since the last check. A CRITICAL `security.integrity_failed` alert (database, 3 Dec 14:45:32 UTC, 4 occurrences) belongs to the restore window and is RESOLVED. Limits are described in SA-03 and SA-04.
 
 ### 2.10 Input validation — VERIFIED (code)
 
@@ -234,7 +241,7 @@ Source: Dependabot open alerts, which are computed against the default branch `m
 
 `npm audit --omit=dev` in `frontend/` found 0 vulnerabilities (Next 15.5.29, React 19.3.1).
 
-### 2.17 Container security — PARTIALLY VERIFIED (config) / BLOCKED (runtime)
+### 2.17 Container security — PARTIALLY VERIFIED (config + runtime state) / BLOCKED (inspect fields)
 
 **Compose anchor `x-hardening`** (`infrastructure/vps-hostinger/docker-compose.vps.yml:26-35`) sets:
 - `no-new-privileges`, `cap_drop: ALL`, `read_only: true`;
@@ -252,22 +259,24 @@ Source: Dependabot open alerts, which are computed against the default branch `m
 - Images are pinned by digest (redis, postgres).
 - Memory and CPU limits apply to every service.
 
-**Reported, not re-verified:** G9 "11 of 12 read-only, no privileged". `docker inspect`: **BLOCKED**.
+**Live 4 Dec:** all nine TWINS containers `running`, `healthy`, `restarts=0`, started 00:55:42 UTC 4 Dec (after a host reboot; uptime 6:58 at 07:54 UTC). Every container has a memory limit (`unlimited=0`). **Reported, not re-verified:** G9 "11 of 12 read-only, no privileged". `docker inspect` hardening fields: **BLOCKED**.
 
-### 2.18 Firewall — BLOCKED
+### 2.18 Firewall — BLOCKED (ufw, CrowdSec) / VERIFIED (fail2ban sshd)
 
-- `ufw status numbered` and CrowdSec (reported to have appeared 3 Dec) could not be read because there was no SSH.
+- `ufw status numbered` and CrowdSec (reported to have appeared 3 Dec) were not read in either pass: **BLOCKED**.
+- Live 4 Dec: the `fail2ban` `sshd` jail is loaded, with 0 currently failed, 0 total failed, 0 banned (counters since the reboot).
 - Hostinger API (read-only): the VM `srv1789481` (Ubuntu 24.04) has `firewall_group_id: null`, and `vps_firewall_list` returned **0 panel firewalls**. All host filtering therefore depends on ufw/CrowdSec, which is unverified.
 - What this means: the app's own exposure is loopback-only by config, but the host's other services (hermes-os) are outside TWINS scope and unverified.
 
-### 2.19 Backup encryption and restore verification — PARTIALLY VERIFIED (code) / BLOCKED (evidence)
+### 2.19 Backup encryption and restore verification — PARTIALLY VERIFIED (code + live backups; drill not re-run)
 
 - **Code** (§2.7): age encryption, a disk guard, and a CRITICAL alert on failure. `scripts/ops/offhost-backup.ts` provides `backup`, `verify` and `drill`: re-download, re-checksum and an isolated restore (lines 191-216).
-- **Reported only** (G2/G4/G6, 3 Dec): R2 upload, re-download, decrypt and isolated restore of 103 migrations passed; a nightly timer is installed (C9). Not re-verified.
+- **Live 4 Dec — VERIFIED:** `twins-backup.timer` active (last 2026-12-03 18:14:02 UTC, next 13:36:38 UTC 4 Dec). The 18:14 run wrote `twins-vps-20261203T181405Z.dump.age` (3290342 bytes) and uploaded `twins-vps-production-20261203T181413Z.tar.age` (3308520 bytes) with `backup.upload.verified` for the daily, weekly and monthly keys, then `backup.completed`. `backup.json`: newest local `twins-vps-20261204T002530Z.dump.age` (3351862 bytes, 00:25:35 UTC 4 Dec, pre-deploy). Six `.dump.age` files with `.sha256` sidecars are in `state/backups/local`.
+- **Reported only** (G2/G4/G6, 3 Dec): re-download, decrypt and isolated restore of 103 migrations passed. The drill was not re-run: **UNVERIFIED** today.
 - The vault key ring is **not** in backups by design (`backup-vps.sh:11`). A restore needs the Keychain `vault-key.*` items to be escrowed. Escrow could not be checked by name because the ids live inside `vault-key-ids`, which I did not read.
 - The age **private** identity is not in the Keychain under `age-identity` or `backup-age-identity`, and its location was not established. The owner must confirm it is held off-host, or backups cannot be restored.
 
-### 2.20 Failure recovery and alert delivery — PARTIALLY VERIFIED (config) / BLOCKED (runtime)
+### 2.20 Failure recovery and alert delivery — PARTIALLY VERIFIED (config + live relay state)
 
 **Alert relay:**
 - The relay is the only holder of the destination secrets and is published on loopback only (`docker-compose.vps.yml` `alert-relay`).
@@ -279,25 +288,27 @@ Source: Dependabot open alerts, which are computed against the default branch `m
 - The API outage guard survives Redis/PG connection loss (`apps/api/src/index.ts:1017-1019`).
 - Containers restart `unless-stopped`.
 
-**Not checked:** the relay status file and the last alert time: **BLOCKED**.
+**Live 4 Dec:** `alert-relay.json` `ok:true`, destinations `telegram`, started 00:55:51 UTC, delivered 0, failed 0, no pending or dropped CRITICAL. The relay log shows three `relay.forwarded` WARNING alerts at 00:29:01 UTC 4 Dec (previous relay process). In-app delivery is partial: see SA-12. Both timers have `twins-alert-on-failure@` units loaded.
 
 ### 2.21 Safety posture (context)
 
 - `TRADING_MODE=paper` and `LIVE_TRADING="false"` are compose literals (`x-app-env`).
 - `enforceLiveTradingGuard` runs at API start (`apps/api/src/index.ts:315`).
+- Live 4 Dec — VERIFIED: the running API environment has `LIVE_TRADING=false`.
 - *Reported:* 0107 locks LIVE in the DB.
 - None of this was changed by the audit.
 
 ## 3. Recommendations (in order)
 
 1. **SA-01:** set a trusted client-IP header for `twins-web`. Use `cf-connecting-ip`, only once hos-caddy accepts connections solely from Cloudflare ranges, or have Caddy set a header from `{client_ip}` with `trusted_proxies cloudflare`. Pass it through compose (`TWINS_TRUST_PROXY_HEADER`). Exempt risk-reducing writes (exit/stop) from the shared write bucket.
-2. **SA-10:** re-run the host checks with working SSH:
+2. **SA-10 (remainder):** read on the host, read-only:
    - `stat` of `/opt/twins/secrets` (expect 0700 / 0400);
    - `docker inspect` (ReadonlyRootfs, CapDrop, User, Privileged, PortBindings);
    - `ufw status numbered` and `cscli` status;
-   - `twins_tg_session` ownership;
-   - the latest `backup.json`, `offhost-backup.json`, `audit-verify.json` and `alert-relay.json`.
-3. **SA-02:** merge or fast-forward the deployed line to `main` (or set the deployed branch as default). Until then, the public default branch advertises vulnerable runtime pins and the alerts are stale.
-4. **SA-03/SA-04:** give `audit-verify` a read-only non-superuser role. Ship the audit anchor off-host with each backup and compare against it in the drill.
-5. Wire `npm run scan:secrets` into CI. Confirm off-host escrow of the age private key and the vault key ring.
-6. P4 items: rewriting history for SA-07 is optional (owner decision, low value). For SA-08, align HSTS at the edge. Pin DNS in `feedFetch` (SA-06).
+   - re-run the off-host restore drill.
+   (Volume ownership and the status files were read on 4 Dec.)
+3. **SA-12:** configure in-app delivery for CRITICAL rules (at least `security.integrity_failed`, `ops.component.heartbeat_missing`) through the relay, and for `ops.capture.gap`.
+4. **SA-02:** merge or fast-forward the deployed line to `main` (or set the deployed branch as default). Until then, the public default branch advertises vulnerable runtime pins and the alerts are stale.
+5. **SA-03/SA-04:** give `audit-verify` a read-only non-superuser role. Ship the audit anchor off-host with each backup and compare against it in the drill.
+6. Wire `npm run scan:secrets` into CI. Confirm off-host escrow of the age private key and the vault key ring.
+7. SA-13: owner decides whether SMTP is wanted. P4 items: rewriting history for SA-07 is optional (owner decision, low value). For SA-08, align HSTS at the edge. Pin DNS in `feedFetch` (SA-06).

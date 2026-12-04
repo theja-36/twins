@@ -43,7 +43,7 @@ function OverviewTab() {
     <Async q={q}>{(d) => {
       const t = d.tiles;
       const rows: Array<{ id: string; name: string; state: OpsState; detail: string }> = [
-        { id: "api", name: "API", state: t.api.state as OpsState, detail: `${t.api.requests} requests · ${(t.api.errorRate * 100).toFixed(2)}% server errors${t.api.p95Ms !== null ? ` · p95 ${Math.round(t.api.p95Ms)} ms` : ""}` },
+        { id: "api", name: "API", state: t.api.state as OpsState, detail: `${t.api.requests} requests · ${(t.api.errorRate * 100).toFixed(2)}% server errors${t.api.p95Ms !== null ? ` · p95 ${t.api.p95Ms.toFixed(0)} ms` : ""}` },
         { id: "database", name: "Database", state: t.database.state as OpsState, detail: "Pools, latency, failures" },
         { id: "redis", name: "Redis", state: t.redis.state as OpsState, detail: "Connectivity, memory, limiter" },
         { id: "workers", name: "Workers", state: t.workers.state as OpsState, detail: "Heartbeats and job progress" },

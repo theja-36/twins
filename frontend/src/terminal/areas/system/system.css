@@ -1,0 +1,10 @@
+/* System & Audit area (terminal). Local layout classes only, scoped under .ds and prefixed sy-; colours come from the ds tokens. No inline style attributes (CSP). */
+.ds .sy-stack { display: flex; flex-direction: column; gap: var(--ds-3); min-width: 0; }
+.ds .sy-stack-tight { display: flex; flex-direction: column; gap: var(--ds-2); min-width: 0; }
+.ds .sy-row { display: flex; align-items: center; gap: var(--ds-2); flex-wrap: wrap; }
+.ds .sy-form { display: flex; flex-direction: column; gap: var(--ds-3); max-width: 420px; }
+.ds .sy-hidden { display: none; }
+.ds .sy-types { display: grid; grid-template-columns: minmax(0, 1fr) max-content; column-gap: var(--ds-4); row-gap: var(--ds-1); font-size: var(--ds-fs-13); }
+.ds .sy-types dt { font-family: var(--ds-mono); overflow-wrap: anywhere; }
+.ds .sy-types dd { text-align: right; font-variant-numeric: tabular-nums; }
+.ds .sy-types-row { display: contents; }

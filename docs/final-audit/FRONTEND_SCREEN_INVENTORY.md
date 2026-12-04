@@ -10,6 +10,7 @@ Branch `feat/final-audit-ui` (worktree `p5-step37`, HEAD `2cde28e`). Read-only a
 - BFF: every data hook goes through `/api/session/<backend path>` (`app/api/session/[...path]/route.ts` -> `bff/handlers.ts:202 relay` (GET) / `:224 relayWrite` (POST)) gated by `bff/allowlist.ts` (`matchRoute`, `matchWriteRoute`, `WRITE_ROUTE_IDS`, 150 write ids). Sign-in, `me`, logout, revoke-others and change-password go through dedicated BFF handlers `bff/handlers.ts:58-189` (`/api/auth/*`). So the "BFF path" of any route below is `/api/session` + the backend path.
 - API file shorthand: `user`=apps/api/src/userApi.ts, `trader`=traderApi.ts, `auth`=authApi.ts, `ops`=opsApi.ts, `ai`=aiApi.ts, `integ`=integrationsApi.ts, `news`=newsSourcesApi.ts, `web`=webIntelApi.ts, `quant`=quantApi.ts, `tgCh`=telegramChannelsApi.ts, `tgIntel`=telegramIntelApi.ts, `intel`=intelligenceApi.ts, `opp`=opportunityApi.ts, `res`=researchApi.ts, `regime`=marketRegime.ts, `mode`=tradingModeApi.ts.
 - Production (`https://twins.theja.tech`) was probed WITHOUT signing in: `/login` 200, `/api/auth/capabilities` 200 (`setupOpen:false, emailDelivery:true`), `/` and `/signals` 307 -> `/login`, `/api/session/admin/system` 401. No screen could be exercised in production.
+- Production data behind the screens (VPS, read-only `count(*)`, 4 Dec 2026 07:54 UTC, VERIFIED): 4 users, 0 decisions, 2 signals, 3 opportunity candidates, 1 research package, paper_orders no rows returned, 0 broker connections, 0 trader Telegram messages, 1131 audit events, 0 of 15 AI routes enabled, `FEED_OWNER` set (OWNER_ONLY) with an empty feed volume, `LIVE_TRADING=false`. So most trader screens render their empty state in production today. Screens were still not exercised signed in.
 - Tests run in this audit: frontend `vitest run` 120 files / 947 tests PASS; `tests/unit/{api,api-contracts,distribution,auth,security}` 57 files / 557 tests PASS. Database integration tests (`tests/integration/**`) NOT run: no rehearsal database on 127.0.0.1:15432.
 - Fixture grep: production components were searched for fixture, mock, stub, sample, TODO, FIXME, "coming soon", "not connected yet", hard-coded "Not available" lists and numeric constants. No production file imports `e2e/stubBackend.mjs` or `e2e/fixtures` (only comments in `bff/schemas.insights.ts:4`, `bff/schemas.telegramIntel.ts:3`). "FIXTURE" in the UI is a provenance label driven by the backend's `dataSource` field, not fixture-fed UI.
 
@@ -120,9 +121,14 @@ Searched for empty handlers, permanently disabled controls, links to unregistere
 
 ## Confusing or unnecessary screens
 
+Resolution for every frontend gap in this file: the terminal rebuild on branch `feat/final-audit-ui` (IN PROGRESS; see `GAP_REGISTER.md`, `OLD_FRONTEND_RETIREMENT_PLAN.md`). The classic screens stay intact until the owner approves the switch.
+
+
 - Contradictory copy on the same page: Capital & Risk says there is "no write route" for capital or limits under the forms that write them (CapitalRiskScreen.tsx:104 vs :145-151). Platform overview lists four capabilities as unavailable that have their own screens (AdminSystemScreen.tsx:121).
 - Stale "not connected" statements for Telegram delivery in Signals (ApprovalInbox.tsx:86), Learn (LearnScreen.tsx:48) and Alerts (AlertsScreen.tsx:61), while Capital & Risk offers a working Telegram link card and the bot delivers approvals.
 - Names that collide: Learn / Learning Insights / Learning & Performance; Signals / Signal Intelligence / Historical Signal Intelligence; Alerts / Alerts & Notifications / Degradation Alerts; Data Providers / Data Sources / Platform Datasets / Historical Data Centre.
 - Trader-facing D25 inconsistency: the registry promises traders "nothing about sources, discovery, AI" (registry.ts:8) yet Learning Insights exposes Channels, Independent and Agents sections to traders.
 - Hidden-but-essential trader pages: Capital & Risk, Approval Center, Alerts, Decision History and Integration Hub are not in the trader rail; they are reachable only via links or the ⌘K search.
 - Candidates for removal or merge: Users & Access (into Trader Management), Workers & Queues and Alerts & Notifications (into Operations Centre), Performance (into Learning Insights or vice versa), Opportunity Validation (into Strategy Validation), Degradation Alerts (into Learning & Performance), Message labels (pilot tool), Marketplace Review / Integration Experts (low relevance to trading).
+
+Financial risk policy impact: NO CHANGE

@@ -1,29 +1,36 @@
 # TWINS storage and resource audit (4 Dec 2026)
 
-Measured 01:05–01:40 UTC 4 Dec 2026. **Measure only: nothing was deleted, pruned, moved, compressed or restarted.** No secret value, session file or credential was opened or printed.
+First pass measured 01:05–01:40 UTC 4 Dec 2026 (Mac only; VPS unreachable). **Second pass, read-only, 4 Dec 2026: VPS at 07:54 UTC (in-host commands over SSH, collected by the main session) and Mac at 08:00 UTC.** **Measure and recommend only: nothing was deleted, pruned, moved, compressed or restarted on either machine.** No secret value, session file or credential was opened or printed.
 
-Sizes: `du -sk` on the Mac (KiB, shown as MiB/GiB, 1 GiB = 1024 MiB), Hostinger API metrics for the VPS. "Estimated saving" uses measured sizes only. Where a number could not be measured today it is marked **NOT MEASURED** and any older figure is labelled with its source; such figures are never added into a total.
+Financial risk policy impact: NO CHANGE
+
+Sizes: `du -sk`/`du -sh` and `df -h` (GiB on the Mac, the `G`/`GB` units as printed by `df`/`docker` on the VPS). "Estimated saving" uses measured sizes only. Docker image sizes are per-tag *virtual* sizes: tags share layers, so they must never be summed into a reclaim figure (see §6).
+
+Status vocabulary: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, NOT IMPLEMENTED, BLOCKED, BROKEN, REDUNDANT.
 
 ## Measurement limits (read first)
 
-| Limit | Effect |
-|---|---|
-| **VPS unreachable by SSH from this Mac.** `ssh root@168.231.114.40` timed out (port 22), and so did ICMP ping and direct TCP 80/443 to the VPS address. `https://twins.theja.tech/login` through Cloudflare returned **200**, and the Hostinger API reports the VM `running`. | Every in-host VPS command (`df`, `docker system df -v`, `docker ps -s`, `docker stats`, `journalctl --disk-usage`, `free -m`, database size, `/opt/twins/*` sizes) **could not be run**. The traffic pattern (all ports and ICMP dropped from one source, site healthy through Cloudflare) is a CrowdSec ban of the Mac address after failed SSH attempts (confirmed by the coordinator). SSH attempts were stopped; every VPS in-host measurement is BLOCKED and is to be done by the main session. The Hostinger hPanel firewall is not in use (`firewall_group_id: null`). |
-| **Docker Desktop on the Mac is not running** (the Mac rebooted about 12 minutes before the audit). | `docker system df -v` and per-volume sizes could not be read. Starting Docker was not done: it auto-starts the frozen instance's containers (incl. Telegram capture) and other projects' stacks, which is a state change. Only the size of Docker's disk image on the host file system was measured. |
-| **APFS clones.** On 1 Dec, deleting worktree `node_modules` freed far less than `du` reported because the copies were APFS clones. | Mac savings below are an upper bound; real freed space can be lower for copied trees (`node_modules`, pinned backend copies). |
-
-## Machine summary
-
-| Machine | Measured now | Source |
+| Limit | Effect | Status now |
 |---|---|---|
-| Mac (16 GB RAM) | Data volume 228 GiB, 181 GiB used, **24 GiB available (89 %)**; swap 0 MB (fresh boot); `/private/var/vm/sleepimage` 2.0 GiB (system) | `df -h`, `sysctl vm.swapusage` |
-| VPS (Hostinger KVM 4: 4 vCPU, 16 GiB RAM, 200 GiB disk, Ubuntu 24.04) | Disk used **109.5 GB (102.0 GiB) at 00:48 UTC 4 Dec**, up from 75.9 GB at 00:17 UTC 3 Dec (**+33.6 GB in 24.5 h**); RAM in use 4.15 GB at 00:48 UTC (peaks 7.85 GB at 02:48 UTC 3 Dec); CPU 11–12 % steady overnight, peaks 78 % during image builds; uptime 47 days | Hostinger API `vps_virtual-machines_metrics` (30-min samples) |
+| **VPS SSH was blocked during the first pass** (CrowdSec ban of the Mac address after failed SSH attempts; site healthy through Cloudflare). | The first pass used the Hostinger API metrics only. | **Resolved for this report**: the in-host measurements in §6 were collected read-only at 07:54 UTC 4 Dec and are VERIFIED. |
+| **Docker Desktop on the Mac was not running** at 01:05 UTC. | `docker system df` could not be read in the first pass. | **Resolved**: measured at 08:00 UTC (§3). |
+| **APFS clones** on the Mac: deleting copied trees can free less than `du` reports. | Mac savings are an upper bound. | Unchanged. |
+| **Shared VPS**: the host also runs another product (`hermes`, `hos-*`, `arcatic-web` containers, `/opt/hermes-os`) and CrowdSec. | These were measured only where a host-wide command includes them (`docker system df`, `docker stats`). | **Out of scope: nothing belonging to another product may be touched or recommended for removal.** |
 
-The VPS disk jumps line up with TWINS release image builds on the VPS (3 Dec 02:48, 11:18, 12:49, 16:45; 4 Dec 00:48 = release `222955dd5cd7`, +4.6 GB in one step).
+## Machine summary (second pass)
+
+| Machine | Measured | Source | Status |
+|---|---|---|---|
+| Mac (16 GB RAM) | Data volume 228 GiB, 184 GiB used, **21 GiB free (90 % full)** at 08:00 UTC 4 Dec (01:05 UTC: 181 GiB used, 24 GiB available) | `df -h` | VERIFIED |
+| VPS (Hostinger KVM 4: 4 vCPU, 16 GiB RAM, 200 GB disk, Ubuntu 24.04) | Disk `/` **193G size, 102G used, 92G free (53 %)**, inodes 13 %; RAM 15992 MiB total, 3098 used, 12893 available; swap 8 GiB, 0 used; load 1.13 / 0.71 / 0.62; uptime 6 h 58 min at 07:54 UTC (the host restarted shortly before the TWINS containers started at 00:55:42 UTC 4 Dec) | `df -h`, `df -i`, `free -m`, `uptime` | VERIFIED |
+
+The Hostinger API series (first pass) showed +33.6 GB in 24.5 h on 3–4 Dec, lining up with TWINS release image builds on the VPS (3 Dec 02:48, 11:18, 12:49, 16:45; 4 Dec 00:48 = release `222955dd5cd7`). The in-host measurement confirms where it went: the build cache (47.47 GB) and seven release image sets (§6).
 
 ---
 
 ## 1. Mac: git worktrees of `/Users/sara/twins`
+
+**Second pass (08:00 UTC 4 Dec), VERIFIED:** `/Users/sara/twins` 8.5G in total; `.claude/worktrees` 5.9G (27 worktrees: p5-step37 3.4G including `frontend/test-results` 1.6G and `frontend/.next` 604M; the others about 103M each); main checkout `frontend/.next` 1.0G, `frontend/node_modules` 539M, root `node_modules` 286M. The detailed table below is from the first pass (01:05 UTC) and is unchanged in substance.
 
 Reference branches: `main` = 507c6f5 (7 Nov); `feat/p5-step37-emergency-policy` = `feat/final-audit-ui` = 2cde28e (4 Dec, the deployed `222955dd5cd7` plus docs). Every `p5-step*` branch is merged into `feat/p5-step37-emergency-policy` (0 commits ahead); none is merged into `main`. No worktree except p5-step37 has `node_modules` or `.next` (removed on 1 Dec with the owner's yes).
 
@@ -57,9 +64,12 @@ The Mac instance has been **frozen/down since 14:41 UTC 3 Dec**; the VPS is the 
 
 ## 3. Mac: Docker Desktop
 
-| Resource | Current size | Purpose | Last used | Owner | Status | Classification | Recommendation | Est. saving |
-|---|---|---|---|---|---|---|---|---|
-| `~/Library/Containers/com.docker.docker/Data/vms/0/data/Docker.raw` | **22.2 GiB allocated** (sparse, 228 GiB apparent) | Docker VM disk: images, containers, volumes for TWINS (`twins_local_pgdata`, `twins_local_redisdata`, Telegram session/state volumes, capture images) **and** the owner's other projects (arcatic-inventory / arcatic-verify Supabase stacks, ~3 GB per the 1 Dec notes) | written 4 Dec 00:58 UTC | shared | Docker not running | UNKNOWN — INVESTIGATE | `docker system df -v` NOT MEASURED (daemon off). Measure the next time Docker is running for another reason. Never touch `twins_local_*` volumes: they hold the frozen database and the Telegram session (fallback) | not counted |
+| Resource | Current size | Purpose | Owner | Status | Classification | Recommendation | Est. saving |
+|---|---|---|---|---|---|---|---|
+| `~/Library/Containers/com.docker.docker/Data/vms/0/data/Docker.raw` | **22G** VM disk (08:00 UTC 4 Dec) | Docker VM disk for TWINS (frozen Mac instance: `twins_local_*` volumes, Telegram session/state, capture images) **and** the owner's other projects | shared | running at 08:00 UTC | VERIFIED (measured) | See rows below | — |
+| Images | 12.57GB total, 1.53GB reclaimable | mixed TWINS / other projects | shared | measured | VERIFIED | Only dangling/unused images could be pruned, and only after the owner's yes | ≤ 1.53GB |
+| Containers | **78 stopped** | mixed; includes the frozen TWINS fallback stack | shared | measured | VERIFIED | Do not prune globally: the frozen TWINS containers are the cut-over fallback. Owner decides per stack | not counted |
+| Volumes | 7.38GB total, 4.9GB reclaimable (not referenced by any container) | mixed; **`twins_local_*` volumes hold the frozen database and Telegram session** | shared | measured | VERIFIED | **Never** `docker volume prune` here: "reclaimable" only means "not attached right now" and can include volumes whose stack was removed but whose data is still wanted (the TWINS fallback must be checked volume by volume) | not counted |
 
 ## 4. Mac: `/Users/sara/Twins1` (3.66 GiB, not a git repository)
 
@@ -80,102 +90,87 @@ Nothing in the TWINS code (apps, packages, services, adapters, tools, scripts, i
 | Playwright browser cache (`~/Library/Caches/ms-playwright`) | absent | e2e uses installed Chrome (`PW_CHANNEL=chrome`) | — | — | — | KEEP | — | 0 |
 | `~/.cache/node/corepack` | 74 MiB | corepack package-manager shims | 29 Nov | user | unknown | KEEP | Small | 0 |
 | `~/Library/Caches/com.anthropic.claudefordesktop.ShipIt` | 670 MiB | Claude desktop app updater (not TWINS) | — | Claude app | unknown | UNKNOWN — INVESTIGATE | Not TWINS; listed for completeness only | not counted |
+| `~/Library/Caches` (all apps, second pass) | 1.1G | application caches | — | user | unknown | KEEP | Not TWINS-specific | not counted |
 | `/private/tmp` | 208 MiB (207 MiB `claude-501/bash-edit-diff`, Claude tooling) | session scratch | 4 Dec | Claude Code | active | KEEP | Not TWINS; cleared by reboot/tooling | not counted |
 
 ---
 
-## 6. VPS (168.231.114.40) — what could and could not be measured
+## 6. VPS (168.231.114.40), measured 07:54 UTC 4 Dec 2026
 
-| Resource | Current size | Purpose | Last used | Owner | Status | Classification | Recommendation | Est. saving |
-|---|---|---|---|---|---|---|---|---|
-| Root disk | **109.5 GB used of 200 GB** (00:48 UTC 4 Dec) | everything | — | shared | active | KEEP / watch | Growth of +33.6 GB in 24.5 h is mostly TWINS image builds (see risks) | — |
-| RAM | 4.15 GB used of 16 GB now; 7.85 GB peak in 24 h | — | — | shared | active | KEEP | Headroom is fine today; limits over-commit (see INFRASTRUCTURE_AUDIT) | — |
-| Running TWINS images `twins-app`, `twins-frontend`, `twins-capture`, `twins-backup:*-pg16` at `:222955dd5cd7` | BLOCKED (VPS unreachable from audit host; to be measured by the main session) (on 3 Dec a set was 1.24 + 0.57 + 1.40 + 1.24 GB per the gate report) | current release | now | TWINS | active | KEEP | — | — |
-| Previous release images `:56541db649da` | BLOCKED (VPS unreachable from audit host; to be measured by the main session) | `rollback.sh` needs `twins-app`, `twins-frontend`, `twins-backup:<tag>-pg16` of the target to exist | 3 Dec 18:24–4 Dec 00:25 | TWINS | rollback target | KEEP | Keep at least one previous release | — |
-| Superseded image tags `:6819e1262d61`, `:77409f1612f4`, `:0f57745e1a04`, `:c58331926bd0`, `:c6106d744606` | BLOCKED (VPS unreachable from audit host; to be measured by the main session) (gate report R5 put two superseded sets at ~9 GB; layers are shared between tags, so the real unique size is lower) | older releases | 3 Dec | TWINS | unused | CANDIDATE FOR REMOVAL (owner approval) | Remove after the owner's yes, keeping `222955dd5cd7` + `56541db649da` | not counted (unmeasured) |
-| Docker build cache | BLOCKED (VPS unreachable from audit host; to be measured by the main session) (26.2 GB, 21 GB reclaimable on 3 Dec before any TWINS build, per VPS_HOSTINGER_PLAN) | BuildKit cache, **shared with Hermes OS builds** | — | shared | unknown | UNKNOWN — INVESTIGATE | Do not prune globally: it is shared with hermes/arcatic-web builds | not counted |
-| Volumes `twins_pgdata`, `twins_redisdata`, `twins_tg_session`, `twins_tg_state`, `twins_feed`, `twins_news_ledger`, `twins_outbox` | BLOCKED (VPS unreachable from audit host; to be measured by the main session) (database 40 MB on the Mac before the cut-over) | live data, Telegram session | now | TWINS | active | KEEP — MUST NEVER BE REMOVED | — | 0 |
-| Database `twins` size / largest tables | BLOCKED (VPS unreachable from audit host; to be measured by the main session). Largest by rows in the 3 Dec cut-over facts: `ops_schedule_runs` 16,871, `learning_job_runs` 3,071, `audit_events` 1,061 | — | now | TWINS | active | KEEP | Measure with the size query in the proposal below | 0 |
-| Container writable layers (`docker ps -s`), `docker stats` | BLOCKED (VPS unreachable from audit host; to be measured by the main session) | — | — | TWINS | active | — | — | — |
-| `/opt/twins/releases/*` (6+ release trees), `/opt/twins/state` (local encrypted backups, deploy logs, monitor), `/opt/twins/incoming`, `/opt/twins/build-logs` | BLOCKED (VPS unreachable from audit host; to be measured by the main session) | release sources (needed by rollback), backups, logs | 3–4 Dec | TWINS | mixed | KEEP current + previous release; others ARCHIVE; incoming/build-logs UNKNOWN — INVESTIGATE | Measure first (commands below) | not counted |
-| journald | BLOCKED (VPS unreachable from audit host; to be measured by the main session) | system logs | — | shared | — | UNKNOWN — INVESTIGATE | — | — |
-| Anonymous dangling volumes (incl. several uid-10000 home-dir volumes) | BLOCKED (VPS unreachable from audit host; to be measured by the main session) | **another workload, not TWINS** | — | not TWINS | — | must never be recommended by TWINS | — | 0 |
-| Hermes OS (`hos-*`, `hermes`, `arcatic-web`, `/opt/hermes-os`, `/opt/backups/hermes-os`), CrowdSec | not inspected by design | another product | — | not TWINS | active | KEEP — MUST NEVER BE REMOVED | Out of scope | 0 |
+All rows VERIFIED by in-host read-only commands (`df`, `free`, `docker system df`, `docker images`, `docker ps`, `docker builder du`, `docker stats --no-stream`, `du -sh`, `journalctl --disk-usage`, `psql` size query) unless marked otherwise.
+
+### 6.1 Host-wide Docker (includes another product; shown for context only)
+
+| Type | Total | Active | Size | Reclaimable (as reported by Docker) |
+|---|---|---|---|---|
+| Images | 84 | 13 | 39.66GB | 14.42GB (36 %) |
+| Containers | 15 | 15 | 49.74MB | 0B |
+| Local volumes | 41 | 7 | 127.8MB | 154.8kB |
+| **Build cache** | **485 entries** | 0 | **47.47GB** | 26.19GB (`docker builder du`: Private 26.19GB, Reclaimable 47.47GB) |
+
+43 dangling images (`docker images -f dangling=true`). Container json logs: none over 10 MiB. journald: 96.8M.
+
+### 6.2 TWINS resources
+
+| Resource | Measured | Purpose | Status | Classification | Note |
+|---|---|---|---|---|---|
+| Release `222955dd5cd7` images: `twins-app` 1.24GB, `twins-backup:…-pg16` 1.24GB, `twins-capture` 1.4GB, `twins-frontend` 569MB | ≈ 4.45GB virtual per set | **current release**; used by all 7 TWINS app containers | VERIFIED | KEEP | `twins-scheduler`, `twins-worker`, `twins-api`, `twins-alert-relay` → `twins-app:222955dd5cd7`; `twins-web` → `twins-frontend:222955dd5cd7`; `twins-capture`, `twins-capture-egress` → `twins-capture:222955dd5cd7` |
+| Release `56541db649da` image set | ≈ 4.45GB virtual | previous release = the `rollback.sh` target | VERIFIED | KEEP (rollback) | superseded, but needed for a one-step rollback |
+| Release image sets `0f57745e1a04`, `6819e1262d61`, `77409f1612f4`, `c58331926bd0`, `c6106d744606` | 5 × ≈ 4.45GB virtual | older releases from 3 Dec (created 19–29 h before the measurement) | VERIFIED | REDUNDANT (owner approval to remove) | Together with `56541db649da` these are the **6 superseded sets, ≈ 26.7GB virtual**. **Layers are shared between tags**, so the real reclaim is lower than the sum: Docker reports 14.42GB reclaimable across *all* images on the host |
+| Dangling images | 43 | untagged leftovers of rebuilds (owner product not attributed per image) | VERIFIED (count) / UNVERIFIED (which product) | UNVERIFIED | Not attributed to TWINS image by image; do not prune host-wide |
+| Docker build cache | 47.47GB (26.19GB private) | BuildKit cache. TWINS builds on the VPS (`build-on-vps.sh`) are the main recent writer, but **the cache is host-wide and may hold another product's build layers** | VERIFIED (size) / UNVERIFIED (share that is TWINS) | largest single item; owner check first | 0 of 485 entries in use at measurement time |
+| Volumes | `twins_pgdata` 113M, `twins_redisdata` 2.5M, `twins_tg_session` 6.9M, `twins_tg_state` 8.0K, `twins_feed` 4.0K, `twins_news_ledger` 4.0K, `twins_outbox` 4.0K | live data and Telegram session | VERIFIED | KEEP — MUST NEVER BE REMOVED | Database `twins` = 42 MB (`pg_database_size`) |
+| `/opt/twins` | 817M in total | releases, state, config, secrets | VERIFIED | — | — |
+| `/opt/twins/releases` | 8 directories × 93M (744M): `0f57745e1a04`, `222955dd5cd7`, `56541db649da`, `6819e1262d61`, `77409f1612f4`, `95e7d2e1dcd9`, `c58331926bd0`, `c6106d744606` | release sources; `rollback.sh` needs the target's directory | VERIFIED | KEEP current + previous; 6 others REDUNDANT (owner approval) | `95e7d2e1dcd9` has **no image set** left on the host, so it cannot be a rollback target as it stands |
+| `/opt/twins/state/backups` | 3 entries, 30M (the `local` folder and the off-host manifest) | encrypted local dumps | VERIFIED | KEEP | `local/` holds 6 `twins-vps-*.dump.age` files from 3 Dec 15:16 to 4 Dec 00:25 UTC (3.02–3.35 MB each) plus `.sha256` files. Off-host: last `backup.completed` 3 Dec 18:14:18 UTC (daily/weekly/monthly keys, 3308520 bytes). Timer next run 13:36 UTC 4 Dec |
+| Memory limits vs use | Sum of container memory **limits 21312 MiB** (all 15 containers, 0 unlimited) vs **15992 MiB** physical RAM; actual use about 2.8 GiB across all containers | over-commit risk under load | VERIFIED | — | TWINS limits: api 768MiB, worker 1GiB, postgres 1GiB, capture 512MiB, web 512MiB, redis 320MiB, scheduler 256MiB, alert-relay 128MiB, capture-egress 128MiB (= 4.6 GiB). The rest of the 21312 MiB belongs to the other product (out of scope) |
+
+### 6.3 Out of scope (another product, must not be touched)
+
+`hermes`, `hos-caddy`, `hos-n8n`, `hos-ollama`, `hos-postgres`, `arcatic-web` containers, `/opt/hermes-os`, `/opt/backups/hermes-os`, CrowdSec, and any volume or image that is not named `twins*`. They appear above only because host-wide commands include them. **Nothing in this report recommends any action on them.**
 
 ---
 
-## Safe cleanup proposal (NOT executed)
+## Cleanup RECOMMENDATIONS (not executed)
 
-Every command below is written out for review only. None was run. "Owner approval" items need the owner's explicit yes typed in the working session.
+**Nothing was deleted, pruned, moved or restarted during this audit.** Every command below is written for an owner to run later, after an explicit yes typed in the working session. Commands are scoped to TWINS names only; none is a host-wide prune.
 
-### A. Safe optimisation (regenerable, nothing depends on them; still ask before running)
+| # | Item | Size (measured) | Risk | Command an owner could run later | Requires approval |
+|---|---|---|---|---|---|
+| R1 | VPS: 5 oldest superseded TWINS image sets (`0f57745e1a04`, `6819e1262d61`, `77409f1612f4`, `c58331926bd0`, `c6106d744606`); keep `222955dd5cd7` (current) and `56541db649da` (rollback) | 5 × ≈ 4.45GB virtual; real reclaim lower (shared layers; Docker reports 14.42GB reclaimable across all images) | Low: removes old rollback points; `docker image rm` refuses an image in use. Rebuild with `build-on-vps.sh --commit <tag>` | `for t in 0f57745e1a04 6819e1262d61 77409f1612f4 c58331926bd0 c6106d744606; do docker image rm twins-app:$t twins-frontend:$t twins-capture:$t twins-backup:$t-pg16; done` | yes |
+| R2 | VPS: 6th superseded set `56541db649da` (only after a newer release is deployed and proven, so it stops being the rollback target) | ≈ 4.45GB virtual | Medium: removes the one-step rollback | `docker image rm twins-app:56541db649da twins-frontend:56541db649da twins-capture:56541db649da twins-backup:56541db649da-pg16` | yes |
+| R3 | VPS: Docker build cache | 47.47GB (26.19GB private) | **Medium/unknown: the BuildKit cache is shared by every product on the host**; a prune slows the next TWINS build and may remove another product's cache | Needs owner check first that no other product's builds rely on it; then a time-filtered prune, e.g. `docker builder prune --filter until=72h` (dry look first: `docker builder du --verbose`). Never `docker system prune` | yes (owner check of other product first) |
+| R4 | VPS: release directories with no matching kept image set (`95e7d2e1dcd9`, then the 5 tags in R1) | 6 × 93M (558M) | Low: `rollback.sh` cannot use a tag whose images are gone anyway | `cd /opt/twins/releases && tar -czf /opt/twins/state/releases-archive-$(date -u +%Y%m%dT%H%M%SZ).tgz 95e7d2e1dcd9 0f57745e1a04 6819e1262d61 77409f1612f4 c58331926bd0 c6106d744606 && rm -rf 95e7d2e1dcd9 0f57745e1a04 6819e1262d61 77409f1612f4 c58331926bd0 c6106d744606` (or copy the archive off-host first) | yes |
+| R5 | VPS: 43 dangling images | not attributed per image | Medium: host-wide; may belong to the other product | Attribute first: `docker images -f dangling=true --format '{{.ID}} {{.CreatedSince}}'` and `docker image inspect` labels; remove only TWINS-built ones by ID | yes |
+| R6 | VPS: local backup retention (`TWINS_BACKUP_KEEP_DAYS` not confirmed set) | 30M today, grows ~3.3 MB per dump | Low now; unbounded growth later | Set `TWINS_BACKUP_KEEP_DAYS=14` (≥ 7) in the backup environment; no deletion needed today | yes |
+| R7 | VPS: container memory limits over-commit (21312 MiB limits vs 15992 MiB RAM) | — | Medium under load (OOM of whichever container hits pressure first) | No command now: a TWINS-only limit review (TWINS share is 4.6 GiB); the other product's limits are out of scope | yes |
+| R8 | Mac: `p5-step37/frontend/test-results` | 1.6G | Low (test output) — **but p5-step37 is the active worktree used by other agents; run only when no e2e run is in progress** | `rm -rf ~/twins/.claude/worktrees/p5-step37/frontend/test-results/.playwright-artifacts-0` | yes |
+| R9 | Mac: main checkout `frontend/.next` cache and `.next-preview` | 1.0G + 257 MiB | Low (regenerable) | `rm -rf ~/twins/frontend/.next/cache ~/twins/frontend/.next-preview` | yes |
+| R10 | Mac: 7 clean merged worktrees p5-step29–33, 35, 36 | 721 MiB | Low (branches kept) | `for n in 29 30 31 32 33 35 36; do git -C ~/twins worktree remove .claude/worktrees/p5-step$n; done` | yes |
+| R11 | Mac: 16 worktrees p5-step10–14, 17–27 with one identical 3-file docs diff | 1.60 GiB | Low after the patch is archived | `git -C ~/twins/.claude/worktrees/p5-step10 diff > ~/twins-archive/p5-docs-uncommitted.patch`, then `git worktree remove --force` for each | yes |
+| R12 | Mac: `~/.twins-local/backend-fb0e576`, two old `frontend.before-*` copies, raw volume tars of 1 Dec | 589 + 139 + 124 MiB | Low (superseded rollback copies) | tar to `~/twins-archive/` then remove (see C2–C4 in the first-pass proposal below) | yes |
+| R13 | Mac: `~/Twins1` scratch copy, old copy's build folders, third-party frameworks | 1.16 + 1.15 + 1.11 GiB | Low (not referenced by TWINS) | see C5–C7 below | yes |
+| R14 | Mac: Docker Desktop dangling images | ≤ 1.53GB | Low/medium (shared with other projects) | `docker image prune` only after listing; **never** `docker volume prune` or `docker container prune` (frozen TWINS fallback) | yes |
 
-| # | Command (Mac) | Frees (measured) | Dependencies | Rollback |
+Not recommended (must stay): the current and previous TWINS release; all `twins_*` volumes on both machines; `/opt/twins/secrets`, `/opt/twins/config`, `/opt/twins/state`; `~/.twins-local/{backend,frontend,local}`; any worktree with uncommitted changes (p5-step6, p5-step9, p5-step15, main checkout); every resource of another product.
+
+### First-pass Mac command detail (still valid, not executed)
+
+| # | Command (Mac) | Frees (measured 01:05 UTC) | Dependencies | Rollback |
 |---|---|---|---|---|
-| A1 | `rm -rf /Users/sara/twins/.claude/worktrees/p5-step37/frontend/test-results/.playwright-artifacts-0` | 1.57 GiB | Orphaned traces from a 3 Dec 03:00 run; no Playwright process running. Do not run while an e2e run is in progress | none needed (test output; re-run the suite) |
-| A2 | `rm -rf /Users/sara/twins/frontend/.next/cache` | 936 MiB | No `next build`/`next dev` runs from the main checkout (the dev server runs from p5-step37) | next build recreates it (slower first build) |
-| A3 | `rm -rf /Users/sara/twins/frontend/.next-preview` | 257 MiB | Used only by the stub preview script from the main checkout (not running) | rebuild with `frontend/scripts/preview.sh` |
-| A4 | `git -C /Users/sara/twins worktree prune --dry-run` then `git -C /Users/sara/twins worktree prune` | ~0 (removes the dangling `build95` record) | none | `git worktree add` |
-
-Mac subtotal: **2.74 GiB**.
-
-### B. Confirmed unused (clean, merged, no uncommitted changes)
-
-| # | Command (Mac) | Frees | Dependencies | Rollback |
-|---|---|---|---|---|
-| B1 | `for n in 29 30 31 32 33 35 36; do git -C /Users/sara/twins worktree remove .claude/worktrees/p5-step$n; done` (`git worktree remove` refuses if anything is uncommitted) | 721 MiB | Branches stay; all merged into `feat/p5-step37-emergency-policy`. Use the p5-step37 launcher, never these | `git -C /Users/sara/twins worktree add .claude/worktrees/p5-step$n feat/p5-step$n-…` |
-
-Mac subtotal: **721 MiB**.
-
-### C. Archive candidates (owner approval; archive first, then remove)
-
-| # | Command (Mac) | Frees | Dependencies | Rollback |
-|---|---|---|---|---|
-| C1 | `git -C /Users/sara/twins/.claude/worktrees/p5-step10 diff > ~/twins-archive/p5-docs-uncommitted.patch` (identical diff in all 16), then `git worktree remove --force` for p5-step10–14, 17–27 | 1.60 GiB | The 3 docs edits exist only in these worktrees | `git worktree add …` + `git apply` the patch |
-| C2 | `tar -czf ~/twins-archive/backend-fb0e576.tgz -C ~/.twins-local backend-fb0e576 && rm -rf ~/.twins-local/backend-fb0e576` | ≤ 589 MiB (APFS clones may free less) | Not referenced by the frozen instance (it runs `~/.twins-local/backend`) | untar, or `git worktree add --detach … fb0e576` + build-backend |
-| C3 | same pattern for `~/.twins-local/frontend.before-p42-20261128T193416Z` and `frontend.before-p44-20261129T061147Z` | 139 MiB | Rollback copies for superseded Mac deploys | untar |
-| C4 | move `~/.twins-local/local/backups/{pgdata,redisdata}-raw-before-recreate-20261201T030759Z.tar*` to external/off-host storage | 124 MiB | Later verified dumps (3 Dec) and R2 copies exist | move back |
-| C5 | `rm -rf "/Users/sara/Twins1/twins addons /.verify-workspace"` | 1.16 GiB | Scratch verification copy; the addons pack itself is kept | re-run the addons verification |
-| C6 | `rm -rf "/Users/sara/Twins1/twins orginal /node_modules" "/Users/sara/Twins1/twins orginal /frontend/node_modules" "/Users/sara/Twins1/twins orginal /frontend/.next"` (source and its `.git` with 474 uncommitted entries are kept) | 1.15 GiB | none (not referenced by TWINS) | `npm ci` / `next build` inside it |
-| C7 | archive the 11 third-party frameworks in `/Users/sara/Twins1` to external storage | 1.11 GiB | none in TWINS code | restore from archive or upstream |
-
-Mac subtotal: **5.85 GiB** (upper bound).
-
-VPS (owner approval, and only after measuring; commands for when SSH works again):
-
-```sh
-# measure first (read-only)
-df -h /; docker system df -v; docker ps -s --filter name=twins-; docker stats --no-stream
-journalctl --disk-usage; free -m; du -sh /opt/twins/releases/* /opt/twins/state/* /opt/twins/incoming /opt/twins/build-logs
-ls /opt/twins/state/backups/local | wc -l; du -sh /opt/twins/state/backups/local
-docker exec twins-postgres psql -U twins_owner -d twins -Atc "select pg_size_pretty(pg_database_size('twins'))"
-docker exec twins-postgres psql -U twins_owner -d twins -Atc "select relname, pg_size_pretty(pg_total_relation_size(relid)) from pg_statio_user_tables order by pg_total_relation_size(relid) desc limit 10"
-# C8 superseded TWINS image tags (keep 222955dd5cd7 = current and 56541db649da = previous; rollback.sh needs the previous set)
-for t in 6819e1262d61 77409f1612f4 0f57745e1a04 c58331926bd0 c6106d744606; do
-  docker image rm twins-app:$t twins-frontend:$t twins-capture:$t twins-backup:$t-pg16; done   # 'rm' refuses images in use
-# C9 release trees of the same five tags (after C8): archive /opt/twins/releases/<tag> to R2 or the Mac, then remove
-```
-
-Dependencies: `rollback.sh` refuses if the target's images or `/opt/twins/releases/<tag>` are missing, so never remove the current or previous release. Rollback for C8: `build-on-vps.sh --commit <tag>` rebuilds a removed set. VPS subtotal: **not counted** (no measured size today).
-
-### D. Needs owner approval / investigation before any proposal
-
-- VPS Docker build cache: shared with Hermes OS; any prune must be filtered to TWINS-only builds or skipped. Do not run `docker builder prune` / `docker system prune` on this host.
-- VPS `/opt/twins/incoming`, `/opt/twins/build-logs`, journald: measure first.
-- VPS local backup retention: `TWINS_BACKUP_KEEP_DAYS` unset means every nightly encrypted dump is kept forever on the same disk; set it (≥ 7) only with the owner's yes.
-- Mac Docker VM (22.2 GiB): measure with `docker system df -v` when Docker next runs; the other projects' Supabase stacks are not TWINS.
-- p5-step6, p5-step9, p5-step15: uncommitted code; owner/developer decision.
-- Main checkout `/Users/sara/twins`: 104 uncommitted entries; keep.
-
-### E. Must never be removed
-
-- Mac: Docker volumes `twins_local_*` (frozen database, Redis, Telegram session/state), `~/.twins-local/backend`, `~/.twins-local/frontend`, `~/.twins-local/local` (backups, logs, state, off-host spool), the Keychain items, the main checkout, worktree p5-step37, any worktree with uncommitted changes.
-- VPS: volumes `twins_pgdata`, `twins_redisdata`, `twins_tg_session`, `twins_tg_state`, `twins_feed`, `twins_news_ledger`, `twins_outbox`; `/opt/twins/secrets`, `/opt/twins/config`, `/opt/twins/state` (backups, releases.log, pre-deploy-backups.log, monitor), the current and previous release.
-- Everything that is not TWINS: Hermes OS (`hos-*`, `hermes`, `arcatic-web`, `/opt/hermes-os`, `/opt/backups/hermes-os`), CrowdSec, the uid-10000 home-dir volumes, other projects' Docker stacks on the Mac.
+| A4 | `git -C /Users/sara/twins worktree prune --dry-run` then `git -C /Users/sara/twins worktree prune` | ~0 (dangling `build95` record) | none | `git worktree add` |
+| C2 | `tar -czf ~/twins-archive/backend-fb0e576.tgz -C ~/.twins-local backend-fb0e576 && rm -rf ~/.twins-local/backend-fb0e576` | ≤ 589 MiB | Not referenced by the frozen instance | untar, or rebuild from commit fb0e576 |
+| C3 | same pattern for `~/.twins-local/frontend.before-p42-20261128T193416Z` and `frontend.before-p44-20261129T061147Z` | 139 MiB | superseded Mac deploys | untar |
+| C4 | move `~/.twins-local/local/backups/{pgdata,redisdata}-raw-before-recreate-20261201T030759Z.tar*` to external/off-host storage | 124 MiB | later verified dumps and off-host copies exist | move back |
+| C5 | `rm -rf "/Users/sara/Twins1/twins addons /.verify-workspace"` | 1.16 GiB | scratch copy | re-run the addons verification |
+| C6 | `rm -rf "/Users/sara/Twins1/twins orginal /node_modules" "/Users/sara/Twins1/twins orginal /frontend/node_modules" "/Users/sara/Twins1/twins orginal /frontend/.next"` | 1.15 GiB | none | `npm ci` / `next build` |
+| C7 | archive the 11 third-party frameworks in `/Users/sara/Twins1` | 1.11 GiB | none | restore from archive or upstream |
 
 ## Totals of potential savings (measured sizes only)
 
-| Machine | Safe optimisation | Confirmed unused | Archive / owner approval | Total |
-|---|---|---|---|---|
-| Mac | 2.74 GiB | 0.70 GiB | 5.85 GiB | **9.29 GiB** (upper bound: APFS clones may free less) |
-| VPS | 0 measured | 0 measured | 0 measured | **0 measured** (superseded images, build cache and release trees are real but could not be measured today) |
+| Machine | Low-risk (R1, R4, R6, R8–R11) | Owner check / archive first (R2, R3, R5, R12–R14) | Note |
+|---|---|---|---|
+| Mac | ≈ 5.2 GiB (1.6G + 1.26 GiB + 0.70 GiB + 1.60 GiB) | ≈ 4.3 GiB + ≤ 1.53GB Docker images | upper bound (APFS clones) |
+| VPS | R4 558M certain; R1 real reclaim **unknown but below the ≈ 22GB virtual sum** (shared layers) | build cache up to 47.47GB (26.19GB private) after the owner's check; R2 ≈ 4.45GB virtual | Docker reports 14.42GB reclaimable across all images today |
+
+The VPS is at 53 % disk with 92G free, so no cleanup is urgent there; the Mac (90 % full, 21 GiB free) is the tighter machine.

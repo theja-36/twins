@@ -1,9 +1,13 @@
 # TWINS AI and agent layer audit
 
 Audit date: 4 Dec 2026 (UTC). Worktree `.claude/worktrees/p5-step37`, branch `feat/final-audit-ui` at `2cde28e` (the deployed release `222955dd5cd7` plus docs).
-Method: read-only reading of the actual registries and call paths in code. No SQL was run against production (see section 8), nothing was changed, and no tests were executed.
+Method: read-only reading of the actual registries and call paths in code, then (second pass) the read-only production SQL in section 8. Nothing was changed, and no tests were executed.
 Status vocabulary: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, NOT IMPLEMENTED, BLOCKED, BROKEN, REDUNDANT.
-"VERIFIED" here means **verified in code** unless a row says otherwise. **Nothing about production behaviour is VERIFIED in this audit** (section 8).
+"VERIFIED" means **verified in code** unless a row says "(prod)", which means verified against the production database on 4 Dec 2026 07:54 UTC.
+
+Financial risk policy impact: NO CHANGE
+
+> **Production evidence (4 Dec 2026 07:54 UTC).** The first pass of this audit could not reach the VPS (SSH BLOCKED, section 8). The main session later collected production evidence read-only: the prepared SQL (`aiaudit/q.sql`, `SET default_transaction_read_only = on`) ran against `twins-postgres` at 07:54:23 UTC, together with the integration and log queries. Results are in section 8. Summary: the agent engine is on (`agent_engine_state.enabled = t` since 19 Nov 10:22 UTC); the 13 research agents have run 50 times each on the risk-decision path (650 `agent_runs`), and **all 50 syntheses are `RESEARCH_BLOCKED`**; the opportunity research path produced 1 package (30 Nov, `RESEARCH_BLOCKED`); every LLM route is off and no AI call has ever run (`ai_task_runs` 0, `ai_usage_records` 0).
 
 ---
 
@@ -11,12 +15,12 @@ Status vocabulary: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, NOT IMPLEMENTED, BL
 
 1. **There are four separate "agent" registries, and they do different things.** (a) 13 deterministic research agents (`PRODUCTION_AGENT_IDS`). (b) 10 LLM "TWINS agents" (`AGENTS`) on top of 15 AI task routes. (c) 12 Integration Experts (`EXPERT_AGENTS`). (d) 13 AI budget names (`AGENT_NAMES`). Only (a) makes decisions-relevant evidence. (b) and (c) are advisory explanation and diagnosis tools only.
 2. **No LLM is anywhere in the trading path.** The only model client is `apps/api/src/ai/openrouter.ts`. It is reached only from `aiService.execute()`, and that is called only by three admin-triggered API paths (`/ai/run`, `/admin/ai/agents/run`, `/experts/diagnose`). The worker, scheduler, risk, decision, opportunity and agent packages contain no model call (grep for openrouter, openai and anthropic endpoints: VERIFIED).
-3. **In production, every LLM agent is effectively just a name on a dashboard.** The last documented production state is 0 of 15 routes enabled, 0 `ai_task_runs`, 0 `ai_usage_records` and $0 spent (docs/twins/TELEGRAM_RECOVERY_AUDIT_2026-12-03.md, 3 Dec; **UNVERIFIED** today). With a route off, every run ends `BLOCKED TASK_NOT_ENABLED` before any model, budget or key is touched.
+3. **In production, every LLM agent is effectively just a name on a dashboard.** VERIFIED (prod, 4 Dec 07:54 UTC): 0 of 15 `ai_task_routes` enabled, 0 `ai_task_runs`, 0 `ai_usage_records` ($0.00), 0 `expert_diagnoses`. With a route off, every run ends `BLOCKED TASK_NOT_ENABLED` before any model, budget or key is touched.
 4. **Two LLM agents can never run (BLOCKED by design).** `telegram-extraction` and `signal-classification` are Telegram-sourced. `telegramGate.ts` refuses them before routing, and `setRoute`/`applyRecommended` refuse to enable them. News tasks are also refused for any `news_evidence` whose source is `telegram:%`. This check fails closed.
 5. **Four AI task categories have no product caller:** EVENT_EXTRACTION, MARKET_COMMENTARY, STRATEGY_EXPLANATION and DECISION_EXPLANATION. They are reachable only through the generic `/ai/run` workspace. They also have no `DIRECTIVE_ASSIGNMENTS`, so "apply recommended" cannot route them. They exist only as names in the routing UI.
 6. **Integration Experts:** 2 are NOT IMPLEMENTED (`upstox-expert`, `notification-expert`). 2 are REDUNDANT (`openai-expert`, `anthropic-expert`), because direct OpenAI and Anthropic were retired in D49 and only OpenRouter can be connected. Their `modelRequirements` text is stale: it still says "the user's own enabled AI connection".
 7. **Research agents fail safely but depend heavily on the Kite owner feed.** Seven of the 13 read `reload:` owner-feed snapshots: instrument-verification, technical-structure, price-action, liquidity, options-risk, market-context, and options-risk's chain. Five have **no source configured at all on the VPS**: market-calendar, macro-global, index-constituent, historical-pattern and news-sentiment. news-sentiment gets a source only if `SW_LEDGER=agent`. Those five run as "advisory until sourced" (D18) and always return UNAVAILABLE.
-8. **What happens with the Kite feed down is derived from code. Production has not confirmed it (BLOCKED).** The independent scanner marks stale bars `STALE`, and the scan ends `FAILED NO_USABLE_DATA`. So **no candidates and no research packages are created at all**, rather than packages full of UNAVAILABLE verdicts. A candidate from another origin (Telegram or ADMIN_IDEA) would get UNAVAILABLE from the feed-backed agents. The challenger would then be SKIPPED (`DEPENDENCY_NOT_COMPLETED`) and the package `RESEARCH_INCOMPLETE`, which is in `haltOn`, so the flow fails closed.
+8. **What happens with the Kite feed down is derived from code; production now PARTIALLY VERIFIES it** (section 9): no research package or agent run has been written since 3 Dec 17:44:32 UTC, every one of the 50 risk-path syntheses is `RESEARCH_BLOCKED`, and the only opportunity package (30 Nov) is `RESEARCH_BLOCKED` with 10 of 13 agents UNAVAILABLE. The independent scanner marks stale bars `STALE`, and the scan ends `FAILED NO_USABLE_DATA`. So **no candidates and no research packages are created at all**, rather than packages full of UNAVAILABLE verdicts. A candidate from another origin (Telegram or ADMIN_IDEA) would get UNAVAILABLE from the feed-backed agents. The challenger would then be SKIPPED (`DEPENDENCY_NOT_COMPLETED`) and the package `RESEARCH_INCOMPLETE`, which is in `haltOn`, so the flow fails closed.
 9. **Some components are written but never called:** `debate.ts` (agent-debate-v1), `newsImpact.ts` (used only by the offline channel-news export) and the `exporters/stubs.ts` exporters, which always return `NOT_CONFIGURED`. `packages/analytics` is an empty directory containing only `.gitkeep`.
 10. **No test crosses a real external boundary.** All 552 unit and 138 integration cases for the agents, and 47 unit plus 44 integration cases for AI, use synthetic fixtures or a fake `fetch`. The integration suites do use real PostgreSQL. A network guard blocks egress in tests. `provider-verify.ts` can only call OpenRouter `GET /key`; paid completions are refused.
 
@@ -55,7 +59,7 @@ The following answers apply to **all 13** unless the table says otherwise:
 | 10 Cost tracked | Not applicable: no paid calls. | VERIFIED |
 | 11 Fails safely | A missing provider, provider error, stale, future-dated or malformed data gives `UNAVAILABLE` (never a pass). Timeouts give `TIMEOUT`; a missing required input gives `SKIPPED`. Synthesis returns `RESEARCH_INCOMPLETE` when a required agent did not complete, and that state is in the default `haltOn`. A bad configuration or provider file throws at worker start-up. `refuseUnlessSafe` (kill switch) runs first. The research probe refuses when `TWINS_AGENT_ENGINE_ENABLED` disagrees with `agent_engine_state`. | VERIFIED (code) |
 | 12 Tests | `tests/unit/agents` (41 files, about 552 cases) use fakes and synthetic fixtures. `tests/integration/agents` (10 files, about 138 cases) use real PostgreSQL, synthetic decisions and fake or file providers ("no live API, no LLM, no network"). `tests/unit/kite/acceptance.test.ts` runs the real Kite snapshot format through the agent providers, but on fixtures. **No test uses a real Kite snapshot.** | PARTIALLY VERIFIED (synthetic only) |
-| 13 Production | Production evidence: **BLOCKED** (the VPS is unreachable from the audit host; to be verified by the main session). Gates: `TWINS_AGENT_ENGINE_ENABLED` (worker env) AND `agent_engine_state.enabled` AND a feed owner (`agents_flag()` in infrastructure/vps-hostinger/lib.sh). | UNVERIFIED |
+| 13 Production | Engine on: `agent_engine_state.enabled = t` (changed 19 Nov 10:22 UTC); 13 `agent_definitions` (created 21 Nov 22:05 UTC); 50 `agent_orchestrator_runs` (trigger WORKER_PIPELINE, all COMPLETED, 21 Nov 22:05 UTC to 3 Dec 17:44:32 UTC); 50 runs per agent (650 in all); 313 findings; 146 evidence references; **50 of 50 syntheses `RESEARCH_BLOCKED`**. Worker logged `agent_engine.advisory_until_sourced` and `agent_engine.providers` at start-up (2 each in 24 h). Gates: `TWINS_AGENT_ENGINE_ENABLED` (worker env; value not captured) AND `agent_engine_state.enabled` AND a feed owner (`FEED_OWNER` is set). | VERIFIED (prod): running; PARTIALLY VERIFIED: never produced a non-blocked synthesis |
 
 Per-agent detail. "VPS source" is what `infrastructure/vps-hostinger/lib.sh` writes to `worker.env` when a feed owner is set; it is repo-derived and has not been checked on the live host.
 
@@ -107,14 +111,14 @@ The following answers apply to all of them:
 | Q | Answer | Status |
 |---|---|---|
 | 2 | LLM | VERIFIED |
-| 3 Model / provider | OpenRouter only (`GATEWAY_PROVIDER`). Model ids are never hard-coded. Each route names a primary, a fallback and an escalation model, which must be APPROVED, LISTED and freshly PRICED (price no older than 72 h). Recommended families: DeepSeek Flash (primary), Qwen Flash (fallback), DeepSeek Pro (escalation). Requests use `temperature: 0`, JSON mode when supported, `provider.data_collection: "deny"` (ZDR optional) and no OpenRouter model fallback. | VERIFIED (code); approved models in production UNVERIFIED |
+| 3 Model / provider | OpenRouter only (`GATEWAY_PROVIDER`). Model ids are never hard-coded. Each route names a primary, a fallback and an escalation model, which must be APPROVED, LISTED and freshly PRICED (price no older than 72 h). Recommended families: DeepSeek Flash (primary), Qwen Flash (fallback), DeepSeek Pro (escalation). Requests use `temperature: 0`, JSON mode when supported, `provider.data_collection: "deny"` (ZDR optional) and no OpenRouter model fallback. | VERIFIED (code); approved models in production VERIFIED (prod): 3 APPROVED, 455 UNREVIEWED; catalogue of 457 last refreshed 20 Nov 21:12 UTC, so no model meets the 72 h price-freshness rule today (inference from code rule + timestamp) |
 | 5 Tools | None. No function or tool calling is sent to the model. The evidence is built server-side before the call. | VERIFIED |
 | 7 / 8 | Closed JSON shape per task (`TASK_SPECS[*].guard`, own properties only), checked with `parseStructured(untrusted(...))`. Shape violations become `FAILED` and are never repaired. `evaluateQuality()` adds a quality score and a **hard evidence-association rule**: citing an E-id that was not supplied invalidates the answer. One budgeted escalation run is allowed. Output is labelled `_label: AI_DERIVED`, `_advisory: true`, and the DB check enforces `label='AI_DERIVED'`. | VERIFIED (code) |
 | 9 Logged | `ai_task_runs` (prompt id, version and sha256; input sha256; evidence refs; attempts; tokens; cost class; error code), `ai_usage_records` (one per provider attempt), `ai_budget_reservations`, and `audit_events` (AI_BUDGET_SETTLED and RELEASED, AI_ROUTE_UPDATED, and others). Idempotent per `(user_id, idempotency_key)`. | VERIFIED (code) |
 | 10 Cost | The worst case is reserved atomically in the DB against the monthly hard stop, weekly and daily targets, the agent's allowance, the request ceiling and the in-flight limit (D50). Settled with OpenRouter's reported cost (ACTUAL), else ESTIMATED, with UNCERTAIN kept counted. Reconciled through `GET /generation` (`/admin/ai/reconcile`). | VERIFIED (code) |
 | 11 Fails safely | Ordered gates: Telegram gate, then route enabled (`TASK_NOT_ENABLED`), then budget policy, evidence, input-size limits, gateway READY, model eligibility, budget reservation. Failures are classified: a rate limit gets one retry; an outage, timeout or malformed answer goes to the approved fallback; auth, credits or a content filter stop the run. Results can be BLOCKED, FAILED or UNCERTAIN, and nothing reaches orders, risk, sizing or approvals (no imports). Rate limit is 20 requests per minute per user. | VERIFIED (code) |
 | 12 Tests | `tests/unit/ai/*` (5 files, 47 cases; fake fetch) and `tests/integration/auth/aiGovernance.test.ts` (44 cases; real PostgreSQL, **fake OpenRouter fetch**). `openRouterPkce.test.ts` covers the login flow. No test calls the real OpenRouter. | PARTIALLY VERIFIED (synthetic) |
-| 13 Production | Last documented: 0 of 15 routes enabled, 0 runs, $0 (3 Dec doc). Live state: **BLOCKED** (section 8). | UNVERIFIED |
+| 13 Production | 0 of 15 routes enabled (11 have an OpenRouter primary set on 20 Nov 21:17 UTC; 4 have none), 0 `ai_task_runs`, 0 `ai_usage_records`, $0. Budget policy $10/month, not paused, `data_collection_deny = true`, ZDR off. Gateway key limit $9.00, remaining $9.00, monthly usage $0.00, reset none (checked 20 Nov 21:28 UTC). 13 `ai_agent_budgets` rows, all enabled. Two OpenRouter connections are ENABLED (one per account d7cb7484 and ba0c06a5), although the gateway is designed for one platform-owner connection. | VERIFIED (prod): inert |
 
 | TWINS agent (`AGENTS` key) | Task route | Data consumed (Q4) | Entry point and screen (Q6) | Specific status | Q14: what is missing |
 |---|---|---|---|---|---|
@@ -129,7 +133,7 @@ The following answers apply to all of them:
 | learning-explanation | LEARNING_EXPLANATION | one closed PAPER `trade_outcomes` row of the caller | same | NOT ENABLED | Closed paper trades |
 | admin-assistant | GENERAL_ASSISTANT | the admin's question only (no evidence) | same | NOT ENABLED | n/a |
 | (workspace) | EVENT_EXTRACTION, MARKET_COMMENTARY, STRATEGY_EXPLANATION, DECISION_EXPLANATION, and the tasks above | free text + up to 5 `news_evidence` or `macro_observation` refs | `POST /ai/run` only | **Names only**: no product caller and no directive assignment | Either wire them or remove them |
-| (integration-expert) | INTEGRATION_DIAGNOSIS | expert tool evidence (section 6) | `/experts/diagnose` only | NOT ENABLED (per the 3 Dec doc) | Route |
+| (integration-expert) | INTEGRATION_DIAGNOSIS | expert tool evidence (section 6) | `/experts/diagnose` only | NOT ENABLED (VERIFIED prod, 4 Dec: route off, 0 runs) | Route |
 | (internal) | any | n/a | `runInternal` default name; every current caller passes its own name | REDUNDANT budget row | n/a |
 
 AI infrastructure modules: `aiService.ts` (router, budget, settlement, analytics), `gateway.ts` (a single platform-owner OpenRouter connection, sealed key opened per request), `openrouter.ts` (the only model client), `routing.ts`, `quality.ts`, `redact.ts` (credentials, PAN, Aadhaar, cards, e-mails, phones and URL queries are masked; untrusted text is fenced) and `telegramGate.ts`. All VERIFIED in code. The provider adapter `integrations/adapters/aiProviders.ts` and `scripts/ops/provider-verify.ts` (OpenRouter `GET /key` only; paid checks refused) are the only other OpenRouter references.
@@ -151,7 +155,7 @@ Shared answers: they are LLM-based (the INTEGRATION_DIAGNOSIS task through the s
 
 | Expert id | Provider | Availability | Status / note |
 |---|---|---|---|
-| kite-expert | kite | AVAILABLE | Diagnosis is BLOCKED while INTEGRATION_DIAGNOSIS is off; the evidence preview works without a model (UNVERIFIED in production) |
+| kite-expert | kite | AVAILABLE | Diagnosis is BLOCKED while INTEGRATION_DIAGNOSIS is off; the evidence preview works without a model. Production: 0 `expert_diagnoses`, 0 `expert_agent_settings` rows (VERIFIED prod, 4 Dec) |
 | dhan-expert | dhan | AVAILABLE | same |
 | apify-expert | apify | AVAILABLE | same |
 | news-source-expert | news-feed | AVAILABLE | same |
@@ -180,28 +184,44 @@ Stale text: `MODEL` and `BUDGET` in registry.ts still describe "the user's own e
 | Quant (strategy, backtest, validation, regime `quant-regime-v1`, learning `quant-learning-v1`, signal knowledge) | packages/quant | yes; proposes only | yes (strategy gate = annotate on the VPS) | quant_* tables |
 | Outcomes analytics (agent analytics 15E, calibration, drift, insights) | packages/outcomes | yes | yes (`TWINS_LEARNING_ENABLED=true`) | analytics_snapshots, insights |
 | Alerting (rules to the Telegram alert bot) | packages/alerting | yes | yes | logs and deliveries |
-| Web intelligence (Crawlee) | packages/webintel | yes | crawling is behind `SW_WEB_CRAWL` (off per memory; UNVERIFIED) | webintel tables |
+| Web intelligence (Crawlee) | packages/webintel | yes | crawling is behind `SW_WEB_CRAWL`: `WEB_CRAWL=off` in `switches.env` (VERIFIED prod); 0 `web_crawl_jobs`, 0 `web_page_observations` | webintel tables |
 
 ---
 
-## 8. Production evidence: BLOCKED
+## 8. Production evidence (4 Dec 2026 07:54 UTC)
 
-- **What I tried:** `ssh -o BatchMode=yes root@168.231.114.40`, as instructed. The first attempt reached sshd and was rejected (`Permission denied (publickey)`); the SSH agent held no identities at that time. Subsequent attempts timed out on ports 22 **and** 443, and ICMP was lost. Meanwhile `https://twins.theja.tech/login` returned 200 through Cloudflare. The coordinator confirmed that the VPS's CrowdSec banned this Mac's IP after failed SSH attempts from the audit sessions. On the coordinator's instruction, all SSH was stopped. **Every production-evidence item is BLOCKED: the VPS is unreachable from the audit host and is to be verified by the main session.** The block persisted until at least 01:16 UTC 4 Dec. The agent later held the key `claude-code-hostinger`, but port 22 was still unreachable.
-- **What I did not do:** no retry loop and no other account or route. An attempt with the `hostinger-agentops` alias was refused by the permission system and not pursued.
-- **Prepared, ready-to-run, read-only SQL** (`SET default_transaction_read_only = on`; 60 lines, SELECT only): `/private/tmp/claude-501/-Users-sara-twins/0c2c958d-f6e3-4941-b21d-490386e6fc3b/scratchpad/aiaudit/q.sql`. It covers per-agent counts and max(created_at) in `agent_runs` and `research_agent_runs`, verdict, status and error-code distribution over the last 48 h and 14 days, `research_packages` assessments, `agent_orchestrator_*`, `agent_engine_state`, `ai_task_routes`, `ai_task_runs`, `ai_usage_records`, `ai_agent_budgets`, `ai_models` approvals, `expert_diagnoses`, `opportunity_scans`, `market_regimes` and `signal_validations`. Run it with: `ssh root@168.231.114.40 'docker exec -i twins-postgres psql -U twins_owner -d twins -At' < q.sql`.
-- **Last documented production facts** (not re-verified, so UNVERIFIED): 3 Dec, `ai_task_routes` 0 of 15 enabled, `ai_task_runs` 0, `ai_usage_records` 0 ($0), research agents on and deterministic (TELEGRAM_RECOVERY_AUDIT_2026-12-03.md §T1). The VPS became THE live TWINS at 15:06 UTC 3 Dec with "agents running", and Telegram capture was paused until C10 (memory note). Owner feed status (Kite) is not known for 3-4 Dec.
+**First pass (BLOCKED, superseded).** During the first pass, SSH from the audit host was refused (`Permission denied (publickey)`) and then timed out after the VPS's CrowdSec banned the audit host's address; all SSH stopped on the coordinator's instruction. No retry loop and no other account or route was used. That BLOCKED state is now superseded: the main session ran the prepared read-only SQL (`aiaudit/q.sql`, `SET default_transaction_read_only = on`, SELECT only) at 07:54:23 UTC on 4 Dec, plus the integration and log queries. Release in use: `222955dd5cd7`; 108 migrations applied.
 
-| Q13 table | Expected evidence | Result |
+| Q13 table | Result (prod, 4 Dec 07:54 UTC) | Status |
 |---|---|---|
-| agent_runs / agent_findings per agent_id | count, max(created_at) | BLOCKED |
-| research_packages / research_agent_runs per agent_id | count, max(created_at), verdict mix | BLOCKED |
-| agent_orchestrator_runs / syntheses | trigger, status, assessment | BLOCKED |
-| ai_task_runs / ai_usage_records | task, status, error_code, cost | BLOCKED (doc: 0 / 0 on 3 Dec; to be verified by the main session) |
-| expert_diagnoses | status per expert | BLOCKED |
+| agent_engine_state | enabled = t, changed 2026-11-19 10:22:14 UTC | VERIFIED |
+| agent_definitions | 13 ids, 1 row each, created 2026-11-21 22:05:16 UTC | VERIFIED |
+| agent_orchestrator_runs | WORKER_PIPELINE / COMPLETED: 50 (first 2026-11-21 22:05:16, last 2026-12-03 17:44:32 UTC) | VERIFIED |
+| agent_orchestrator_syntheses | RESEARCH_BLOCKED: 50 of 50 (last 2026-12-03 17:44:32 UTC) | VERIFIED; the risk-decision path has never produced a usable synthesis (see AI-02) |
+| agent_runs per agent_id | 50 for each of the 13 agents (650), last 2026-12-03 17:44:32 UTC | VERIFIED |
+| agent_findings / agent_evidence_references | 313 / 146, last 2026-12-03 17:44:32 UTC | VERIFIED |
+| research_packages | 1 (2026-11-30 04:50:54 UTC), assessment RESEARCH_BLOCKED; 0 in the last 48 h | VERIFIED |
+| research_agent_runs | 13 rows (one per agent), all 2026-11-30: status COMPLETED 2 (instrument-verification-v1, signal-integrity-v1), SKIPPED 1, UNAVAILABLE 10; 0 rows in the last 48 h | VERIFIED |
+| opportunity_scans | 1 scan, COMPLETED, 2026-11-19 06:43:20 UTC; no scan since (neither COMPLETED nor FAILED) | VERIFIED; cause UNVERIFIED (see AI-03) |
+| opportunity_candidates | 3 in total, last 2026-11-30 05:34:07 UTC | VERIFIED |
+| market_regimes | 0 rows | VERIFIED (empty) |
+| ai_task_routes | 15 routes, all enabled = f | VERIFIED |
+| ai_task_runs / ai_usage_records | 0 / 0 rows ($0.00) | VERIFIED |
+| ai_agent_budgets | 13 rows, all enabled, no per-agent monthly amount set | VERIFIED |
+| ai_models approval | openrouter APPROVED 3, UNREVIEWED 455 | VERIFIED |
+| ai_gateway_state | key limit $9.00, remaining $9.00, monthly usage $0.00, reset none; checked 2026-11-20 21:28:33 UTC; catalogue 457 models, complete, refreshed 2026-11-20 21:12:49 UTC | VERIFIED; catalogue prices are 13 days old (AI-06) |
+| ai_budget_policy | monthly total $10.00, not paused, warn 70 %, critical 90 %, hard limit 100 % | VERIFIED |
+| OpenRouter connections | 2 ENABLED (accounts d7cb7484 and ba0c06a5), both last tested 20 Nov | VERIFIED; second connection REDUNDANT (AI-05) |
+| expert_diagnoses / expert_agent_settings | 0 rows / 0 rows | VERIFIED (never used) |
+| shadow_observations | table exists | VERIFIED (row count not queried) |
+| signal_validations | 2, last 2026-11-25 23:42:17 UTC | VERIFIED |
+| analytics_snapshots | 10, last 2026-12-03 00:37:49 UTC; worker `learning.cycle.done` 88 times in 24 h | VERIFIED |
+
+Note: `pg_stat_user_tables.n_live_tup` is unreliable after the 3 Dec restore; every count above is a `count(*)`.
 
 ---
 
-## 9. Kite feed down: UNAVAILABLE analysis (code-derived; production unconfirmed)
+## 9. Kite feed down: UNAVAILABLE analysis (code-derived; production PARTIALLY VERIFIED)
 
 1. Owner-feed files are written only during market hours (`TWINS_OWNER_FEED_SCHEDULE=on`, 222955d) and need the daily Kite sign-in. Outside those hours, or without a sign-in, the `reload:` snapshots age.
 2. **Independent scanner:** a bar older than `maxBarAgeMinutes` is skipped as `STALE`, and when every instrument is skipped the scan is `FAILED NO_USABLE_DATA` (packages/opportunity/src/scan.ts:45,85). Expected effect: **no new candidates, so no new `research_packages` or `research_agent_runs`**. A stale feed therefore usually shows up as an absence of rows, not as UNAVAILABLE verdicts.
@@ -210,7 +230,7 @@ Stale text: `MODEL` and `BUDGET` in registry.ts still describe "the user's own e
    - UNAVAILABLE in every case, feed or not: market-calendar, macro-global, index-constituent, historical-pattern, and news-sentiment unless ledger-sourced. These are D18-advisory.
    - SKIPPED: independent-challenger (`DEPENDENCY_NOT_COMPLETED`).
    - Outcome: synthesis `RESEARCH_INCOMPLETE`, so the flow halts and fails closed.
-4. To confirm in production, run section 8's `research_agent_runs` 48h status/verdict query and the 14-day status-by-day query, plus `opportunity_scans` status. If the expectations above hold, expect UNAVAILABLE to be at least 5 of 13 on every package, with COMPLETED limited to signal-integrity and feed-backed agents during feed hours only.
+4. **Production check (4 Dec 07:54 UTC).** The feed owner's Kite connection is EXPIRED since 2026-12-03 15:18:51 UTC and the owner-feed volume is empty (see INTEGRATION_AUDIT.md I-8). The only research package (30 Nov) has UNAVAILABLE 10 of 13, SKIPPED 1, COMPLETED 2 (signal-integrity and instrument-verification), assessment RESEARCH_BLOCKED, which matches point 3. Point 2 is only PARTIALLY VERIFIED: the code predicts `FAILED NO_USABLE_DATA` scans, but production has **no scan row at all since 19 Nov 06:43 UTC**, so the scanner is not running (or not recording) rather than failing. All 50 risk-path syntheses are RESEARCH_BLOCKED, so the flow does fail closed.
 
 ---
 
@@ -237,7 +257,7 @@ Stale text: `MODEL` and `BUDGET` in registry.ts still describe "the user's own e
 
 | Name | Where shown | Why it is only a name |
 |---|---|---|
-| All 10 TWINS AI agents + 15 task routes | `/admin/ai` (Routing, Agents budget rows, Try agent) | 0 of 15 routes enabled (3 Dec doc). Every run ends `BLOCKED TASK_NOT_ENABLED`. |
+| All 10 TWINS AI agents + 15 task routes | `/admin/ai` (Routing, Agents budget rows, Try agent) | 0 of 15 routes enabled and 0 runs ever (VERIFIED prod, 4 Dec). Every run would end `BLOCKED TASK_NOT_ENABLED`. |
 | telegram-extraction, signal-classification | `/admin/ai` | Cannot be enabled (Telegram gate) |
 | EVENT_EXTRACTION, MARKET_COMMENTARY, STRATEGY_EXPLANATION, DECISION_EXPLANATION | `/admin/ai` Routing and spend filters | No product caller and no recommended family |
 | `internal` budget row | `/admin/ai` Agents | No caller uses it |
@@ -250,9 +270,32 @@ Stale text: `MODEL` and `BUDGET` in registry.ts still describe "the user's own e
 
 ## 12. What is missing (prioritised; recommendations only, no change made)
 
-1. **The main session should run section 8's SQL** once the CrowdSec ban on the audit host's IP has expired or been lifted (operator action). Without it, nothing in Q13 can be marked VERIFIED.
+1. **Done:** section 8's SQL ran read-only on 4 Dec 07:54 UTC. Follow-up: find why no opportunity scan has been recorded since 19 Nov (AI-03) and why every risk-path synthesis is RESEARCH_BLOCKED (AI-02, mostly the expired owner feed).
 2. **Make the absence visible:** the research pipeline shows no failure when the feed is stale (the scan is FAILED and no package is made). Surface "last research package age" and "scan FAILED NO_USABLE_DATA streak" on `/research` and in alerting.
 3. **Sources for the five D18-advisory agents:** exporters are NOT IMPLEMENTED (calendar, macro, constituents, sentiment, historical patterns). FRED data and the news ledger already exist and could feed macro-global and news-sentiment.
 4. **Prune or wire the AI surface:** decide on the four uncalled task categories, the `internal` budget row, the openai and anthropic experts, `debate.ts`, and the empty `packages/analytics`. Fix the stale text in the experts registry and in `createDefaultRegistry()`.
 5. **Real-boundary tests:** add a recorded (sanitised) real Kite snapshot fixture through the agents, and an opt-in, budget-capped live OpenRouter smoke test for one task. Today every test is synthetic.
 6. **Owner decisions pending:** T1 (Telegram AI terms), enabling any route with approved models and a budget, and wiring `regime` into the evaluation, decision and management cycles (currently `null`).
+7. **Housekeeping found in production:** disconnect the second OpenRouter connection (account ba0c06a5) only with the owner's explicit yes; refresh the model catalogue before any route is enabled.
+
+---
+
+## 13. Findings register (IDs used by GAP_REGISTER.md)
+
+| ID | Finding | Severity | Status |
+|---|---|---|---|
+| AI-01 | Every LLM route is off and no AI call has ever run in production (0 of 15 routes, 0 runs, $0). The 10 TWINS agents, 15 routes and 12 experts are names only. | P3 | VERIFIED (prod); owner decision |
+| AI-02 | All 50 risk-path agent syntheses are RESEARCH_BLOCKED; the only research package is RESEARCH_BLOCKED with 10 of 13 agents UNAVAILABLE. The research layer adds no usable evidence in production. | P1 | BROKEN (data starvation: owner feed expired, 5 agents unsourced) |
+| AI-03 | No `opportunity_scans` row since 2026-11-19 06:43 UTC (1 scan ever); candidates only from other origins (3, last 30 Nov). The scanner neither completes nor records failures. | P2 | BROKEN (cause UNVERIFIED) |
+| AI-04 | Five agents (market-calendar, macro-global, index-constituent, historical-pattern, news-sentiment) have no source on the VPS; exporters NOT IMPLEMENTED. | P2 | NOT IMPLEMENTED |
+| AI-05 | Two OpenRouter connections ENABLED (accounts d7cb7484 and ba0c06a5); the gateway is designed for one platform-owner connection. | P3 | REDUNDANT |
+| AI-06 | Model catalogue last refreshed 20 Nov 21:12 UTC (457 models, 3 approved); the 72 h price-freshness rule means no model is eligible until a refresh. Gateway key reset is "none". | P3 | VERIFIED (prod); blocks any route enablement |
+| AI-07 | Telegram-sourced tasks (telegram-extraction, signal-classification) can never run (Telegram AI gate). | P4 | BLOCKED by design (owner T1) |
+| AI-08 | Four task categories (EVENT_EXTRACTION, MARKET_COMMENTARY, STRATEGY_EXPLANATION, DECISION_EXPLANATION) have no product caller; `internal` budget row unused. | P4 | REDUNDANT |
+| AI-09 | Experts: openai-expert and anthropic-expert REDUNDANT; upstox-expert and notification-expert NOT IMPLEMENTED; stale MODEL/BUDGET text; 0 diagnoses in production. | P4 | REDUNDANT / NOT IMPLEMENTED |
+| AI-10 | `debate.ts` never called; `exporters/stubs.ts` inert; `packages/analytics` empty; stale comment in `createDefaultRegistry()`. | P4 | REDUNDANT |
+| AI-11 | No test crosses a real boundary (no real Kite snapshot fixture, no live OpenRouter smoke test). | P3 | PARTIALLY VERIFIED |
+| AI-12 | Research absence is invisible: no "last package age" or "scan streak" signal on `/research` or in alerting. | P2 | NOT IMPLEMENTED |
+| AI-13 | `regime` is passed as `null` to the evaluation, decision and management cycles; `market_regimes` has 0 rows in production. | P3 | NOT IMPLEMENTED |
+| AI-14 | Telegram AI gate keys on `news_evidence` only; research-package text reduction is by construction, not gate-enforced. | P4 | PARTIALLY VERIFIED |
+| AI-15 | Categories "audience", "creative generation" and "relationship/CRM" do not exist. | P4 | NOT IMPLEMENTED |

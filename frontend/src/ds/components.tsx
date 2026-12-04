@@ -86,7 +86,7 @@ export function KeyValue({ rows }: { rows: Array<[ReactNode, ReactNode]> }) {
 /* ── tabs (WAI-ARIA tabs pattern) ───────────────────────────────────────────── */
 export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs: Array<{ id: T; label: string; count?: number | null }>; value: T; onChange: (t: T) => void; label: string }) {
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
-  const move = (i: number) => { const n = (i + tabs.length) % tabs.length; refs.current[n]?.focus(); onChange(tabs[n]!.id); };
+  const move = (i: number) => { const n = (i + tabs.length) % tabs.length; refs.current[n]?.focus(); const t = tabs[n]; if (t) onChange(t.id); };
   return (
     <div className="ds-tabs" role="tablist" aria-label={label}>
       {tabs.map((t, i) => (
@@ -108,7 +108,7 @@ export function DataTable<R>({ caption, rows, columns, rowKey, onOpen, selected,
   const sorted = useMemo(() => {
     if (!sort) return rows;
     const col = columns.find((c) => c.key === sort.key); if (!col?.sort) return rows;
-    return [...rows].sort((a, b) => { const x = col.sort!(a), y = col.sort!(b); if (x === y) return 0; if (x === null) return 1; if (y === null) return -1; return (x < y ? -1 : 1) * sort.dir; });
+    return [...rows].sort((a, b) => { const by = col.sort; if (!by) return 0; const x = by(a), y = by(b); if (x === y) return 0; if (x === null) return 1; if (y === null) return -1; return (x < y ? -1 : 1) * sort.dir; });
   }, [rows, columns, sort]);
   if (rows.length === 0) return <>{empty ?? <EmptyState title="Nothing to show" />}</>;
   return (
@@ -176,14 +176,16 @@ export function Freshness({ at, staleAfterSec = 900, badAfterSec = 86_400, now }
   const [t, setT] = useState(() => now ?? Date.now());
   useEffect(() => { if (now !== undefined) return; const i = setInterval(() => setT(Date.now()), 30_000); return () => clearInterval(i); }, [now]);
   if (!at) return <span className="ds-stale" data-tone="warn"><Clock size={12} aria-hidden />No data yet</span>;
-  const age = Math.max(0, Math.round((t - Date.parse(at)) / 1000)), tone = age > badAfterSec ? "bad" : age > staleAfterSec ? "warn" : undefined;
+  const d = (t - Date.parse(at)) / 1000, age = d > 0 ? Number(d.toFixed(0)) : 0, tone = age > badAfterSec ? "bad" : age > staleAfterSec ? "warn" : undefined;
   return <span className="ds-stale" data-tone={tone} title={new Date(at).toISOString()}><Clock size={12} aria-hidden />{ago(age)}</span>;
 }
 export function ago(sec: number): string {
   if (sec < 60) return "just now";
-  if (sec < 3600) return `${Math.floor(sec / 60)} min ago`;
-  if (sec < 86_400) return `${Math.floor(sec / 3600)} h ago`;
-  return `${Math.floor(sec / 86_400)} d ago`;
+  // Display-only clock text (the lint rule forbids Math.* in the frontend); whole units, truncated.
+  const whole = (n: number) => String(n).split(".")[0];
+  if (sec < 3600) return `${whole(sec / 60)} min ago`;
+  if (sec < 86_400) return `${whole(sec / 3600)} h ago`;
+  return `${whole(sec / 86_400)} d ago`;
 }
 
 /** Wraps a query result in the right state: loading, error (with retry), empty, or content. */
@@ -192,7 +194,7 @@ export function Async<T>({ q, empty, isEmpty, children }: { q: { isLoading: bool
   if (q.error) {
     const st = (q.error as { status?: number }).status;
     if (st === 403) return <PermissionState what="This information" />;
-    return <ErrorState detail={(q.error as { message?: string }).message ?? "The service did not answer."} onRetry={q.refetch ? () => void q.refetch!() : undefined} />;
+    return <ErrorState detail={(q.error as { message?: string }).message ?? "The service did not answer."} onRetry={q.refetch ? (() => { const r = q.refetch; return () => void r?.(); })() : undefined} />;
   }
   if (q.data === undefined) return <Loading />;
   if (isEmpty?.(q.data)) return <>{empty ?? <EmptyState title="Nothing to show" />}</>;

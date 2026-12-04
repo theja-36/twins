@@ -27,7 +27,7 @@ Persistent record so the work can resume after context limits. Newest entries la
 - Coexistence: `src/lib/uiMode.ts` + `GET /ui-mode?to=terminal|classic` (cookie `twins_ui`; deployment default `TWINS_UI_DEFAULT`, unset = classic). Classic stays the default and recoverable.
 - Preview: `frontend/scripts/preview-dev.mjs` (stub backend 4070 + next dev 3170), launch config `twins-ui-preview`.
 - VERIFIED (throwaway PostgreSQL 16, all 108 migrations): 88 tables carry a per-user column (user_id / owner_user_id / trader_id / owner_id / admin_id); 86 have RLS enabled. The 2 without RLS (`budget_reconciliations`, `user_sessions`) are in the app role's deny-list (`infrastructure/staging/app-role.sql` none_for_runtime): admin doors only / authentication role only. Non-RLS tables such as `decisions`, `signals` carry no per-user column (shared platform data).
-- Fixed: DB-07 drizzle-kit push/generate/studio refused (`b31d6c1`).
+- Fixed: DB-07 drizzle-kit push/generate/studio refused (`b31d6c1`; on this branch the commit is `fe8e02c`).
 - Final IA in `src/terminal/nav.ts`: admin Operate (Command Centre, Intelligence, Opportunities, Research, Decisions) + Manage (Traders, Integrations, AI Agents, System & Audit); trader Trade (Overview, Opportunities, Decisions, Trading, Performance) + Research + Account & Risk. Every former route is absorbed by exactly one area per role.
 - Stage C representative screens (4 Dec), both VERIFIED in the preview (stub backend) at 1440×900 and 375×812, no horizontal scroll:
   - ADMIN Command Centre `src/terminal/areas/admin/CommandCentre.tsx` (`/admin/operations`, opens on the matching tab from `/admin/system`, `/admin/observability`, `/admin/alerts`): tabs Overview (component status from `admin.operations.overview`, open alerts, backup/off-host/restore proof), Alerts (filter, sortable table, detail drawer with rule; Escape closes), Workers & queues (process heartbeats + queue depth from `admin.operations.workers`), Backups & recovery, Operational audit (event-type filter). Read-only; no figure computed in the browser.
@@ -35,6 +35,9 @@ Persistent record so the work can resume after context limits. Newest entries la
 - Found + fixed during Stage C: the app CSP (`style-src` without `'unsafe-inline'`) silently drops every server-rendered `style={…}` attribute. The design system and terminal now use classes only (0 `[style]` attributes inside `.ds`, checked in the DOM). Rule for every rebuilt screen: no inline `style`.
 - Phone layout fixes in the design system: stacked tables are blocks at ≤560 px (were 16 px wider than their panel); cells wrap; mode pill never wraps; metric captions wrap.
 - 4 Dec 07:16 UTC: the CrowdSec ban had expired (4 h, ~05:10 UTC). CrowdSec is Hermes-owned (FC-X04); a read-only investigation confirmed the 9 triggering events were this audit's sub-agents. Personal IP addresses are kept out of this public repository; the evidence report is held privately.
+
+- 4 Dec 2026: production evidence collected read-only on the VPS at 07:54 UTC (psql `count(*)`, container logs, status files, switch names; nothing written, restarted or deleted) and the audit reports finalised with it: BLOCKED production items replaced by VERIFIED / PARTIALLY VERIFIED / UNVERIFIED / BROKEN where the evidence answers; BLOCKED kept only where it still does not. New files added to `docs/final-audit/`: `GAP_REGISTER.md`, `OWNER_DECISIONS_REQUIRED.md`, `OLD_FRONTEND_RETIREMENT_PLAN.md`, `COMPLETE_PRODUCT_AUDIT.md`. Key production facts: 4 users, 0 decisions, paper_orders no rows returned, OWNER_ONLY feed scope active with an empty feed and failing owner-feed/RSS schedules (BROKEN), SMTP secrets empty, `LIVE_TRADING=false`, 0/15 AI routes on.
+- Financial risk policy impact: NO CHANGE
 
 ## Execution checklist (authoritative, from 4 Dec 07:30 UTC "execution reset")
 | # | Item | Status |
@@ -47,5 +50,5 @@ Persistent record so the work can resume after context limits. Newest entries la
 | 6 | typecheck, lint, vitest, e2e, axe, responsive, regression | TODO |
 | 7 | Financial safety verification (no risk/paper/live/broker change) | TODO |
 | 8 | Storage measured Mac + VPS (read-only, 4 Dec 07:54–08:00 UTC) | DONE (evidence held privately; summarised in STORAGE report) |
-| 9 | VPS production evidence (blocked earlier by the ban) collected in one read-only session 07:54 UTC | DONE; to be folded into reports |
-| 10 | Finalise 20 reports + acceptance package | TODO |
+| 9 | VPS production evidence (blocked earlier by the ban) collected in one read-only session 07:54 UTC | DONE; folded into reports 4 Dec |
+| 10 | Finalise 20 reports + acceptance package | IN PROGRESS (reports finalised with production evidence 4 Dec; acceptance package pending) |

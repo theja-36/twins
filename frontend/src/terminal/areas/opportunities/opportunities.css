@@ -1,0 +1,19 @@
+/* ADMIN · Opportunities (terminal): area-local layout only. Every class is prefixed "opp-" and scoped under .ds; colours and spacing come from the ds tokens. */
+.ds .opp-toolbar { display: flex; flex-wrap: wrap; gap: var(--ds-3); align-items: flex-end; padding: var(--ds-3) var(--ds-4); border-bottom: 1px solid var(--ds-border); }
+.ds .opp-toolbar .ds-field { min-width: 180px; flex: 0 1 220px; }
+.ds .opp-quick { display: flex; flex-wrap: wrap; gap: var(--ds-2); padding: var(--ds-3) var(--ds-4) 0; }
+.ds .opp-pager { display: flex; gap: var(--ds-3); align-items: center; padding: var(--ds-3) var(--ds-4); border-top: 1px solid var(--ds-border); }
+.ds .opp-stack { display: flex; flex-direction: column; gap: var(--ds-3); }
+.ds .opp-row { display: flex; flex-wrap: wrap; gap: var(--ds-2); align-items: center; }
+.ds .opp-cell { display: flex; flex-direction: column; gap: 2px; }
+.ds .opp-check { display: flex; gap: var(--ds-2); align-items: flex-start; font-size: var(--ds-fs-13); }
+.ds .opp-check input { margin-top: 3px; }
+.ds .opp-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--ds-3); }
+.ds .opp-form .opp-wide { grid-column: 1 / -1; }
+.ds .opp-plain { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ds-2); font-size: var(--ds-fs-13); }
+.ds .opp-plain .opp-plain { margin-top: var(--ds-1); padding-left: var(--ds-4); color: var(--ds-text-2); font-size: var(--ds-fs-12); }
+.ds .opp-h { margin: 0 0 var(--ds-1); font-size: var(--ds-fs-13); font-weight: 600; }
+.ds .opp-p { margin: 0; font-size: var(--ds-fs-13); }
+.ds .opp-review { border: 1px solid var(--ds-border); border-radius: var(--ds-radius); padding: var(--ds-3); display: flex; flex-direction: column; gap: var(--ds-2); }
+.ds .opp-ev { border-bottom: 1px solid var(--ds-border); padding-bottom: var(--ds-2); }
+.ds .opp-ev:last-child { border-bottom: 0; }

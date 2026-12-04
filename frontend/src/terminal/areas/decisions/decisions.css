@@ -1,0 +1,24 @@
+/* ADMIN · Decisions area (terminal). Layout only; every class is prefixed `dc-` and scoped under `.ds` (the CSP forbids inline style attributes). */
+.ds .dc-stack { display: flex; flex-direction: column; gap: var(--ds-4); }
+.ds .dc-form { display: flex; flex-direction: column; gap: var(--ds-4); margin: 0; }
+.ds .dc-fieldset { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--ds-2); }
+.ds .dc-legend { padding: 0; font-size: var(--ds-fs-13); font-weight: 600; color: var(--ds-text); }
+.ds .dc-radios { display: flex; flex-wrap: wrap; gap: var(--ds-2) var(--ds-4); }
+.ds .dc-radio, .ds .dc-check { display: inline-flex; align-items: flex-start; gap: var(--ds-2); font-size: var(--ds-fs-13); cursor: pointer; }
+.ds .dc-radio input, .ds .dc-check input { margin-top: 2px; flex: none; accent-color: var(--ds-accent); }
+.ds .dc-check { padding: var(--ds-3); border: 1px solid var(--ds-border); border-radius: var(--ds-radius); background: var(--ds-bg-subtle); }
+.ds .dc-meaning { margin: 0; font-size: var(--ds-fs-12); color: var(--ds-text-2); }
+.ds .dc-p { margin: 0; font-size: var(--ds-fs-13); }
+.ds .dc-note { margin: var(--ds-2) 0 0; font-size: var(--ds-fs-12); color: var(--ds-text-2); }
+.ds .dc-list { margin: 0; padding-left: var(--ds-4); display: flex; flex-direction: column; gap: var(--ds-2); font-size: var(--ds-fs-13); list-style: disc; }
+.ds .dc-ok { margin: 0; padding: var(--ds-3) var(--ds-4); border: 1px solid var(--ds-up-border); border-radius: var(--ds-radius-lg); background: var(--ds-up-soft); color: var(--ds-up); font-size: var(--ds-fs-13); }
+.ds .dc-err { margin: 0; padding: var(--ds-2) var(--ds-3); border: 1px solid var(--ds-down-border); border-radius: var(--ds-radius); background: var(--ds-down-soft); color: var(--ds-down); font-size: var(--ds-fs-13); }
+.ds .dc-pager { display: flex; align-items: center; gap: var(--ds-3); padding: var(--ds-3) var(--ds-4); border-top: 1px solid var(--ds-border); font-size: var(--ds-fs-13); }
+.ds .dc-cell { display: inline-flex; align-items: center; gap: var(--ds-2); flex-wrap: wrap; }
+.ds .dc-filters { display: flex; align-items: flex-end; gap: var(--ds-3); flex-wrap: wrap; }
+.ds .dc-filters .ds-search { min-width: 220px; }
+.ds .dc-dialog { width: min(520px, calc(100vw - 32px)); }
+@media (max-width: 560px) {
+  .ds .dc-radios { flex-direction: column; }
+  .ds .dc-filters { flex-direction: column; align-items: stretch; }
+}

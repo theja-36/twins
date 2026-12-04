@@ -1,0 +1,21 @@
+/* Research area (terminal). Area-prefixed classes, scoped under .ds; the CSP forbids inline style attributes, so every layout tweak is a class here. */
+.ds .rs-stack { display: flex; flex-direction: column; gap: var(--ds-4); min-width: 0; }
+.ds .rs-subhead { margin-top: var(--ds-3); font-size: var(--ds-fs-13); font-weight: 600; color: var(--ds-text); }
+.ds .rs-form { display: grid; gap: var(--ds-3); max-width: 560px; padding-top: var(--ds-3); border-top: 1px solid var(--ds-border); }
+.ds .rs-form-title { font-size: var(--ds-fs-13); font-weight: 600; }
+.ds .rs-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-2); }
+.ds .rs-checks { display: grid; gap: var(--ds-1); border: 0; padding: 0; margin: 0; }
+.ds .rs-checks legend { font-size: var(--ds-fs-12); font-weight: 500; margin-bottom: var(--ds-1); }
+.ds .rs-checks label { display: flex; align-items: center; gap: var(--ds-2); font-size: var(--ds-fs-12); }
+.ds .rs-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--ds-2); }
+.ds .rs-steps li { display: flex; flex-direction: column; gap: 2px; padding: var(--ds-2) var(--ds-3); border: 1px solid var(--ds-border); border-radius: var(--ds-radius); }
+.ds .rs-steps li[data-state="done"] { border-color: var(--ds-up-border); }
+.ds .rs-step-name { font-size: var(--ds-fs-13); font-weight: 500; }
+.ds .rs-card { display: flex; flex-direction: column; gap: var(--ds-2); padding: var(--ds-3) var(--ds-4); border-bottom: 1px solid var(--ds-border); }
+.ds .rs-card:last-child { border-bottom: 0; }
+.ds .rs-card-title { font-size: var(--ds-fs-13); font-weight: 600; }
+.ds .rs-bullets { list-style: disc; padding-left: var(--ds-5); display: grid; gap: 2px; font-size: var(--ds-fs-12); }
+.ds .rs-wrap { white-space: normal; overflow-wrap: anywhere; }
+.ds .rs-file { font-size: var(--ds-fs-12); }
+.ds .rs-classic { min-width: 0; overflow-x: auto; }
+@media (max-width: 560px) { .ds .rs-form { max-width: none; } }
