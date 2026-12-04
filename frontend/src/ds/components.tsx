@@ -80,7 +80,7 @@ export function Metrics({ children, label }: { children: ReactNode; label: strin
 
 /* ── key-value ──────────────────────────────────────────────────────────────── */
 export function KeyValue({ rows }: { rows: Array<[ReactNode, ReactNode]> }) {
-  return <dl className="ds-kv">{rows.map(([k, v], i) => <div key={i} style={{ display: "contents" }}><dt>{k}</dt><dd>{v ?? <span className="ds-faint">Not available</span>}</dd></div>)}</dl>;
+  return <dl className="ds-kv">{rows.map(([k, v], i) => <div key={i} className="ds-kv-row"><dt>{k}</dt><dd>{v ?? <span className="ds-faint">Not available</span>}</dd></div>)}</dl>;
 }
 
 /* ── tabs (WAI-ARIA tabs pattern) ───────────────────────────────────────────── */
@@ -116,7 +116,7 @@ export function DataTable<R>({ caption, rows, columns, rowKey, onOpen, selected,
       <table className="ds-table" data-stack="">
         <caption className="ds-sr">{caption}</caption>
         <thead><tr>{columns.map((c) => (
-          <th key={c.key} scope="col" data-num={c.num ? "" : undefined} style={c.width ? { width: c.width } : undefined} aria-sort={sort?.key === c.key ? (sort.dir === 1 ? "ascending" : "descending") : undefined}>
+          <th key={c.key} scope="col" data-num={c.num ? "" : undefined} data-w={c.width ?? undefined} aria-sort={sort?.key === c.key ? (sort.dir === 1 ? "ascending" : "descending") : undefined}>
             {c.sort ? <button type="button" onClick={() => setSort((s) => (s?.key === c.key ? { key: c.key, dir: s.dir === 1 ? -1 : 1 } : { key: c.key, dir: 1 }))}>{c.header}{sort?.key === c.key ? (sort.dir === 1 ? <ArrowUp size={12} aria-hidden /> : <ArrowDown size={12} aria-hidden />) : <ChevronsUpDown size={12} aria-hidden />}</button> : c.header}
           </th>))}</tr></thead>
         <tbody>{sorted.map((r) => { const k = rowKey(r); return (
@@ -154,7 +154,7 @@ export function Toolbar({ children }: { children: ReactNode }) { return <div cla
 
 /* ── states ─────────────────────────────────────────────────────────────────── */
 export function Loading({ rows = 4, label = "Loading" }: { rows?: number; label?: string }) {
-  return <div className="ds-state" role="status" aria-live="polite"><span className="ds-sr">{label}</span>{Array.from({ length: rows }, (_, i) => <span key={i} className="ds-skeleton" style={{ width: `${92 - i * 11}%` }} />)}</div>;
+  return <div className="ds-state" role="status" aria-live="polite"><span className="ds-sr">{label}</span>{Array.from({ length: rows }, (_, i) => <span key={i} className="ds-skeleton" data-i={i} />)}</div>;
 }
 export function EmptyState({ title, children, action, center }: { title: string; children?: ReactNode; action?: ReactNode; center?: boolean }) {
   return <div className="ds-state" data-center={center ? "" : undefined}><span className="ds-state-icon"><Inbox aria-hidden /></span><span className="ds-state-title">{title}</span>{children && <span>{children}</span>}{action}</div>;
@@ -167,7 +167,7 @@ export function PermissionState({ what }: { what: string }) {
 }
 /** A capability that exists but cannot work right now: names the missing dependency and the action that unblocks it. Never a fabricated result. */
 export function Unavailable({ title, reason, action }: { title: string; reason: ReactNode; action?: ReactNode }) {
-  return <div className="ds-callout" data-tone="warn" role="note"><AlertTriangle aria-hidden /><div><strong>{title}</strong><div className="ds-muted">{reason}</div>{action && <div style={{ marginTop: 6 }}>{action}</div>}</div></div>;
+  return <div className="ds-callout" data-tone="warn" role="note"><AlertTriangle aria-hidden /><div><strong>{title}</strong><div className="ds-muted">{reason}</div>{action && <div className="ds-mt-2">{action}</div>}</div></div>;
 }
 export function Callout({ tone = "info", children }: { tone?: "info" | "warn" | "bad"; children: ReactNode }) { return <div className="ds-callout" data-tone={tone} role="note">{children}</div>; }
 
@@ -228,7 +228,7 @@ export function ConfirmDialog({ open, title, body, confirmLabel, tone = "primary
         <div className="ds-dialog-body">
           <h2 className="ds-dialog-title" id="ds-dialog-title">{title}</h2>
           <div className="ds-muted">{body}</div>
-          <div className="ds-toolbar" style={{ justifyContent: "flex-end", marginTop: 8 }}>
+          <div className="ds-toolbar ds-toolbar-end">
             <Button onClick={onClose} disabled={busy}>Cancel</Button>
             <Button variant={tone} onClick={onConfirm} disabled={busy} autoFocus>{busy ? "Working…" : confirmLabel}</Button>
           </div>

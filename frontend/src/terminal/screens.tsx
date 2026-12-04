@@ -4,8 +4,12 @@
  */
 import type { ComponentType } from "react";
 import type { PublicUser } from "@twins/api-contracts";
+import { CommandCentre } from "./areas/admin/CommandCentre";
+import { TraderOverview } from "./areas/trader/TraderOverview";
 
 export type TerminalScreen = ComponentType<{ user: PublicUser; path: string }>;
-const SCREENS: Record<string, TerminalScreen> = {};
+const SCREENS: Record<string, TerminalScreen> = {
+  "/": TraderOverview,
+  ...Object.fromEntries(["/admin/operations", "/admin/system", "/admin/observability", "/admin/alerts"].map((p) => [p, CommandCentre])),
+};
 export function terminalScreen(path: string): TerminalScreen | null { return SCREENS[path] ?? null; }
-export function registerTerminalScreens(map: Record<string, TerminalScreen>): void { Object.assign(SCREENS, map); }

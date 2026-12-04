@@ -24,10 +24,10 @@ export function TerminalShell({ initialUser, children }: { initialUser: PublicUs
   return (
     <div className="ds">
       <UserCacheGuard userId={user.id} />
-      <a className="ds-sr" href="#main" style={{ position: "absolute" }}>Skip to content</a>
+      <a className="ds-sr ds-skip" href="#main">Skip to content</a>
       <div className="ds-app">
         <aside className="ds-side" data-open={open ? "true" : "false"} aria-label="Primary">
-          <div className="ds-brand"><span className="ds-brand-mark" aria-hidden>TW</span>TWINS<span className="ds-faint" style={{ fontWeight: 500, fontSize: 12, marginLeft: "auto" }}>{admin ? "Admin" : "Trader"}</span></div>
+          <div className="ds-brand"><span className="ds-brand-mark" aria-hidden>TW</span>TWINS<span className="ds-brand-role">{admin ? "Admin" : "Trader"}</span></div>
           <nav className="ds-nav">
             {groups.map((g) => (
               <div className="ds-nav-group" key={g.label}>
@@ -39,8 +39,8 @@ export function TerminalShell({ initialUser, children }: { initialUser: PublicUs
             ))}
           </nav>
           <div className="ds-side-foot">
-            <div style={{ fontWeight: 600, color: "var(--ds-text)" }}>{user.displayName}</div>
-            <div className="ds-faint" style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{user.email}</div>
+            <div className="ds-side-user">{user.displayName}</div>
+            <div className="ds-faint ds-ellipsis">{user.email}</div>
           </div>
         </aside>
         {open && <div className="ds-scrim" onClick={() => setOpen(false)} aria-hidden />}

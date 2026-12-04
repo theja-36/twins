@@ -13,16 +13,16 @@ export interface AreaGroup { label: string; areas: Area[] }
 const ADMIN: AreaGroup[] = [
   { label: "Operate", areas: [
     { id: "command", label: "Command Centre", path: "/admin/operations", icon: "command", absorbs: ["/admin/system", "/admin/observability", "/admin/alerts", "/alerts"] },
-    { id: "intelligence", label: "Intelligence", path: "/market", icon: "intelligence", absorbs: ["/channels", "/quant/signals", "/quant/knowledge", "/insights"] },
+    { id: "intelligence", label: "Intelligence", path: "/market", icon: "intelligence", absorbs: ["/channels", "/quant/signals", "/quant/knowledge", "/admin/message-labels"] },
     { id: "opportunities", label: "Opportunities", path: "/opportunities", icon: "opportunities" },
-    { id: "research", label: "Research", path: "/research", icon: "research", absorbs: ["/quant", "/quant/data", "/quant/validation", "/quant/opportunities", "/quant/learning", "/quant/alerts", "/quant/options"] },
+    { id: "research", label: "Research", path: "/research", icon: "research", absorbs: ["/quant", "/quant/validation", "/quant/opportunities", "/quant/learning", "/quant/alerts", "/insights"] },
     { id: "decisions", label: "Decisions", path: "/strategies", icon: "decisions", absorbs: ["/admin/distribution", "/admin/emergency-policy", "/admin/management-policy"] },
   ] },
   { label: "Manage", areas: [
     { id: "traders", label: "Traders", path: "/admin/traders", icon: "traders", absorbs: ["/admin/users"] },
-    { id: "integrations", label: "Integrations", path: "/integrations", icon: "integrations", absorbs: ["/providers", "/admin/data-sources", "/admin/news-approvals", "/admin/experts", "/admin/marketplace"] },
+    { id: "integrations", label: "Integrations", path: "/integrations", icon: "integrations", absorbs: ["/providers", "/admin/data-sources", "/admin/news-approvals", "/admin/experts", "/admin/marketplace", "/admin/datasets", "/quant/options", "/quant/data"] },
     { id: "agents", label: "AI Agents", path: "/admin/ai", icon: "agents" },
-    { id: "system", label: "System & Audit", path: "/admin/audit", icon: "system", absorbs: ["/admin/datasets", "/admin/message-labels"] },
+    { id: "system", label: "System & Audit", path: "/admin/audit", icon: "system", absorbs: ["/settings", "/account"] },
   ] },
 ];
 const TRADER: AreaGroup[] = [
@@ -37,7 +37,7 @@ const TRADER: AreaGroup[] = [
     { id: "research", label: "Research", path: "/quant", icon: "research", absorbs: ["/quant/data", "/quant/validation", "/quant/opportunities", "/quant/learning", "/quant/alerts", "/quant/options", "/quant/signals", "/quant/knowledge"] },
   ] },
   { label: "Account", areas: [
-    { id: "account", label: "Account & Risk", path: "/capital-risk", icon: "account", absorbs: ["/settings", "/account", "/integrations"] },
+    { id: "account", label: "Account & Risk", path: "/capital-risk", icon: "account", absorbs: ["/settings", "/account", "/integrations", "/alerts"] },
   ] },
 ];
 

@@ -194,3 +194,24 @@
   .ds .ds-crumbs > span:not(:last-child), .ds .ds-crumbs > svg { display: none; }
   .ds .ds-top .ds-hide-narrow { display: none; }
 }
+
+/* CSP: the app forbids inline style attributes (style-src has no 'unsafe-inline'), so every layout tweak is a class. */
+.ds .ds-kv-row { display: contents; }
+.ds .ds-mt-2 { margin-top: 6px; }
+.ds .ds-toolbar-end { justify-content: flex-end; margin-top: 8px; }
+.ds .ds-strong { font-weight: 500; }
+.ds .ds-small { font-size: 12px; }
+.ds .ds-xsmall { font-size: 11px; }
+.ds .ds-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds .ds-brand-role { color: var(--ds-text-3, var(--ds-text-2)); font-weight: 500; font-size: 12px; margin-left: auto; }
+.ds .ds-side-user { font-weight: 600; color: var(--ds-text); }
+.ds .ds-skip:focus { position: fixed; left: 12px; top: 8px; width: auto; height: auto; clip: auto; z-index: 100; background: var(--ds-bg); padding: 6px 10px; border-radius: 6px; box-shadow: var(--ds-shadow-2, 0 2px 8px rgba(0,0,0,.12)); }
+.ds .ds-skeleton[data-i="0"] { width: 92%; } .ds .ds-skeleton[data-i="1"] { width: 81%; } .ds .ds-skeleton[data-i="2"] { width: 70%; } .ds .ds-skeleton[data-i="3"] { width: 59%; } .ds .ds-skeleton[data-i="4"] { width: 48%; }
+.ds .ds-table th[data-w="190px"] { width: 190px; } .ds .ds-table th[data-w="120px"] { width: 120px; } .ds .ds-table th[data-w="90px"] { width: 90px; }
+@media (max-width: 560px) {
+  .ds .ds-table[data-stack], .ds .ds-table[data-stack] tbody { display: block; width: 100%; }
+  .ds .ds-table[data-stack] td > * { min-width: 0; overflow-wrap: anywhere; }
+}
+.ds .ds-mode { white-space: nowrap; flex-shrink: 0; }
+@media (max-width: 560px) { .ds .ds-table[data-stack] td { white-space: normal; } .ds .ds-table[data-stack] td::before { flex-shrink: 0; } }
+@media (max-width: 560px) { .ds .ds-metric-sub { white-space: normal; overflow: visible; text-overflow: clip; } }
