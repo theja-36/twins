@@ -103,10 +103,6 @@
    "TRADER": false,
    "ADMIN": true
   },
-  "/quant/options": {
-   "TRADER": false,
-   "ADMIN": true
-  },
   "/decisions": {
    "TRADER": true,
    "ADMIN": false
@@ -167,18 +163,6 @@
    "TRADER": false,
    "ADMIN": true
   },
-  "/admin/experts": {
-   "TRADER": false,
-   "ADMIN": true
-  },
-  "/admin/marketplace": {
-   "TRADER": false,
-   "ADMIN": true
-  },
-  "/admin/datasets": {
-   "TRADER": false,
-   "ADMIN": true
-  },
   "/decisions/[id]": {
    "TRADER": true,
    "ADMIN": false
@@ -208,6 +192,22 @@
    "ADMIN": true
   },
   "/admin/management-policy": {
+   "TRADER": false,
+   "ADMIN": true
+  },
+  "/brokers": {
+   "TRADER": true,
+   "ADMIN": false
+  },
+  "/live": {
+   "TRADER": true,
+   "ADMIN": false
+  },
+  "/integrations/kite/sign-in": {
+   "TRADER": false,
+   "ADMIN": true
+  },
+  "/admin/signal-history": {
    "TRADER": false,
    "ADMIN": true
   }

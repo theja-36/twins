@@ -34,6 +34,8 @@ export async function runCandidateResearch(candidate: ResearchCandidate & { expi
   /** The contract record in force for an option candidate, when a contract master exists (none is configured yet: the mapping then says CONTRACT_MASTER_UNAVAILABLE). */
   contract?: ContractFacts | null;
   registry: AgentRegistry; config: AgentEngineConfig; sink: ResearchPackageSink; deps?: OrchestrationDeps; sourceIntelligence?: Record<string, unknown> | null; refuse?: (action: string) => Promise<void>;
+  /** E2E-01: a Telegram candidate's stored revision state and send time (research/telegramContext.ts). */
+  signalContext?: NonNullable<Parameters<typeof candidateToAgentInputs>[1]>["signalContext"];
 }): Promise<CandidateResearchResult> {
   if (!o.config.enabled) return { skipped: "ENGINE_DISABLED" };
   const now = (o.deps?.now ?? (() => new Date()))();
@@ -41,7 +43,7 @@ export async function runCandidateResearch(candidate: ResearchCandidate & { expi
   await (o.refuse ?? refuseUnlessSafe)("agent_engine.run");
   const config = requiredAgentsFor(candidate, o.config); // D17b: the required list for THIS candidate; the plan, the synthesis and the stored run identity all use it
   const plan = o.registry.resolve(config); // a mis-wired graph throws: a broken engine must not run
-  const inputs = candidateToAgentInputs(candidate, { sourceIntelligence: o.sourceIntelligence ?? null });
+  const inputs = candidateToAgentInputs(candidate, { sourceIntelligence: o.sourceIntelligence ?? null, signalContext: o.signalContext ?? null });
   const outcome = await orchestrate(plan, config, inputs, { riskDecisionId: candidate.id, decisionVersion: 1 }, o.deps);
   // The run's identity and its per-agent records travel WITH the package: the sink stores them in one transaction, and a second attempt of the same run finds the package that is already stored (G-43, G-44).
   const runKey = researchRunKey(candidate.id, outcome.results, config), agentRuns = toAgentRunRecords(outcome);

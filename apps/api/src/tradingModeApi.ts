@@ -18,7 +18,7 @@ import { body, query } from "./userApi.js";
 type Env = Record<string, string | undefined>;
 /** The data the routes read and write, each call scoped to the session's user (row-level security in the database). Injected so the route rules are testable without a database. */
 export interface TradingModeStore {
-  selection(userId: string): Promise<{ version: number; requestedMode: "PAPER"; createdAt: string } | null>;
+  selection(userId: string): Promise<{ version: number; requestedMode: "PAPER" | "LIVE"; createdAt: string } | null>;
   /** the platform owner's latest live-trading authorisation (read-only here) */
   ownerAuthorisation(): Promise<{ authorised: boolean } | null>;
   accounts(userId: string): Promise<Array<{ name: string; tradingMode: string }>>;
@@ -36,13 +36,18 @@ export async function liveGateFacts(store: Pick<TradingModeStore, "ownerAuthoris
   return { ...NO_LIVE_GATES_MET, OWNER_AUTHORISATION: auth?.authorised === true };
 }
 
-export interface TradingModeDeps { auth: AuthService; store: TradingModeStore; env?: Env }
+/**
+ * Owner decision 5 Dec 2026 (per-trader live trading): when the broker module is wired, `liveFacts` supplies the gate facts from the per-trader activation computation
+ * (packages/brokers/src/activation.ts, mapped by `legacyGateFacts`), so this read shows the same effective mode as /brokers/mode. LIVE is selected through POST /brokers/mode
+ * (password re-authentication and a typed confirmation); POST /trading-mode keeps refusing LIVE. Without `liveFacts` the behaviour is exactly the 0107 one.
+ */
+export interface TradingModeDeps { auth: AuthService; store: TradingModeStore; env?: Env; liveFacts?: (userId: string) => Promise<Partial<LiveGateFacts>> }
 export function registerTradingModeRoutes(app: FastifyInstance, d: TradingModeDeps): void {
   const env = (): Env => d.env ?? process.env;
   const send = (reply: FastifyReply, e: unknown): FastifyReply => { const { status, body: b } = toErrorBody(e); return reply.code(status).send(b); };
   const who = async (req: FastifyRequest, perm: Permission): Promise<string> => { const a = await requireSession(d.auth, req); const u = ownerScope(a.principal); authorize(a.principal, perm, u); return u; };
   const state = async (u: string): Promise<{ state: TradingModeState; version: number; selectedAt: string | null }> => {
-    const [sel, facts] = await Promise.all([d.store.selection(u), liveGateFacts(d.store)]);
+    const [sel, facts] = await Promise.all([d.store.selection(u), d.liveFacts ? d.liveFacts(u) : liveGateFacts(d.store)]);
     return { state: computeTradingMode({ requested: sel?.requestedMode ?? "PAPER", facts }), version: sel?.version ?? 0, selectedAt: sel?.createdAt ?? null };
   };
 
@@ -56,8 +61,8 @@ export function registerTradingModeRoutes(app: FastifyInstance, d: TradingModeDe
     query(req as never, []);
     const [{ state: s, version, selectedAt }, accounts, rule] = await Promise.all([state(u), d.store.accounts(u), d.store.autoExecution(u)]);
     const guard = evaluateLiveGuard(env());
-    const execution = { engine: "PAPER" as const, accounts: accounts.map((a) => ({ name: a.name, tradingMode: a.tradingMode })), autoExecution: { enabled: rule?.enabled ?? false, mode: rule ? rule.mode : null }, environmentPaperOnly: guard.ok, brokerOrders: false as const };
-    const consistent = guard.ok && modesConsistent(s, { engine: "PAPER", accountModes: accounts.map((a) => a.tradingMode), autoExecutionMode: rule ? rule.mode : null });
+    const execution = { engine: "PAPER" as const, accounts: accounts.map((a) => ({ name: a.name, tradingMode: a.tradingMode })), autoExecution: { enabled: rule?.enabled ?? false, mode: rule ? rule.mode : null }, environmentPaperOnly: guard.ok && !guard.liveAllowed, brokerOrders: s.effective === "LIVE" };
+    const consistent = guard.ok && !guard.liveAllowed && modesConsistent(s, { engine: "PAPER", accountModes: accounts.map((a) => a.tradingMode), autoExecutionMode: rule ? rule.mode : null });
     reply.header("cache-control", "no-store");
     return { version: s.version, requested: s.requested, effective: s.effective, selection: { version, selectedAt }, live: s.live, execution, consistent,
       notes: ["Paper Trading is the only mode TWINS runs today: orders are simulated with paper fills; no order ever reaches a broker and no real money is used.", "Live Trading stays locked until every activation gate is met; selecting it here is refused and recorded.", "Your automatic paper trading rule, risk policy, limits and the kill switch are unchanged by this choice."] };

@@ -19,6 +19,8 @@ import { IntegrationService } from "../../../apps/api/src/integrations/service";
 import { NewsSourceService } from "../../../apps/api/src/news/sourceService";
 import { runFeedScheduleTick, type FeedScheduleDeps } from "../../../apps/api/src/news/feedSchedule";
 import { closeClients, db, owner } from "../support/tradingPipeline";
+import { dbAs, dropRoles, roleFromScripts } from "../support/rolePools";
+import { runWithSchedulePrincipal } from "../../../packages/database/src/withUser";
 
 const store = sqlAuthStore(db), auth = new AuthService({ store, audit: sqlAuditSink(db), config: { scrypt: { N: 2 ** 10, r: 8, p: 1 } } });
 const cipher = new EnvelopeCipher(loadKeyRing({ TWINS_SECRET_KEYS: JSON.stringify({ k1: randomBytes(32).toString("base64") }), TWINS_SECRET_ACTIVE_KEY: "k1" }));
@@ -96,6 +98,28 @@ describe("NW-02 scheduled feed collection through the existing lifecycle", () =>
     expect(ev).toEqual([{ headline: "A" }]); // kept, never overwritten; no second version is written by the RSS path
   });
 
+  it("0108: the same tick on the schedule's OWN role (no session, no owner connection) collects for the allow-listed owner; the API role is refused (42501), as in production on 4 Dec", async () => {
+    const role = `nw02_sched_${RUN.replace(/-/g, "")}`, app = `nw02_app_${RUN.replace(/-/g, "")}`, o = await owner();
+    await roleFromScripts(o as never, role, ["app", "feedSchedule"], { owner_feed_users: "", news_feed_users: A.id });
+    await roleFromScripts(o as never, app, ["app"]);
+    const s = dbAs(role), a = dbAs(app);
+    try {
+      const svc = new NewsSourceService({ db: s.db as never, cipher, now: () => new Date(clock.t), feed: { fetch: fetchFake, resolve: noResolve }, sleep: async () => undefined, runWaitMs: 1, annotate: false });
+      const bound = <T,>(fn: () => Promise<T>) => runWithSchedulePrincipal("NEWS_FEED", fn);
+      clock.t += 61 * MIN; net.seen = 0;
+      const refused = await runFeedScheduleTick({ ...deps(), listInstances: (u) => listIntegrationInstances(a.db as never, u) });
+      expect(refused).toMatchObject({ failed: 1, started: 0, lastError: "42501" }); expect(net.seen).toBe(0);
+      net.next.push({ status: 200, body: RSS(item("C", `https://www.federalreserve.gov/c-${RUN}`)) });
+      const ok = await runFeedScheduleTick({ owners: [A.id, ADM.id], now: () => new Date(clock.t),
+        listInstances: (u) => bound(() => listIntegrationInstances(s.db as never, u)), listRuns: (u, id) => bound(() => listCollectionRuns(s.db as never, u, id, 10)),
+        collect: (u, id, key) => bound(() => svc.collect(u, id, { idempotencyKey: key, trigger: "SCHEDULE" })) });
+      expect(ok).toMatchObject({ started: 1, failed: 1, lastError: "42501" }); // A's feed collected; ADM is not on the allow-list, so the door refuses their listing (insufficient_privilege)
+      expect(net.seen).toBe(1);
+      const last = (await q<{ trigger: string; status: string; inserted: number }>("select trigger, status, inserted from news_collection_runs where instance_id = $1 order by started_at desc limit 1", [id]))[0];
+      expect(last).toMatchObject({ trigger: "SCHEDULE", status: "SUCCEEDED", inserted: 1 });
+    } finally { await s.pool.end(); await a.pool.end(); await dropRoles(o as never, [role, app]); }
+  });
+
   it("the publisher's Retry-After is honoured by the schedule: no request before it has passed", async () => {
     clock.t += 61 * MIN; net.next.push({ status: 429, headers: { "retry-after": "86400" } });
     expect(await runFeedScheduleTick(deps())).toMatchObject({ started: 1 });
@@ -103,6 +127,6 @@ describe("NW-02 scheduled feed collection through the existing lifecycle", () =>
     expect(await runFeedScheduleTick(deps())).toMatchObject({ started: 0, notDue: { RETRY_AFTER: 1 } });
     expect(net.seen).toBe(0);
     const scheduled = await q<{ n: number }>("select count(*)::int n from news_collection_runs where instance_id = $1 and trigger = 'SCHEDULE'", [id]);
-    expect(scheduled[0]!.n).toBe(3);
+    expect(scheduled[0]!.n).toBe(4); // three SCHEDULE runs from the owner connection above, and one from the 0108 schedule role
   });
 });

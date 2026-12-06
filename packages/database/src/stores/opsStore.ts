@@ -121,6 +121,15 @@ export async function resolveAlertsExcept(db: X, stillFiring: Array<{ ruleId: st
 export async function markAlertDelivery(db: X, id: string, delivered: boolean): Promise<void> {
   await db.execute(sql`update ops_alerts set delivery_attempts = delivery_attempts + 1, last_delivery_at = now(), delivery_state = ${delivered ? "DELIVERED" : "FAILED"}, delivered_at = case when ${delivered} then now() else delivered_at end where id = ${id}::uuid`);
 }
+/**
+ * Final audit SA-12: an alert raised while no destination was configured is recorded NOT_CONFIGURED, and a later sighting keeps that state (only an escalation re-arms delivery). On the VPS
+ * the capture-gap alert opened on the Mac before the cut-over (1738 occurrences) and the worker's CRITICAL integrity alert (raised with no sender by design: the worker sends nothing) were therefore
+ * never delivered, although the scheduler had a working relay. Called by the scheduler WHEN it has a destination: every OPEN alert still NOT_CONFIGURED is owed a delivery (PENDING). INFO alerts
+ * and rules that never deliver are NOT_REQUIRED, never NOT_CONFIGURED, so nothing else is touched. Returns the re-armed rows.
+ */
+export async function armUndeliveredAlerts(db: X): Promise<AlertRecord[]> {
+  return rowsOf(await db.execute(sql`update ops_alerts set delivery_state = 'PENDING' where state = 'OPEN' and delivery_state = 'NOT_CONFIGURED' and severity <> 'INFO' returning *`)).map(mapAlert);
+}
 /** OPEN alerts still owed an external delivery (PENDING, or FAILED with attempts left and the back-off elapsed). */
 export async function alertsAwaitingDelivery(db: X, maxAttempts: number, backoffMs: number): Promise<AlertRecord[]> {
   return rowsOf(await db.execute(sql`select * from ops_alerts where state = 'OPEN' and (delivery_state = 'PENDING' or (delivery_state = 'FAILED' and delivery_attempts < ${maxAttempts} and (last_delivery_at is null or last_delivery_at < now() - make_interval(secs => ${Math.round(backoffMs / 1000)})))) order by first_seen_at limit 50`)).map(mapAlert);

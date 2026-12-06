@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ALL_PERMISSIONS, roleHasPermission } from "@twins/api-contracts";
@@ -8,7 +8,7 @@ import { SCREENS, WORKSPACES, breadcrumbFor, canView, canViewDetail, findScreen,
 describe("screen registry", () => {
   it("has the documented screens with unique ids and paths, each with a purpose, and permissions that exist", () => {
     expect(new Set(SCREENS.map((s) => s.id)).size).toBe(SCREENS.length); expect(new Set(SCREENS.map((s) => s.path)).size).toBe(SCREENS.length);
-    expect(SCREENS.map((s) => s.id).sort((a, b) => a - b)).toEqual([1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48]); // 48 Management policy (Phase 9 step 38: the owner's management policy, administrator, Monitoring); 47 Emergency policy (Phase 9 step 37: the owner's emergency-position policy, administrator, Monitoring); 46 Message labels (Phase 9 step 32: the human-labelled accuracy check, administrator, Monitoring); 45 What if (Phase 9 step 30: hypothetical results of decisions not taken, hidden, reached from Performance); 44 Learn (Phase 2, trading education); 39 Signals, 40 Trader Management, 41 Distribution (D27), 42 Historical Signal Intelligence (D32), 43 Telegram Channels
+    expect(SCREENS.map((s) => s.id).sort((a, b) => a - b)).toEqual([1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34, 35, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52]); // 52 Signal history (5 Dec 2026: the administrator's signal channel history, evaluation and learned rules, hidden, Settings › Tools); 5 Dec 2026 admin audit (docs/final-audit/ADMIN_SCREEN_AUDIT.md): 26 Integration Experts, 27 Marketplace Review, 36 Options Data Coverage and 37 Platform Datasets left the admin interface (their API routes stay); // 49 Brokers and 50 Live orders (5 Dec 2026, T3: the trader's own broker accounts and live orders); 51 Kite sign-in (T4: the administrator's one-click Kite sign-in, hidden); 48 Management policy (Phase 9 step 38: the owner's management policy, administrator, Monitoring); 47 Emergency policy (Phase 9 step 37: the owner's emergency-position policy, administrator, Monitoring); 46 Message labels (Phase 9 step 32: the human-labelled accuracy check, administrator, Monitoring); 45 What if (Phase 9 step 30: hypothetical results of decisions not taken, hidden, reached from Performance); 44 Learn (Phase 2, trading education); 39 Signals, 40 Trader Management, 41 Distribution (D27), 42 Historical Signal Intelligence (D32), 43 Telegram Channels
     for (const s of SCREENS) { expect(s.purpose.length).toBeGreaterThan(20); if (s.permission) expect(ALL_PERMISSIONS).toContain(s.permission); }
   });
   it("ADMIN sees the platform: intelligence, quant and learning, traders, integrations and monitoring; never a private TRADING screen", () => {
@@ -30,24 +30,24 @@ describe("screen registry", () => {
   it("the TRADER rail is Home and six screens (Phase 2: + Learn); the ADMIN rail is the overview and five groups", () => {
     expect(WORKSPACES).toEqual(["TRADE", "INTELLIGENCE", "RESEARCH", "TRADERS", "PLATFORM", "MONITORING"]);
     const t = navFor("TRADER"); expect(t.map((g) => g.workspace)).toEqual([null, "TRADE"]);
-    expect(t.flatMap((g) => g.items).map((s) => s.title)).toEqual(["Home", "Signals", "Trading", "Portfolio", "Performance", "Learn", "Settings"]); // Phase 2: + Learn (trading education)
+    expect(t.flatMap((g) => g.items).map((s) => s.title)).toEqual(["Home", "Signals", "Trading", "Portfolio", "Performance", "Learn", "Settings"]); // Phase 2: + Learn (trading education); 6 Dec 2026: Brokers and Live orders are sections (hidden), not rail entries
     const a = navFor("ADMIN"); expect(a.map((g) => g.workspace)).toEqual([null, "INTELLIGENCE", "RESEARCH", "TRADERS", "PLATFORM", "MONITORING"]);
     expect(a[0]!.items.map((s) => s.title)).toEqual(["Platform overview"]);
     expect(a.find((g) => g.workspace === "TRADERS")!.items.map((s) => s.title)).toEqual(["Trader Management", "Distribution", "Users & Access"]);
-    expect(a.find((g) => g.workspace === "RESEARCH")!.items.map((s) => s.title)).toEqual(expect.arrayContaining(["Quant Lab", "Historical Data Centre", "Platform Datasets"]));
+    expect(a.find((g) => g.workspace === "RESEARCH")!.items.map((s) => s.title)).toEqual(expect.arrayContaining(["Quant Lab", "Historical Data Centre"]));
     expect(a.find((g) => g.workspace === "PLATFORM")!.items.map((s) => s.title)).toEqual(expect.arrayContaining(["Integration Hub", "Data Providers"]));
   });
   it("hidden screens keep their routes and gates but are not in the trader's rail (reached from Settings, Signals or a link)", () => {
-    for (const path of ["/capital-risk", "/account", "/alerts", "/approvals", "/decisions", "/integrations", "/what-if"]) { const s = findScreen(path)!; expect(s.hidden, path).toBe(true); expect(canView("TRADER", s), path).toBe(true); expect(navFor("TRADER").flatMap((g) => g.items).some((x) => x.path === path), path).toBe(false); }
+    for (const path of ["/capital-risk", "/account", "/alerts", "/approvals", "/decisions", "/integrations", "/what-if", "/brokers", "/live"]) { const s = findScreen(path)!; expect(s.hidden, path).toBe(true); expect(canView("TRADER", s), path).toBe(true); expect(navFor("TRADER").flatMap((g) => g.items).some((x) => x.path === path), path).toBe(false); }
   });
   it("mobile bottom navigation: five items for a TRADER, four for an ADMIN, none leading to a screen the role cannot view", () => {
     const t = mobileNavFor("TRADER"), a = mobileNavFor("ADMIN"); expect(t.map((m) => m.label)).toEqual(["Home", "Signals", "Trading", "Portfolio", "Results"]); expect(a.map((m) => m.label)).toEqual(["Platform", "Intelligence", "Quant", "Traders"]);
     for (const [role, items] of [["TRADER", t], ["ADMIN", a]] as const) for (const m of items) expect(canView(role, findScreen(m.href)!), `${role} ${m.href}`).toBe(true);
   });
-  it("FE-16: every screen has its real component in the catch-all page (no placeholder exists: an unmapped screen would be a 404), and the stale stage/gap metadata is gone", () => {
-    const page = readFileSync(join(process.cwd(), "src/app/(shell)/[[...slug]]/page.tsx"), "utf8");
-    for (const s of SCREENS) expect(page.includes(`"${s.path}"`), `${s.path} has no branch in the catch-all page`).toBe(true);
-    expect(page).not.toContain("ScreenFoundation screen="); for (const s of SCREENS) { expect(s).not.toHaveProperty("gap"); expect(s).not.toHaveProperty("arrivesIn"); }
+  it("FE-16: every screen has a real screen in the rebuilt route map (no placeholder exists: an unmapped screen would be a 404), and the stale stage/gap metadata is gone", () => {
+    const map = readFileSync(join(process.cwd(), "src/screens/index.ts"), "utf8");
+    for (const s of SCREENS) expect(map.includes(`"${s.path}"`), `${s.path} has no screen in src/screens/index.ts`).toBe(true);
+    expect(existsSync(join(process.cwd(), "src/screens/shared/Rebuilding.tsx"))).toBe(false); for (const s of SCREENS) { expect(s).not.toHaveProperty("gap"); expect(s).not.toHaveProperty("arrivesIn"); }
   });
   it("breadcrumbs name the workspace and the screen; unknown paths say so", () => {
     expect(breadcrumbFor("/paper")).toEqual([{ label: "Trade" }, { label: "Trading" }]); expect(breadcrumbFor("/")).toEqual([{ label: "Home" }]); expect(breadcrumbFor("/nope")).toEqual([{ label: "Not found" }]); expect(breadcrumbFor("/design-system")).toEqual([{ label: "Design system" }]);

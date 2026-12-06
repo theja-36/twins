@@ -32,7 +32,7 @@ import { configureRuntimeState, createPooledStateSource } from "@twins/runtime-s
 import { createBoundedDb, instanceIdFor, pruneOps, startHeartbeat } from "@twins/database";
 import { enforceRuntimeRoleSeparation } from "@twins/audit-chain";
 import { alertContextFromEnv, alerterFromEnv, senderFromEnv } from "@twins/alerting";
-import { createStructuredLogger, FIXED_ZONES, gibText, hostDiskReader, installOutageGuard, loadExchangeCalendar, loadHostDiskConfig, resolveSchedule, SCHEDULE_DEFINITIONS, throttledErrorLogger } from "@twins/shared";
+import { createStructuredLogger, FIXED_ZONES, loadChannelSilenceConfig, gibText, hostDiskReader, installOutageGuard, loadExchangeCalendar, loadHostDiskConfig, resolveSchedule, SCHEDULE_DEFINITIONS, throttledErrorLogger } from "@twins/shared";
 import { breakerAlert, evaluateCircuitBreakers, expireStaleRiskDecisions, loadBreakerConfig, loadExpiryConfig, loadSizingConfig } from "@twins/risk";
 import { loadOpportunityConfig } from "@twins/opportunity";
 import { reconciliationFactsOf, storedProviderReconciliation } from "@twins/dataquality";
@@ -254,9 +254,11 @@ if (opsDb) {
   // Step 45: the host disk guard (host-disk-policy-v1). The directory and the thresholds come from the environment; an invalid value stops the start, like every other setting here.
   const hostDiskConfig = loadHostDiskConfig(process.env);
   const hostDisk = hostDiskReader(hostDiskConfig);
+  // T4 (T-1): signal-channel silence in trading hours (TWINS_SIGNAL_CHANNEL_SILENCE_TRADING_HOURS, default 6; off/0 disables). An invalid value stops the start.
+  const channelSilence = loadChannelSilenceConfig(process.env);
   console.log(`[scheduler] host disk guard: WARNING below ${gibText(hostDiskConfig.policy.warnFreeBytes)} GiB or ${hostDiskConfig.policy.warnFreePercent}% free, CRITICAL below ${gibText(hostDiskConfig.policy.criticalFreeBytes)} GiB or ${hostDiskConfig.policy.criticalFreePercent}% (${hostDiskConfig.policy.version})`);
   schedule("ops_alert_evaluation", { name: "ops_alert_evaluation", effect: "operations" }, async () => {
-    await evaluateOpsAlertsOnce({ db: opsDb.db, redis, sender, context: alertCtx, statusDir: process.env["TWINS_STATUS_DIR"] ?? null, feedDir: process.env["TWINS_OWNER_FEED_DIR"] ?? null, hostDisk, calendar: loadExchangeCalendar(), schedules: () => durable.published(), schedulerStartedAt: durable.startedAt,
+    await evaluateOpsAlertsOnce({ db: opsDb.db, redis, sender, context: alertCtx, statusDir: process.env["TWINS_STATUS_DIR"] ?? null, feedDir: process.env["TWINS_OWNER_FEED_DIR"] ?? null, hostDisk, calendar: loadExchangeCalendar(), channelSilenceHours: channelSilence.thresholdTradingHours, schedules: () => durable.published(), schedulerStartedAt: durable.startedAt,
       // Step 45 (GR-01): provider reconciliation over STORED observations (two bounded SELECTs on market_observations; no provider call). With one provider it yields no pair and raises nothing.
       providerReconciliation: async (at) => reconciliationFactsOf(await storedProviderReconciliation(opsDb.db, { now: at, calendar: loadExchangeCalendar() })),
       expectedComponents: expected, queues: OPS_ALERT_QUEUES, log: schedLog });

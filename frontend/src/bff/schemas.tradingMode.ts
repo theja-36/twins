@@ -1,7 +1,7 @@
 /**
  * 0107 (3 Dec 2026): STRICT relay schemas for the trader's own Paper / Live mode selection (the API's /trading-mode routes).
- * The BFF is a lock of its own: the read and the write answers admit ONLY an effective mode of PAPER, so even a backend that claimed a live mode would be refused here (the screen then
- * shows "could not be loaded"), never displayed as active. The write body admits PAPER or LIVE so that a LIVE request reaches the API, which refuses it (403 LIVE_MODE_LOCKED) and records
+ * 5 Dec 2026 (owner decision, per-trader live trading): the read admits an effective LIVE, computed by the server from every activation condition (packages/brokers/src/activation.ts);
+ * LIVE is AVAILABLE only with no unmet gate. LIVE is selected through /brokers/mode (re-authentication and a typed confirmation), never here. The write body admits PAPER or LIVE so that a LIVE request reaches the API, which refuses it (403 LIVE_MODE_LOCKED) and records
  * the refusal in the audit log; nothing else (no user id, no flags) passes.
  */
 import { z } from "zod";
@@ -12,12 +12,12 @@ const Gate = z.object({ id: GateId, label: txt(120), status: z.enum(["MET", "NOT
 const Selection = z.object({ version: z.number().int().nonnegative(), selectedAt: ts.nullable() });
 export const TradingModeRelay = z.object({
   version: z.literal("trading-mode-v1"),
-  requested: z.literal("PAPER"),
-  effective: z.literal("PAPER"),
+  requested: z.enum(["PAPER", "LIVE"]),
+  effective: z.enum(["PAPER", "LIVE"]),
   selection: Selection,
   // while live is LOCKED, at least one gate is NOT_MET (the relay refuses a LOCKED answer with every gate met, and any AVAILABLE answer: no live mode exists in this build)
-  live: z.object({ status: z.literal("LOCKED"), reason: txt(300), gates: z.array(Gate).min(1).max(20), unmet: z.array(GateId).min(1).max(20) }),
-  execution: z.object({ engine: z.literal("PAPER"), accounts: z.array(z.object({ name: txt(60), tradingMode: z.literal("paper") })).max(20), autoExecution: z.object({ enabled: z.boolean(), mode: z.literal("PAPER").nullable() }), environmentPaperOnly: z.boolean(), brokerOrders: z.literal(false) }),
+  live: z.object({ status: z.enum(["LOCKED", "AVAILABLE"]), reason: txt(300), gates: z.array(Gate).min(1).max(20), unmet: z.array(GateId).max(20) }).refine((l) => (l.status === "LOCKED") === (l.unmet.length > 0), "LOCKED exactly when a gate is unmet"),
+  execution: z.object({ engine: z.literal("PAPER"), accounts: z.array(z.object({ name: txt(60), tradingMode: z.literal("paper") })).max(20), autoExecution: z.object({ enabled: z.boolean(), mode: z.literal("PAPER").nullable() }), environmentPaperOnly: z.boolean(), brokerOrders: z.boolean() }),
   consistent: z.boolean(),
   notes: z.array(txt(400)).max(10),
 });

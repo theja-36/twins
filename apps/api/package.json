@@ -40,7 +40,8 @@
     "drizzle-orm": "^0.45.2",
     "fastify": "^5.12.7",
     "ioredis": "^5.11.1",
-    "@twins/webintel": "*"
+    "@twins/webintel": "*",
+    "@twins/brokers": "*"
   },
   "devDependencies": {
     "tsx": "^4.16.0"

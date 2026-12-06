@@ -37,7 +37,8 @@
     "@twins/quant": "*",
     "@twins/execution": "*",
     "@twins/risk": "*",
-    "@twins/webintel": "*"
+    "@twins/webintel": "*",
+    "@twins/brokers": "*"
   },
   "devDependencies": {
     "tsx": "^4.16.0"

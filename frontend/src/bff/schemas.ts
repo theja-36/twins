@@ -33,11 +33,14 @@ import { CAPITAL_RELAY_SCHEMAS } from "./schemas.capital";
 import { ADMIN_RELAY_SCHEMAS } from "./schemas.admin";
 import { OPS_RELAY_SCHEMAS } from "./schemas.ops";
 import { COUNTERFACTUAL_RELAY_SCHEMAS } from "./schemas.counterfactuals";
+import { DAILY_PNL_RELAY_SCHEMAS } from "./schemas.dailyPnl";
 import { MESSAGE_LABEL_RELAY_SCHEMAS } from "./schemas.messageLabels";
 import { EMERGENCY_POLICY_RELAY_SCHEMAS } from "./schemas.emergencyPolicy";
 import { MANAGEMENT_POLICY_RELAY_SCHEMAS } from "./schemas.managementPolicy";
 import { AUTO_RULES_RELAY_SCHEMAS } from "./schemas.autoRules";
+import { SIGNAL_HISTORY_RELAY_SCHEMAS } from "./schemas.signalHistory";
 import { TRADING_MODE_RELAY_SCHEMAS } from "./schemas.tradingMode";
+import { BROKER_RELAY_SCHEMAS } from "./schemas.brokers";
 import { TELEGRAM_LINK_RELAY_SCHEMAS } from "./schemas.telegramLink";
 
 export const LoginBody = z.strictObject({ email: z.string().min(3).max(254), password: z.string().min(1).max(1024) });
@@ -90,11 +93,14 @@ export const RELAY_RESPONSE_SCHEMAS: Readonly<Record<string, z.ZodType | undefin
   ...WEB_RELAY_SCHEMAS,
   ...TELEGRAM_RELAY_SCHEMAS,
   ...COUNTERFACTUAL_RELAY_SCHEMAS,
+  ...DAILY_PNL_RELAY_SCHEMAS,
   ...MESSAGE_LABEL_RELAY_SCHEMAS,
   ...EMERGENCY_POLICY_RELAY_SCHEMAS, // Phase 9 step 37 (EX-12)
   ...MANAGEMENT_POLICY_RELAY_SCHEMAS, // Phase 9 step 38 (EX-06, RE-06)
   ...AUTO_RULES_RELAY_SCHEMAS, // Phase 10 step 42 (0100): the auto-release and auto-execution rules
-  ...TRADING_MODE_RELAY_SCHEMAS, // 0107: the trader's Paper / Live mode selection (effective PAPER only)
+  ...SIGNAL_HISTORY_RELAY_SCHEMAS, // 5 Dec 2026: signal history (archive import, performance, market data, learned rule sets); administrators only
+  ...TRADING_MODE_RELAY_SCHEMAS, // 0107: the trader's Paper / Live mode selection
+  ...BROKER_RELAY_SCHEMAS, // 5 Dec 2026: the trader's own broker connections and live trading (no credential field exists in these shapes)
   ...TELEGRAM_LINK_RELAY_SCHEMAS, // Phase 10 step 43 (0101): the trader's own Telegram link
 };
 export const relaySchemaFor = (routeId: string): z.ZodType => RELAY_RESPONSE_SCHEMAS[routeId] ?? AnyJsonObject;

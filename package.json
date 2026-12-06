@@ -21,6 +21,7 @@
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "scan:secrets": "node scripts/ci/secret-scan.mjs",
     "audit:verify": "tsx scripts/ops/verify-audit-chain.ts",
+    "mail:test": "tsx scripts/ops/mail-test.ts",
     "safety:control": "tsx scripts/ops/safety-control.ts",
     "risk:control": "tsx scripts/ops/risk-control.ts",
     "decision:control": "tsx scripts/ops/decision-control.ts",

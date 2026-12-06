@@ -31,7 +31,7 @@ import { DEFAULT_OPPORTUNITY_CONFIG, runOpportunityCycle } from "@twins/opportun
 import { DEFAULT_EVALUATION_CONFIG, memorySpecProvider, runEvaluationCycle } from "@twins/planning";
 import { configureRuntimeState, pgStateSource, resetRuntimeState } from "@twins/runtime-state";
 import { latencyVerdict, type LatencyVerdict } from "@twins/shared";
-import { evaluateLiveGuard } from "@twins/config";
+import { evaluatePaperOnlyGuard } from "@twins/config";
 import { isExecutionEligibleState } from "@twins/stop-loss";
 
 export const CANARY_VERSION = "twins-canary-v1";
@@ -53,7 +53,7 @@ const CAVEATS = [
 export function canaryTarget(env: Record<string, string | undefined>): { ok: true; url: string; name: string } | { ok: false; reason: string } {
   const url = env["TWINS_CANARY_DATABASE_URL"];
   if (!url) return { ok: false, reason: "TWINS_CANARY_DATABASE_URL is not set" };
-  const guard = evaluateLiveGuard(env); // the platform's own live-trading guard: anything but paper (or shadow) is refused
+  const guard = evaluatePaperOnlyGuard(env); // the platform's own live-trading guard, paper-only form: a malformed value or the live master switch on is refused
   if (!guard.ok) return { ok: false, reason: `the live-trading guard refuses this process (${guard.reasons.join(", ")}): the canary runs only in a paper process` };
   let name: string;
   try { name = decodeURIComponent(new URL(url).pathname.replace(/^\//, "")); } catch { return { ok: false, reason: "TWINS_CANARY_DATABASE_URL is not a valid URL" }; }

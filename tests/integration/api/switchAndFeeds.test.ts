@@ -86,7 +86,7 @@ describe("admin route (real database)", () => {
     expect((await a.inject({ method: "POST", url: "/admin/paper/switch", headers: READ, payload: { enabled: true, actor: "operator:sara", reason: "read token must not work" } })).statusCode).toBe(401);
   });
   it("refuses to enable while the live-trading guard fails", async () => {
-    const saved = process.env["LIVE_TRADING"]; process.env["LIVE_TRADING"] = "true";
+    const saved = process.env["LIVE_TRADING"]; process.env["LIVE_TRADING"] = "TRUE"; // malformed: the guard fails
     try { expect((await app().inject({ method: "POST", url: "/admin/paper/switch", headers: ADMIN, payload: { enabled: true, actor: "operator:sara", reason: "must be refused" } })).statusCode).toBe(409); expect((await getPaperSwitch(db())).enabled).toBe(false); }
     finally { if (saved === undefined) delete process.env["LIVE_TRADING"]; else process.env["LIVE_TRADING"] = saved; }
   });

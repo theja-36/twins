@@ -41,7 +41,8 @@ const cycle = (underlyings: string[], users: string[]) => runEvaluationCycle({ .
   distribution: { policies: () => distributionPolicies(db), dflt: "all", record: (userId, x) => recordDistribution(db, userId, { candidateId: x.candidateId, outcome: x.outcome, reason: x.reason, policyVersion: x.policyVersion }), withdrawn: (userId, candidateId) => withdrawnFrom(db, userId, candidateId),
     approval: { mode: "required", verdicts: (ids) => candidateVerdicts(db, ids), autoRelease: { policy: () => latestAutoReleasePolicy(db), record: async (o) => { await recordAutoRelease(db, o); } } } } });
 const distributed = (id: string) => q<{ outcome: string; reason: string }>("select outcome, reason from distribution_events where candidate_id = $1", [id]);
-const releases = (id: string) => q<{ strength: number; min_strength: number; policy_version: number; confidence_model: string }>("select strength, min_strength, policy_version, confidence_model from candidate_auto_releases where candidate_id = $1", [id]);
+/** 0114: strength is numeric(5,2) (the strength has two decimals), read back as a number here */
+const releases = (id: string) => q<{ strength: number; min_strength: number; policy_version: number; confidence_model: string }>("select strength::float8 as strength, min_strength, policy_version, confidence_model from candidate_auto_releases where candidate_id = $1", [id]);
 
 describe("the auto-release rule at the review gate (0100)", () => {
   it("no enabled rule: an unreviewed candidate waits for the administrator; an enabled rule at its strength releases it ONCE and it is distributed", async () => {

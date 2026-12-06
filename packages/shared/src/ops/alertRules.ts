@@ -3,6 +3,7 @@ import type { ScheduleStatus } from "./schedules";
 import type { FreshnessState } from "./freshness";
 import { LATENCY_BUDGET_VERSION } from "./latencyBudget";
 import { CAPTURE_COVERAGE_VERSION, CAPTURE_POLICY, type CaptureFacts } from "./captureCoverage";
+import { CHANNEL_SILENCE_VERSION, type ChannelSilenceVerdict } from "./channelSilence";
 import { gibText, HOST_DISK_DEFAULTS, HOST_DISK_POLICY_VERSION, type HostDiskVerdict } from "./hostDisk";
 
 /**
@@ -37,6 +38,8 @@ export const OPS_ALERT_RULES: readonly OpsAlertRule[] = [
   // Phase 9 step 22 (TG-14): Telegram capture gaps and delay, from the stored rows of the last 24 h (telegram-capture-coverage-v1). A channel with nothing stored raises nothing here: a dead capture client is its own heartbeat alert.
   { id: "ops.capture.gap", severity: "WARNING", trigger: "a run of a channel's message ids, between two stored messages of the last 24 h, that TWINS does not hold and no observed deletion explains", threshold: `${CAPTURE_POLICY.gapAlertMinIds} or more such ids in one run`, cooldownMs: 6 * 60 * MIN, resolution: "no such run in the last 24 h (a bounded history import of the range, with the owner's yes, can fill it)", external: true },
   { id: "ops.capture.delayed", severity: "WARNING", trigger: "a live channel message was accepted by TWINS more than the delay budget after its own time, in the last 24 h", threshold: `more than ${CAPTURE_POLICY.delayBudgetSeconds} s`, cooldownMs: 6 * 60 * MIN, resolution: "no such message in the last 24 h", external: true },
+  // T4 (5 Dec 2026, T-1): a followed SIGNAL channel that posted nothing for N TRADING hours (signal-channel-silence-v1; TWINS_SIGNAL_CHANNEL_SILENCE_TRADING_HOURS, default 6).
+  { id: "ops.telegram.channel_silent", severity: "WARNING", trigger: "an ACTIVE SIGNAL channel has stored no message for the configured number of trading hours (sessions only: weekends, holidays and nights do not count)", threshold: "TWINS_SIGNAL_CHANNEL_SILENCE_TRADING_HOURS (default 6 trading hours)", cooldownMs: 6 * 60 * MIN, resolution: "a new message from the channel is stored, or the channel is paused or removed", external: true },
   // Step 45: the host disk (host-disk-policy-v1). Two outages in 24 hours (30 Nov and 1 Dec 2026) came from a full disk that nothing measured. ONE rule, WARNING or CRITICAL by the reading; an unreadable probe is its own alert, never "fine".
   { id: "ops.host.disk_low", severity: "WARNING", trigger: "the file system that holds the TWINS data and backups directory is running out of free space (a full disk stops Docker, PostgreSQL and Redis)", threshold: `WARNING below ${HOST_DISK_DEFAULTS.warnFreeGb} GiB${HOST_DISK_DEFAULTS.warnFreePercent ? ` or ${HOST_DISK_DEFAULTS.warnFreePercent}%` : ""} free; CRITICAL below ${HOST_DISK_DEFAULTS.criticalFreeGb} GiB${HOST_DISK_DEFAULTS.criticalFreePercent ? ` or ${HOST_DISK_DEFAULTS.criticalFreePercent}%` : ""} (${HOST_DISK_POLICY_VERSION} defaults; a percentage rule can be set per host)`, cooldownMs: 30 * MIN, resolution: "free space is back above the WARNING threshold", external: true },
   { id: "ops.host.disk_unreadable", severity: "WARNING", trigger: "the host's free disk space cannot be read (the probe failed, timed out or returned unusable numbers), so the disk is UNKNOWN, not healthy", threshold: "the probe fails at evaluation", cooldownMs: 60 * MIN, resolution: "the probe reads the free space again", external: true },
@@ -75,6 +78,8 @@ export interface OpsAlertInputs {
   hostDisk?: HostDiskVerdict;
   /** Step 45 (GR-01): the pairs of providers with stored observations of the same instrument. Absent or empty (one provider, or nothing stored): no reconciliation rule is evaluated. */
   reconciliation?: ProviderReconciliationFacts[];
+  /** T4 (T-1): one verdict per ACTIVE SIGNAL channel (signal-channel-silence-v1). Absent: the silence rule is not evaluated (switched off or unreadable). */
+  channelSilence?: ChannelSilenceVerdict[];
 }
 /** The (rule, subject) of the disk-space alert: the evaluator keeps an OPEN one open while the probe is unreadable (an unreadable disk is not evidence that space came back). */
 export const HOST_DISK_ALERT = { ruleId: "ops.host.disk_low", subject: "disk" } as const;
@@ -133,6 +138,11 @@ export function evaluateOpsAlerts(i: OpsAlertInputs): OpsAlertCandidate[] {
     else if (h.level !== "OK") out.push(c(HOST_DISK_ALERT.ruleId, HOST_DISK_ALERT.subject,
       `The host disk has ${gibText(h.freeBytes)} GiB free of ${gibText(h.totalBytes)} GiB (${h.freePercent}%): below the ${h.level === "CRITICAL" ? "CRITICAL" : "WARNING"} threshold (${HOST_DISK_POLICY_VERSION}). A full disk stops Docker, PostgreSQL and Redis.`,
       { freeBytes: h.freeBytes, totalBytes: h.totalBytes, freePercent: h.freePercent, reason: h.reasons.slice(0, 2).join(":").slice(0, 120) }, h.level === "CRITICAL" ? "CRITICAL" : "WARNING"));
+  }
+  for (const v of i.channelSilence ?? []) {
+    if (!v.silent) continue;
+    out.push(c("ops.telegram.channel_silent", `channel:${v.channelId}`, `Signal channel "${v.label}" has posted nothing for ${(v.silentTradingSeconds / 3600).toFixed(1)} trading hours (threshold ${(v.thresholdSeconds / 3600).toFixed(1)}; ${CHANNEL_SILENCE_VERSION}). Check that the channel is still posting and that the Telegram listener is running.`,
+      { channelId: v.channelId, ageSeconds: v.silentTradingSeconds, windowSeconds: v.thresholdSeconds, reason: v.basis }));
   }
   for (const p of i.reconciliation ?? []) {
     if (p.verdict !== "DIVERGENT") continue; // MATCH is agreement; NOT_COMPARABLE is not evidence of a disagreement (a stale feed is ops.data.feed_stale's subject)

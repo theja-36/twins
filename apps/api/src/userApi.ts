@@ -400,6 +400,20 @@ export function registerUserRoutes(app: FastifyInstance, deps: { auth: AuthServi
     const rows = records.filter((r) => !p.finality || r.finality === p.finality).slice(0, p.limit).map((r) => ({ id: r.id, paperPositionId: r.paperPositionId, decisionId: r.decisionId, version: r.version, finality: r.finality, mode: r.mode, dataSource: r.dataSource, candidateSource: r.candidateSource, setup: r.setup, instrument: r.instrument, side: r.side, grossPnl: r.grossPnl, costs: r.costs, netPnl: r.netPnl, rMultiple: r.rMultiple, holdingSeconds: r.holdingSeconds, exitReason: r.exitReason, closedAt: r.closedAt ? r.closedAt.toISOString() : null, dataQuality: r.dataQuality, missing: r.missing, correctionReason: r.correctionReason }));
     return { ...envelope(report, rows), ...meta(view), state: emptyState(report.dataQuality.records, report.dataQuality.partial) };
   });
+  // v8 P&L calendar: net P&L per India calendar day for the trader's OWN closed paper outcomes, summed exactly by the database. `from` and `to` are IST dates (YYYY-MM-DD), at most 92 days
+  // apart; days without a closed outcome are simply absent (never a zero). Real and test (FIXTURE) money are
+  // never added together; partial, missing and corrected outcomes are counted per day. Optional `accountId` narrows to one paper account. Read-only, owner-scoped, paper only.
+  get("/analytics/daily-pnl", "analytics:read", async (u, req) => {
+    const q = query(req, ["from", "to", "accountId"]), DAY = /^\d{4}-\d{2}-\d{2}$/;
+    const from = q["from"], to = q["to"];
+    if (typeof from !== "string" || typeof to !== "string" || !DAY.test(from) || !DAY.test(to)) throw new PlatformError("VALIDATION", "from and to are required dates (YYYY-MM-DD)");
+    const a = Date.parse(`${from}T00:00:00Z`), b = Date.parse(`${to}T00:00:00Z`);
+    if (!Number.isFinite(a) || !Number.isFinite(b) || new Date(a).toISOString().slice(0, 10) !== from || new Date(b).toISOString().slice(0, 10) !== to) throw new PlatformError("VALIDATION", "from and to must be real calendar dates");
+    if (b < a || (b - a) / 86_400_000 > 92) throw new PlatformError("VALIDATION", "to must be on or after from, at most 92 days later");
+    const accountId = q["accountId"] === undefined ? undefined : uuid(q["accountId"], "accountId");
+    const r = await ops.dailyPnl(u, { from, to, ...(accountId ? { accountId } : {}) });
+    return { from, to, timeZone: "Asia/Kolkata", mode: "PAPER", accountId: accountId ?? null, days: r.days, summary: r.summary };
+  });
   get("/analytics/insights", "analytics:read", async (u, req) => {
     const q = query(req, ["kind", "limit"]), p = parseListQuery(q);
     if (!p.ok) throw new PlatformError("VALIDATION", p.error);

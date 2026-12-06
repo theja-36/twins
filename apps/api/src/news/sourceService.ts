@@ -115,6 +115,14 @@ export class NewsSourceService {
     }
     return out;
   }
+  /** T4 (news-auto-enable-v1): what the schedule needs to decide whether an approved feed connection may be turned on by itself (./autoEnable.ts). The owner's own rows only. */
+  async autoEnableFacts(userId: string, instanceId: string): Promise<{ approved: boolean; everEnabled: boolean; lastTest: { passed: boolean; at: string } | null }> {
+    const { inst, src } = await this.instance(userId, instanceId);
+    if (inst.providerId !== "news-feed") return { approved: false, everEnabled: true, lastTest: null }; // never for a website or Apify connection
+    const approved = src.licence.status === "LICENCE_REQUIRED" || src.licence.status === "NOT_PERMITTED" || src.licence.status === "APPROVED_TERMS" ? false : (await getApprovedApproval(this.d.db, userId, instanceId, "LICENCE", src.id)) !== null;
+    const f = (await sourceFacts(this.d.db, userId, [instanceId])).get(instanceId);
+    return { approved, everEnabled: f?.everEnabled ?? false, lastTest: f?.lastTest ? { passed: f.lastTest.passed, at: f.lastTest.at } : null };
+  }
   /** The ENABLE gate (wired into the control plane): an uncertain licence needs an administrator's APPROVED licence record for THIS connection. */
   enableGuard = async (userId: string, inst: IntegrationInstanceRow): Promise<string | null> => {
     if (inst.providerId !== "news-feed" && inst.providerId !== "web-crawler") return null;

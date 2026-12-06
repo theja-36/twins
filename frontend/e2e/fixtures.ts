@@ -40,11 +40,6 @@ export async function signIn(page: Page, who: { email: string; password: string 
   } else { await page.goto("/login?as=admin"); await page.getByLabel("Email").fill(who.email); await page.getByLabel("Password").fill(who.password); }
   await page.getByRole("button", { name: "Sign in" }).click(); await page.waitForURL((u) => !u.pathname.startsWith("/login"));
 }
-/** Design v6: an administrator's sidebar groups are an accordion (one open at a time). Opens the named group, if it is folded, so its destinations can be used. */
-export async function openRailGroup(page: Page, group: string): Promise<void> {
-  const b = page.getByRole("complementary", { name: "Primary" }).getByRole("button", { name: group, exact: true });
-  if ((await b.count()) > 0 && (await b.getAttribute("aria-expanded")) === "false") await b.click();
-}
 /** The theme a page opens in (26 Nov 2026: light by default, dark by choice). The choice lives in the `twins_theme` cookie, which the server reads, exactly as the top-bar switch leaves it. */
 export async function setTheme(page: Page, theme: "light" | "dark"): Promise<void> { await page.context().addCookies([{ name: "twins_theme", value: theme, url: WEB_ORIGIN }]); }
 /**

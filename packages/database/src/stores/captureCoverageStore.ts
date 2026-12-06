@@ -96,3 +96,18 @@ export async function captureCoverageRows(db: Dbx, o: { from: Date; to: Date; pe
     };
   });
 }
+
+/**
+ * T4 (5 Dec 2026, T-1): the facts of the signal-channel silence rule (packages/shared/src/ops/channelSilence.ts). One row per ACTIVE SIGNAL channel of the registry: its newest stored message
+ * (its own time, any capture method, matched through the channel's chat id) and when it last became ACTIVE. Read-only, two platform tables; at most 200 channels.
+ */
+export interface SignalChannelActivityRow { channelId: string; label: string; lastMessageAt: string | null; activeSince: string | null }
+export async function signalChannelActivity(db: Dbx): Promise<SignalChannelActivityRow[]> {
+  const rows = rowsOf(await db.execute(sql`
+    select c.id, coalesce(c.title, c.username, c.chat_id) label, c.state_changed_at active_since,
+           (select max(m.message_timestamp) from telegram_messages m join telegram_sources s on s.id = m.telegram_source_id where s.chat_id = c.chat_id) last_at
+      from telegram_channels c
+     where c.purpose = 'SIGNAL' and c.state = 'ACTIVE' and c.chat_id is not null
+     order by c.created_at limit 200`));
+  return rows.map((r) => ({ channelId: String(r["id"]), label: String(r["label"] ?? ""), lastMessageAt: iso(r["last_at"]), activeSince: iso(r["active_since"]) }));
+}

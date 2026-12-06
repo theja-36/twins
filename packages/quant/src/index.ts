@@ -24,3 +24,6 @@ export * from "./knowledgeService";
 export * from "./messageTypes";
 export * from "./labelling";
 export * from "./counterfactual";
+export * from "./signalLearning";
+export * from "./signalLearningService";
+export * from "./channelTrackRecord";

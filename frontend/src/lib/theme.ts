@@ -21,7 +21,7 @@ export function applyTheme(theme: Theme): void {
   root.classList.add("theme-anim");
   root.dataset["theme"] = theme;
   document.cookie = `${THEME_COOKIE}=${theme}; Path=/; Max-Age=${YEAR}; SameSite=Lax`;
-  const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.setAttribute("content", theme === "dark" ? "#0b1120" : "#ffffff");
+  const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.setAttribute("content", theme === "dark" ? "#0b0b0c" : "#f7f7f8");
   window.dispatchEvent(new CustomEvent(THEME_EVENT, { detail: theme }));
   window.setTimeout(() => root.classList.remove("theme-anim"), 220);
 }

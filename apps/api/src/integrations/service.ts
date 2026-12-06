@@ -1,4 +1,5 @@
 import type { OwnerFeedSource } from "./ownerFeed.js";
+import { kiteSignInTarget, type KiteSignInTarget } from "./kiteSession.js";
 import type { OwnerOptionSource } from "./ownerOptionFeed.js";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { sql } from "drizzle-orm";
@@ -84,6 +85,8 @@ export class IntegrationService {
   }
   private async load(userId: string, id: string): Promise<IntegrationInstanceRow> { const i = await getIntegrationInstance(this.d.db, userId, id); if (!i) throw new PlatformError("NOT_FOUND", "not found"); return this.sweep(userId, i); }
 
+  /** T4 (kite-session-v1): which of the caller's OWN Kite connections the one-click sign-in link signs in, and the session's 06:00 IST end. Nothing external is called; no credential. */
+  async kiteSignIn(userId: string): Promise<KiteSignInTarget> { return kiteSignInTarget(await Promise.all((await listIntegrationInstances(this.d.db, userId)).map((i) => this.sweep(userId, i))), this.now()); }
   async list(userId: string): Promise<InstanceView[]> { return Promise.all((await listIntegrationInstances(this.d.db, userId)).map(async (i) => this.view(userId, await this.sweep(userId, i)))); }
   async get(userId: string, id: string): Promise<InstanceView> { return this.view(userId, await this.load(userId, id)); }
   async history(userId: string, id: string): Promise<{ events: Awaited<ReturnType<typeof listIntegrationEvents>>; tests: Awaited<ReturnType<typeof listIntegrationTestRuns>>; credentials: Awaited<ReturnType<typeof listIntegrationCredentialVersions>> }> {
@@ -394,12 +397,12 @@ export class IntegrationService {
     return { instance: await this.view(userId, u.instance), result: { ok: true, errorCode: null, version: res.version } };
   }
 
-  async enable(userId: string, id: string): Promise<InstanceView> {
+  async enable(userId: string, id: string, by?: { actor: "system:news-feed-schedule"; reason: "enabled_automatically_after_licence_approval" }): Promise<InstanceView> {
     const cur = await this.load(userId, id); this.adapterFor(this.manifest(cur.providerId));
     if (cur.adminState === "ENABLED") return this.view(userId, cur);
     if (this.d.enableGuard) { const why = await this.d.enableGuard(userId, cur, this.manifest(cur.providerId)); if (why) throw new PlatformError("CONFLICT", "an administrator's approval is required before this can be enabled", [why]); }
-    await this.audit(userId, "INTEGRATION_ENABLE", id, { providerId: cur.providerId });
-    const r = await updateIntegrationInstance(this.d.db, userId, id, { dims: { adminState: "ENABLED" }, guard: (c) => (c.adminState === "ENABLED" ? "ALREADY" : canEnable({ configState: c.configState, authState: c.authState, connectivityState: c.connectivityState, ingestionState: c.ingestionState, qualityState: c.qualityState, adminState: c.adminState }, c.disconnectedAt !== null)), events: [{ kind: "ENABLED", dimension: "ADMIN", from: "DISABLED", to: "ENABLED", detail: { reason: "user_enabled_after_passing_test", evidence: "audit:INTEGRATION_ENABLE" }, actor: this.actor(userId) }] });
+    await this.audit(userId, "INTEGRATION_ENABLE", id, { providerId: cur.providerId, ...(by ? { by: by.actor, reason: by.reason } : {}) });
+    const r = await updateIntegrationInstance(this.d.db, userId, id, { dims: { adminState: "ENABLED" }, guard: (c) => (c.adminState === "ENABLED" ? "ALREADY" : canEnable({ configState: c.configState, authState: c.authState, connectivityState: c.connectivityState, ingestionState: c.ingestionState, qualityState: c.qualityState, adminState: c.adminState }, c.disconnectedAt !== null)), events: [{ kind: "ENABLED", dimension: "ADMIN", from: "DISABLED", to: "ENABLED", detail: { reason: by?.reason ?? "user_enabled_after_passing_test", evidence: "audit:INTEGRATION_ENABLE" }, actor: by?.actor ?? this.actor(userId) }] });
     if (!r.ok && r.reason === "ALREADY") return this.get(userId, id); // a concurrent call already did it: nothing more to record
     if (!r.ok) throw r.reason === "NOT_FOUND" ? new PlatformError("NOT_FOUND", "not found") : new PlatformError("CONFLICT", r.reason === "TEST_REQUIRED" ? "run a successful connection test before enabling" : "the integration cannot be enabled in its current state", [r.reason.toLowerCase()]);
     return this.view(userId, r.instance);

@@ -22,6 +22,7 @@
     { "path": "packages/planning" },
     { "path": "packages/decision" },
     { "path": "packages/execution" },
+    { "path": "packages/brokers" },
     { "path": "packages/outcomes" },
     { "path": "packages/quant" },
     { "path": "packages/stop-loss" },

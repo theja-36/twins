@@ -24,13 +24,18 @@ const mid = (c: ResearchCandidate): number | null =>
  * so research and decision can never disagree about it. Found on 19 November 2026: it used to be null here, so Signal Integrity was skipped for EVERY candidate and every
  * Telegram candidate's research stayed incomplete for ever. An invalid stop is reported as such (Signal Integrity then blocks); nothing is assumed valid.
  */
-export function candidateToAgentInputs(c: ResearchCandidate, o: { sourceIntelligence?: Record<string, unknown> | null; version?: number } = {}): Record<ContextInputKey, unknown> {
+export function candidateToAgentInputs(c: ResearchCandidate, o: {
+  sourceIntelligence?: Record<string, unknown> | null; version?: number;
+  /** E2E-01: the stored message's revision state and send time for a Telegram candidate (research/telegramContext.ts). Absent: revision unknown, as before. */
+  signalContext?: Pick<SignalContext, "messageLinked" | "revision" | "signalTimestamp"> | null;
+} = {}): Record<ContextInputKey, unknown> {
   const isOption = c.strike !== null && c.optionType !== null;
   const entry = mid(c);
   const targets = [...c.targets];
   const signalContext: SignalContext = {
     subject: "options_claim", signalTimestamp: c.createdAt.toISOString(), messageLinked: c.source === "TELEGRAM",
     revision: { known: false, otherVersions: 0, state: "unknown", anyAmbiguous: false, levelsChanged: null }, entryType: c.entryKind, parserVersion: null,
+    ...(o.signalContext ?? {}),
   };
   return {
     risk_decision: {

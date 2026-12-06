@@ -1,6 +1,7 @@
 import { assertPublicResolution, assertSafeUrl, UnsafeUrlError } from "../integrations/safeUrl.js";
 import type { ErrorCode } from "../integrations/contract.js";
 import { parseFeed } from "./feedParser.js";
+import { pinnedFetch } from "./pinnedFetch.js";
 import type { RawCandidate } from "./pipeline.js";
 
 /**
@@ -44,7 +45,8 @@ export async function fetchFeed(rawUrl: string, allowedHosts: readonly string[],
   if (etag) headers["if-none-match"] = etag;
   if (since) headers["if-modified-since"] = since;
   let res: Response;
-  try { res = await (d.fetch ?? fetch)(url.toString(), { method: "GET", redirect: "manual", headers, ...(d.signal ? { signal: d.signal } : {}) }); } // a redirect is read, never followed
+  // SA-06 (T4): without an injected fetch the connection goes to the address vetted ONCE (pinnedFetch), never to a second, unchecked DNS answer
+  try { res = await (d.fetch ?? pinnedFetch({ maxBytes: d.maxBytes ?? 2_000_000 }))(url.toString(), { method: "GET", redirect: "manual", headers, ...(d.signal ? { signal: d.signal } : {}) }); } // a redirect is read, never followed
   catch (e) { return d.signal?.aborted || (e as { name?: string })?.name === "AbortError" ? fail("TIMEOUT", "TIMEOUT", "TIMEOUT") : fail("NETWORK", "FETCH_FAILED", "NETWORK_ERROR"); }
   const status = res.status;
   if (status === 304) return { ok: true, items: [], format: null, status, responseClass: "NOT_MODIFIED", etag: validator(res.headers.get("etag"), 200) ?? etag, lastModified: validator(res.headers.get("last-modified"), 64) ?? since };

@@ -42,7 +42,9 @@ describe("the automatic rules over HTTP (0100)", () => {
     const cur = (await latestAutoReleasePolicy(db))?.version ?? 0, good = { enabled: true, minStrength: 85, note: "release at 85 and above", expectedVersion: cur };
     for (const [m, payload] of [["GET", undefined], ["POST", good]] as const) { expect((await call(m, "/admin/auto-release", tt, payload)).statusCode).toBe(403); expect((await call(m, "/admin/auto-release", undefined, payload)).statusCode).toBe(401); }
     const before = (await call("GET", "/admin/auto-release", ta)).json();
-    expect(before).toMatchObject({ version: "auto-release-v1", strengthModel: CONFIDENCE_MODEL_VERSION, status: "OFF" }); expect(Object.keys(before).sort()).toEqual(["current", "history", "notes", "recent", "status", "strengthModel", "version"]);
+    // owner decision 5 Dec 2026 (0114): the status follows the rule IN FORCE: no version saved = the platform default, ON at 75; otherwise the latest version (a used database leaves it OFF)
+    expect(before).toMatchObject({ version: "auto-release-v1", strengthModel: CONFIDENCE_MODEL_VERSION, status: before.current ? (before.current.enabled ? "ON" : "OFF") : "ON" }); expect(Object.keys(before).sort()).toEqual(["current", "effective", "history", "notes", "recent", "status", "strengthModel", "version"]);
+    expect(before.effective).toEqual(before.current ? { source: "OWNER_POLICY", version: before.current.version, enabled: before.current.enabled, threshold: before.current.minStrength, comparison: "score >= threshold", defaultThreshold: 75 } : { source: "PLATFORM_DEFAULT", version: null, enabled: true, threshold: 75, comparison: "score >= threshold", defaultThreshold: 75 });
     for (const b of [{ ...good, minStrength: 0 }, { ...good, minStrength: 101 }, { ...good, minStrength: 85.5 }, { ...good, enabled: "yes" }, { ...good, note: "short" }, { ...good, expectedVersion: -1 }, { ...good, extra: 1 }, { enabled: true, minStrength: 85, note: "no version given here" }])
       expect((await call("POST", "/admin/auto-release", ta, b)).statusCode, JSON.stringify(b)).toBe(422);
     if (cur > 0) expect((await call("POST", "/admin/auto-release", ta, { ...good, expectedVersion: cur - 1 })).statusCode).toBe(409);
@@ -52,7 +54,7 @@ describe("the automatic rules over HTTP (0100)", () => {
     expect((await call("POST", "/admin/auto-release", ta, good)).statusCode).toBe(409); // the same version again: it changed since
     const after = (await call("GET", "/admin/auto-release", ta)).json(); expect(after).toMatchObject({ status: "ON", current: { version: cur + 1, minStrength: 85 } }); expect(after.history[0].version).toBe(cur + 1); captured["releaseOn"] = after;
     const emptyDb = { execute: async () => ({ rows: [] }), transaction: db.transaction.bind(db) } as never, appNone = Fastify(); registerAuthRoutes(appNone, { auth }); registerAutoReleaseRoutes(appNone, { auth, db: emptyDb });
-    const none = (await appNone.inject({ method: "GET", url: "/admin/auto-release", headers: { authorization: `Bearer ${ta}` } })).json(); expect(none).toMatchObject({ status: "OFF", current: null, history: [], recent: [] }); captured["releaseNone"] = none;
+    const none = (await appNone.inject({ method: "GET", url: "/admin/auto-release", headers: { authorization: `Bearer ${ta}` } })).json(); expect(none).toMatchObject({ status: "ON", current: null, history: [], recent: [], effective: { source: "PLATFORM_DEFAULT", version: null, enabled: true, threshold: 75, comparison: "score >= threshold" } }); captured["releaseNone"] = none; // no rule saved: the platform default (owner decision 5 Dec 2026)
   }, 120_000);
 
   it("auto-execution: the trader's own rule; a closed body; PAPER; a stale write 409; another trader sees nothing of it", async () => {
@@ -72,7 +74,8 @@ describe("the automatic rules over HTTP (0100)", () => {
   it("a decision page carries the candidate's recorded strength", async () => {
     const p = await pipeline(), t = await sessionFor(p.userId), s = await getConfidenceAssessment(db, p.candId, CONFIDENCE_MODEL_VERSION);
     const r = await call("GET", `/decisions/${p.decisionId}`, t); expect(r.statusCode, r.body).toBe(200);
-    expect(r.json().strength).toEqual(s ? { score: s.score, model: CONFIDENCE_MODEL_VERSION, calibrationStatus: s.calibrationStatus } : null);
+    expect(r.json().strength).toEqual(s ? { score: s.score, model: CONFIDENCE_MODEL_VERSION, calibrationStatus: s.calibrationStatus, // owner decision 5 Dec 2026: the one score per candidate, labelled a strength
+      successScore: { value: s.score, scale: "0-100", kind: "STRENGTH_UNCALIBRATED", model: CONFIDENCE_MODEL_VERSION, winProbability: null, label: expect.stringMatching(/^Strength .*not a win probability/) } } : null);
     expect(s).not.toBeNull();
   }, 120_000);
 });

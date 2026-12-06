@@ -38,6 +38,9 @@ export function registerIntegrationRoutes(app: FastifyInstance, deps: { auth: Au
   // 26 Nov 2026: MY BROKER ACCOUNT, read-only, the caller's OWN connection only (another user's connection is 404 under row-level security). No credential in the answer; not cached.
   get<Id>("/integrations/instances/:id/broker-account", "integrations:read", async (u, req, reply) => { query(req, []); const r = await service.brokerAccount(u, uuid(req.params.id, "id")); reply.header("cache-control", "no-store"); return r; });
   // R4: provider readiness (documented capability + the user's own connection facts) and read-only market-data verification from the user's own connections
+  // T4 (kite-session-v1, owner item 1): the one-click Kite sign-in. The page at /integrations/kite/sign-in (the link every reminder carries) reads this, then calls the existing
+  // POST loginStartPath and forwards the browser to Zerodha's own page. The caller's OWN connections only; never a credential.
+  get("/integrations/kite/sign-in", "integrations:read", async (u, req, reply) => { query(req, []); reply.header("cache-control", "no-store"); return service.kiteSignIn(u); });
   get("/integrations/readiness", "integrations:read", async (u, req) => { query(req, []); return { providers: await service.readiness(u) }; });
   // OWNER FEED (owner decisions D3 and D13). The feed owner, and nobody else, refreshes the engines' price snapshots from their OWN connection by pressing a button: this route is that button.
   // Nothing schedules it. The gate is checked BEFORE the connection or its credential is touched; the three confirmed indices are the only instruments read; the result says what was written and what was not.

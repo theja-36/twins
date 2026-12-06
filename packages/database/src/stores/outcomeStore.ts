@@ -113,6 +113,35 @@ export async function latestAttributions(db: Pick<Db, "transaction">, userId: st
     return r.rows.map((q) => attrOf(row(q)));
   });
 }
+/**
+ * v8 P&L calendar: the trader's net P&L per India (IST) calendar day, summed by PostgreSQL `numeric` (exact; nothing is summed in a browser). Only the LATEST version of each paper
+ * position's outcome counts (a correction replaces, never adds), PAPER mode only, closed between `from` and `to` (IST dates, inclusive), optionally one account.
+ * Real and test (FIXTURE) money are NEVER added together: `netPnl` is the real outcomes only, `fixtureNetPnl` the test ones, so a page can colour real days and mark test days apart.
+ * Each day also says how many outcomes are PARTIAL (not final yet), how many closed positions have no recorded net P&L (`missing`, left out of the sum) and how many were corrected.
+ * The month summary (total, profit and loss days, best and worst day) is computed here too, from the same real-only rows.
+ */
+export interface DailyPnlRow { day: string; netPnl: string | null; trades: number; fixtureNetPnl: string | null; fixtureTrades: number; partial: number; missing: number; corrected: number }
+export interface DailyPnlSummary { netPnl: string | null; profitDays: number; lossDays: number; flatDays: number; best: { day: string; netPnl: string } | null; worst: { day: string; netPnl: string } | null }
+export async function dailyNetPnl(db: Pick<Db, "transaction">, userId: string, o: { from: string; to: string; accountId?: string }): Promise<{ days: DailyPnlRow[]; summary: DailyPnlSummary }> {
+  return withUser(db, userId, async (tx) => {
+    const acct = o.accountId ? sql`and account_id = ${o.accountId}::uuid` : sql``;
+    const r = await x(tx).execute(sql`with l as (select distinct on (paper_position_id) * from outcome_attributions where user_id = ${userId}::uuid and mode = 'PAPER' ${acct} order by paper_position_id, version desc),
+      d as (select (closed_at at time zone 'Asia/Kolkata')::date as day, * from l where closed_at is not null and (closed_at at time zone 'Asia/Kolkata')::date between ${o.from}::date and ${o.to}::date)
+      select day::text as day,
+        sum(net_pnl) filter (where data_source <> 'FIXTURE' and net_pnl is not null)::text as net, count(*) filter (where data_source <> 'FIXTURE' and net_pnl is not null)::int as n,
+        sum(net_pnl) filter (where data_source = 'FIXTURE' and net_pnl is not null)::text as fxnet, count(*) filter (where data_source = 'FIXTURE' and net_pnl is not null)::int as fxn,
+        count(*) filter (where finality = 'PARTIAL')::int as partial, count(*) filter (where net_pnl is null)::int as missing, count(*) filter (where version > 1)::int as corrected
+      from d group by day order by day`);
+    const days: DailyPnlRow[] = r.rows.map((q) => { const w = row(q); return { day: w["day"] as string, netPnl: (w["net"] as string | null) ?? null, trades: Number(w["n"]), fixtureNetPnl: (w["fxnet"] as string | null) ?? null, fixtureTrades: Number(w["fxn"]), partial: Number(w["partial"]), missing: Number(w["missing"]), corrected: Number(w["corrected"]) }; });
+    const s = await x(tx).execute(sql`with l as (select distinct on (paper_position_id) * from outcome_attributions where user_id = ${userId}::uuid and mode = 'PAPER' ${acct} order by paper_position_id, version desc),
+      t as (select (closed_at at time zone 'Asia/Kolkata')::date as day, sum(net_pnl) as net from l where closed_at is not null and net_pnl is not null and data_source <> 'FIXTURE'
+              and (closed_at at time zone 'Asia/Kolkata')::date between ${o.from}::date and ${o.to}::date group by 1)
+      select sum(net)::text as total, count(*) filter (where net > 0)::int as up, count(*) filter (where net < 0)::int as dn, count(*) filter (where net = 0)::int as flat,
+        (select day::text || '|' || net::text from t where net > 0 order by net desc, day limit 1) as best, (select day::text || '|' || net::text from t where net < 0 order by net, day limit 1) as worst from t`);
+    const w = row(s.rows[0]), pair = (v: unknown) => { if (typeof v !== "string") return null; const [day, netPnl] = v.split("|"); return day && netPnl ? { day, netPnl } : null; };
+    return { days, summary: { netPnl: (w["total"] as string | null) ?? null, profitDays: Number(w["up"] ?? 0), lossDays: Number(w["dn"] ?? 0), flatDays: Number(w["flat"] ?? 0), best: pair(w["best"]), worst: pair(w["worst"]) } };
+  });
+}
 export async function attributionHistory(db: Pick<Db, "transaction">, userId: string, positionId: string): Promise<AttributionRow[]> {
   return withUser(db, userId, async (tx) => (await x(tx).execute(sql`select * from outcome_attributions where user_id = ${userId}::uuid and paper_position_id = ${positionId}::uuid order by version`)).rows.map((q) => attrOf(row(q))));
 }

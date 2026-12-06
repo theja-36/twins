@@ -2,10 +2,10 @@
  "_note": "Captured from the REAL routes /admin/auto-release and /auto-execution by tests/integration/auth/autoRulesApi.test.ts (R5_CAPTURE=1). TEST data on a throwaway database: synthetic administrators and traders, no real rule. 'releaseNone' is the route over an empty rule table.",
  "releaseApproved": {
   "rule": {
-   "version": 13,
+   "version": 7,
    "enabled": true,
    "minStrength": 85,
-   "approvedAt": "2026-11-28T17:40:11.853Z",
+   "approvedAt": "2026-12-05T15:35:53.504Z",
    "approvedByMe": true,
    "note": "release at 85 and above"
   },
@@ -16,75 +16,27 @@
   "strengthModel": "confidence-strength-v1",
   "status": "ON",
   "current": {
-   "version": 13,
+   "version": 7,
    "enabled": true,
    "minStrength": 85,
-   "approvedAt": "2026-11-28T17:40:11.853Z",
+   "approvedAt": "2026-12-05T15:35:53.504Z",
    "approvedByMe": true,
    "note": "release at 85 and above"
   },
   "history": [
    {
-    "version": 13,
+    "version": 7,
     "enabled": true,
     "minStrength": 85,
-    "approvedAt": "2026-11-28T17:40:11.853Z",
+    "approvedAt": "2026-12-05T15:35:53.504Z",
     "approvedByMe": true,
     "note": "release at 85 and above"
-   },
-   {
-    "version": 12,
-    "enabled": false,
-    "minStrength": 85,
-    "approvedAt": "2026-11-28T17:22:48.562Z",
-    "approvedByMe": false,
-    "note": "test teardown: auto-release off"
-   },
-   {
-    "version": 11,
-    "enabled": true,
-    "minStrength": 85,
-    "approvedAt": "2026-11-28T17:22:48.551Z",
-    "approvedByMe": false,
-    "note": "release at 85 and above"
-   },
-   {
-    "version": 10,
-    "enabled": true,
-    "minStrength": 1,
-    "approvedAt": "2026-11-28T17:22:48.522Z",
-    "approvedByMe": false,
-    "note": "test rule on at 1"
-   },
-   {
-    "version": 9,
-    "enabled": true,
-    "minStrength": 76,
-    "approvedAt": "2026-11-28T17:22:48.509Z",
-    "approvedByMe": false,
-    "note": "test rule on at 76"
-   },
-   {
-    "version": 8,
-    "enabled": true,
-    "minStrength": 75,
-    "approvedAt": "2026-11-28T17:22:48.443Z",
-    "approvedByMe": false,
-    "note": "test rule on at 75"
-   },
-   {
-    "version": 7,
-    "enabled": false,
-    "minStrength": 50,
-    "approvedAt": "2026-11-28T17:22:48.418Z",
-    "approvedByMe": false,
-    "note": "test rule off at 50"
    },
    {
     "version": 6,
     "enabled": false,
     "minStrength": 85,
-    "approvedAt": "2026-11-28T17:18:21.673Z",
+    "approvedAt": "2026-12-05T15:28:22.321Z",
     "approvedByMe": false,
     "note": "test teardown: auto-release off"
    },
@@ -92,7 +44,7 @@
     "version": 5,
     "enabled": true,
     "minStrength": 85,
-    "approvedAt": "2026-11-28T17:18:21.661Z",
+    "approvedAt": "2026-12-05T15:28:22.315Z",
     "approvedByMe": false,
     "note": "release at 85 and above"
    },
@@ -100,7 +52,7 @@
     "version": 4,
     "enabled": true,
     "minStrength": 1,
-    "approvedAt": "2026-11-28T17:18:21.632Z",
+    "approvedAt": "2026-12-05T15:28:22.298Z",
     "approvedByMe": false,
     "note": "test rule on at 1"
    },
@@ -108,7 +60,7 @@
     "version": 3,
     "enabled": true,
     "minStrength": 76,
-    "approvedAt": "2026-11-28T17:18:21.618Z",
+    "approvedAt": "2026-12-05T15:28:22.291Z",
     "approvedByMe": false,
     "note": "test rule on at 76"
    },
@@ -116,7 +68,7 @@
     "version": 2,
     "enabled": true,
     "minStrength": 75,
-    "approvedAt": "2026-11-28T17:18:21.551Z",
+    "approvedAt": "2026-12-05T15:28:22.252Z",
     "approvedByMe": false,
     "note": "test rule on at 75"
    },
@@ -124,50 +76,145 @@
     "version": 1,
     "enabled": false,
     "minStrength": 50,
-    "approvedAt": "2026-11-28T17:18:21.522Z",
+    "approvedAt": "2026-12-05T15:28:22.238Z",
     "approvedByMe": false,
     "note": "test rule off at 50"
    }
   ],
+  "effective": {
+   "source": "OWNER_POLICY",
+   "version": 7,
+   "enabled": true,
+   "threshold": 85,
+   "comparison": "score >= threshold",
+   "defaultThreshold": 75
+  },
   "recent": [
    {
-    "candidateId": "3394a5e5-bbea-4a93-bfb7-fe936b8b37a5",
-    "underlying": "ARF9BD97E",
+    "candidateId": "46e60fad-84dd-4417-94b2-d22c80966ed7",
+    "underlying": "AR37AEDC1",
     "source": "INDEPENDENT",
     "side": "BUY",
     "strength": 75,
     "minStrength": 75,
-    "ruleVersion": 8,
-    "releasedAt": "2026-11-28T17:22:48.451Z"
+    "ruleSource": "OWNER_POLICY",
+    "ruleVersion": 2,
+    "successScore": {
+     "value": 75,
+     "scale": "0-100",
+     "kind": "STRENGTH_UNCALIBRATED",
+     "model": "confidence-strength-v1",
+     "winProbability": null,
+     "label": "Strength 75/100 (not a win probability; not yet calibrated on real outcomes)"
+    },
+    "releasedAt": "2026-12-05T15:28:22.257Z"
    },
    {
-    "candidateId": "df411c71-33e1-46ef-8414-d38c64ffd38e",
-    "underlying": "AR402E1C3",
+    "candidateId": "5763d3ce-993b-4d7e-aa06-dc5a1f00360d",
+    "underlying": "ASFE6DEF0",
     "source": "INDEPENDENT",
     "side": "BUY",
     "strength": 75,
     "minStrength": 75,
-    "ruleVersion": 2,
-    "releasedAt": "2026-11-28T17:18:21.559Z"
+    "ruleSource": "PLATFORM_DEFAULT",
+    "ruleVersion": null,
+    "successScore": {
+     "value": 75,
+     "scale": "0-100",
+     "kind": "STRENGTH_UNCALIBRATED",
+     "model": "confidence-strength-v1",
+     "winProbability": null,
+     "label": "Strength 75/100 (not a win probability; not yet calibrated on real outcomes)"
+    },
+    "releasedAt": "2026-12-05T15:27:54.626Z"
+   },
+   {
+    "candidateId": "199565ea-da90-4737-806e-a036033ee4c4",
+    "underlying": "AS696C243",
+    "source": "INDEPENDENT",
+    "side": "BUY",
+    "strength": 75,
+    "minStrength": 75,
+    "ruleSource": "PLATFORM_DEFAULT",
+    "ruleVersion": null,
+    "successScore": {
+     "value": 75,
+     "scale": "0-100",
+     "kind": "STRENGTH_UNCALIBRATED",
+     "model": "confidence-strength-v1",
+     "winProbability": null,
+     "label": "Strength 75/100 (not a win probability; not yet calibrated on real outcomes)"
+    },
+    "releasedAt": "2026-12-05T15:27:54.588Z"
+   },
+   {
+    "candidateId": "d15bbc86-2cfd-408f-b215-961b04e4f99a",
+    "underlying": "AS766A2DD",
+    "source": "INDEPENDENT",
+    "side": "BUY",
+    "strength": 75,
+    "minStrength": 75,
+    "ruleSource": "PLATFORM_DEFAULT",
+    "ruleVersion": null,
+    "successScore": {
+     "value": 75,
+     "scale": "0-100",
+     "kind": "STRENGTH_UNCALIBRATED",
+     "model": "confidence-strength-v1",
+     "winProbability": null,
+     "label": "Strength 75/100 (not a win probability; not yet calibrated on real outcomes)"
+    },
+    "releasedAt": "2026-12-05T15:27:54.555Z"
+   },
+   {
+    "candidateId": "470d872f-03a9-4557-a7f7-1c4042d8e936",
+    "underlying": "AS3A757A6",
+    "source": "INDEPENDENT",
+    "side": "BUY",
+    "strength": 75,
+    "minStrength": 75,
+    "ruleSource": "PLATFORM_DEFAULT",
+    "ruleVersion": null,
+    "successScore": {
+     "value": 75,
+     "scale": "0-100",
+     "kind": "STRENGTH_UNCALIBRATED",
+     "model": "confidence-strength-v1",
+     "winProbability": null,
+     "label": "Strength 75/100 (not a win probability; not yet calibrated on real outcomes)"
+    },
+    "releasedAt": "2026-12-05T15:27:54.469Z"
    }
   ],
   "notes": [
-   "A signal at or above the minimum strength reaches traders without your manual review; below it, it waits for you as now.",
-   "A signal whose research is not supportive or neutral, or was halted, always waits for you; your review always wins.",
-   "The strength (0-100) is a strength, not a probability of profit, and is not yet calibrated on real outcomes."
+   "A signal scoring 85 or more (score >= 85) reaches traders without your manual review; below it, it waits for you as held back and you can release it anyway.",
+   "Owner decision 5 Dec 2026: with no rule saved, automatic release is ON at 75. Saving a rule (a new version) changes the threshold or turns it off.",
+   "A signal whose research is not supportive or neutral, was halted, rests on fixture data, has no valid stop-loss or has expired, or arrives while the kill switch is on, always waits for you; your review always wins.",
+   "Each trader's own policy, risk checks and approval still apply after release.",
+   "The score (0-100) is a strength, not a probability of profit, and is not yet calibrated on real outcomes."
   ]
  },
  "releaseNone": {
   "version": "auto-release-v1",
   "strengthModel": "confidence-strength-v1",
-  "status": "OFF",
+  "status": "ON",
   "current": null,
   "history": [],
+  "effective": {
+   "source": "PLATFORM_DEFAULT",
+   "version": null,
+   "enabled": true,
+   "threshold": 75,
+   "comparison": "score >= threshold",
+   "defaultThreshold": 75
+  },
   "recent": [],
   "notes": [
-   "A signal at or above the minimum strength reaches traders without your manual review; below it, it waits for you as now.",
-   "A signal whose research is not supportive or neutral, or was halted, always waits for you; your review always wins.",
-   "The strength (0-100) is a strength, not a probability of profit, and is not yet calibrated on real outcomes."
+   "A signal scoring 75 or more (score >= 75) reaches traders without your manual review; below it, it waits for you as held back and you can release it anyway.",
+   "Owner decision 5 Dec 2026: with no rule saved, automatic release is ON at 75. Saving a rule (a new version) changes the threshold or turns it off.",
+   "A signal whose research is not supportive or neutral, was halted, rests on fixture data, has no valid stop-loss or has expired, or arrives while the kill switch is on, always waits for you; your review always wins.",
+   "Each trader's own policy, risk checks and approval still apply after release.",
+   "The score (0-100) is a strength, not a probability of profit, and is not yet calibrated on real outcomes."
   ]
  },
  "execNone": {
@@ -187,7 +234,7 @@
    "enabled": true,
    "minStrength": 85,
    "maxTradesPerDay": 3,
-   "createdAt": "2026-11-28T17:40:11.901Z"
+   "createdAt": "2026-12-05T15:35:53.535Z"
   },
   "mode": "PAPER"
  },
@@ -199,7 +246,7 @@
    "enabled": true,
    "minStrength": 85,
    "maxTradesPerDay": 3,
-   "createdAt": "2026-11-28T17:40:11.901Z"
+   "createdAt": "2026-12-05T15:35:53.535Z"
   },
   "usedToday": 0,
   "notes": [

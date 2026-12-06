@@ -1,0 +1,12 @@
+--- infrastructure/vps-hostinger/docker-compose.vps.yml
++++ infrastructure/vps-hostinger/docker-compose.vps.yml (web: TWINS_TRUST_PROXY_HEADER)
+@@ -313,6 +313,9 @@
+       TWINS_PUBLIC_ORIGIN: ${TWINS_PUBLIC_ORIGIN:?set TWINS_PUBLIC_ORIGIN}
+       TWINS_COOKIE_MODE: ${TWINS_COOKIE_MODE:-host}                       # host = secure __Host- cookies + HSTS (behind hos-caddy TLS); dev only for an SSH-tunnel trial
+       TWINS_ALLOW_INSECURE_COOKIES: ${TWINS_ALLOW_INSECURE_COOKIES:-false}
++      # SA-01: the header hos-caddy sets to the visitor's address (kits/caddy-client-ip). Apply ONLY after the Caddy change is live: before it, Caddy passes a
++      # visitor's own X-Twins-Client-Ip through and the visitor could choose their bucket. (An empty value is refused by frontend/src/bff/config.ts, so no default.)
++      TWINS_TRUST_PROXY_HEADER: x-twins-client-ip
+     depends_on: { api: { condition: service_healthy } }
+     networks: [web, web_publish]
+     ports: ["127.0.0.1:${TWINS_WEB_PORT:-3180}:3000"]   # loopback ONLY; hos-caddy proxies to it

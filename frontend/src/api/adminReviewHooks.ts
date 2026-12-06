@@ -7,6 +7,9 @@ import { apiFetch, getSessionRoute } from "./client";
 
 export type ReviewQueueT = z.infer<typeof ReviewQueueRelay>;
 export type ReviewCandidateT = ReviewQueueT["pending"][number];
+/** Owner decision 5 Dec 2026 (0114): why a pending candidate was not released automatically ("held back (score 74.9 < 75)"), and the automatic releases. */
+export type ReleaseScreenT = NonNullable<ReviewCandidateT["release"]>;
+export type AutoReleasedT = NonNullable<ReviewQueueT["autoReleased"]>[number];
 export type ReviewAnswerT = z.infer<typeof ReviewRelay>;
 export type ReviewBodyT = z.infer<typeof ReviewBody>;
 export const useReviewQueue = () => useQuery({ queryKey: ["admin-review-queue"], queryFn: () => getSessionRoute<ReviewQueueT>("/admin/opportunities/review-queue?limit=50"), retry: false, staleTime: 15_000 });

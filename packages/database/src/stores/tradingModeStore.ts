@@ -11,15 +11,16 @@ const rowsOf = (r: unknown): Array<Record<string, unknown>> => (Array.isArray(r)
 const iso = (v: unknown): string => new Date(v as string).toISOString();
 export class TradingModeError extends Error { constructor(readonly code: "CONCURRENT_CHANGE", m: string) { super(m); this.name = "TradingModeError"; } }
 
-export interface TradingModeSelectionRow { id: string; version: number; requestedMode: "PAPER"; createdAt: string }
-const selOf = (r: Record<string, unknown>): TradingModeSelectionRow => ({ id: String(r["id"]), version: Number(r["version"]), requestedMode: "PAPER", createdAt: iso(r["created_at"]) });
+/** 0110 (owner decision 5 Dec 2026): a selection may now be LIVE; the EFFECTIVE mode is still computed on the server (packages/brokers/src/activation.ts). */
+export interface TradingModeSelectionRow { id: string; version: number; requestedMode: "PAPER" | "LIVE"; createdAt: string }
+const selOf = (r: Record<string, unknown>): TradingModeSelectionRow => ({ id: String(r["id"]), version: Number(r["version"]), requestedMode: r["requested_mode"] === "LIVE" ? "LIVE" : "PAPER", createdAt: iso(r["created_at"]) });
 
 /** The trader's latest selection, or null (no row = PAPER, the default). */
 export async function latestTradingModeSelection(db: Pick<Db, "transaction">, userId: string): Promise<TradingModeSelectionRow | null> {
   return withUser(db, userId, async (tx) => { const r = rowsOf(await (tx as unknown as Dbx).execute(sql`select * from trader_trading_mode_selections where user_id = ${userId}::uuid order by version desc limit 1`))[0]; return r ? selOf(r) : null; });
 }
 
-/** Records the trader's PAPER selection as a new version against the version they saw, with its audit row. There is deliberately no way to record LIVE. */
+/** Records the trader's PAPER selection as a new version against the version they saw, with its audit row. LIVE is recorded only by the broker module (brokerStore.appendModeSelection), after re-authentication and confirmation. */
 export async function selectPaperTradingMode(db: Pick<Db, "transaction">, userId: string, o: { expectedLatest: number; effectiveMode: "PAPER" }): Promise<TradingModeSelectionRow> {
   return withUser(db, userId, async (tx) => {
     const x = tx as unknown as Dbx;

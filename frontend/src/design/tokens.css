@@ -1,0 +1,93 @@
+/*
+ * TWINS design tokens, "terminal" edition (5 Dec 2026, owner decision: a trading-terminal look in the manner of a broker's web terminal and reports console; an original TWINS design).
+ * A white canvas and very light greys, a thin top bar, dense 13 px type, square-ish 3-4 px corners, hairline borders instead of shadows, ONE blue accent, and green / red only for
+ * profit and loss and buy / sell. The theme follows <html data-theme> (the `twins_theme` cookie read by the root layout), so the first paint is already right.
+ * Every text/background pair below keeps WCAG AA (4.5:1), measured:
+ *   light: ink #333 on #fff 12.6; ink-2 #555 on #fff 7.5; ink-3 #6b6b6b on #f9f9f9 5.1 (on #f4f4f4 4.9); accent #2b67c6 on #fff 5.4, white on it 5.4, on #eef4fd 4.9;
+ *          up #1f7a38 on #fff 5.4 (on #ecf7ef 4.9, white on it 5.4); down #c9302c on #fff 5.3 (on #fdeeed 4.7, white on it 5.3); warn #9a4d00 on #fff5e6 5.7
+ *   dark:  ink #e0e0e0 on #1c1c1c 12.9; ink-3 #a0a0a0 on #242424 5.9 (on #2c2c2c 5.3); accent #6aa6f8 on #1c1c1c 6.8 (#121212 on it 7.5, on #20324f 5.2);
+ *          up #5cc278 on #242424 7.0; down #ff7a70 on #242424 6.1; warn #f2b24c on #242424 8.3
+ */
+:root {
+  --bg: #fafafa;
+  --surface: #ffffff;
+  --surface-2: #fcfcfc;
+  --muted: #f4f4f4;
+  --hover: #f6f8fb;
+  --line: #ececec;
+  --line-2: #dcdcdc;
+  --ink: #333333;
+  --ink-2: #555555;
+  --ink-3: #6b6b6b;
+  --on-accent: #ffffff;
+  --accent: #2b67c6;
+  --accent-hover: #2356a8;
+  --accent-soft: #eef4fd;
+  --accent-ink: #2356a8;
+  --up: #1f7a38;   --up-soft: #ecf7ef;   --up-line: #bfe3c9;   --up-strong: #1f7a38;
+  --down: #c9302c; --down-soft: #fdeeed; --down-line: #f5c6c3; --down-strong: #c9302c;
+  --warn: #9a4d00; --warn-soft: #fff5e6; --warn-line: #f6d9a8;
+  --info: #2356a8; --info-soft: #eef4fd; --info-line: #c9dbf6;
+  --off: #6b6b6b;  --off-soft: #f4f4f4; --off-line: #e2e2e2;
+  --focus: 0 0 0 2px rgba(43, 103, 198, 0.45);
+  --shadow-1: none;
+  --shadow-2: 0 1px 2px rgba(0, 0, 0, 0.04), 0 2px 8px rgba(0, 0, 0, 0.05);
+  --shadow-3: 0 2px 6px rgba(0, 0, 0, 0.08), 0 12px 32px rgba(0, 0, 0, 0.12);
+  --scrim: rgba(0, 0, 0, 0.32);
+  /* calendar: four shades each way (text on each keeps AA) */
+  --cal-up-1: #e3f6ea; --cal-up-1-ink: #0f6b31;
+  --cal-up-2: #a6e5bd; --cal-up-2-ink: #0b4f24;
+  --cal-up-3: #2fbf68; --cal-up-3-ink: #04210f;
+  --cal-up-4: #1f7a38; --cal-up-4-ink: #ffffff;
+  --cal-dn-1: #fde7e5; --cal-dn-1-ink: #96201a;
+  --cal-dn-2: #f7b0aa; --cal-dn-2-ink: #6d1611;
+  --cal-dn-3: #ec5a4f; --cal-dn-3-ink: #1f0504;
+  --cal-dn-4: #b3241b; --cal-dn-4-ink: #ffffff;
+
+  --font: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --fs-11: 11px; --fs-12: 12px; --fs-13: 13px; --fs-14: 14px; --fs-15: 15px; --fs-16: 16px; --fs-18: 18px; --fs-22: 22px; --fs-28: 26px; --fs-36: 30px;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s7: 32px; --s8: 40px; --s9: 56px;
+  --r-sm: 3px; --r: 4px; --r-lg: 4px; --r-xl: 6px; --r-full: 999px;
+  --ease: cubic-bezier(0.2, 0, 0, 1); --t: 120ms;
+  --top: 56px; --watch: 360px; --content: 1560px; --rail: 0px;
+  --ambient-dot: rgba(43, 103, 198, 0.12); --ambient-glow: rgba(43, 103, 198, 0.09);
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg: #141414;
+  --surface: #1c1c1c;
+  --surface-2: #202020;
+  --muted: #242424;
+  --hover: #262a30;
+  --line: #2c2c2c;
+  --line-2: #3a3a3a;
+  --ink: #e0e0e0;
+  --ink-2: #c4c4c4;
+  --ink-3: #a0a0a0;
+  --on-accent: #121212;
+  --accent: #6aa6f8;
+  --accent-hover: #8ab9fa;
+  --accent-soft: #20324f;
+  --accent-ink: #8ab9fa;
+  --up: #5cc278;   --up-soft: rgba(92, 194, 120, 0.12);  --up-line: rgba(92, 194, 120, 0.32);  --up-strong: #5cc278;
+  --down: #ff7a70; --down-soft: rgba(255, 122, 112, 0.12); --down-line: rgba(255, 122, 112, 0.34); --down-strong: #ff7a70;
+  --warn: #f2b24c; --warn-soft: rgba(242, 178, 76, 0.12);  --warn-line: rgba(242, 178, 76, 0.32);
+  --info: #8ab9fa; --info-soft: #20324f; --info-line: #2f4a74;
+  --off: #a0a0a0;  --off-soft: #242424;  --off-line: #363636;
+  --focus: 0 0 0 2px rgba(106, 166, 248, 0.6);
+  --shadow-1: none;
+  --shadow-2: 0 2px 8px rgba(0, 0, 0, 0.5);
+  --shadow-3: 0 12px 36px rgba(0, 0, 0, 0.7);
+  --scrim: rgba(0, 0, 0, 0.6);
+  --cal-up-1: #12291b; --cal-up-1-ink: #7ee2a3;
+  --cal-up-2: #1a5a33; --cal-up-2-ink: #d9f7e4;
+  --cal-up-3: #2fbf68; --cal-up-3-ink: #04210f;
+  --cal-up-4: #6be39a; --cal-up-4-ink: #04210f;
+  --cal-dn-1: #301513; --cal-dn-1-ink: #ffaaa3;
+  --cal-dn-2: #6b231e; --cal-dn-2-ink: #ffe1de;
+  --cal-dn-3: #ec5a4f; --cal-dn-3-ink: #1f0504;
+  --cal-dn-4: #ff9d95; --cal-dn-4-ink: #1f0504;
+  --ambient-dot: rgba(106, 166, 248, 0.13); --ambient-glow: rgba(106, 166, 248, 0.09);
+  color-scheme: dark;
+}

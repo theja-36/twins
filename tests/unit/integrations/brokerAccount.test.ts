@@ -44,6 +44,6 @@ describe("repository guard: where broker portfolio paths may be named", () => {
     const roots = ["apps", "packages", "services", "scripts", "adapters"], hits: string[] = [];
     const walk = (d: string): void => { for (const e of readdirSync(d)) { if (e === "node_modules" || e === "dist" || e === ".next") continue; const p = join(d, e); const st = statSync(p); if (st.isDirectory()) walk(p); else if (/\.(ts|tsx|mjs|js)$/.test(e) && !/\.test\./.test(e) && /["'`]\/portfolio\/(holdings|positions)/.test(readFileSync(p, "utf8"))) hits.push(p); } };
     for (const r of roots) walk(r);
-    expect(hits).toEqual(["apps/api/src/integrations/brokerAccount.ts"]);
+    expect(hits.sort()).toEqual(["apps/api/src/integrations/brokerAccount.ts", "packages/brokers/src/kite.ts" /* 5 Dec 2026: a TRADER's own Kite account (their own session; never the administrator's market-data connection) */]);
   });
 });

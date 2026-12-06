@@ -35,7 +35,9 @@ DECLARE
 		-- R3 (migration 0063): the reconciliation ledger is written and read ONLY through the administrator doors (twins_budget_reconcile / _reconciliation_log), never directly
 		'budget_reconciliations',
 		-- D50 (migration 0078): the estimate -> actual cost ledger is written only by the budget door (twins_ai_reconcile_actual) and read only through the analytics doors
-		'ai_cost_reconciliations'];
+		'ai_cost_reconciliations',
+		-- 0108: the schedule allow-list is written only by feed-schedule-role.sql as the database OWNER and read only by its bind door; no runtime role may read or extend it
+		'twins_schedule_principals'];
 	-- column grants only (handled after the loop): users is readable column by column and NEVER password_hash (R2 closure D-R2-4)
 	column_only text[] := ARRAY['users'];
 	-- read only: the runtime safety controls are changed only through the owner-run safety-control CLI
@@ -96,6 +98,12 @@ BEGIN
 	-- belong to the trader bot's own role only (trader-bot-role.sql, run AFTER this script for that role); this script REVOKES them from the role it is run for (the API role and the system role).
 	IF to_regprocedure('public.twins_bind_telegram_link(bigint, bigint)') IS NOT NULL THEN
 		EXECUTE format('REVOKE EXECUTE ON FUNCTION twins_bind_telegram_link(bigint, bigint), twins_telegram_active_link_identities(), twins_trader_bot_credential() FROM %I', r);
+	END IF;
+	-- Final-audit completion (migration 0108, gaps B-18 / I-8 / I-9): the API's two schedules (owner market feed, RSS collection) run outside any request and bind ONLY a user the deployment
+	-- named for them, through twins_bind_schedule_principal. That door belongs to the feed-schedule role only (feed-schedule-role.sql, run AFTER this script for that role); this script REVOKES
+	-- it from the role it is run for, so the API role (an injection on an HTTP route, say) can never bind the feed owner without a session (F5).
+	IF to_regprocedure('public.twins_bind_schedule_principal(uuid, text)') IS NOT NULL THEN
+		EXECUTE format('REVOKE EXECUTE ON FUNCTION twins_bind_schedule_principal(uuid, text) FROM %I', r);
 	END IF;
 	-- Phase 8 step 10 (migration 0091, GR-05): the administrator's review door (refuses unless an ACTIVE ADMIN is bound as themself) and the identifier-only review read the worker's distribution
 	-- step uses. Granted whenever they exist.

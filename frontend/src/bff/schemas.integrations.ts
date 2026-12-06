@@ -92,7 +92,16 @@ export const BrokerAccountSnapshot = z.object({
   positions: part(z.object({ net: z.array(Position).max(500), day: z.array(Position).max(500), rejected: Rejected })),
 });
 export const IntegrationBrokerAccountRelay = z.object({ account: BrokerAccountSnapshot.nullable(), errorCode: txt(60).nullable(), latencyMs: z.number().int().nonnegative() });
-export const INTEGRATION_RELAY_SCHEMAS = { "integrations.catalogue": IntegrationCatalogueRelay, "integrations.list": IntegrationInstancesRelay, "integrations.get": IntegrationInstanceRelay, "integrations.history": IntegrationHistoryRelay, "integrations.brokerAccount": IntegrationBrokerAccountRelay, "integrations.readiness": IntegrationReadinessRelay, "integrations.marketDataChecks": MarketDataChecksRelay } as const;
+/**
+ * T4 (5 Dec 2026, kite-session-v1): the one-click Kite sign-in target (GET /integrations/kite/sign-in). STRICT: which of the caller's own Kite connections the page signs in and why; never a
+ * credential. The only path the page will POST to is this connection's own login-start route, and the only link it shows is an in-app path.
+ */
+export const KiteSignInRelay = z.object({
+  version: txt(40), state: z.enum(["SIGNED_IN", "SIGN_IN_REQUIRED", "NOT_YET_PROVEN", "NO_KITE_CONNECTION", "MORE_THAN_ONE_CONNECTION"]), instanceId: z.string().uuid().nullable(),
+  sessionEndsAt: ts.nullable(), nextCutoffAt: ts, cutoffIst: z.literal("06:00 IST"),
+  loginStartPath: z.string().regex(/^\/integrations\/instances\/[0-9a-fA-F-]{36}\/login\/start$/).nullable(), connectionsPath: z.string().regex(/^\/[a-z][a-z0-9/-]{0,79}$/),
+});
+export const INTEGRATION_RELAY_SCHEMAS = { "integrations.kiteSignIn": KiteSignInRelay, "integrations.catalogue": IntegrationCatalogueRelay, "integrations.list": IntegrationInstancesRelay, "integrations.get": IntegrationInstanceRelay, "integrations.history": IntegrationHistoryRelay, "integrations.brokerAccount": IntegrationBrokerAccountRelay, "integrations.readiness": IntegrationReadinessRelay, "integrations.marketDataChecks": MarketDataChecksRelay } as const;
 
 const KEY = /^[A-Za-z0-9_.:-]{8,128}$/;
 const ConfigValue = z.union([z.string().min(1).max(200), z.number().finite(), z.boolean()]);

@@ -350,6 +350,33 @@ class ConfigRules(unittest.TestCase):
             with self.assertRaises(CaptureError):
                 check_session_dir(link)
 
+    def test_session_files_are_narrowed_to_0600_and_new_files_are_private(self):
+        """Final audit SA-16: TDLib's db.sqlite* were 0644 inside the 0700 session directory on the VPS."""
+        import tempfile
+        old = os.umask(0o022)
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                path = os.path.join(tmp, "db")
+                os.makedirs(path, mode=0o700)
+                for name in ("db.sqlite", "db.sqlite-wal", "td.binlog"):
+                    with open(os.path.join(path, name), "w") as f:
+                        f.write("x")
+                    os.chmod(os.path.join(path, name), 0o644)
+                outside = os.path.join(tmp, "outside")
+                with open(outside, "w") as f:
+                    f.write("x")
+                os.chmod(outside, 0o644)
+                os.symlink(outside, os.path.join(path, "link"))
+                check_session_dir(path)
+                for name in ("db.sqlite", "db.sqlite-wal", "td.binlog"):
+                    self.assertEqual(os.stat(os.path.join(path, name)).st_mode & 0o777, 0o600, name)
+                self.assertEqual(os.stat(outside).st_mode & 0o777, 0o644)  # a link is never followed
+                with open(os.path.join(path, "created-later"), "w") as f:
+                    f.write("x")
+                self.assertEqual(os.stat(os.path.join(path, "created-later")).st_mode & 0o777, 0o600)  # the 0077 umask applies to what TDLib creates next
+        finally:
+            os.umask(old)
+
 
 class NoContentInOutput(unittest.TestCase):
     def test_poison_text_never_reaches_any_log_error_or_state(self):

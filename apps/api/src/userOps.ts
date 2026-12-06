@@ -1,5 +1,5 @@
 import {
-  getCandidate, getExecutionRequest, getAccountPortfolioFacts, getApproval, getResearchPackageById, isDecisionWatched, recordDecisionWatch, getAlertReadMarker, recordAlertReadMarker, getDecision, getEffectiveCapitalProfile, getEffectiveRiskPolicy, openPaperAccount, recordOwnCapitalProfile, recordOwnRiskPolicy, latestAttributions, listActiveControls, listCapitalProfileVersions, listDecisionEvents, listDecisions, pageDecisions, pagePaperOrders, pagePaperPositions, listInsights, listPaperFills, listPaperOrders, listPaperPositions, listUserAccounts, listPositionEvents,
+  getCandidate, getExecutionRequest, getAccountPortfolioFacts, getApproval, getResearchPackageById, isDecisionWatched, recordDecisionWatch, getAlertReadMarker, recordAlertReadMarker, getDecision, getEffectiveCapitalProfile, getEffectiveRiskPolicy, openPaperAccount, recordOwnCapitalProfile, recordOwnRiskPolicy, latestAttributions, listActiveControls, listCapitalProfileVersions, listDecisionEvents, listDecisions, pageDecisions, pagePaperOrders, pagePaperPositions, listInsights, dailyNetPnl, listPaperFills, listPaperOrders, listPaperPositions, listUserAccounts, listPositionEvents,
   type Db, type KeysetCursor, type Page, autoApprovalsSince, getConfidenceAssessment, latestAutoExecutionRule, setAutoExecutionRule, issueTelegramLinkCode, revokeTelegramLink, telegramLinkOf, getManagementPolicy, getPositionForDecision, latestEmergencyPolicy, latestManagementPolicy, getOwnTraderPolicy, listCounterfactuals, platformDailyBars, type PlatformDailyBars } from "@twins/database";
 import { CONFIDENCE_MODEL_VERSION } from "@twins/confidence";
 import { ApprovalError, approveDecision, cancelDecision, comparablePatterns, probabilityEventOf, rejectDecision, type ComparablePatterns, type ProbabilityEvent } from "@twins/decision";
@@ -11,6 +11,7 @@ import { traderBotStatus } from "./traderBot.js";
 import { readSource } from "./providerStatus.js";
 import { DEFAULT_RULES_BASE, twinsPlanOf, type TwinsPlan, holdingDeadline, freshPrice, priceQueryFor, loadExecutionConfig, paperPortfolioProvider, unrealizedPnl as openPnl, priceProviderFrom, requestPaperExecution, requestPositionExit, requestStopMove, cancelOpenEntryOrder, type ExecutionOutcome, type ExitResult, type StopResult, type CancelResult, type ManualResult, type PriceProvider } from "@twins/execution";
 import { currentAnalytics, loadOutcomeLearningConfig, type AnalyticsView } from "@twins/outcomes";
+import { channelPlaybookStrategyProvider, successScoreOf, type SuccessScore } from "@twins/planning";
 import { checkCapitalChange, checkPolicyChange, databaseSpecProvider, dec, fileSpecProvider, platformRiskCeilingsFromEnv, str, type CapitalChange, type PlatformRiskCeilings, type PolicyChange, type SettingProblem } from "@twins/planning";
 
 /**
@@ -52,7 +53,7 @@ export interface UserOps extends InboxOps {
   telegramUnlink(userId: string): Promise<boolean>;
   telegramBot(): { enabled: boolean; username: string | null };
   /** Phase 10 step 42: the candidate's strength (confidence strength, 0-100) for a decision; null when none is recorded */
-  strength(userId: string, decisionId: string): Promise<{ score: number; model: string; calibrationStatus: string } | null>;
+  strength(userId: string, decisionId: string): Promise<{ score: number; model: string; calibrationStatus: string; successScore: SuccessScore } | null>;
   /** Phase 10 step 42: the trader's own auto-execution rule (PAPER only) and how many automatic approvals today (IST) */
   autoExecution(userId: string, now: Date): Promise<{ current: Awaited<ReturnType<typeof latestAutoExecutionRule>>; usedToday: number }>;
   setAutoExecution(userId: string, o: { enabled: boolean; minStrength: number; maxTradesPerDay: number; expectedLatest: number }): Promise<Awaited<ReturnType<typeof setAutoExecutionRule>>>;
@@ -83,6 +84,8 @@ export interface UserOps extends InboxOps {
   analytics(userId: string, now: Date): Promise<AnalyticsView>;
   /** The user's attribution history (latest version of each position), newest first. */
   outcomes(userId: string, o: { finality?: "FINAL" | "PARTIAL"; limit: number }): Promise<Awaited<ReturnType<typeof latestAttributions>>>;
+  /** v8 P&L calendar: net P&L per IST day, summed exactly by the database (latest outcome version per position, paper only). */
+  dailyPnl(userId: string, o: { from: string; to: string; accountId?: string }): Promise<Awaited<ReturnType<typeof dailyNetPnl>>>;
   insights(userId: string, o: { kind?: string; limit: number }): Promise<Awaited<ReturnType<typeof listInsights>>>;
   /** step 30 (OL-02): the HYPOTHETICAL results of the user's own decisions not taken (counterfactual_reviews), newest first. Never part of analytics or performance. */
   counterfactuals(userId: string, limit: number): Promise<Awaited<ReturnType<typeof listCounterfactuals>>>;
@@ -118,7 +121,7 @@ export function buildUserOps(db: Db, env: NodeJS.ProcessEnv = process.env, clock
   const ceilings = platformRiskCeilingsFromEnv(env); // the operator's sizing ceiling (strict: a bad value stops the API at start-up, as for the worker) // the ONE authoritative configuration (strictly validated: an invalid value stops the API at start-up); the worker loads the same function, so both reach identical sufficiency verdicts
   // D4: with no specification file on the server, sizing reads what an administrator entered (quant_sizing_terms and the platform fee schedules). A configured file still wins, unchanged.
   const specs = env["TWINS_SPECS_FILE"] ? fileSpecProvider(env["TWINS_SPECS_FILE"]) : databaseSpecProvider(db);
-  const evalDeps = { db, specs, regime: null, portfolio: paperPortfolioProvider(db), quotes: null, strategy: null };
+  const evalDeps = { db, specs, regime: null, portfolio: paperPortfolioProvider(db), quotes: null, strategy: channelPlaybookStrategyProvider(db) }; // E2E-01: the same strategy evidence the worker scores with, so an approval re-check computes the same strength
   const manualDeps = { eval: { ...evalDeps, now: clock }, prices: null as PriceProvider | null, config: loadExecutionConfig(env) };
   // Paper execution: DISABLED unless TWINS_EXECUTION_ENABLED=true (strict parse). The only price source is the explicitly configured snapshot file, declared FIXTURE: with none, no order can fill and nothing is invented.
   // the price label comes from the file's own declared source: LIVE only for a registered real price source, FIXTURE for anything else
@@ -147,7 +150,7 @@ export function buildUserOps(db: Db, env: NodeJS.ProcessEnv = process.env, clock
     strength: async (u, id) => {
       const d = await getDecision(db, u, id); if (!d) return null;
       const c = await getConfidenceAssessment(db, d.candidateId, CONFIDENCE_MODEL_VERSION);
-      return c ? { score: c.score, model: CONFIDENCE_MODEL_VERSION, calibrationStatus: c.calibrationStatus } : null;
+      return c ? { score: c.score, model: CONFIDENCE_MODEL_VERSION, calibrationStatus: c.calibrationStatus, successScore: successScoreOf(c.score, CONFIDENCE_MODEL_VERSION) } : null; // owner decision 5 Dec 2026: the one score per candidate, labelled a strength (uncalibrated)
     },
     autoExecution: async (u, now) => {
       const ist = new Date(now.getTime() + 330 * 60_000), dayStart = new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()) - 330 * 60_000);
@@ -217,6 +220,7 @@ export function buildUserOps(db: Db, env: NodeJS.ProcessEnv = process.env, clock
     portfolio: (u, accountId) => getAccountPortfolioFacts(db, u, accountId),
     analytics: (u, now) => currentAnalytics({ db, config: learning, now: () => now }, u, "API"),
     outcomes: (u, o) => latestAttributions(db, u, { mode: "PAPER", ...(o.finality ? { finality: o.finality } : {}), limit: o.limit }),
+    dailyPnl: (u, o) => dailyNetPnl(db, u, o),
     insights: (u, o) => listInsights(db, u, o),
     counterfactuals: (u, limit) => listCounterfactuals(db, u, limit),
     eventHistory: async (u, instrument, at) => {

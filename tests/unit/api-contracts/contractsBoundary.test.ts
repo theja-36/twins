@@ -18,7 +18,8 @@ describe("@twins/api-contracts is browser-safe", () => {
   });
   it("imports only relative modules (no backend package, no Node built-in, no third-party module)", () => {
     for (const { f, text } of src) {
-      const specs = [...code(text).matchAll(/(?:from|import)\s*\(?\s*["']([^"']+)["']/g)].map((m) => m[1] as string);
+      // The keyword must not sit inside a string literal (v8: the daily P&L query keys are the strings "from" and "to"): a real `from`/`import` is never preceded by a quote or a word character.
+      const specs = [...code(text).matchAll(/(?<!["'\w])(?:from|import)\s*\(?\s*["']([^"']+)["']/g)].map((m) => m[1] as string);
       for (const s of specs) expect(s.startsWith("./"), `${f} imports ${s}`).toBe(true);
       expect(code(text), f).not.toMatch(/\brequire\s*\(/);
     }

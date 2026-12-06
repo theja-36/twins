@@ -76,7 +76,7 @@ describe("capture client: exact TDLib request allowlist", () => {
     expect(sources[`${DIR}/twins_capture/session.py`]).toContain("self.probe = frozenset()");
     const control = sources[`${DIR}/twins_capture/control.py`] ?? "";
     expect((control.match(/session\.probe = frozenset\(\[chat_id\]\)/g) ?? []).length).toBeGreaterThan(0);
-    expect((control.match(/finally:\n            session\.probe = frozenset\(\)/g) ?? []).length).toBe(2); // reset after every verification and backfill
+    expect((control.match(/finally:\n            session\.probe = frozenset\(\)/g) ?? []).length).toBe(3); // reset after every verification, backfill and archive round (5 Dec 2026)
     for (const [f, t] of Object.entries(sources)) if (!/(session|control)\.py$/.test(f)) expect(t, f).not.toMatch(/\.probe\s*=/);
   });
   it("the pinned TDLib commit is enforced before any client exists, with no fallback library", () => {
@@ -195,6 +195,16 @@ describe("capture client: history pilot (read-only, hard-bounded, two-phase)", (
     expect(tdlibSrc).toMatch(/not 1 <= limit <= HISTORY_PAGE_LIMIT or offset != 0 or from_id < 0 or only_local is not False/);
     expect(tdlibSrc).toContain('CHAT_SCOPED_REQUESTS = frozenset({"getChat", "getMessage", "getChatHistory"})');
     expect(history).toContain("only_local=False");
+  });
+  it("5 Dec 2026: an archive round is bounded (10 pages of 50, a pause between pages, a window of at most 730 days checked in the client) and goes to its own internal endpoint", () => {
+    const control = sources[`${DIR}/twins_capture/control.py`] ?? "";
+    expect(control).toContain("ARCHIVE_PAGES_PER_ROUND = 10"); expect(control).toContain("ARCHIVE_PAGE_PAUSE_SECONDS = 1.0"); expect(control).toContain('ARCHIVE_PATH = "/internal/capture/archive"');
+    expect(history).toContain("ARCHIVE_MAX_DAYS = 730");
+    expect(history).toContain("newest_ts - oldest_ts > (ARCHIVE_MAX_DAYS + 1) * 86400");
+    const archive = /def archive\(self, session, task\)[\s\S]*?\n\n\n/.exec(control)?.[0] ?? "";
+    expect(archive).toMatch(/self\.sleep\(ARCHIVE_PAGE_PAUSE_SECONDS\)/);
+    expect(archive).not.toMatch(/poster\.|post_detail/); // never the live ingest path
+    expect(archive).toMatch(/except FloodWait as error:[\s\S]*?raise/);
   });
   it("the pilot window is bounded at 50 messages / 7 days / 6 pages; an administrator's backfill (ADR-030) at 500 / 30 / 14, and nothing can widen either", () => {
     expect(history).toContain("HISTORY_MAX_MESSAGES = 50");

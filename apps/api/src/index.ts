@@ -39,9 +39,10 @@ import { createApifyAdapter } from "./integrations/adapters/apify.js";
 import { createNewsFeedAdapter } from "./integrations/adapters/newsFeed.js";
 import { NewsSourceService } from "./news/sourceService.js";
 import { loadFeedScheduleConfig, startFeedSchedule } from "./news/feedSchedule.js";
+import { autoEnableAfterApproval, loadNewsAutoEnable, type AutoTestMemory } from "./news/autoEnable.js";
 import { loadOwnerFeedScheduleConfig, startOwnerFeedSchedule } from "./integrations/ownerFeedSchedule.js";
 import { runMarketFeedRefresh, runOptionDataRefresh } from "./integrations/ownerFeedRun.js";
-import { listCollectionRuns, listIntegrationInstances } from "@twins/database";
+import { addIntegrationEvent, listCollectionRuns, listIntegrationEvents, listIntegrationInstances, runWithSchedulePrincipal, type SchedulePurpose } from "@twins/database";
 import { createTelegramAdapter } from "./integrations/adapters/telegramBot.js";
 import { createFredAdapter } from "./integrations/adapters/fred.js";
 import { createWhatsAppAdapter } from "./integrations/adapters/whatsapp.js";
@@ -101,7 +102,7 @@ import { Queue } from "bullmq";
 import { Redis } from "ioredis";
 import { eq, sql } from "drizzle-orm";
 import { enforceLiveTradingGuard, loadConfig } from "@twins/config";
-import { candidateVisibleToTrader, createBoundedDb, getCandidate, getDb, getPool, insertChosenContractCandidate, listReviewQueue, reviewCandidate, schema, startHeartbeat, type BoundedDbHandle, type Db } from "@twins/database";
+import { autoReleasesFor, candidateVisibleToTrader, createBoundedDb, getCandidate, getDb, getPool, insertChosenContractCandidate, latestAutoReleasePolicy, latestReleaseScreenings, listRecentAutoReleases, listReviewQueue, reviewCandidate, schema, startHeartbeat, type BoundedDbHandle, type Db } from "@twins/database";
 import { runResearchProbe } from "@twins/risk";
 import { configureRuntimeState, evaluateSafety, pgStateSource, type SafetyRefusalError } from "@twins/runtime-state";
 import { enforceApiRoleBoundaries, enforceRuntimeRoleSeparation } from "@twins/audit-chain";
@@ -112,6 +113,7 @@ import { ProviderDataError } from "@twins/types";
 import { buildMessageOutboxInput, createRegistryIntakePolicy, OUTBOX_JOB_ID, OUTBOX_JOB_RETENTION, OUTBOX_QUEUE_JOB_NAME, PgIntakeOutbox, type IntakeOutbox } from "@twins/ingestion";
 import { registerInternalCapture } from "./internalCapture.js";
 import { createTelegramChannelService, registerTelegramChannelRoutes } from "./telegramChannelsApi.js";
+import { kiteMarketBarsResolver, registerSignalHistoryRoutes } from "./signalHistoryApi.js";
 import { alerterFromEnv, observe, recordProcessStart } from "@twins/alerting";
 import { currentRuntimeState } from "@twins/runtime-state";
 import { buildStatus } from "./statusSurface.js";
@@ -139,6 +141,7 @@ import { registerEmergencyPolicyRoutes } from "./emergencyPolicyApi.js";
 import { registerManagementPolicyRoutes } from "./managementPolicyApi.js";
 import { registerAutoReleaseRoutes } from "./autoReleaseApi.js";
 import { registerTradingModeRoutes, tradingModeStore } from "./tradingModeApi.js";
+import { buildLiveTradingService, liveGateFactsFor, registerBrokerRoutes } from "./brokerApi.js";
 import { registerOpenApiRoute } from "./openapi.js";
 import { registerLiveRoutes } from "./liveApi.js";
 import { createIntakeService, type IntakeEnqueue } from "./intakeService.js";
@@ -245,7 +248,8 @@ async function recordApiStart(logger: ReturnType<typeof observe>["logger"]): Pro
  * platform-role.sql (the shared-service-key routes over the legacy operator book). Without the variable the API falls back to its main pool, which only local development may do (see the start-up check).
  */
 // Phase C SE-13 (migration 0106): trader_bot -> trader-bot-role.sql, the trader Telegram bot loop ONLY (the one role holding the Telegram-link binding door; no HTTP route uses it)
-const ROLE_POOL_ENV = { auth: "TWINS_AUTH_DATABASE_URL", platform: "TWINS_PLATFORM_DATABASE_URL", trader_bot: "TWINS_TRADER_BOT_DATABASE_URL" } as const;
+// Final-audit completion (migration 0108): feed_schedule -> feed-schedule-role.sql, the owner market-feed and RSS collection schedules ONLY (the one role holding the schedule-principal door)
+const ROLE_POOL_ENV = { auth: "TWINS_AUTH_DATABASE_URL", platform: "TWINS_PLATFORM_DATABASE_URL", trader_bot: "TWINS_TRADER_BOT_DATABASE_URL", feed_schedule: "TWINS_FEED_SCHEDULE_DATABASE_URL" } as const;
 const rolePools: Partial<Record<keyof typeof ROLE_POOL_ENV, BoundedDbHandle>> = {};
 function rolePool(kind: keyof typeof ROLE_POOL_ENV): BoundedDbHandle | null {
   const url = readEnv(ROLE_POOL_ENV[kind]);
@@ -278,6 +282,12 @@ export interface ApiOptions {
    * them). Default: the TWINS_TRADER_BOT_DATABASE_URL pool; with `db` given (tests), `db`; in local development without the variable, `db`. Otherwise, without it the bot stays OFF.
    */
   traderBotDb?: Db;
+  /**
+   * Migration 0108 (gaps B-18, I-8, I-9): the handle of the two schedules that run outside any request (owner market feed, RSS collection). feed-schedule-role.sql: the schedule-principal door
+   * binds ONLY a user the deployment allow-listed for that schedule; the API role holds no such door. Default: the TWINS_FEED_SCHEDULE_DATABASE_URL pool; with `db` given (tests), `db`; in local
+   * development without the variable, `db`. Otherwise, without it the schedules do not start, and say so with a warning and an operator alert.
+   */
+  feedScheduleDb?: Db;
   /** The durable intake outbox. Defaults to the PostgreSQL implementation over `db`; tests may inject a clearly test-owned in-memory one. */
   intakeOutbox?: IntakeOutbox;
   logger?: boolean | object;
@@ -354,6 +364,7 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
   const authDb = options.authDb ?? options.db ?? rolePool("auth")?.db ?? db; // R2 closure D-R2-4
   const platformDb = options.platformDb ?? options.db ?? rolePool("platform")?.db ?? db; // R2 closure D-R2-1
   const traderBotDb: Db | null = options.traderBotDb ?? options.db ?? rolePool("trader_bot")?.db ?? (config.appEnv === "development" ? db : null); // Phase C SE-13
+  const feedScheduleDb: Db | null = options.feedScheduleDb ?? options.db ?? rolePool("feed_schedule")?.db ?? (config.appEnv === "development" ? db : null); // 0108
 
   const app = Fastify({
     logger: options.logger ?? (process.env["NODE_ENV"] === "test" ? false : true),
@@ -370,6 +381,7 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
   if (authDb !== db) instrumentPool(poolOf(authDb), "auth");
   if (platformDb !== db) instrumentPool(poolOf(platformDb), "platform");
   if (traderBotDb && traderBotDb !== db) instrumentPool(poolOf(traderBotDb), "trader_bot");
+  if (feedScheduleDb && feedScheduleDb !== db) instrumentPool(poolOf(feedScheduleDb), "feed_schedule");
   instrumentRedis(ownedRedis, "queue");
   const structuredLog = (options.structuredLogger ?? observe("api").logger).child({ service: "api" });
 
@@ -525,7 +537,10 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
       } }); }
   // Phase 8 step 10 (GR-05, migration 0091): the administrator's approval before distribution. The queue and the review door; the worker's distribution step reads the verdicts.
   registerAdminReviewRoutes(app, { auth: authService, marketFeed, mode: loadAdminApprovalMode(process.env), refuse: refuseUnlessSafe,
-    store: { queue: (viewerId, o) => listReviewQueue(db, viewerId, o), review: (actorId, o) => reviewCandidate(db, actorId, o) } });
+    store: { queue: (viewerId, o) => listReviewQueue(db, viewerId, o), review: (actorId, o) => reviewCandidate(db, actorId, o),
+      // owner decision 5 Dec 2026 (0114): the auto-release rule, releases and hold screenings beside the queue (score >= 75 released automatically; below: "held back (score x < 75)")
+      release: async (ids) => ({ rule: await latestAutoReleasePolicy(db), released: await autoReleasesFor(db, ids), screenings: await latestReleaseScreenings(db, ids),
+        recent: await Promise.all((await listRecentAutoReleases(db, 20)).map(async (x) => ({ ...x, candidate: await getCandidate(db, x.candidateId) }))) }) } });
   // Stage 05: session-protected, read-only opportunity candidates (both sources), lifecycle, evidence and scans (shared data)
   registerResearchRoutes(app, { auth: authService, ops: buildResearchOps(db), marketFeed, traderMay }); // Stage 04: session-protected, read-only research packages and the agent registry (shared data)
   registerTelegramIntelRoutes(app, { auth: authService, ops: intelOps }); // Stage 03: session-protected, read-only Telegram intelligence (shared data, no raw text)
@@ -546,14 +561,38 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
     // Stage 10.1: the Integration Control Plane (session-protected, owner-scoped, write-only credentials). Without a key ring (TWINS_SECRET_KEYS / TWINS_SECRET_ACTIVE_KEY) credentials cannot be stored: the API still starts and says so.
     const catalogue = buildCatalogue(process.env, [createKiteAdapter(), createDhanAdapter(), createApifyAdapter(), createNewsFeedAdapter(), createTelegramAdapter(), createFredAdapter(), createAiAdapter("openrouter"), createUpstoxAdapter(), createWhatsAppAdapter(), createWebCrawlerAdapter(), createTelegramSignalsAdapter()]), cipher = new EnvelopeCipher(loadKeyRing(process.env));
     const newsService = new NewsSourceService({ db: db as never, cipher, webRulesApproved: async (u, id) => (await usableRuleVersion(db as never, u, id)) !== null }); // 0080: approved AND written for the website the connection points at now
+    // Migration 0108 (gaps B-18, I-8, I-9): the two schedules below run OUTSIDE any request. Under the deployed roles the API role cannot bind a user without a session (F5), so they run on their
+    // OWN pool (feedScheduleDb, feed-schedule-role.sql) and bind ONLY the owners the deployment allow-listed for them (runWithSchedulePrincipal). Before 0108 they used the API pool and every tick was
+    // refused (42501). On the main pool (local development, tests passing `db`) they keep the earlier binding, which only an owner connection can use.
+    const scheduleBound = <T>(purpose: SchedulePurpose, fn: () => Promise<T>): Promise<T> => (feedScheduleDb && feedScheduleDb !== db ? runWithSchedulePrincipal(purpose, fn) : fn());
+    const scheduleDbOrNull = feedScheduleDb;
+    const scheduleNotStarted = (event: string): void => {
+      app.log.warn({ event, reason: "no_feed_schedule_pool" }, event); // the switch is on but the deployment gave the schedule no pool: say so loudly instead of failing every tick
+      try { alerterFromEnv(process.env, "api").alert({ event, severity: "WARNING", code: "FEED_SCHEDULE_NOT_STARTED", summary: "A TWINS schedule is switched on but cannot start: TWINS_FEED_SCHEDULE_DATABASE_URL is not configured (migration 0108, feed-schedule-role.sql).", details: { event } }); } catch { /* the warning above stands */ }
+    };
+    const scheduleNews = scheduleDbOrNull && scheduleDbOrNull !== db ? new NewsSourceService({ db: scheduleDbOrNull as never, cipher, webRulesApproved: async (u, id) => (await usableRuleVersion(scheduleDbOrNull as never, u, id)) !== null }) : newsService;
     { // NW-02 (Phase C): scheduled RSS/Atom collection through the same lifecycle; OFF unless TWINS_NEWS_FEED_SCHEDULE=on AND owners are named (./news/feedSchedule.ts)
-      const stopFeeds = startFeedSchedule(loadFeedScheduleConfig(process.env), {
-        listInstances: (owner) => listIntegrationInstances(db as never, owner), listRuns: (owner, id) => listCollectionRuns(db as never, owner, id, 10),
-        collect: (owner, id, key) => newsService.collect(owner, id, { idempotencyKey: key, trigger: "SCHEDULE" }),
-        safety: async () => (await evaluateSafety("intake", "api.news_feed_schedule"))?.reason ?? null,
-        log: (event, fields) => app.log.info({ event, ...fields }, event),
-      });
-      app.addHook("onClose", async () => { stopFeeds(); });
+      const feedCfg = loadFeedScheduleConfig(process.env);
+      if (feedCfg.enabled && !scheduleDbOrNull) scheduleNotStarted("news.feed_schedule.not_started");
+      else {
+        const sdb = scheduleDbOrNull ?? db, newsAlerter = alerterFromEnv(process.env, "api");
+        // T4 (news-auto-enable-v1): an approved, never-enabled feed connection is turned on by the schedule through the Hub's own enable path (licence gate, passing test, audit); on by default
+        const autoEnableOn = loadNewsAutoEnable(process.env), autoTests: AutoTestMemory = new Map();
+        const newsIntegrations = new IntegrationService({ db: sdb, catalogue, cipher, enableGuard: scheduleNews.enableGuard, afterConfigure: scheduleNews.afterConfigure, testGuard: createWebTestGuard(sdb), connectGuard: async () => "SCHEDULE_CANNOT_CONNECT" });
+        const stopFeeds = startFeedSchedule(feedCfg, {
+          listInstances: (owner) => scheduleBound("NEWS_FEED", () => listIntegrationInstances(sdb as never, owner)), listRuns: (owner, id) => scheduleBound("NEWS_FEED", () => listCollectionRuns(sdb as never, owner, id, 10)),
+          collect: (owner, id, key) => scheduleBound("NEWS_FEED", () => scheduleNews.collect(owner, id, { idempotencyKey: key, trigger: "SCHEDULE" })),
+          safety: async () => (await evaluateSafety("intake", "api.news_feed_schedule"))?.reason ?? null,
+          ...(autoEnableOn ? { autoEnable: (owner: string, id: string) => scheduleBound("NEWS_FEED", () => autoEnableAfterApproval({
+            facts: (o, i) => scheduleNews.autoEnableFacts(o, i),
+            test: async (o, i) => (await newsIntegrations.test(o, i)).result.ok,
+            enable: async (o, i) => { await newsIntegrations.enable(o, i, { actor: "system:news-feed-schedule", reason: "enabled_automatically_after_licence_approval" }); },
+          }, owner, id, autoTests)) } : {}),
+          alert: (a) => newsAlerter.alert({ event: a.event, severity: "WARNING", code: a.code, summary: a.summary, details: a.details }),
+          log: (event, fields) => (event.endsWith("_failed") || event.endsWith("_failing") ? app.log.warn({ event, ...fields }, event) : app.log.info({ event, ...fields }, event)),
+        });
+        app.addHook("onClose", async () => { stopFeeds(); });
+      }
     }
     // The provider callback receiver (local installations): the ONE address a broker sign-in returns to. A malformed setting stops start-up; a port that cannot be bound does not (sign-in is then refused, with the reason, until it can).
     const callbackConfig = loadCallbackConfig(process.env);
@@ -581,16 +620,26 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
     registerIntegrationRoutes(app, { auth: authService, catalogue, cipher, service: integrations, ownerFeed: ownerFeedCfg });
     { // The owner feed on schedule during market hours + the daily Kite sign-in reminder (./integrations/ownerFeedSchedule.ts); OFF unless TWINS_OWNER_FEED_SCHEDULE=on and a feed owner is set
       const schedCfg = loadOwnerFeedScheduleConfig(process.env);
-      if (schedCfg.enabled && marketFeed.mode === "OWNER_ONLY") {
-        const alerter = alerterFromEnv(process.env, "api");
+      if (schedCfg.enabled && marketFeed.mode === "OWNER_ONLY" && !scheduleDbOrNull) scheduleNotStarted("owner_feed.schedule.not_started");
+      else if (schedCfg.enabled && marketFeed.mode === "OWNER_ONLY") {
+        const alerter = alerterFromEnv(process.env, "api"), sdb = scheduleDbOrNull ?? db;
+        // the schedule's own service over its own pool: the same catalogue, key ring and guards, bound only through the schedule allow-list; it never creates or reconnects a connection
+        const scheduleIntegrations = sdb === db ? integrations : new IntegrationService({ db: sdb, catalogue, cipher, enableGuard: scheduleNews.enableGuard, afterConfigure: scheduleNews.afterConfigure, testGuard: createWebTestGuard(sdb), connectGuard: async () => "SCHEDULE_CANNOT_CONNECT" });
+        const asOwnerFeed = <T>(fn: () => Promise<T>): Promise<T> => scheduleBound("OWNER_FEED", fn);
         const stopOwnerFeed = startOwnerFeedSchedule(schedCfg, {
           owner: marketFeed.ownerUserId, calendar: loadExchangeCalendar(process.env), publicOrigin: process.env["TWINS_PUBLIC_ORIGIN"]?.startsWith("https://") ? process.env["TWINS_PUBLIC_ORIGIN"] : null,
-          listInstances: (owner) => listIntegrationInstances(db as never, owner),
-          refreshPrices: (owner, id) => runMarketFeedRefresh(integrations, ownerFeedCfg, owner, id),
-          refreshOptions: (owner, id) => runOptionDataRefresh(integrations, ownerFeedCfg, owner, id),
-          verify: async (owner, id) => (await integrations.test(owner, id)).result.ok,
+          listInstances: (owner) => asOwnerFeed(() => listIntegrationInstances(sdb as never, owner)),
+          refreshPrices: (owner, id) => asOwnerFeed(() => runMarketFeedRefresh(scheduleIntegrations, ownerFeedCfg, owner, id)),
+          refreshOptions: (owner, id) => asOwnerFeed(() => runOptionDataRefresh(scheduleIntegrations, ownerFeedCfg, owner, id)),
+          verify: async (owner, id) => (await asOwnerFeed(() => scheduleIntegrations.test(owner, id))).result.ok,
           remind: (summary, reason) => alerter.alert({ event: "market_feed.signin_required", severity: "WARNING", code: "KITE_SIGNIN_REQUIRED", summary, details: { reason } }),
-          log: (event, fields) => app.log.info({ event, ...fields }, event),
+          // T4 (kite-session-v1): the evening "your session ends at 06:00 IST" notice, with the one-click sign-in link
+          notice: (summary, reason) => alerter.alert({ event: "market_feed.session_ending", severity: "WARNING", code: "KITE_SESSION_ENDS_0600_IST", summary, details: { reason } }),
+          // T4 (gap I-4): once-a-day notices are recorded on the owner's Kite connection (an integration event), so a restart never sends one twice
+          noticeSent: async (owner, id, key) => (await asOwnerFeed(() => listIntegrationEvents(sdb as never, owner, id, 50))).some((e) => e.kind === "SIGN_IN_NOTICE_SENT" && e.detail["key"] === key),
+          recordNotice: (owner, id, key) => asOwnerFeed(() => addIntegrationEvent(sdb as never, owner, id, { kind: "SIGN_IN_NOTICE_SENT", dimension: "AUTH", detail: { key, reason: "owner_feed_schedule_notice", evidence: "alert:market_feed" }, actor: "system:owner-feed-schedule" })),
+          alert: (a) => alerter.alert({ event: a.event, severity: "WARNING", code: a.code, summary: a.summary, details: a.details }),
+          log: (event, fields) => (event.endsWith("_failed") || event.endsWith("_failing") ? app.log.warn({ event, ...fields }, event) : app.log.info({ event, ...fields }, event)),
         });
         app.addHook("onClose", async () => { stopOwnerFeed(); });
       } else app.log.info({ event: "owner_feed.schedule.disabled", reason: schedCfg.enabled ? "no_feed_owner" : "switch_off" }, "owner_feed.schedule.disabled");
@@ -605,6 +654,9 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
     registerWebIntelRoutes(app, { auth: authService, service: webService, news: newsService });
     // ADR-030: Telegram signal and news channels (registry managed here, carried out by the capture client) and the shared source monitoring. Administrators only.
     registerTelegramChannelRoutes(app, { auth: authService, service: createTelegramChannelService(db as never) });
+    // 5 Dec 2026: signal history (archive import, decode + evaluate, performance, learned rules). Administrators only; the feed owner lends their read-only Kite for index bars.
+    registerSignalHistoryRoutes(app, { auth: authService, db: db as never, defaultMarket: readEnv("TELEGRAM_SIGNAL_EXCHANGE") ?? "NSE",
+      marketBars: kiteMarketBarsResolver({ scope: marketFeed, listInstances: (u) => listIntegrationInstances(db as never, u), feedSource: (u, id) => integrations.feedSource(u, id) }) });
     // Stage 10.5: Telegram webhook connections and FRED. The webhook hands verified, approved-chat updates to the SAME intake service/outbox/worker as the platform bot (no second pipeline).
     const exchange = readEnv("TELEGRAM_SIGNAL_EXCHANGE") ?? "NSE", instrumentType = readEnv("TELEGRAM_SIGNAL_INSTRUMENT_TYPE") ?? "equity";
     const telegramService = new TelegramConnectionService({ db: db as never, cipher, intake: {
@@ -670,13 +722,14 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
   // R3: the Operations Centre API (ADMIN session only) and the Prometheus text endpoint (shared service key only; no secret, URL, body or user id is in any metric)
   registerOpsRoutes(app, { auth: authService, db, redis: ownedRedis, rateLimitRedis: () => rateLimitRedis, statusDir: readEnv("TWINS_STATUS_DIR"),
     hostDisk: hostDiskReader(loadHostDiskConfig(process.env)), // step 45: free disk space of the host (host-disk-policy-v1); an invalid threshold stops the start
-    pools: () => [{ label: "runtime", db }, ...(authDb !== db ? [{ label: "auth", db: authDb }] : []), ...(platformDb !== db ? [{ label: "platform", db: platformDb }] : []), ...(traderBotDb && traderBotDb !== db ? [{ label: "trader_bot", db: traderBotDb }] : [])] });
+    pools: () => [{ label: "runtime", db }, ...(authDb !== db ? [{ label: "auth", db: authDb }] : []), ...(platformDb !== db ? [{ label: "platform", db: platformDb }] : []), ...(traderBotDb && traderBotDb !== db ? [{ label: "trader_bot", db: traderBotDb }] : []), ...(feedScheduleDb && feedScheduleDb !== db ? [{ label: "feed_schedule", db: feedScheduleDb }] : [])] });
   // Phase 9 step 32 (TG-10): the human-labelled accuracy check of the message-typing rules (ADMIN session only)
   registerMessageLabelRoutes(app, { auth: authService, db });
   registerEmergencyPolicyRoutes(app, { auth: authService, db }); // Phase 9 step 37 (EX-12): the owner's emergency-position policy
   registerManagementPolicyRoutes(app, { auth: authService, db }); // Phase 9 step 38 (EX-06, RE-06): the owner's management policy
   registerAutoReleaseRoutes(app, { auth: authService, db }); // Phase 10 step 42: the administrator's auto-release rule at the review gate
-  registerTradingModeRoutes(app, { auth: authService, store: tradingModeStore(db) }); // 0107: the trader's Paper / Live mode selection; LIVE is always refused (locked) and audit-logged
+  registerTradingModeRoutes(app, { auth: authService, store: tradingModeStore(db), liveFacts: liveGateFactsFor(buildLiveTradingService(db)) }); // 0107: the trader's Paper / Live mode selection; LIVE is always refused (locked) and audit-logged
+  registerBrokerRoutes(app, { auth: authService, live: buildLiveTradingService(db) }); // owner decision 5 Dec 2026: per-trader broker connections and live trading (trader-only; live behind the live master switch, off by default)
   app.get("/metrics", async (request, reply) => {
     if (!checkBearerToken(request.headers.authorization)) return reply.code(401).send({ error: "Unauthorized" });
     return reply.header("content-type", "text/plain; version=0.0.4").header("cache-control", "no-store").send(apiMetrics().registry.renderPrometheus());
@@ -695,7 +748,7 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
       caps: captureCaps,
       requestBudgetMs: Math.min(30_000, enqueueTimeoutMs * 5),
     });
-    registerInternalCapture(app, { token: captureToken, db: db as never, log: structuredLog }); // ADR-030: the capture client's control channel (same token)
+    registerInternalCapture(app, { token: captureToken, db: db as never, log: structuredLog, defaultMarket: readEnv("TELEGRAM_SIGNAL_EXCHANGE") ?? "NSE", ...(readEnv("TWINS_CAPTURE_MAX_ARCHIVE_PER_DAY") ? { archivePerDay: Math.max(1, Math.min(Number(readEnv("TWINS_CAPTURE_MAX_ARCHIVE_PER_DAY")) || 200_000, 1_000_000)) } : {}) }); // ADR-030: the capture client's control channel (same token)
   }
 
   // ── Telegram Bot API webhook receiver ──────────────────────────────────────

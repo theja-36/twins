@@ -21,7 +21,8 @@ export interface PortfolioProvider { readonly name: string; portfolioFor(q: { us
  * or null: the underlying's quote says nothing about an option's spread and must never be returned for one. No quote source is wired in production yet (`quotes: null`), so the guard reports UNKNOWN there.
  */
 export interface QuoteProvider { readonly name: string; quoteFor(q: { underlying: string; now: Date; contract?: { expiry: string | null; strike: number; optionType: "CE" | "PE" } }): Promise<LiquidityQuote | null> }
-export interface StrategyProvider { readonly name: string; strategyFor(q: { setup: string | null; now: Date }): Promise<StrategyEvidence | null> }
+/** The strategy / playbook performance behind a candidate. `candidate` (E2E-01) lets a provider find the candidate's own channel playbook (strategyEvidence.ts). */
+export interface StrategyProvider { readonly name: string; strategyFor(q: { setup: string | null; now: Date; candidate?: { id: string; source: "TELEGRAM" | "INDEPENDENT" | "ADMIN_IDEA" } }): Promise<StrategyEvidence | null> }
 export interface EvaluationDeps {
   db: Db; specs: SpecProvider | null; regime: RegimeProvider | null; portfolio: PortfolioProvider | null; quotes: QuoteProvider | null; strategy: StrategyProvider | null;
   extras?: RiskExtras; slippageBps?: { entry: number; exit: number }; now?: () => Date; reevaluateMinutes?: number; log?: (event: string, fields: Record<string, unknown>) => void;
@@ -47,7 +48,7 @@ export async function candidateStrength(d: Pick<EvaluationDeps, "db" | "regime" 
   let regimeObj: Awaited<ReturnType<RegimeProvider["regimeFor"]>> = null;
   if (d.regime) { try { regimeObj = await d.regime.regimeFor(c.underlying, now); } catch { regimeObj = null; } }
   let strategy: StrategyEvidence | null = null;
-  if (d.strategy) { try { strategy = await d.strategy.strategyFor({ setup: c.setup, now }); } catch { strategy = null; } }
+  if (d.strategy) { try { strategy = await d.strategy.strategyFor({ setup: c.setup, now, candidate: { id: c.id, source: c.source } }); } catch { strategy = null; } }
   const regimeEv: RegimeEvidence | null = regimeObj ? { underlying: regimeObj.underlying, version: regimeObj.version, asOf: regimeObj.asOf, direction: regimeObj.direction, regime: regimeObj.regime, volatilityRegime: regimeObj.volatilityRegime, eventRisk: regimeObj.eventRisk, riskOff: regimeObj.riskOff, dataSource: regimeObj.dataSource, freshness: { stale: regimeObj.freshness.stale } } : null;
   const conf = scoreConfidence({ candidate: { id: c.id, side: c.side, dataSource: c.dataSource, rankScore: c.rankScore }, research, regime: regimeEv, strategy });
   return { stored, regimeObj, conf, halted: !stored || research === null || research.halt === true || stored.haltReason !== null };

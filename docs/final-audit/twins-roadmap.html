@@ -1,0 +1,188 @@
+<title>TWINS Launch Roadmap</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: one reading column; a progress header, then five phases in order, each a list of tickable steps with who does it. */
+:root {
+  --bg: #f6f7f9; --surface: #ffffff; --line: #e3e6ec; --ink: #11151c; --ink-2: #4a5160; --ink-3: #6b7280;
+  --accent: #1f5fd1; --accent-soft: #e9f0fd; --done: #157a3d; --done-soft: #e7f5ec; --later: #8a5a00; --later-soft: #fdf3e1;
+  --display: "Space Grotesk", "Inter", system-ui, sans-serif; --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0d1016; --surface: #151a22; --line: #262d39; --ink: #eef1f6; --ink-2: #bcc3cf; --ink-3: #8d95a3;
+  --accent: #7ea8ff; --accent-soft: #18233a; --done: #4cd08a; --done-soft: #12271b; --later: #f0bd5c; --later-soft: #2a2110; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0d1016; --surface: #151a22; --line: #262d39; --ink: #eef1f6; --ink-2: #bcc3cf; --ink-3: #8d95a3;
+  --accent: #7ea8ff; --accent-soft: #18233a; --done: #4cd08a; --done-soft: #12271b; --later: #f0bd5c; --later-soft: #2a2110; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.55; }
+.wrap { max-width: 760px; margin: 0 auto; padding-block: 40px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 28px; }
+h1, h2 { font-family: var(--display); text-wrap: balance; margin: 0; letter-spacing: -0.01em; }
+h1 { font-size: clamp(28px, 5vw, 36px); }
+h2 { font-size: 19px; }
+p { margin: 0; }
+.lede { color: var(--ink-2); max-width: 62ch; }
+.status { display: flex; flex-direction: column; gap: 12px; padding: 20px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.bar { height: 10px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.bar > i { display: block; height: 100%; width: 0; background: var(--done); border-radius: 99px; transition: width 300ms ease; }
+.status-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums; }
+.big { font-family: var(--display); font-size: 22px; font-weight: 700; }
+.note { font-size: 13px; color: var(--ink-3); }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.fact { padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
+.fact b { display: block; font-size: 13px; color: var(--ink-3); font-weight: 600; margin-bottom: 4px; }
+.phase { display: flex; flex-direction: column; gap: 12px; }
+.phase-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.phase-head .when { font-size: 13px; color: var(--ink-3); }
+.phase[data-later] h2 { color: var(--ink-2); }
+.phase p.why { color: var(--ink-2); font-size: 14px; }
+ul.steps { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+ul.steps li { border-bottom: 1px solid var(--line); }
+ul.steps li:last-child { border-bottom: 0; }
+label.step { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 14px 16px; cursor: pointer; }
+label.step:hover { background: var(--accent-soft); }
+label.step input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--done); cursor: pointer; }
+label.step input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.step-title { font-weight: 600; }
+.step-why { color: var(--ink-2); font-size: 14px; margin-top: 2px; }
+.who { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; white-space: nowrap; background: var(--accent-soft); color: var(--accent); }
+.who[data-who="Claude"] { background: var(--done-soft); color: var(--done); }
+.who[data-who="Later"] { background: var(--later-soft); color: var(--later); }
+li[data-done] .step-title { text-decoration: line-through; color: var(--ink-3); }
+li[data-done] .step-why { color: var(--ink-3); }
+.save { font-size: 13px; color: var(--ink-3); min-height: 1.4em; }
+footer { font-size: 13px; color: var(--ink-3); border-top: 1px solid var(--line); padding-top: 16px; }
+@media (prefers-reduced-motion: reduce) { .bar > i { transition: none; } }
+@media (max-width: 480px) { label.step { grid-template-columns: 22px minmax(0, 1fr); } label.step .who { grid-column: 2; justify-self: start; } }
+</style>
+
+<main class="wrap">
+  <header style="display:contents">
+    <div>
+      <h1>TWINS Launch Roadmap</h1>
+      <p class="lede">From where TWINS stands today to its first real trading days. Tick each step as it is done; your ticks are saved and show on every device.</p>
+    </div>
+  </header>
+
+  <section class="status" aria-label="Progress">
+    <div class="status-row"><span class="big" id="count">0 of 0 steps done</span><span class="note" id="phase-now"></span></div>
+    <div class="bar" role="progressbar" aria-label="Steps done" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="bar"><i id="fill"></i></div>
+    <p class="save" id="save" aria-live="polite">Loading your saved ticks…</p>
+  </section>
+
+  <section class="facts" aria-label="Where TWINS stands on 5 December 2026">
+    <div class="fact"><b>What TWINS is</b>A signal desk: Telegram and scanner signals are researched, risk-checked and sized, you review them, traders approve, paper trades run and are closed at stop or target.</div>
+    <div class="fact"><b>Built already</b>Signal pipeline, Telegram capture, research and risk checks, trader management, paper trading with auto-execution, P&amp;L calendar, AI framework, backups, alerts, new interface.</div>
+    <div class="fact"><b>Score at the last audit</b>Code about 57/100, running server about 48/100. Low because it has never run a full trading day on real data.</div>
+    <div class="fact"><b>Today's mode</b>Paper only, on purpose. Kite is read-only and no real order can be placed. Live trading comes last, only after paper results prove it.</div>
+  </section>
+
+  <div id="phases"></div>
+
+  <footer>Steps marked "You" need your action or decision; "Claude" means I do it after your yes; "Later" waits for proof from paper trading. The legal points are not legal advice: confirm them with a professional.</footer>
+</main>
+
+<script>
+const PHASES = [
+  { id: "p1", title: "1. Put the finished work live", when: "This week", why: "Everything from the last days exists only on this Mac. Nothing reaches the server until you say yes.", steps: [
+    ["review-ui", "Review the new interface in the preview", "Trader panel, admin Dashboard and Live system page.", "You"],
+    ["commit", "Approve the commit", "Saves the work safely in the repository.", "You"],
+    ["deploy", "Approve the deploy to the server", "Backup first, migration 0108, then restart. Rollback ready.", "You"],
+    ["deploy-run", "Run the deploy and check every job on Live system", "I deploy, then confirm each background job reports working.", "Claude"],
+  ]},
+  { id: "p2", title: "2. Connect real data", when: "Next trading morning", why: "Without market data TWINS cannot research, decide or trade on paper. This is the biggest blocker today.", steps: [
+    ["kite", "Sign in to Kite every trading morning", "The token expires daily at 06:00 IST. It has been expired since 3 December.", "You"],
+    ["telegram", "Check the Telegram signal channel is still posting", "No new signal has arrived since 30 November.", "You"],
+    ["watch-day", "Watch one full day of data arrive", "I check capture, research and paper trades on Live system and report.", "Claude"],
+    ["smtp", "Set up e-mail (SMTP)", "So Access Codes and password resets are sent automatically.", "Both"],
+    ["rss", "Approve the RSS news sources", "Approve each source's licence in Connections, Approvals.", "You"],
+  ]},
+  { id: "p3", title: "3. Decide the rules", when: "Within two weeks", why: "Only you can decide these. They keep data use legal and the system recoverable.", steps: [
+    ["licence", "Decide who may receive Kite market data", "Only you, named co-holders, or a redistribution licence.", "You"],
+    ["keys", "Say where the backup keys are kept, and approve a restore drill", "Proves the data can be recovered if the server fails.", "You"],
+    ["caddy", "Approve the Caddy visitor-IP change", "Stops one visitor from blocking sign-in for everyone. Short restart.", "You"],
+    ["vps", "Approve the server clean-up", "Memory limits and disk space on the Hostinger VPS.", "You"],
+  ]},
+  { id: "p4", title: "4. Prove it on paper", when: "One to two weeks of trading days", why: "The Results page shows in numbers whether TWINS makes money. Decide about real money from this, not from hope.", steps: [
+    ["paper-run", "Run paper trading on real data for one to two weeks", "Auto-execution for strong signals stays on, as you decided.", "You"],
+    ["weekly", "Weekly review of results", "Win rate, expectancy, drawdown and which channels actually make money.", "Both"],
+    ["fix", "Fix what the real days reveal", "Each fix goes through tests and your deploy yes.", "Claude"],
+    ["go-no-go", "Decide: go towards live trading, or keep improving on paper", "Only if the paper results are good enough for you.", "You"],
+  ]},
+  { id: "p5", title: "5. Live trading", when: "Later, only after step 4", later: true, why: "Not built on purpose. Real orders need these before a single rupee is at risk.", steps: [
+    ["legal", "Check the legal side with a professional", "Auto-trading through a broker and advising other people can need broker approval or SEBI registration.", "Later"],
+    ["orders", "Build Kite order placement behind the Paper/Live lock", "Place, modify and cancel, with every safety check, starting with your own account only.", "Later"],
+    ["limits", "Real-money risk limits and kill switch, tested", "Daily loss limits and a tested emergency stop before going live.", "Later"],
+    ["small", "Start live with a very small amount", "One account, small size, watched closely.", "Later"],
+  ]},
+];
+const total = PHASES.reduce((n, p) => n + p.steps.length, 0);
+let done = {};
+let db = null, ref = null, writing = Promise.resolve();
+const $ = (id) => document.getElementById(id);
+
+function el(tag, attrs, text) { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v); if (text !== undefined) e.textContent = text; return e; }
+
+function build() {
+  const root = $("phases");
+  for (const p of PHASES) {
+    const sec = el("section", { class: "phase", "aria-labelledby": "h-" + p.id }); if (p.later) sec.setAttribute("data-later", "");
+    const head = el("div", { class: "phase-head" }); head.append(el("h2", { id: "h-" + p.id }, p.title), el("span", { class: "when" }, p.when));
+    sec.append(head, el("p", { class: "why" }, p.why));
+    const ul = el("ul", { class: "steps" });
+    for (const [id, title, why, who] of p.steps) {
+      const li = el("li", { "data-step": id });
+      const lab = el("label", { class: "step", for: "c-" + id });
+      const box = el("input", { type: "checkbox", id: "c-" + id });
+      box.addEventListener("change", () => toggle(id, box.checked));
+      const txt = el("div"); txt.append(el("div", { class: "step-title" }, title), el("div", { class: "step-why" }, why));
+      lab.append(box, txt, el("span", { class: "who", "data-who": who }, who === "Both" ? "You + Claude" : who));
+      li.append(lab); ul.append(li);
+    }
+    sec.append(ul); root.append(sec);
+  }
+}
+
+function render() {
+  let n = 0;
+  for (const p of PHASES) for (const [id] of p.steps) {
+    const on = done[id] === true; if (on) n++;
+    const box = $("c-" + id); if (box) box.checked = on;
+    const li = document.querySelector('li[data-step="' + id + '"]'); if (li) li.toggleAttribute("data-done", on);
+  }
+  const pct = total ? Math.round((n / total) * 100) : 0;
+  $("count").textContent = n + " of " + total + " steps done";
+  $("fill").style.width = pct + "%"; $("bar").setAttribute("aria-valuenow", String(pct));
+  const next = PHASES.find((p) => p.steps.some(([id]) => done[id] !== true));
+  $("phase-now").textContent = next ? "Now: " + next.title.replace(/^\d+\.\s*/, "") : "All steps done";
+}
+
+function toggle(id, on) {
+  if (on) done[id] = true; else delete done[id];
+  render();
+  if (!ref) { $("save").textContent = "Ticks are not being saved here: this view cannot reach the store."; return; }
+  const snapshot = { done: { ...done }, updatedAt: new Date().toISOString() };
+  $("save").textContent = "Saving…";
+  writing = writing.then(() => ref.set(snapshot)).then(() => { $("save").textContent = "Saved."; }).catch(() => { $("save").textContent = "This tick could not be saved. Your access may be view-only, or the store is unreachable."; });
+}
+
+build(); render();
+
+(async () => {
+  try {
+    db = window.claude && typeof window.claude.use === "function" ? await window.claude.use("db") : null;
+  } catch { db = null; }
+  if (!db) { $("save").textContent = "Ticks can't be saved in this view. Open the page signed in to Claude to save them."; return; }
+  ref = db.doc("roadmap/progress");
+  const timer = setTimeout(() => { $("save").textContent = "Your saved ticks can't be reached yet."; }, 10000);
+  ref.onSnapshot((snap) => {
+    if (!snap.metadata || !snap.metadata.fromCache) clearTimeout(timer);
+    const d = snap.exists ? snap.data() : undefined;
+    const incoming = d && d.done && typeof d.done === "object" ? d.done : {};
+    done = {}; for (const [k, v] of Object.entries(incoming)) if (v === true) done[k] = true;
+    render();
+    if (!snap.metadata || !snap.metadata.hasPendingWrites) $("save").textContent = d && typeof d.updatedAt === "string" ? "Saved. Last change " + new Date(d.updatedAt).toLocaleString() + "." : "Nothing ticked yet.";
+  }, () => { clearTimeout(timer); $("save").textContent = "Your saved ticks could not be loaded."; });
+})();
+</script>

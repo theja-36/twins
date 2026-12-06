@@ -757,6 +757,62 @@
       "when": 1797441431288,
       "tag": "0107_trading_mode_selection",
       "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "7",
+      "when": 1797445031288,
+      "tag": "0108_schedule_principal_binding",
+      "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1797448631288,
+      "tag": "0109_trader_broker_connections",
+      "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "7",
+      "when": 1797452231288,
+      "tag": "0110_trading_mode_live_selection",
+      "breakpoints": true
+    },
+    {
+      "idx": 111,
+      "version": "7",
+      "when": 1797455831288,
+      "tag": "0111_trader_live_risk_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 112,
+      "version": "7",
+      "when": 1797459431288,
+      "tag": "0112_live_order_ledger",
+      "breakpoints": true
+    },
+    {
+      "idx": 113,
+      "version": "7",
+      "when": 1797463031288,
+      "tag": "0113_live_trader_lister",
+      "breakpoints": true
+    },
+    {
+      "idx": 114,
+      "version": "7",
+      "when": 1797466631288,
+      "tag": "0114_auto_release_default_75",
+      "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "7",
+      "when": 1797470231288,
+      "tag": "0115_signal_history_learning",
+      "breakpoints": true
     }
   ]
 }

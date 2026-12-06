@@ -50,9 +50,9 @@ x-app-image: &app-image
 x-disk-env: &disk-env
   TWINS_HOST_DISK_PATH: /monitor
   TWINS_DISK_WARN_FREE_GB: "10"
-  TWINS_DISK_WARN_FREE_PERCENT: "0"
+  TWINS_DISK_WARN_FREE_PERCENT: "10"   # T4 (INF-14): percentage alerts on (were 0 = off)
   TWINS_DISK_CRITICAL_FREE_GB: "5"
-  TWINS_DISK_CRITICAL_FREE_PERCENT: "0"
+  TWINS_DISK_CRITICAL_FREE_PERCENT: "5"
 
 x-entry: &entry ./entry.sh:/opt/twins/entry.sh:ro
 x-heartbeat: &heartbeat ../production/heartbeat-check.mjs:/opt/twins/heartbeat-check.mjs:ro
@@ -120,7 +120,10 @@ services:
       PGCONNECT_TIMEOUT: "10"
       HOME: /tmp
       PSQL_HISTORY: /dev/null
-    secrets: [pg_owner_password, pg_app_password, pg_auth_password, pg_platform_password, pg_system_password, pg_trader_bot_password]
+    secrets: [pg_owner_password, pg_app_password, pg_auth_password, pg_platform_password, pg_system_password, pg_trader_bot_password, pg_feed_schedule_password]
+    # migration 0108: the feed-schedule role's allow-list (TWINS_SCHEDULE_OWNER_FEED_USERS / TWINS_SCHEDULE_NEWS_FEED_USERS), rendered by deploy.sh from switches.env
+    env_file:
+      - { path: "${TWINS_CONFIG_DIR:-/opt/twins/config}/generated/roles.env", required: true }
     volumes:
       - ./roles.sh:/opt/twins/roles.sh:ro
       - ../staging:/opt/twins/role-sql:ro
@@ -169,12 +172,15 @@ services:
     container_name: twins-alert-relay
     entrypoint: ["/bin/sh", "/opt/twins/entry.sh", "TWINS_ALERT_RELAY_TOKEN=alert_relay_token",
       "TWINS_ALERT_WEBHOOK_URL?=alert_webhook_url", "TWINS_ALERT_WEBHOOK_SECRET?=alert_webhook_secret",
-      "TWINS_ALERT_TELEGRAM_BOT_TOKEN?=alert_telegram_bot_token", "TWINS_ALERT_TELEGRAM_CHAT_ID?=alert_telegram_chat_id", "--"]
+      "TWINS_ALERT_TELEGRAM_BOT_TOKEN?=alert_telegram_bot_token", "TWINS_ALERT_TELEGRAM_CHAT_ID?=alert_telegram_chat_id",
+      # T4 (5 Dec 2026): optional e-mail destination (WARNING/CRITICAL) over the same SMTP account as the API; empty alert_email_to = off. TWINS_MAIL_TRANSPORT comes from switches.env.
+      "TWINS_ALERT_EMAIL_TO?=alert_email_to", "TWINS_SMTP_HOST?=smtp_host", "TWINS_SMTP_PORT?=smtp_port", "TWINS_SMTP_USER?=smtp_user", "TWINS_SMTP_PASSWORD?=smtp_password",
+      "TWINS_SMTP_SECURITY?=smtp_security", "TWINS_MAIL_FROM?=mail_from", "TWINS_MAIL_FROM_NAME?=mail_from_name", "--"]
     command: ["node", "--import", "tsx", "/app/scripts/ops/alert-relay.ts"]
     environment:
       <<: *app-env
       TWINS_ALERT_RELAY_STATUS_FILE: /monitor/alert-relay.json
-    secrets: [alert_relay_token, alert_webhook_url, alert_webhook_secret, alert_telegram_bot_token, alert_telegram_chat_id]
+    secrets: [alert_relay_token, alert_webhook_url, alert_webhook_secret, alert_telegram_bot_token, alert_telegram_chat_id, alert_email_to, smtp_host, smtp_port, smtp_user, smtp_password, smtp_security, mail_from, mail_from_name]
     volumes: [*entry, "${TWINS_STATE_DIR:-/opt/twins/state}/monitor:/monitor"]
     networks: [backend, alert_egress]
     # LOOPBACK ONLY: the host alert hook (/usr/local/sbin/twins-alert.sh: systemd OnFailure, local backup, disk guard) posts here with the relay's own bearer token
@@ -189,6 +195,7 @@ services:
     container_name: twins-api
     entrypoint: ["/bin/sh", "/opt/twins/entry.sh",
       "DATABASE_URL=db_url_app", "TWINS_AUTH_DATABASE_URL=db_url_auth", "TWINS_PLATFORM_DATABASE_URL=db_url_platform", "TWINS_TRADER_BOT_DATABASE_URL?=db_url_trader_bot",
+      "TWINS_FEED_SCHEDULE_DATABASE_URL?=db_url_feed_schedule",
       "REDIS_URL=redis_url", "TWINS_API_KEY=api_key", "TELEGRAM_WEBHOOK_SECRET=webhook_secret", "TWINS_SECRET_KEYS=vault_keys", "TWINS_SECRET_ACTIVE_KEY=vault_active_key",
       "TWINS_CAPTURE_INGEST_TOKEN?=capture_ingest_token", "TWINS_ALERT_RELAY_TOKEN=alert_relay_token",
       "TWINS_SMTP_HOST?=smtp_host", "TWINS_SMTP_PORT?=smtp_port", "TWINS_SMTP_USER?=smtp_user", "TWINS_SMTP_PASSWORD?=smtp_password", "TWINS_MAIL_FROM?=mail_from",
@@ -204,9 +211,10 @@ services:
       PORT: "4000"
       TWINS_STATUS_DIR: /monitor
       TWINS_PUBLIC_ORIGIN: ${TWINS_PUBLIC_ORIGIN:?set TWINS_PUBLIC_ORIGIN}
+      TWINS_CAPTURE_MAX_ARCHIVE_PER_DAY: ${TWINS_CAPTURE_MAX_ARCHIVE_PER_DAY:-200000}   # signal history import: the archive endpoint's own daily message cap (5 Dec 2026)
       # TWINS_PROVIDER_CALLBACK_URL is deliberately NOT set: the broker callback receiver is loopback-only (apps/api/src/integrations/callbackReceiver.ts), which a browser
       # elsewhere can never reach on a VPS. Broker sign-in (Kite) from the VPS is an open owner decision (runbook, "Known gaps").
-    secrets: [db_url_app, db_url_auth, db_url_platform, db_url_trader_bot, redis_url, api_key, webhook_secret, vault_keys, vault_active_key, capture_ingest_token, alert_relay_token,
+    secrets: [db_url_app, db_url_auth, db_url_platform, db_url_trader_bot, db_url_feed_schedule, redis_url, api_key, webhook_secret, vault_keys, vault_active_key, capture_ingest_token, alert_relay_token,
       smtp_host, smtp_port, smtp_user, smtp_password, mail_from, smtp_security, mail_from_name, mail_access_code_in_email]
     volumes:
       - *entry
@@ -232,7 +240,9 @@ services:
     env_file:   # the launcher's worker_exec: feed_env worker, pipeline_env, web_crawl_env, ledger_agent_env, agents flags, TWINS_CODE_COMMIT
       - { path: "${TWINS_CONFIG_DIR:-/opt/twins/config}/generated/common.env", required: true }
       - { path: "${TWINS_CONFIG_DIR:-/opt/twins/config}/generated/worker.env", required: true }
-    environment: *app-env
+    environment:
+      <<: *app-env
+      TWINS_OPPORTUNITY_LEARNED_RULES: ${TWINS_OPPORTUNITY_LEARNED_RULES:-boost}   # off | boost | require: the scanner's use of the owner's ACTIVE learned rule set (no effect until one is activated)
     secrets: [db_url_system, redis_url, alert_relay_token]
     volumes:
       - *entry
@@ -257,11 +267,11 @@ services:
     command: ["node", "--import", "tsx", "/app/services/scheduler/src/index.ts"]
     env_file:
       - { path: "${TWINS_CONFIG_DIR:-/opt/twins/config}/generated/common.env", required: true }
+      - { path: "${TWINS_CONFIG_DIR:-/opt/twins/config}/generated/scheduler.env", required: true }   # TWINS_OPPORTUNITY_* from switches.env OPPORTUNITY_SCANNER (default on since 5 Dec 2026; idle without FEED_OWNER)
     environment:
       <<: [*app-env, *disk-env]
       TWINS_SCHEDULER_PROVIDER_JOBS: "off"   # literal: no market-data job, no outside provider call
       MARKET_WATCHLIST: ""
-      TWINS_OPPORTUNITY_ENABLED: "false"
       TWINS_STATUS_DIR: /monitor
       TWINS_OWNER_FEED_DIR: /var/lib/twins/feed
     secrets: [db_url_system, redis_url, alert_relay_token]
@@ -436,12 +446,14 @@ secrets:
   pg_platform_password: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/pg_platform_password" }
   pg_system_password: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/pg_system_password" }
   pg_trader_bot_password: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/pg_trader_bot_password" }
+  pg_feed_schedule_password: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/pg_feed_schedule_password" }   # migration 0108: the API schedules' own role (generated on the VPS)
   db_url_owner: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/db_url_owner" }
   db_url_app: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/db_url_app" }
   db_url_auth: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/db_url_auth" }
   db_url_platform: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/db_url_platform" }
   db_url_system: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/db_url_system" }
   db_url_trader_bot: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/db_url_trader_bot" }
+  db_url_feed_schedule: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/db_url_feed_schedule" }
   api_key: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/api_key" }
   webhook_secret: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/webhook_secret" }
   vault_keys: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/vault_keys" }               # the credential-vault KEY RING as JSON {"<id>":"<base64 key>",...}
@@ -450,6 +462,7 @@ secrets:
   tg_api_id: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/tg_api_id" }
   tg_api_hash: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/tg_api_hash" }
   tg_session_key: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/tg_session_key" }
+  alert_email_to: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/alert_email_to" }
   smtp_host: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/smtp_host" }
   smtp_port: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/smtp_port" }
   smtp_user: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/smtp_user" }

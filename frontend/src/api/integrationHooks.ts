@@ -6,7 +6,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch, getSessionRoute } from "./client";
 import { ApiError } from "@/state/dataState";
-import type { BrokerAccountT, IntegrationCatalogue, IntegrationHistoryT, IntegrationInstanceT, IntegrationTestT, MarketDataCheckT, ReadinessRowT } from "./integrationTypes";
+import type { BrokerAccountT, IntegrationCatalogue, IntegrationHistoryT, IntegrationInstanceT, IntegrationTestT, KiteSignInT, MarketDataCheckT, ReadinessRowT } from "./integrationTypes";
 
 const Q = { staleTime: 10_000, retry: false, refetchOnWindowFocus: false } as const;
 export const useIntegrationCatalogue = () => useQuery({ queryKey: ["integration-catalogue"], queryFn: () => getSessionRoute<IntegrationCatalogue>("/integrations/catalogue"), ...Q });
@@ -17,6 +17,8 @@ export const useIntegrationHistory = (id: string | null) => useQuery({ queryKey:
 /** 26 Nov 2026: the caller's OWN broker account, read-only. Fetched only when the person asks (enabled = false until pressed): no automatic broker calls. Never cached by the browser beyond the page. */
 export const useBrokerAccount = (id: string | null, asked: boolean) => useQuery({ queryKey: ["broker-account", id], enabled: id !== null && asked, queryFn: () => getSessionRoute<BrokerAccountT>(`/integrations/instances/${id}/broker-account`), ...Q, staleTime: 0, gcTime: 0, refetchOnWindowFocus: false });
 export const useProviderReadiness = () => useQuery({ queryKey: ["integration-readiness"], queryFn: () => getSessionRoute<{ providers: ReadinessRowT[] }>("/integrations/readiness"), ...Q });
+/** T4 (kite-session-v1): the caller's own Kite connection for the one-click sign-in page, its state and the 06:00 IST cutoff. Never cached across a sign-in. */
+export const useKiteSignIn = () => useQuery({ queryKey: ["kite-sign-in"], queryFn: () => getSessionRoute<KiteSignInT>("/integrations/kite/sign-in"), ...Q, staleTime: 0 });
 export const useMarketDataChecks = () => useQuery({ queryKey: ["market-data-checks"], queryFn: () => getSessionRoute<{ checks: MarketDataCheckT[] }>("/integrations/market-data/checks"), ...Q });
 export const useRunMarketDataCheck = () => {
   const qc = useQueryClient();

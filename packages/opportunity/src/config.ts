@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { STRATEGY_FAMILY_IDS, isStrategyFamilyId, type StrategyFamilyId } from "./families";
+import { loadLearnedRulesMode, type LearnedRulesMode } from "./learnedRules";
 /**
  * Independent Opportunity Engine configuration (Stage 05). Strict: a malformed value THROWS (start-up fails closed). DISABLED by default, and an empty universe scans nothing.
  * The data-source label is the operator's declaration of what the configured provider is; the only providers that exist today are in-memory and file snapshots, so the default is FIXTURE.
@@ -43,6 +44,8 @@ export interface OpportunityConfig {
    * so a 1R first target is always refused there. The ladder is [first, max(2, first + 0.5), max(3, first + 1.5)], and after the tick alignment the first target is kept at or above this.
    */
   firstTargetR: number;
+  /** 5 Dec 2026 (TWINS_OPPORTUNITY_LEARNED_RULES): how the VALIDATED rules of the ACTIVE learned rule set are used: off, boost (default: a matching setup is ranked up and names the rule) or require (with an active set, only setups a rule backs are proposed). Absent = boost. */
+  learnedRules?: LearnedRulesMode;
 }
 export const DEFAULT_OPPORTUNITY_CONFIG: OpportunityConfig = {
   enabled: false, universe: [], exchange: "NSE", dataSource: "FIXTURE", maxBarAgeMinutes: 30, confluenceTimeframesSeconds: [3600], candidateTtlMinutes: 240,
@@ -101,6 +104,7 @@ export function loadOpportunityConfig(env: Record<string, string | undefined> = 
     correlationThreshold: dec("TWINS_OPPORTUNITY_CORRELATION_THRESHOLD", env["TWINS_OPPORTUNITY_CORRELATION_THRESHOLD"], d.correlationThreshold, 0, 1),
     correlationMinOverlap: int("TWINS_OPPORTUNITY_CORRELATION_MIN_OVERLAP", env["TWINS_OPPORTUNITY_CORRELATION_MIN_OVERLAP"], d.correlationMinOverlap, 20, 1000),
     firstTargetR: dec("TWINS_OPPORTUNITY_FIRST_TARGET_R", env["TWINS_OPPORTUNITY_FIRST_TARGET_R"], d.firstTargetR, 1, 5),
+    learnedRules: loadLearnedRulesMode(env),
   });
 }
 /** A hash of the settings that decide WHICH candidates a scan produces, recorded with every candidate so a candidate can be reproduced and a config change is visible (operational settings such as batch sizes are excluded). */

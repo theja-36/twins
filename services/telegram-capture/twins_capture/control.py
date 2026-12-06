@@ -4,6 +4,9 @@ TWINS never talks to Telegram: every Telegram request is made here, inside the a
   - VERIFY: can the authorised account read this channel? (by chat id, or a PUBLIC @username via searchPublicChat). Read-only: getChat / getSupergroup only; the account never joins,
     posts or marks anything as read. The chat id being checked is allowed for that check alone;
   - BACKFILL: a bounded history import (at most 500 messages and 30 days, the administrator's request), through the same read_window / api_history path as the history pilot.
+  - ARCHIVE (5 Dec 2026): a resumable import of up to two years of ONE followed channel for the signal-history learning. Each control round reads at most ARCHIVE_PAGES_PER_ROUND pages
+    (50 messages each, the request layer's cap) with a pause between pages, posts each page to POST /internal/capture/archive (stored as historical records, never as live messages) and stops
+    when TWINS says so; TWINS keeps the cursor, so the next round (or a restart) continues from the oldest message reached. A flood-wait is told to TWINS with Telegram's wait and then raised.
 Results carry fixed outcome codes, ids, the channel title and counts only: never message text, a phone number, a code or a session. A flood-wait is told to TWINS and then raised, so the
 supervisor stops exactly as before (it never works around a flood-wait)."""
 import datetime
@@ -11,8 +14,9 @@ import http.client
 import json
 import re
 import urllib.parse
+import time
 import uuid
-from .mapping import build_history_payload, server_message_id
+from .mapping import build_archive_payload, build_history_payload, map_message, server_message_id
 from .tdlib import CaptureError, FloodWait
 
 CONTROL_INTERVAL_SECONDS = 30
@@ -27,6 +31,10 @@ _UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}
 _MEMBER_OK = ("chatMemberStatusMember", "chatMemberStatusAdministrator", "chatMemberStatusCreator")
 TASKS_PATH = "/internal/capture/tasks"
 RESULTS_PATH = "/internal/capture/results"
+ARCHIVE_PATH = "/internal/capture/archive"
+ARCHIVE_PAGES_PER_ROUND = 10       # at most 500 messages per 30-second control round
+ARCHIVE_PAGE_PAUSE_SECONDS = 1.0   # the client's own pace between two history requests (Telegram's flood-wait still decides)
+ARCHIVE_MAX_DAYS = 730
 
 
 class ControlError(Exception):
@@ -74,6 +82,14 @@ class HttpControl(object):
         code, _raw = self._call("POST", RESULTS_PATH, payload)
         return code
 
+    def archive(self, payload):
+        """One archive page. Returns (status, reply object or None)."""
+        code, raw = self._call("POST", ARCHIVE_PATH, payload)
+        try:
+            return code, json.loads(raw.decode("utf-8")) if raw else None
+        except ValueError:
+            return code, None
+
 
 def parse_tasks(reply):
     """TWINS' answer, validated: (watch chat ids, tasks). Anything malformed is dropped, never guessed."""
@@ -85,7 +101,15 @@ def parse_tasks(reply):
         if isinstance(chat, str) and _CHAT.match(chat):
             watch.add(int(chat))
     for item in (reply.get("tasks") or [])[:20]:
-        if not isinstance(item, dict) or not isinstance(item.get("channelId"), str) or not _UUID.match(item["channelId"]) or item.get("kind") not in ("VERIFY", "BACKFILL"):
+        if not isinstance(item, dict) or not isinstance(item.get("channelId"), str) or not _UUID.match(item["channelId"]) or item.get("kind") not in ("VERIFY", "BACKFILL", "ARCHIVE"):
+            continue
+        if item["kind"] == "ARCHIVE":
+            chat = item.get("chatId") if isinstance(item.get("chatId"), str) and _CHAT.match(item["chatId"]) else None
+            job, cur, lo, hi = item.get("jobId"), item.get("fromMessageId"), item.get("oldestDate"), item.get("newestDate")
+            ints = all(isinstance(v, int) and not isinstance(v, bool) for v in (cur, lo, hi))
+            if chat is None or not isinstance(job, str) or not _UUID.match(job) or not ints or cur < 0 or not 0 < lo < hi or hi - lo > (ARCHIVE_MAX_DAYS + 1) * 86400:
+                continue
+            tasks.append({"channelId": item["channelId"], "kind": "ARCHIVE", "jobId": job, "chatId": int(chat), "fromMessageId": cur, "oldestDate": lo, "newestDate": hi})
             continue
         chat = item.get("chatId") if isinstance(item.get("chatId"), str) and _CHAT.match(item["chatId"]) else None
         username = item.get("username") if isinstance(item.get("username"), str) and _USERNAME.match(item["username"]) else None
@@ -153,8 +177,9 @@ def backfill_error_code(error):
 class Controller(object):
     """Driven by the session's update loop (`tick`). Holds no secret beyond the internal token inside `client`."""
 
-    def __init__(self, client, poster, cfg, log, clock, version):
+    def __init__(self, client, poster, cfg, log, clock, version, sleep=None):
         self.client, self.poster, self.cfg, self.log, self.clock, self.version = client, poster, cfg, log, clock, version
+        self.sleep = sleep if sleep is not None else time.sleep
         self._next = 0.0
 
     def status(self, auth, flood_until=None, error=None, watching=0):
@@ -180,6 +205,8 @@ class Controller(object):
         for task in tasks:
             if task["kind"] == "VERIFY":
                 self._report(dict(self.verify(session, task), kind="VERIFY", channelId=task["channelId"]))
+            elif task["kind"] == "ARCHIVE":
+                self.archive(session, task)
             else:
                 self.backfill(session, task)
 
@@ -277,4 +304,48 @@ class Controller(object):
             session.probe = frozenset()
 
 
-__all__ = ["Controller", "ControlError", "HttpControl", "parse_tasks", "server_message_id", "CONTROL_INTERVAL_SECONDS", "BACKFILL_ERROR_CODES", "backfill_error_code"]
+    def archive(self, session, task):
+        """At most ARCHIVE_PAGES_PER_ROUND pages of one archive job, oldest-ward from TWINS' cursor. Stops when TWINS answers `continue: false`, at the start of the window or channel,
+        or on the first problem (told to TWINS with a fixed code; a flood-wait also carries Telegram's wait and is raised, exactly like a backfill)."""
+        from .history import read_archive_page  # (history imports the session module)
+        chat_id, cursor = task["chatId"], task["fromMessageId"] << 20 if task["fromMessageId"] else 0
+        problem = {"kind": "ARCHIVE", "channelId": task["channelId"], "jobId": task["jobId"]}
+        session.probe = frozenset([chat_id])
+        try:
+            for page_no in range(1, ARCHIVE_PAGES_PER_ROUND + 1):
+                if page_no > 1:
+                    self.sleep(ARCHIVE_PAGE_PAUSE_SECONDS)
+                page, next_cursor, reached_start, raw = read_archive_page(session, chat_id, cursor, task["oldestDate"], task["newestDate"])
+                mapped, skipped = [], 0
+                for message in page:
+                    m, _reason = map_message(message)
+                    if m is None:
+                        skipped += 1
+                    else:
+                        mapped.append(m)
+                dates = [m["date"] for m in page if isinstance(m.get("date"), int)]
+                body = build_archive_payload(task, page_no, mapped, raw, skipped, next_cursor, reached_start, min(dates) if dates else None, max(dates) if dates else None)
+                try:
+                    status, reply = self.client.archive(body)
+                except (OSError, http.client.HTTPException):
+                    self._report(dict(problem, state="FAILED", code="INGEST_UNREACHABLE"))
+                    return
+                if not 200 <= status < 300:
+                    self._report(dict(problem, state="FAILED", code="INGEST_HTTP_%d" % status if 100 <= status < 600 else "INGEST_HTTP_ERROR"))
+                    return
+                self.log.log("capture.archive_page", kind="ARCHIVE", count=len(mapped), status=status)  # counts only
+                if reached_start or not isinstance(reply, dict) or reply.get("continue") is not True or next_cursor == cursor:
+                    return
+                cursor = next_cursor
+        except FloodWait as error:
+            self._report(dict(problem, state="FLOOD_WAIT", code="FLOOD_WAIT", retryAfterSeconds=int(getattr(error, "seconds", 0) or 0)))
+            raise
+        except (CaptureError, OSError, http.client.HTTPException) as error:
+            code = backfill_error_code(error)
+            self.log.log("capture.archive_failed", level="warn", reason=code)
+            self._report(dict(problem, state="FAILED", code=code))
+        finally:
+            session.probe = frozenset()
+
+
+__all__ = ["Controller", "ControlError", "HttpControl", "parse_tasks", "server_message_id", "CONTROL_INTERVAL_SECONDS", "BACKFILL_ERROR_CODES", "backfill_error_code", "ARCHIVE_PAGES_PER_ROUND"]

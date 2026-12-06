@@ -16,3 +16,4 @@ export * from "./archiveProfile";
 export * from "./captureExport";
 export * from "./similarity";
 export * from "./strategy";
+export * from "./telegramArchive";

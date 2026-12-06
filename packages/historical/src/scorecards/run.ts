@@ -34,6 +34,17 @@ export async function registerSources(db: Db, createdBy: string): Promise<{ regi
   return { registered, total: labels.length };
 }
 
+/**
+ * Registers one IDENTITY for a label that has no imported records of its own (idempotent; append-only like every registry row). Used for a live channel identifier that an archive label is
+ * then explicitly linked to with `linkAlias`. Returns whether it was new.
+ */
+export async function registerIdentity(db: Db, label: string, createdBy: string): Promise<boolean> {
+  mustActor(createdBy);
+  if (!label || label.length > 200) throw new InputError("invalid_channel_label");
+  const rows = await db.insert(R).values({ entryType: "IDENTITY", sourceKey: sourceKeyOf(label), channelLabel: label, createdBy }).onConflictDoNothing({ target: R.sourceKey }).returning({ id: R.id });
+  return rows.length > 0;
+}
+
 /** Explicitly links an alias identity to a canonical one. Never automatic, never silent; one link per alias, forever (the registry is append-only). */
 export async function linkAlias(db: Db, o: { alias: string; canonical: string; reason: string; createdBy: string }): Promise<{ created: boolean; linkId: string }> {
   mustActor(o.createdBy);

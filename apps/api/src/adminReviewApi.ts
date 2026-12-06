@@ -1,15 +1,18 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { PlatformError, toErrorBody } from "@twins/types";
 import type { AuthService } from "@twins/auth";
-import type { ReviewDecision, ReviewQueue, ReviewStatus, StoredCandidate } from "@twins/database";
-import type { AdminApprovalMode } from "@twins/planning";
+import type { AutoReleaseRow, ReleaseScreeningRow, ReviewDecision, ReviewQueue, ReviewStatus, StoredCandidate } from "@twins/database";
+import { effectiveAutoReleaseRule, heldBackLabel, successScoreOf, type AdminApprovalMode, type EffectiveAutoReleaseRule } from "@twins/planning";
+import { CONFIDENCE_MODEL_VERSION } from "@twins/confidence";
 import { NO_FEED_REASON, mayUseMarketData, type MarketFeedScope } from "@twins/shared";
 import { requireAdmin, requireSession } from "./authApi.js";
 import { body } from "./userApi.js";
 
 /**
  * Phase 8 step 10, GR-05: the ADMINISTRATOR'S APPROVAL before a candidate is distributed (migration 0091).
- *   GET  /admin/opportunities/review-queue      the candidates ready for a decision that have no review yet (soonest to expire first), and the most recent reviews, with the gate's mode.
+ *   GET  /admin/opportunities/review-queue      the candidates ready for a decision that have no review yet and were NOT released automatically (soonest to expire first), each with its release
+ *                                               screen (owner decision 5 Dec 2026: "held back (score x < 75)" or another gate), the candidates released automatically (score >= threshold), the rule in
+ *                                               force, and the most recent reviews, with the gate's mode. "Release anyway" on a held-back candidate is the POST below with APPROVED.
  *   POST /admin/opportunities/:id/review        { decision: APPROVED | REJECTED, reason } one review per candidate, final. A rejection needs a reason (5-300 characters).
  * An ADMIN session only (a TRADER gets 403), and only the feed owner when a feed owner is configured (D3): candidates are market-derived data. The database door refuses anyone who is not an ACTIVE
  * administrator bound as themself, and audits every attempt. An APPROVAL is refused while the runtime safety state refuses new work; a REJECTION is always accepted (it can only withhold).
@@ -17,7 +20,10 @@ import { body } from "./userApi.js";
  */
 export interface AdminReviewDeps {
   auth: AuthService; marketFeed?: MarketFeedScope; mode: AdminApprovalMode;
-  store: { queue(viewerId: string, o: { limit: number; now: Date }): Promise<ReviewQueue>; review(actorId: string, o: { candidateId: string; decision: ReviewDecision; reason: string | null }): Promise<{ status: ReviewStatus; code: string | null; reviewId: string | null }> };
+  store: { queue(viewerId: string, o: { limit: number; now: Date }): Promise<ReviewQueue>; review(actorId: string, o: { candidateId: string; decision: ReviewDecision; reason: string | null }): Promise<{ status: ReviewStatus; code: string | null; reviewId: string | null }>;
+    /** Owner decision 5 Dec 2026 (0114): the auto-release rule row (null: the platform default), the releases and the latest hold screening of the candidates asked for, and the recent releases.
+     * Absent: the queue is served as before step 42 (every unreviewed candidate is pending, without a release screen). */
+    release?(candidateIds: readonly string[]): Promise<{ rule: { version: number; enabled: boolean; minStrength: number } | null; released: ReadonlyMap<string, AutoReleaseRow>; screenings: ReadonlyMap<string, ReleaseScreeningRow>; recent: ReadonlyArray<AutoReleaseRow & { candidate: StoredCandidate | null }> }> };
   /** The runtime safety state; refuses with code `safety_refused`. */
   refuse: (operation: string) => Promise<void>;
   now?: () => Date;
@@ -27,6 +33,20 @@ const summary = (c: StoredCandidate) => ({
   candidateId: c.id, source: c.source, state: c.state, underlying: c.underlying, exchange: c.exchange, side: c.side, setup: c.setup, entryLow: c.entryLow, entryHigh: c.entryHigh, stopLoss: c.stopLoss,
   targets: c.targets, rankScore: c.rankScore, dataSource: c.dataSource, createdAt: c.createdAt.toISOString(), expiresAt: c.expiresAt.toISOString(),
 });
+/** The one score per candidate, named `successScore` in every relay: the confidence STRENGTH (0-100), not a win probability (uncalibrated). */
+const scoreView = (strength: number | null, model: string) => (strength === null ? null : successScoreOf(strength, model));
+const ruleView = (r: EffectiveAutoReleaseRule) => ({ source: r.source, version: r.version, enabled: r.enabled, threshold: r.minScore, comparison: "score >= threshold" as const, scoreModel: CONFIDENCE_MODEL_VERSION });
+const OUTCOME_LABEL: Record<ReleaseScreeningRow["outcome"], string> = {
+  HELD_BELOW_THRESHOLD: "", HELD_RESEARCH: "held back (research not supportive or neutral, or halted)", HELD_FIXTURE_DATA: "held back (fixture data never reaches traders)", HELD_INVALID_STOP: "held back (stop-loss not valid)",
+  HELD_EXPIRED: "held back (expired)", HELD_SAFETY: "held back (kill switch or safety state)",
+};
+const releaseView = (rule: EffectiveAutoReleaseRule | null, sc: ReleaseScreeningRow | undefined) => {
+  if (!rule) return null;
+  if (!rule.enabled) return { status: "RULE_OFF" as const, outcome: null, successScore: null, threshold: rule.minScore, label: "waiting for your review (automatic release is off)", reason: null, screenedAt: null };
+  if (!sc) return { status: "NOT_SCREENED" as const, outcome: null, successScore: null, threshold: rule.minScore, label: "waiting for the next pipeline tick", reason: null, screenedAt: null };
+  const label = sc.outcome === "HELD_BELOW_THRESHOLD" && sc.strength !== null ? heldBackLabel(sc.strength, sc.minStrength) : OUTCOME_LABEL[sc.outcome];
+  return { status: "HELD_BACK" as const, outcome: sc.outcome, successScore: scoreView(sc.strength, sc.confidenceModel), threshold: sc.minStrength, label, reason: sc.reason, screenedAt: sc.screenedAt };
+};
 const REFUSAL_TEXT: Record<string, string> = {
   ALREADY_REVIEWED: "This candidate already has a review; a review is final.",
   CANDIDATE_NOT_ACTIVE: "This candidate is no longer waiting for a decision (it expired, ended or was superseded).",
@@ -48,11 +68,20 @@ export function registerAdminReviewRoutes(app: FastifyInstance, deps: AdminRevie
       const limit = q["limit"] === undefined ? 50 : Number(q["limit"]);
       if (!Number.isInteger(limit) || limit < 1 || limit > 200) throw new PlatformError("VALIDATION", "limit must be an integer between 1 and 200");
       const out = await deps.store.queue(viewer, { limit, now: now() });
+      const rel = deps.store.release ? await deps.store.release(out.pending.map((c) => c.id)) : null;
+      const rule = rel ? effectiveAutoReleaseRule(rel.rule) : null, gateOn = deps.mode === "required";
+      const pending = rel ? out.pending.filter((c) => !rel.released.has(c.id)) : out.pending;
       return reply.code(200).send({
         mode: deps.mode,
-        pending: out.pending.map(summary),
+        pending: pending.map((c) => ({ ...summary(c), ...(rel && gateOn ? { release: releaseView(rule, rel.screenings.get(c.id)) } : {}) })),
         reviewed: out.reviewed.map((r) => ({ reviewId: r.id, candidateId: r.candidateId, decision: r.decision, reason: r.reason, reviewedBy: r.actorId, reviewedAt: r.createdAt, candidateState: r.candidateState, candidateSource: r.candidateSource, candidate: r.candidate ? summary(r.candidate) : null })),
-        note: deps.mode === "required" ? "No candidate reaches any trader until you approve it. A rejection withholds it from every trader. A review is final." : "The approval gate is OFF: candidates are distributed by each trader's policy alone. Reviews are still recorded.",
+        ...(rel && rule ? {
+          autoRelease: ruleView(rule),
+          autoReleased: rel.recent.map((x) => ({ candidateId: x.candidateId, successScore: successScoreOf(x.strength, x.confidenceModel), threshold: x.minStrength, ruleSource: x.ruleSource, ruleVersion: x.policyVersion, releasedAt: x.releasedAt, candidate: x.candidate ? summary(x.candidate) : null })),
+        } : {}),
+        note: !gateOn ? "The approval gate is OFF: candidates are distributed by each trader's policy alone. Reviews are still recorded."
+          : rule?.enabled ? `A candidate scoring ${rule.minScore} or more is released to traders automatically; below that it waits here as held back, and you can release it anyway. A rejection withholds it from every trader. A review is final.`
+          : "No candidate reaches any trader until you approve it. A rejection withholds it from every trader. A review is final.",
       });
     } catch (e) { const { status, body: x } = toErrorBody(e); return reply.code(status).send(x); }
   });

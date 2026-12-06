@@ -189,3 +189,24 @@ def build_history_payload(chat_id, observed_iso, messages, batch_id):
         "clientObservedAt": observed_iso,
         "importBatch": {"batchId": batch_id, "lowestMessageId": lowest["id"], "lowestMessageDate": lowest["date"]},
     }
+
+
+def build_archive_payload(task, page_no, mapped, raw_count, skipped, next_cursor, reached_start, oldest_date, newest_date):
+    """POST body for one ARCHIVE page (5 Dec 2026): the job, the page counts and cursor, and the page's messages reduced to id, date, edit date, text, the in-chat reply and two counters.
+    Entities, media kinds, signatures and forward origins are not sent: the archive needs the call's words and times only."""
+    keep = []
+    for m in mapped:
+        item = {"id": m["id"], "date": m["date"], "text": m["text"]}
+        if "editDate" in m:
+            item["editDate"] = m["editDate"]
+        if isinstance(m.get("replyTo"), dict) and isinstance(m["replyTo"].get("messageId"), int):
+            item["replyToMessageId"] = m["replyTo"]["messageId"]
+        for k in ("views", "forwards"):
+            if k in m:
+                item[k] = m[k]
+        keep.append(item)
+    next_id = server_message_id(next_cursor) if next_cursor else 0
+    return {
+        "schemaVersion": 1, "jobId": task["jobId"], "channelId": task["channelId"], "chatId": str(task["chatId"]), "page": page_no, "read": raw_count, "skippedNoText": skipped,
+        "nextCursor": next_id or 0, "reachedStart": bool(reached_start), "oldestDate": oldest_date, "newestDate": newest_date, "messages": keep,
+    }

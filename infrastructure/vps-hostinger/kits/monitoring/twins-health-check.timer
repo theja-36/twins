@@ -1,0 +1,12 @@
+# PREPARED, NOT INSTALLED. Every 5 minutes.
+[Unit]
+Description=TWINS VPS background-job health check
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=5min
+AccuracySec=30s
+Unit=twins-health-check.service
+
+[Install]
+WantedBy=timers.target

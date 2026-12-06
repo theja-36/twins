@@ -16,9 +16,9 @@ say() { echo "── $*"; }
 kv() { [ -f "$1" ] || return 0; sed -n "s/^$2=//p" "$1" | tail -1 | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/"; }
 
 # Every secret file the compose files name (optional ones must exist, possibly EMPTY). uid that must own it.
-SECRETS_REQUIRED=(redis_password redis_url pg_owner_password pg_app_password pg_auth_password pg_platform_password pg_system_password pg_trader_bot_password
-  db_url_owner db_url_app db_url_auth db_url_platform db_url_system db_url_trader_bot api_key webhook_secret vault_keys vault_active_key alert_relay_token)
-SECRETS_OPTIONAL=(capture_ingest_token tg_api_id tg_api_hash tg_session_key smtp_host smtp_port smtp_user smtp_password mail_from smtp_security mail_from_name mail_access_code_in_email
+SECRETS_REQUIRED=(redis_password redis_url pg_owner_password pg_app_password pg_auth_password pg_platform_password pg_system_password pg_trader_bot_password pg_feed_schedule_password
+  db_url_owner db_url_app db_url_auth db_url_platform db_url_system db_url_trader_bot db_url_feed_schedule api_key webhook_secret vault_keys vault_active_key alert_relay_token)
+SECRETS_OPTIONAL=(alert_email_to capture_ingest_token tg_api_id tg_api_hash tg_session_key smtp_host smtp_port smtp_user smtp_password mail_from smtp_security mail_from_name mail_access_code_in_email
   alert_webhook_url alert_webhook_secret alert_telegram_bot_token alert_telegram_chat_id offhost_s3_access_key_id offhost_s3_secret_access_key)
 secret_uid() { case "$1" in redis_password) echo 999;; postgres_init_password) echo 70;; *) echo 1000;; esac; }
 
@@ -67,15 +67,17 @@ load_switches() {
   while IFS= read -r line || [ -n "$line" ]; do
     case "$line" in ''|'#'*) continue;; esac
     name="${line%%=*}"
-    case "$name" in FEED_OWNER|FEED_COHOLDERS|PIPELINE|SCHEDULER|WEB_CRAWL|LEDGER_EXPORT|CAPTURE|TRADER_BOT|NEWS_FEED_SCHEDULE|NEWS_FEED_SCHEDULE_OWNERS|OWNER_FEED_SCHEDULE) ;; *) die "$SWITCHES_FILE: '$name' is not a switch";; esac
+    case "$name" in FEED_OWNER|FEED_COHOLDERS|PIPELINE|SCHEDULER|WEB_CRAWL|LEDGER_EXPORT|CAPTURE|TRADER_BOT|NEWS_FEED_SCHEDULE|NEWS_FEED_SCHEDULE_OWNERS|OWNER_FEED_SCHEDULE|OPPORTUNITY_SCANNER) ;; *) die "$SWITCHES_FILE: '$name' is not a switch";; esac
   done <"$SWITCHES_FILE"
   SW_FEED_OWNER="$(kv "$SWITCHES_FILE" FEED_OWNER)"; SW_COHOLDERS="$(kv "$SWITCHES_FILE" FEED_COHOLDERS)"
   SW_PIPELINE="$(kv "$SWITCHES_FILE" PIPELINE)"; SW_SCHEDULER="$(kv "$SWITCHES_FILE" SCHEDULER)"; SW_WEB_CRAWL="$(kv "$SWITCHES_FILE" WEB_CRAWL)"
-  SW_LEDGER="$(kv "$SWITCHES_FILE" LEDGER_EXPORT)"; SW_CAPTURE="$(kv "$SWITCHES_FILE" CAPTURE)"; SW_TRADER_BOT="$(kv "$SWITCHES_FILE" TRADER_BOT)"; SW_NEWS="$(kv "$SWITCHES_FILE" NEWS_FEED_SCHEDULE)"; SW_NEWS_OWNERS="$(kv "$SWITCHES_FILE" NEWS_FEED_SCHEDULE_OWNERS)"; SW_OWNER_FEED="$(kv "$SWITCHES_FILE" OWNER_FEED_SCHEDULE)"
+  SW_LEDGER="$(kv "$SWITCHES_FILE" LEDGER_EXPORT)"; SW_CAPTURE="$(kv "$SWITCHES_FILE" CAPTURE)"; SW_TRADER_BOT="$(kv "$SWITCHES_FILE" TRADER_BOT)"; SW_NEWS="$(kv "$SWITCHES_FILE" NEWS_FEED_SCHEDULE)"; SW_NEWS_OWNERS="$(kv "$SWITCHES_FILE" NEWS_FEED_SCHEDULE_OWNERS)"; SW_OWNER_FEED="$(kv "$SWITCHES_FILE" OWNER_FEED_SCHEDULE)"; SW_OPP="$(kv "$SWITCHES_FILE" OPPORTUNITY_SCANNER)"
+  SW_OPP="${SW_OPP:-on}"   # 5 Dec 2026: default ON (provider-free; idle without FEED_OWNER or fresh bars)
   SW_PIPELINE="${SW_PIPELINE:-off}"; SW_SCHEDULER="${SW_SCHEDULER:-off}"; SW_WEB_CRAWL="${SW_WEB_CRAWL:-off}"; SW_LEDGER="${SW_LEDGER:-off}"; SW_CAPTURE="${SW_CAPTURE:-off}"; SW_TRADER_BOT="${SW_TRADER_BOT:-off}"; SW_NEWS="${SW_NEWS:-off}"; SW_OWNER_FEED="${SW_OWNER_FEED:-off}"
   [ -z "$SW_FEED_OWNER" ] || [[ "$SW_FEED_OWNER" =~ $UUID_RE ]] || die "FEED_OWNER is not a user id (fail closed, as the launcher)"
   local id; for id in ${SW_COHOLDERS//,/ }; do [[ "$id" =~ $UUID_RE ]] || die "FEED_COHOLDERS must be user ids separated by commas"; done
-  local v; for v in "$SW_PIPELINE" "$SW_SCHEDULER" "$SW_WEB_CRAWL" "$SW_CAPTURE" "$SW_TRADER_BOT" "$SW_NEWS" "$SW_OWNER_FEED"; do case "$v" in on|off) ;; *) die "PIPELINE, SCHEDULER, WEB_CRAWL, CAPTURE, TRADER_BOT, NEWS_FEED_SCHEDULE and OWNER_FEED_SCHEDULE must be on or off";; esac; done
+  local v; for v in "$SW_PIPELINE" "$SW_SCHEDULER" "$SW_WEB_CRAWL" "$SW_CAPTURE" "$SW_TRADER_BOT" "$SW_NEWS" "$SW_OWNER_FEED" "$SW_OPP"; do case "$v" in on|off) ;; *) die "PIPELINE, SCHEDULER, WEB_CRAWL, CAPTURE, TRADER_BOT, NEWS_FEED_SCHEDULE, OWNER_FEED_SCHEDULE and OPPORTUNITY_SCANNER must be on or off";; esac; done
+  # OPPORTUNITY_SCANNER=on without FEED_OWNER is allowed since 5 Dec 2026 (default on): the scanner then stays idle (scheduler.env below enqueues nothing without a feed owner)
   case "$SW_LEDGER" in off|export|agent) ;; *) die "LEDGER_EXPORT must be off, export or agent";; esac
   # RSS feed schedule (apps/api/src/news/feedSchedule.ts): the owners whose news-feed connections are collected, 1-10 user ids; required when on
   local n=0; for id in ${SW_NEWS_OWNERS//,/ }; do [[ "$id" =~ $UUID_RE ]] || die "NEWS_FEED_SCHEDULE_OWNERS must be user ids separated by commas"; n=$((n + 1)); done
@@ -83,7 +85,7 @@ load_switches() {
   [ "$SW_OWNER_FEED" != on ] || [ -n "$SW_FEED_OWNER" ] || die "OWNER_FEED_SCHEDULE=on needs FEED_OWNER (the Kite connection it refreshes belongs to the feed owner)"
   [ "$SW_NEWS" != on ] || [ "$n" -ge 1 ] || die "NEWS_FEED_SCHEDULE=on needs NEWS_FEED_SCHEDULE_OWNERS (the admins whose news-feed connections are collected)"
 }
-# render_env <agents true|false>: writes $GEN_DIR/{common,api,worker}.env (0600) atomically.
+# render_env <agents true|false>: writes $GEN_DIR/{common,api,worker,roles,scheduler}.env (0600) atomically.
 render_env() {
   local agents="$1" tmp; mkdir -p "$GEN_DIR"; tmp="$(mktemp -d "$GEN_DIR/.render.XXXXXX")"
   # common.env: the Mac's market-settings file, same names and the same character check (twins-local.sh market_settings_env)
@@ -144,7 +146,21 @@ TWINS_QUANT_OPPORTUNITY_GATE=annotate"
     echo "TWINS_CODE_COMMIT=$IMAGE_TAG"
   } >"$tmp/worker.env"
   chmod 600 "$tmp"/*.env
-  local f; for f in common api worker; do mv -f "$tmp/$f.env" "$GEN_DIR/$f.env"; done; rmdir "$tmp"
+  # roles.env (migration 0108): the feed-schedule role's allow-list, exactly what the switches turn on: the feed owner only while OWNER_FEED_SCHEDULE=on, the news owners only while
+  # NEWS_FEED_SCHEDULE=on. roles.sh hands both to feed-schedule-role.sql, which replaces the allow-list on every deploy (an empty value removes that schedule's principals).
+  {
+    echo "# generated by deploy.sh from switches.env at $(date -u +%FT%TZ); do not edit (edit switches.env and deploy)"
+    if [ "$SW_OWNER_FEED" = on ] && [ -n "$SW_FEED_OWNER" ]; then echo "TWINS_SCHEDULE_OWNER_FEED_USERS=$SW_FEED_OWNER"; else echo "TWINS_SCHEDULE_OWNER_FEED_USERS="; fi
+    if [ "$SW_NEWS" = on ]; then echo "TWINS_SCHEDULE_NEWS_FEED_USERS=$SW_NEWS_OWNERS"; else echo "TWINS_SCHEDULE_NEWS_FEED_USERS="; fi
+  } >"$tmp/roles.env"
+  # scheduler.env (final audit AI-03 / INF-13): the scheduler enqueues the opportunity scan ONLY when OPPORTUNITY_SCANNER=on AND a FEED_OWNER is set (the scan reads the owner feed's stored
+  # bars). Default on since 5 Dec 2026 (owner request); without a feed owner, or before the morning Kite sign-in, it is idle. The scanner creates research candidates only; what follows is unchanged.
+  {
+    echo "# generated by deploy.sh from switches.env at $(date -u +%FT%TZ); do not edit (edit switches.env and deploy)"
+    if [ "$SW_OPP" = on ] && [ -n "$SW_FEED_OWNER" ]; then echo "TWINS_OPPORTUNITY_ENABLED=true"; echo "TWINS_OPPORTUNITY_EXCHANGE=NSE"; echo "TWINS_OPPORTUNITY_UNIVERSE=NIFTY,BANKNIFTY"; echo "TWINS_OPPORTUNITY_DATA_SOURCE=LIVE"
+    else echo "TWINS_OPPORTUNITY_ENABLED=false"; fi
+  } >"$tmp/scheduler.env"
+  local f; for f in common api worker roles scheduler; do mv -f "$tmp/$f.env" "$GEN_DIR/$f.env"; done; rmdir "$tmp"
 }
 # The research agents gate (twins-local.sh agents_on): the database's audited control is true AND a feed owner is set. A read failure is "off".
 agents_flag() {

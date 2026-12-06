@@ -50,3 +50,12 @@ BEGIN
 	END IF;
 END
 $$;
+-- 5 Dec 2026 (0113, track T3): the live reconciliation loop (services/worker liveReconcile, which runs as the system role) lists the traders to reconcile through this door (user ids only).
+-- Worker only: the API role is never granted it (r2TenancySweep). Granted whenever it exists, so the script also applies to a database before 0113.
+DO $$
+BEGIN
+	IF to_regprocedure('public.twins_live_trader_users(integer)') IS NOT NULL THEN
+		EXECUTE format('GRANT EXECUTE ON FUNCTION twins_live_trader_users(integer) TO %I', current_setting('twins.system_role'));
+	END IF;
+END
+$$;

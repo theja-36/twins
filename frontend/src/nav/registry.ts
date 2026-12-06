@@ -45,6 +45,10 @@ export const SCREENS: readonly Screen[] = [
   { id: 44, title: "Learn", path: "/learn", workspace: "TRADE", kind: "private", permission: "decisions:read", purpose: "Trading education: the ideas behind every TWINS screen and how TWINS applies each one to your own recommendations.", icon: "understand" },
   { id: 45, title: "What if", path: "/what-if", workspace: "TRADE", kind: "private", permission: "analytics:read", purpose: "Hypothetical: what the plans of the recommendations you did not take would have done on the bars that followed. Never part of your performance.", hidden: true, icon: "review" },
   { id: 8, title: "Capital & Risk", path: "/capital-risk", workspace: "TRADE", kind: "private", permission: "capital:read", purpose: "Your capital profile, risk policy and active controls; set your own capital and set or tighten your risk limits.", hidden: true, icon: "control" },
+  // 5 Dec 2026 (track T3, owner decision): the trader's OWN broker accounts (Kite, Upstox, Dhan, Angel One, Groww), the Paper / Live choice and their own live orders. TRADER only:
+  // an ADMIN holds no broker or order permission, so neither page is ever offered to an administrator. 6 Dec 2026: both are sections now (Account › Broker & live, Positions › Live), so hidden.
+  { id: 49, title: "Broker & live trading", path: "/brokers", workspace: "TRADE", kind: "private", permission: "broker:read", purpose: "Connect your own broker account, sign in today, set your live limits, and choose Paper or Live.", hidden: true, icon: "control" },
+  { id: 50, title: "Live at your broker", path: "/live", workspace: "TRADE", kind: "private", permission: "orders:read", purpose: "Your own live positions, orders and funds at your broker: preview then confirm each order; cancelling is never blocked.", hidden: true, icon: "control" },
   { id: 38, title: "Settings", path: "/settings", workspace: "TRADE", kind: "private", permission: "capital:read", purpose: "Your account, paper account, capital, risk policy and data connections in one place.", icon: "operate" },
   { id: 16, title: "Playbooks", path: "/strategies", workspace: "INTELLIGENCE", audience: "ADMIN", kind: "shared", permission: "strategies:read", purpose: "Versioned strategy playbooks, their lifecycle state and drift. Read-only: activation is never done here.", icon: "understand" },
   { id: 43, title: "Telegram Channels", path: "/channels", workspace: "INTELLIGENCE", audience: "ADMIN", kind: "shared", permission: "channels:read", purpose: "The live Telegram channels: what each claimed, what the candidacy pipeline did with it, each claim compared with archived history known at its time, the Telegram candidates and the imported-history score tables. Read-only; no reliability is ranked.", icon: "understand" },
@@ -59,10 +63,11 @@ export const SCREENS: readonly Screen[] = [
   { id: 33, title: "Opportunity Validation", path: "/quant/opportunities", workspace: "RESEARCH", kind: "private", permission: "quant:read", purpose: "For each independently found opportunity: the exact strategy version and validation report that made it eligible for the paper path, or why it stayed research-only.", icon: "decide" },
   { id: 34, title: "Learning & Performance", path: "/quant/learning", workspace: "RESEARCH", kind: "private", permission: "quant:read", purpose: "Closed paper trades attributed to the exact strategy version behind them, judged as a sample against what that version's validation showed.", icon: "review" },
   { id: 35, title: "Degradation Alerts", path: "/quant/alerts", workspace: "RESEARCH", kind: "private", permission: "quant:read", purpose: "Statistical degradation findings and the suspension or research proposals that follow; a proposal changes nothing until you accept it.", icon: "bell" },
-  { id: 36, title: "Options Data Coverage", path: "/quant/options", workspace: "RESEARCH", kind: "private", permission: "quant:read", purpose: "What historical options data is held (contracts, observations, field coverage) and what is blocked until a licensed historical dataset is supplied.", icon: "source" },
   { id: 11, title: "Decision History", path: "/decisions", workspace: "TRADE", hidden: true, kind: "private", permission: "decisions:read", purpose: "Past decisions and how each ended.", icon: "review" },
   { id: 15, title: "Account", path: "/account", workspace: null, kind: "account", permission: null, purpose: "Your sign-in and session.", hidden: true, icon: "operate" },
   { id: 23, title: "Integration Hub", path: "/integrations", workspace: "TRADE", adminWorkspace: "PLATFORM", hidden: true, kind: "private", permission: "integrations:read", purpose: "Connect, configure, test and manage external services: a catalogue of what TWINS can use, your own connections, write-only credentials and the full lifecycle of each.", icon: "source" },
+  // T4 (5 Dec 2026, kite-session-v1): the one-click Kite sign-in page every Kite reminder links to. ADMIN only (the admin's read-only market-data connection); reached from the reminder or Connections.
+  { id: 51, title: "Kite sign-in", path: "/integrations/kite/sign-in", workspace: "PLATFORM", kind: "admin", permission: "integrations:read", purpose: "Sign in to your Kite market-data connection for today in one click; the session ends at 06:00 IST.", hidden: true, icon: "source" },
   { id: 17, title: "Alerts", path: "/alerts", workspace: null, kind: "private", permission: "decisions:read", purpose: "What needs your attention, from your own decisions, controls, orders and positions.", hidden: true, icon: "bell" },
   { id: 13, title: "Platform overview", path: "/admin/system", workspace: null, kind: "admin", permission: "system:read", purpose: "Platform health and safety posture (administrators only; no private trader data).", icon: "desk" },
   { id: 40, title: "Trader Management", path: "/admin/traders", workspace: "TRADERS", kind: "admin", permission: "traders:manage", purpose: "Create traders, suspend or reactivate them, and set what each one receives and may risk.", icon: "operate" },
@@ -77,10 +82,10 @@ export const SCREENS: readonly Screen[] = [
   { id: 20, title: "Audit Trail", path: "/admin/audit", workspace: "MONITORING", kind: "admin", permission: "system:read", purpose: "The newest rows of the append-only audit log: event type, entity, actor and hash prefix.", icon: "audit" },
   { id: 21, title: "Data Sources", path: "/admin/data-sources", workspace: "PLATFORM", kind: "admin", permission: "system:read", purpose: "Freshness of the evidence the platform ingests: Telegram messages, the intake outbox and opportunity scans.", icon: "source" },
   { id: 24, title: "News Source Approvals", path: "/admin/news-approvals", workspace: "INTELLIGENCE", kind: "admin", permission: "system:read", purpose: "Decide requests to use a news source whose licence is uncertain or to run a paid Apify actor, with the exact input and limits shown (administrators only; no private trader data).", icon: "source" },
+  // 5 Dec 2026 (signal history and learning): the administrator's import of a Telegram signal channel's history, its evaluation, the market data it needs and the learned rule sets. ADMIN only,
+  // out of the top menu (Settings › Tools, and the Telegram card on Connections); activating a rule set is the platform owner's (the server checks).
+  { id: 52, title: "Signal history", path: "/admin/signal-history", workspace: "INTELLIGENCE", kind: "admin", permission: "system:read", purpose: "Import a year or two of a Telegram signal channel, see how its calls did, and learn which patterns held up on calls the learner never saw; the platform owner decides whether the scanner uses them.", hidden: true, icon: "understand" },
   { id: 25, title: "AI control centre", path: "/admin/ai", workspace: "INTELLIGENCE", kind: "admin", permission: "system:read", purpose: "TWINS's own AI budget and OpenRouter, its single AI provider: budget and alerts, pause, per-agent budgets, approved models, agent routing, spend and model health (administrators; changes by the platform owner; no private trader data).", icon: "source" },
-  { id: 26, title: "Integration Experts", path: "/admin/experts", workspace: "PLATFORM", kind: "admin", permission: "system:read", purpose: "Switch advisory integration specialists on or off, review their read-only tool allow-lists and see aggregate diagnostic usage (administrators only; no private trader data).", icon: "source" },
-  { id: 27, title: "Marketplace Review", path: "/admin/marketplace", workspace: "PLATFORM", kind: "admin", permission: "system:read", purpose: "Review open-source module evidence and approve, reject or revoke exact artifact versions for the isolated marketplace runtime (administrators never install modules).", icon: "source" },
-  { id: 37, title: "Platform Datasets", path: "/admin/datasets", workspace: "RESEARCH", kind: "admin", permission: "system:read", purpose: "Add licensed, shared market reference data (historical bars, instrument terms, fee schedules, option data) that every trader can read and none can change.", icon: "source" },
 ];
 
 /**
@@ -95,6 +100,18 @@ export function canView(role: Role, s: Screen): boolean {
 }
 /** The gate for a DETAIL page under a list (an opportunity, its research, a decision, a playbook): the permission alone. A trader opens the research behind a signal without seeing the list. */
 export const canViewDetail = (role: Role, s: Screen): boolean => s.kind !== "admin" && (s.permission === null || roleHasPermission(role, s.permission));
+/** Detail pages that follow their LIST's rule rather than canViewDetail (D-5: a playbook's API refuses a trader). Keep in step with app/(shell)/<x>/[id]/page.tsx. */
+const DETAIL_USES_LIST_RULE = new Set(["/strategies"]);
+/**
+ * Whether `role` may open `path` as the app's own pages decide it: a registered screen by canView; a detail page `/<list>/<id>` by its list screen's detail rule (as the detail pages check it).
+ * An unknown path is null (the app's not-found page needs no access rule). Used by the terminal frame so a refused page requests no data (final-audit e2e).
+ */
+export function pathAccess(role: Role, path: string): boolean | null {
+  const exact = findScreen(path); if (exact) return canView(role, exact);
+  const m = /^(\/[a-z-]+)\/[^/]+$/.exec(path); if (!m) return null;
+  const list = findScreen(m[1] as string); if (!list) return null;
+  return DETAIL_USES_LIST_RULE.has(list.path) ? canView(role, list) : canViewDetail(role, list);
+}
 export const screensFor = (role: Role): Screen[] => SCREENS.filter((s) => canView(role, s));
 export const landingFor = (role: Role): string => (role === "ADMIN" ? "/admin/system" : "/");
 /** Screen 4 (Opportunity Detail) is a dynamic route under Opportunities: it has no navigation entry of its own and shares that screen's gate. */

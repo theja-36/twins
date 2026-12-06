@@ -140,6 +140,25 @@ describe("R3 operational alert evaluator on real PostgreSQL (system role)", () =
     await evaluateOpsAlertsOnce({ db: h.db, redis: null, sender: null, context: { environment: "test", service: "scheduler" }, statusDir: null, calendar: cal, schedules: () => [], schedulerStartedAt: new Date(), expectedComponents: [other], queues: [], log: () => undefined });
     expect((await o.query("select delivery_state, delivered_at from ops_alerts where subject = $1 and state = 'OPEN'", [other])).rows[0]).toEqual({ delivery_state: "NOT_CONFIGURED", delivered_at: null });
   });
+  it("SA-12 (final audit): an alert raised while no destination existed is delivered once one exists, even if it keeps firing; a database-raised CRITICAL alert too; INFO and in-app-only alerts are untouched", async () => {
+    const other = `r3late${sfx}`;
+    await evaluateOpsAlertsOnce({ db: h.db, redis: null, sender: null, context: { environment: "test", service: "scheduler" }, statusDir: null, calendar: cal, schedules: () => [], schedulerStartedAt: new Date(), expectedComponents: [other], queues: [], log: () => undefined });
+    const row = async () => (await o.query("select id, delivery_state, delivered_at is not null delivered, occurrences from ops_alerts where subject = $1 and state = 'OPEN'", [other])).rows[0];
+    expect(await row()).toMatchObject({ delivery_state: "NOT_CONFIGURED", delivered: false });
+    // the worker's security monitor raises its CRITICAL alert with no sender by design (the worker sends nothing)
+    const sec = `r3sec${sfx}`;
+    await o.query("insert into ops_alerts (rule_id, subject, severity, state, summary, details, delivery_state) values ('security.integrity_failed', $1, 'CRITICAL', 'OPEN', 'test', '{}'::jsonb, 'NOT_CONFIGURED')", [sec]);
+    const before = sent.length;
+    const r = await run(sender(true), [other]); // the same condition still firing, now with a destination
+    expect(r.armed).toBeGreaterThanOrEqual(2);
+    expect(await row()).toMatchObject({ delivery_state: "DELIVERED", delivered: true, occurrences: 2 });
+    expect((await o.query("select delivery_state from ops_alerts where rule_id = 'security.integrity_failed' and subject = $1", [sec])).rows[0]).toEqual({ delivery_state: "DELIVERED" });
+    expect(sent.length - before).toBeGreaterThanOrEqual(2);
+    const au = (await o.query("select event_type from audit_events where entity_type = 'ops_alert' and entity_id = $1 order by created_at, id", [(await row()).id])).rows.map((x) => x.event_type);
+    expect(au).toEqual(expect.arrayContaining(["ops.alert.opened", "ops.alert.delivery_armed", "ops.alert.delivered"]));
+    expect((await o.query("select delivery_state from ops_alerts where rule_id = 'ops.backup.status_unavailable' and state = 'OPEN'")).rows[0]).toEqual({ delivery_state: "NOT_REQUIRED" }); // in-app only stays in-app
+    await o.query("update ops_alerts set state = 'RESOLVED', resolved_at = now() where subject = $1", [sec]);
+  });
   it("an unexported backup status is reported (not guessed healthy) and is in-app only", async () => {
     expect((await o.query("select severity, delivery_state from ops_alerts where rule_id = 'ops.backup.status_unavailable' and state = 'OPEN'")).rows[0]).toEqual({ severity: "WARNING", delivery_state: "NOT_REQUIRED" });
   });

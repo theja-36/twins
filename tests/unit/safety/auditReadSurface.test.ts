@@ -13,6 +13,7 @@ const REVIEWED: Record<string, string> = {
   "apps/api/src/opsApi.ts": "/admin/operations/* (ADMIN_ROLE scope): the Operations Centre's audit view",
   "apps/api/src/adminObservability.ts": "/admin/audit (ADMIN_ROLE scope): the Audit Trail",
   "apps/api/src/traderOps.ts": "/admin/traders (ADMIN_ROLE scope): Access Code state and last sign-in of the administrator's own traders",
+  "apps/api/src/signalHistoryApi.ts": "/admin/signal-history/* (ADMIN_ROLE scope, every route requireAdmin): TR-01, the last track-record build per channel and the platform owner's playbook idempotency replay (its own SIGNAL_HISTORY_* events only)",
   "apps/api/src/telegramChannelsApi.ts": "/integrations/telegram/* (administrator-only prefix, D25 / ADR-030): one channel's history",
   "apps/api/src/ai/aiService.ts": "the AI budget threshold check inside an administrator's AI request (AI routes are administrator-only, D49/D50); reads whether an alert was already written",
   "packages/database/src/stores/expertStore.ts": "auditSummaryForEntity: called only by the Integration Experts tools (/experts, administrator-only prefix, D25)",

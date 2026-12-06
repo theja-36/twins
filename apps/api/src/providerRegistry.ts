@@ -1,5 +1,6 @@
 import type { SnapshotReport } from "@twins/agents";
 import type { ProviderHealth } from "@twins/providers";
+import { LIVE_PRICE_SOURCES } from "@twins/execution";
 
 /**
  * PROVIDER REGISTRY (Stage 10). One declaration per external data source TWINS can use: what it supplies, which credentials it needs (variable NAMES only), its published limits, what it does NOT supply, and how far its
@@ -34,7 +35,7 @@ const prov = (kind: string, file: string): Feed => ({ from: "provider", kind, fi
 export const PROVIDER_REGISTRY: readonly ProviderDeclaration[] = [
   { id: "kite-market-data", name: "Zerodha Kite Connect: quotes, last price, candles", domain: "PRICES", origin: "PROVIDER_API", docUrl: "https://kite.trade/docs/connect/v3/",
     credentials: { env: ["TWINS_KITE_API_KEY", "TWINS_KITE_API_SECRET", "TWINS_KITE_ACCESS_TOKEN"], required: true }, rateLimit: "quote 1 req/s, historical 3 req/s, everything else 10 req/s (per the repository's limiter)",
-    liveSources: ["kite-rest", "kite-websocket"], feeds: [snap("last-price"), snap("quotes"), snap("ohlc")],
+    liveSources: [...LIVE_PRICE_SOURCES], feeds: [snap("last-price"), snap("quotes"), snap("ohlc")], // the ONE list the worker's paper prices are labelled by too (@twins/execution, E2E-02)
     fields: ["last price (indices and the subscribed option window)", "bid / ask / depth (full quote)", "volume, open interest", "day OHLC and historical candles"],
     limitations: ["The feed subscribes to indices and the option window only: there are no stock-level quotes", "The access token is a daily, owner-completed login; it is never stored by TWINS", "Freshness is judged from the exchange timestamp, not from an open socket"],
     evidence: "REAL_RESPONSE_SEEN", evidenceNote: "docs/twins/KITE_LIVE_CONNECTIVITY_RUN.md (2026-10-31): REST, historical and WebSocket answered for the owner's app; every value was stale (weekend). Not re-run in Stage 10." },

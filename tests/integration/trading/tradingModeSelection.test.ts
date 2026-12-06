@@ -2,7 +2,7 @@
  * 0107 against REAL PostgreSQL: the trader's Paper / Live mode selection, as the API registers it. A UI selection can NEVER enable live trading:
  *  - GET /trading-mode: no record = PAPER requested and effective; live LOCKED with every gate NOT_MET; the trader's paper account and the auto-execution rule agree (consistent);
  *  - POST LIVE: 403 LIVE_MODE_LOCKED, an audit_events row 'trading_mode.live_refused' by the trader, and NO selection row; POST PAPER: version N+1 with its audit row; a stale write 409;
- *  - the database: requested_mode admits PAPER only (even the table owner cannot store LIVE); versions are consecutive; rows are append-only; row-level security keeps each trader's rows their own;
+ *  - the database: requested_mode admits PAPER, and LIVE only with a broker connection and the typed confirmation (0110, owner decision 5 Dec 2026; tests/integration/trading/brokerLive.test.ts); versions are consecutive; rows are append-only; row-level security keeps each trader's rows their own;
  *  - live_trading_authorisations: appended only by the platform owner bound to the transaction; even an authorised row leaves ten gates unmet, so LIVE stays refused and the mode PAPER.
  * Re-runnable on a used test database: new users each run; the teardown appends an authorised=false version, so the gate is NOT_MET for the files after this one.
  */
@@ -80,10 +80,10 @@ describe("the trading mode selection over HTTP (0107)", () => {
 });
 
 describe("the database locks (0107)", () => {
-  it("requested_mode admits PAPER only, even for the table owner; versions are consecutive; rows are append-only", async () => {
+  it("requested_mode admits PAPER, and LIVE only with a broker connection and the typed confirmation (0110, owner decision 5 Dec 2026), even for the table owner; versions are consecutive; rows are append-only", async () => {
     const { userId } = await newUser(), c = await owner();
     for (const [mode, version] of [["LIVE", 1], ["SHADOW", 1], ["paper", 1]] as const)
-      await expect(c.query("insert into trader_trading_mode_selections (user_id, version, requested_mode) values ($1, $2, $3)", [userId, version, mode])).rejects.toThrow(/trader_trading_mode_paper_only_check/);
+      await expect(c.query("insert into trader_trading_mode_selections (user_id, version, requested_mode) values ($1, $2, $3)", [userId, version, mode])).rejects.toThrow(/check constraint "trader_trading_mode_(requested_check|live_requires_confirmation)"/);
     await expect(c.query("insert into trader_trading_mode_selections (user_id, version) values ($1, 2)", [userId])).rejects.toThrow(/not the next version/);
     await c.query("insert into trader_trading_mode_selections (user_id, version) values ($1, 1)", [userId]);
     await expect(c.query("update trader_trading_mode_selections set requested_mode = 'LIVE' where user_id = $1", [userId])).rejects.toThrow();

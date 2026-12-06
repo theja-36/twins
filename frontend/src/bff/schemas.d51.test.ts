@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { AccessCodeBody, AccessCodeRevokedRelay, AdminTradersRelay, CreateTraderBody, ReasonBody, TraderActivityRelay, TraderCreatedRelay, TraderProfileBody } from "./schemas.traders";
-import { activityText } from "@/components/admin/TraderManagementScreen";
+import { activityText } from "@/screens/admin/traderText";
 
 const ID = "00000000-0000-4000-8000-000000000001";
 describe("D51 relay schemas", () => {

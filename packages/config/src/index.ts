@@ -52,11 +52,10 @@ export function loadConfig(): TwinsConfig {
   const tradingMode = parseTradingMode(readEnv("TRADING_MODE"));
   const liveTradingEnabled = parseLiveTrading(readEnv("LIVE_TRADING"));
 
-  if (liveTradingEnabled && tradingMode !== "live") {
-    throw new Error(
-      "Configuration conflict: LIVE_TRADING=true requires TRADING_MODE=live.",
-    );
-  }
+  // Owner decision, 5 Dec 2026: LIVE_TRADING=true is the per-trader live MASTER SWITCH (packages/config/src/liveGuard.ts). The process mode stays
+  // paper (the paper engine keeps running for every paper trader); a live order is possible only for a trader who meets every activation condition
+  // (packages/brokers/src/activation.ts). The former rule "LIVE_TRADING=true requires TRADING_MODE=live" is withdrawn: TRADING_MODE=live is refused
+  // by the shared guard at every process entry.
 
   const databaseUrl = readEnv("DATABASE_URL");
   const redisUrl = readEnv("REDIS_URL");

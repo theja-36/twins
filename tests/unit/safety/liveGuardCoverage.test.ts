@@ -135,13 +135,13 @@ const start = (s: (typeof STARTS)[number], env: Record<string, string>) =>
 
 describe("LIVE_TRADING guard coverage: every process refuses to start in live configuration", () => {
   for (const s of STARTS) {
-    it(`${s.name}: LIVE_TRADING=true -> exit 81, one content-free line, nothing else`, () => {
-      const r = start(s, { LIVE_TRADING: "true", TRADING_MODE: "live" });
+    it(`${s.name}: a malformed live configuration -> exit 81, one content-free line, nothing else`, () => {
+      const r = start(s, { LIVE_TRADING: "yes", TRADING_MODE: "live" });
       expect(r.status).toBe(81);
       expect(r.stdout).toBe("");
       const lines = r.stderr.trim().split("\n");
       expect(lines).toHaveLength(1);
-      expect(JSON.parse(must(lines[0]))).toMatchObject({ event: "live_guard.refused", reasons: ["live_trading_not_false", "trading_mode_not_permitted"] });
+      expect(JSON.parse(must(lines[0]))).toMatchObject({ event: "live_guard.refused", reasons: ["live_trading_malformed", "trading_mode_not_permitted"] });
     }, 60_000);
 
     it(`${s.name}: an ambiguous value (LIVE_TRADING=TRUE) is refused too`, () => {

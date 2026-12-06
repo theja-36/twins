@@ -11,7 +11,8 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { requireTestDatabaseUrl } from "../targetConfig";
 import { dbAs, dropRoles, roleFromScripts } from "../support/rolePools";
-import { runWithSessionCredential } from "../../../packages/database/src/withUser";
+import { runWithSchedulePrincipal, runWithSessionCredential } from "../../../packages/database/src/withUser";
+import { runOptionDataRefresh } from "../../../apps/api/src/integrations/ownerFeedRun";
 import { buildCatalogue } from "../../../apps/api/src/integrations/catalogue";
 import { EnvelopeCipher, loadKeyRing } from "../../../apps/api/src/integrations/secretCipher";
 import { IntegrationService } from "../../../apps/api/src/integrations/service";
@@ -21,7 +22,7 @@ import { OPTION_SNAPSHOT_FILES, atomicOptionSnapshotWriter, refreshOwnerOptionFe
 import { optionFeedQuery } from "../../../apps/api/src/integrationsApi";
 import { fakeKiteFetch, type FakeKiteOptions } from "../../support/kiteOptionFixture";
 
-const sfx = randomBytes(3).toString("hex"), R = { app: `ws11_app_${sfx}` };
+const sfx = randomBytes(3).toString("hex"), R = { app: `ws11_app_${sfx}`, sched: `ws11_sched_${sfx}` };
 const clock = { t: Date.parse("2026-11-02T05:00:00.000Z") }, now = () => new Date(clock.t); // Monday 10:30 IST
 const ist = (ms: number) => new Date(ms + 330 * 60_000).toISOString().slice(0, 19).replace("T", " ");
 const KITE_KEY = "kitepublickey01", TOKEN = `kat${randomBytes(14).toString("hex")}ABCD`, SECRET = `ks${randomBytes(14).toString("hex")}WXYZ`, DHAN_TOKEN = `dh.${randomBytes(20).toString("hex")}.QRST`, Q = optionFeedQuery({});
@@ -87,6 +88,38 @@ describe("the feed's sources over a user's own connection", () => {
     expect(readdirSync(dir).sort()).toEqual(Object.values(OPTION_SNAPSHOT_FILES).sort()); expect(JSON.stringify(out)).not.toContain(TOKEN);
     // the other user, although the gate names THEM as the owner, still cannot read through a connection that is not theirs
     expect(await as("b", () => reasons(svc.optionFeedSource(U.b as string, inst["kite"] as string)))).toEqual(["NOT_FOUND"]);
+  });
+
+  it("SCHEDULE (migration 0108): the owner-feed schedule's OWN role runs the real option refresh for the allow-listed owner, with no session; the API role cannot; another user is refused", async () => {
+    await roleFromScripts(o, R.sched, ["app", "feedSchedule"], { owner_feed_users: U.a as string, news_feed_users: "" });
+    const s = dbAs(R.sched);
+    try {
+      const schedSvc = new IntegrationService({ db: s.db, catalogue: buildCatalogue({}, adapters()), cipher, now, rateLimit: { max: 1000, windowMs: 60_000 }, testTimeoutMs: 2000, connectGuard: async () => "SCHEDULE_CANNOT_CONNECT" });
+      const cfg = { scope: { mode: "OWNER_ONLY" as const, ownerUserId: U.a as string }, dir: join(mkdtempSync(join(tmpdir(), "twins-0108-")), "feed"), now, optionQuery: () => Q };
+      // its own connection (the owner signs it in through the Hub, with a session), so the later audit tests of inst.kite are not disturbed
+      const own = await as("a", async () => {
+        const id = (await svc.create(U.a as string, { providerId: "kite", name: "kite-0108", config: { plan: "connect", api_key: KITE_KEY } })).instance.id;
+        await svc.putCredential(U.a as string, id, { secret: { api_secret: SECRET, access_token: TOKEN }, idempotencyKey: idem() });
+        await svc.test(U.a as string, id); await svc.enable(U.a as string, id); return id;
+      });
+      // what production did on every tick before 0108: the API role, outside any request, refused before any provider call
+      mark();
+      await expect(svc.optionFeedSource(U.a as string, own)).rejects.toMatchObject({ cause: { code: "42501" } });
+      expect(since()).toEqual([]);
+      // the schedule's own role, bound through the allow-list: the same refresh the Hub button runs (audited before, recorded after)
+      mark();
+      const out = await runWithSchedulePrincipal("OWNER_FEED", () => runOptionDataRefresh(schedSvc, cfg, U.a as string, own));
+      expect(out).toMatchObject({ status: "WRITTEN", provider: "kite", requests: 3 });
+      expect(since()).toHaveLength(3);
+      expect(readdirSync(cfg.dir).sort()).toEqual(Object.values(OPTION_SNAPSHOT_FILES).sort());
+      const actors = (await o.query("select distinct actor_id from audit_events where entity_id = $1 and created_at > now() - interval '1 minute'", [own])).rows.map((r) => (r as { actor_id: string }).actor_id);
+      expect(actors).toEqual([U.a]); // every audit row of the scheduled refresh is attributed to the owner it acted for
+      // the allow-list names U.a only: the same proof cannot act for U.b, and the schedule role cannot create a connection
+      mark();
+      await expect(runWithSchedulePrincipal("OWNER_FEED", () => schedSvc.optionFeedSource(U.b as string, own))).rejects.toThrow();
+      expect(await runWithSchedulePrincipal("OWNER_FEED", () => reasons(schedSvc.create(U.a as string, { providerId: "kite", name: "second", config: { plan: "connect", api_key: KITE_KEY } })))).toEqual(["SCHEDULE_CANNOT_CONNECT"]);
+      expect(since()).toEqual([]);
+    } finally { await s.pool.end(); }
   });
 
   it("a provider failure, a hung provider and the per-user rate limit are fixed codes; the price-bar source still works through the shared checks", async () => {

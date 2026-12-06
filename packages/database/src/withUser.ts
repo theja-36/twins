@@ -13,15 +13,23 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
  *  - Outside a request (the worker and scheduler cycles) there is no token: `withUser` calls `twins_bind_system_user`, executable only by the separate system role. Run under the API role it fails closed (42501).
  *  - The Telegram trader bot (step 45, migration 0105) runs in the API process outside any request. Its calls run inside `runWithTelegramLink({ chatId, telegramUserId }, fn)`: `withUser` then calls
  *    `twins_bind_telegram_link`, which binds ONLY the trader whose active link is that chat and that Telegram user (never a named user, never an administrator); the id the caller passes must equal it.
+ *  - The API's two schedules (owner market feed, RSS collection; migration 0108) run in the API process outside any request. Their calls run inside `runWithSchedulePrincipal(purpose, fn)` on their OWN
+ *    pool (twins_feed_schedule): `withUser` then calls `twins_bind_schedule_principal`, which binds ONLY a user the deployment put on the schedule allow-list for that purpose (an ACTIVE account).
  * The token lives only in this store for the request; it is never logged, persisted or sent anywhere but to the database over the existing connection.
  */
-type Credential = { readonly kind: "session"; readonly token: string } | { readonly kind: "telegram"; readonly chatId: number; readonly telegramUserId: number };
+export type SchedulePurpose = "OWNER_FEED" | "NEWS_FEED";
+type Credential = { readonly kind: "session"; readonly token: string } | { readonly kind: "telegram"; readonly chatId: number; readonly telegramUserId: number } | { readonly kind: "schedule"; readonly purpose: SchedulePurpose };
 const credential = new AsyncLocalStorage<Credential>();
 export const runWithSessionCredential = <T>(token: string, fn: () => T): T => credential.run({ kind: "session", token }, fn);
 /** Step 45 (0105): the trader bot's proof for one update or one linked trader: the (chat, Telegram user) pair of an active trader-Telegram link. Integers only. */
 export const runWithTelegramLink = <T>(link: { chatId: number; telegramUserId: number }, fn: () => T): T => {
   if (!Number.isSafeInteger(link.chatId) || link.chatId <= 0 || !Number.isSafeInteger(link.telegramUserId) || link.telegramUserId <= 0) throw new TypeError("runWithTelegramLink needs a positive chat id and Telegram user id");
   return credential.run({ kind: "telegram", chatId: link.chatId, telegramUserId: link.telegramUserId }, fn);
+};
+/** Migration 0108: the API schedules' proof for one tick: the purpose the deployment allow-listed the owner for. Only the feed-schedule role can use it (the door is granted to no other role). */
+export const runWithSchedulePrincipal = <T>(purpose: SchedulePurpose, fn: () => T): T => {
+  if (purpose !== "OWNER_FEED" && purpose !== "NEWS_FEED") throw new TypeError("runWithSchedulePrincipal needs OWNER_FEED or NEWS_FEED");
+  return credential.run({ kind: "schedule", purpose }, fn);
 };
 /** Test and diagnostics only: whether a request credential is in scope (never exposes the token). */
 export const hasSessionCredential = (): boolean => credential.getStore()?.kind === "session";
@@ -51,7 +59,9 @@ export async function withUser<T>(db: Pick<Db, "transaction">, userId: string, f
       ? boundUser(await t.execute(sql`select public.twins_bind_session(${proof.token}) as uid`))
       : proof?.kind === "telegram"
         ? boundUser(await t.execute(sql`select public.twins_bind_telegram_link(${proof.chatId}::bigint, ${proof.telegramUserId}::bigint) as uid`))
-        : boundUser(await t.execute(sql`select public.twins_bind_system_user(${userId}::uuid) as uid`));
+        : proof?.kind === "schedule"
+          ? boundUser(await t.execute(sql`select public.twins_bind_schedule_principal(${userId}::uuid, ${proof.purpose}) as uid`))
+          : boundUser(await t.execute(sql`select public.twins_bind_system_user(${userId}::uuid) as uid`));
     if (!bound || bound.toLowerCase() !== userId.toLowerCase()) throw new Error("withUser: the database-bound identity does not match the requested user");
     return fn(t);
   }, options.isolationLevel ? { isolationLevel: options.isolationLevel } : undefined);

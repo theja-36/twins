@@ -65,7 +65,7 @@ BACKEND_PATHS=(apps services packages adapters scripts infrastructure package.js
 PGC="twins-pg-$INSTANCE"; RDC="twins-redis-$INSTANCE"; PGV="twins_${INSTANCE}_pgdata"; RDV="twins_${INSTANCE}_redisdata"
 DB="twins_$INSTANCE"; OWNER=twins_owner; KC="twins-$INSTANCE"; SCRATCH="${DB}_restore_check"
 TSX="$ROOT/node_modules/.bin/tsx"; MARK="--twins-instance=$INSTANCE"
-RUNTIME_ROLES=(app auth platform system trader_bot)   # Phase C SE-13: twins_trader_bot runs the API's trader Telegram bot loop (infrastructure/staging/trader-bot-role.sql)
+RUNTIME_ROLES=(app auth platform system trader_bot feed_schedule)   # Phase C SE-13: twins_trader_bot runs the API's trader Telegram bot loop (infrastructure/staging/trader-bot-role.sql); 0108: twins_feed_schedule runs the API's owner-feed and RSS schedules (feed-schedule-role.sql)
 
 # ── host disk guard (step 45; policy host-disk-policy-v1) ───────────────────────────────────────────────────────────────────────────────────────────────
 # Twice in 24 hours (30 Nov 2026 21:44 UTC, 1 Dec 2026 07:49 UTC) the host disk filled up: Docker's virtual machine stopped, PostgreSQL and Redis went with it, and nothing had warned anybody.
@@ -216,6 +216,8 @@ apply_role_scripts() {   # the repository's own least-privilege scripts, in the 
   pgq -v platform_role=twins_platform -f - <"$s/platform-role.sql" >/dev/null
   # Phase C SE-13 (0106): the trader bot's own role (the runtime role's grants, then the bot doors); a pinned backend copy older than the script simply skips it
   if [ -f "$s/trader-bot-role.sql" ]; then pgq -v app_role=twins_trader_bot -f - <"$s/app-role.sql" >/dev/null; pgq -v trader_bot_role=twins_trader_bot -f - <"$s/trader-bot-role.sql" >/dev/null; fi
+  # migration 0108: the API schedules' own role. This launcher never switches the owner-feed or RSS schedules on (they are VPS switches), so its allow-list stays EMPTY here: the role binds nobody.
+  if [ -f "$s/feed-schedule-role.sql" ]; then pgq -v app_role=twins_feed_schedule -f - <"$s/app-role.sql" >/dev/null; pgq -v feed_schedule_role=twins_feed_schedule -v owner_feed_users= -v news_feed_users= -f - <"$s/feed-schedule-role.sql" >/dev/null; fi
   [ ! -f "$s/readiness-role.sql" ] || pgq -v app_role=twins_app -f - <"$s/readiness-role.sql" >/dev/null   # Phase C: the API's /health/ready may read the migration ledger (a pinned copy without the file skips it)
 }
 
@@ -552,6 +554,7 @@ api_exec() {
     TWINS_API_KEY="$(kc_get api-service-key)"; TELEGRAM_WEBHOOK_SECRET="$(kc_get telegram-webhook-secret)"
     # Phase C SE-13 (0106): the trader bot loop's own pool (built in memory from the Keychain, never printed); without it the bot stays off
     ! kc_has pg-trader_bot || { export TWINS_TRADER_BOT_DATABASE_URL; TWINS_TRADER_BOT_DATABASE_URL="$(db_url trader_bot)"; }
+    ! kc_has pg-feed_schedule || { export TWINS_FEED_SCHEDULE_DATABASE_URL; TWINS_FEED_SCHEDULE_DATABASE_URL="$(db_url feed_schedule)"; }   # 0108
     vault_env
     case "$INSTANCE" in verify*) export TWINS_INTEGRATIONS_TEST_PROVIDER=true;; esac   # the simulated provider exists ONLY in a verification instance
     mail_env
@@ -614,7 +617,7 @@ up() {
   umask 077; mkdir -p "$LOGS" "$BACKUPS"
   echo "TWINS persistent local instance '$INSTANCE'"
   local owner; owner="$(feed_owner_id)" || exit 1; [ -z "$owner" ] || mkdir -p "$FEED_DIR"   # a malformed feed owner stops here, before anything is touched
-  local a; for a in pg-owner pg-app pg-auth pg-platform pg-system pg-trader_bot redis api-service-key telegram-webhook-secret; do kc_ensure_hex "$a"; done
+  local a; for a in pg-owner pg-app pg-auth pg-platform pg-system pg-trader_bot pg-feed_schedule redis api-service-key telegram-webhook-secret; do kc_ensure_hex "$a"; done
   vault_init
   pg_up; redis_up; migrate_and_grant
   stop_services

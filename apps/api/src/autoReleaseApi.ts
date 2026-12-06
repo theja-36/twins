@@ -1,6 +1,7 @@
 /**
  * Phase 10 step 42: the administrator's AUTO-RELEASE rule at the review gate (migration 0100). ADMIN session only: a TRADER, or anyone else, is refused (403).
- *   GET  /admin/auto-release   the rule in force (or none: every signal waits for a manual review), its history, and the most recent automatic releases with their strength
+ *   GET  /admin/auto-release   the rule in force, its history, and the most recent automatic releases with their score. Owner decision 5 Dec 2026 (0114): with NO rule version the PLATFORM DEFAULT
+ *                              applies: ON, a candidate scoring 75 or more (score >= 75, inclusive) is released to traders without a manual review. `effective` says which rule is in force.
  *   POST /admin/auto-release   a new version { enabled, minStrength (1-100), note, expectedVersion }: the version the administrator saw (0 = none), so a rule they did not read is never overwritten
  * The strength is the candidate's confidence strength (0-100): a strength, not a probability of profit, and not yet calibrated on real outcomes. A signal whose research is not SUPPORTIVE or NEUTRAL, or
  * is halted, always waits for the administrator; a person's review always wins.
@@ -10,6 +11,7 @@ import { PlatformError, toErrorBody } from "@twins/types";
 import type { AuthService } from "@twins/auth";
 import { approveAutoReleasePolicy, AutoRuleError, latestAutoReleasePolicy, listAutoReleasePolicies, listRecentAutoReleases, type AutoReleasePolicyRow, type Db } from "@twins/database";
 import { CONFIDENCE_MODEL_VERSION } from "@twins/confidence";
+import { AUTO_RELEASE_DEFAULT_MIN_SCORE, effectiveAutoReleaseRule, successScoreOf } from "@twins/planning";
 import { requireAdmin, requireSession } from "./authApi.js";
 import { body, query } from "./userApi.js";
 
@@ -25,9 +27,15 @@ export function registerAutoReleaseRoutes(app: FastifyInstance, d: { auth: AuthS
       const me = await admin(req); query(req as never, []);
       const [cur, history, recent] = await Promise.all([latestAutoReleasePolicy(d.db), listAutoReleasePolicies(d.db, 20), listRecentAutoReleases(d.db, 20)]);
       reply.header("cache-control", "no-store");
-      return { version: AUTO_RELEASE_VERSION, strengthModel: CONFIDENCE_MODEL_VERSION, status: cur?.enabled ? "ON" : "OFF", current: view(me)(cur), history: history.map((h) => view(me)(h)),
-        recent: recent.map((x) => ({ candidateId: x.candidateId, underlying: x.underlying, source: x.source, side: x.side, strength: x.strength, minStrength: x.minStrength, ruleVersion: x.policyVersion, releasedAt: x.releasedAt })),
-        notes: ["A signal at or above the minimum strength reaches traders without your manual review; below it, it waits for you as now.", "A signal whose research is not supportive or neutral, or was halted, always waits for you; your review always wins.", "The strength (0-100) is a strength, not a probability of profit, and is not yet calibrated on real outcomes."] };
+      const eff = effectiveAutoReleaseRule(cur);
+      return { version: AUTO_RELEASE_VERSION, strengthModel: CONFIDENCE_MODEL_VERSION, status: eff.enabled ? "ON" : "OFF", current: view(me)(cur), history: history.map((h) => view(me)(h)),
+        effective: { source: eff.source, version: eff.version, enabled: eff.enabled, threshold: eff.minScore, comparison: "score >= threshold", defaultThreshold: AUTO_RELEASE_DEFAULT_MIN_SCORE },
+        recent: recent.map((x) => ({ candidateId: x.candidateId, underlying: x.underlying, source: x.source, side: x.side, strength: x.strength, minStrength: x.minStrength, ruleSource: x.ruleSource, ruleVersion: x.policyVersion, successScore: successScoreOf(x.strength, x.confidenceModel), releasedAt: x.releasedAt })),
+        notes: [`A signal scoring ${eff.minScore} or more (score >= ${eff.minScore}) reaches traders without your manual review; below it, it waits for you as held back and you can release it anyway.`,
+          "Owner decision 5 Dec 2026: with no rule saved, automatic release is ON at 75. Saving a rule (a new version) changes the threshold or turns it off.",
+          "A signal whose research is not supportive or neutral, was halted, rests on fixture data, has no valid stop-loss or has expired, or arrives while the kill switch is on, always waits for you; your review always wins.",
+          "Each trader's own policy, risk checks and approval still apply after release.",
+          "The score (0-100) is a strength, not a probability of profit, and is not yet calibrated on real outcomes."] };
     } catch (e) { return send(reply, e); }
   });
   app.post("/admin/auto-release", async (req, reply) => {

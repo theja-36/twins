@@ -26,5 +26,6 @@ Financial risk policy impact: NO CHANGE
 | 18 | [OLD_FRONTEND_RETIREMENT_PLAN.md](OLD_FRONTEND_RETIREMENT_PLAN.md) | Stages, gates and rollback for retiring the classic interface |
 | 19 | [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md) | Working log, execution checklist and milestones |
 | 20 | [FINAL_ACCEPTANCE_REPORT.md](FINAL_ACCEPTANCE_REPORT.md) | Each acceptance criterion with PASS / PARTIAL / FAIL / PENDING and evidence |
+| 21 | [COMPLETION_PASS_2026-12-04.md](COMPLETION_PASS_2026-12-04.md) | The completion pass after the audit (branch `feat/final-audit-completion`, not deployed): root causes found for B-18 / I-8 / I-9, SA-12 and AI-03, what was fixed and proven, the deploy steps, what remains the owner's |
 
 Evidence rules used throughout: production facts come from read-only VPS sessions on 4 Dec 2026 (07:54 and 09:33 UTC). Status words are VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, NOT IMPLEMENTED, BLOCKED, BROKEN and REDUNDANT; gaps also use FIXED, FIXED (terminal), PARTIAL (terminal) and OWNER DECISION. Secret values, chat IDs, personal e-mails, names and personal IP addresses are kept out of this public repository.

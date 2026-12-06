@@ -37,12 +37,26 @@ export async function approveAutoReleasePolicy(db: Pick<Db, "transaction">, o: {
     return relOf(row);
   });
 }
-export interface AutoReleaseRow { candidateId: string; policyVersion: number; strength: number; minStrength: number; confidenceModel: string; researchPackageId: string | null; releasedAt: string }
-const arOf = (r: Record<string, unknown>): AutoReleaseRow => ({ candidateId: String(r["candidate_id"]), policyVersion: Number(r["policy_version"]), strength: Number(r["strength"]), minStrength: Number(r["min_strength"]), confidenceModel: String(r["confidence_model"]), researchPackageId: r["research_package_id"] ? String(r["research_package_id"]) : null, releasedAt: iso(r["created_at"]) });
-/** Records ONE automatic release (idempotent: a candidate is released at most once, whoever races). Returns the stored row (this call's, or the earlier one). */
-export async function recordAutoRelease(db: Dbx, o: { candidateId: string; policyVersion: number; strength: number; minStrength: number; confidenceModel: string; researchPackageId: string | null }): Promise<AutoReleaseRow> {
-  await db.execute(sql`insert into candidate_auto_releases (candidate_id, policy_version, strength, min_strength, confidence_model, research_package_id) values (${o.candidateId}::uuid, ${o.policyVersion}, ${o.strength}, ${o.minStrength}, ${o.confidenceModel}, ${o.researchPackageId}::uuid) on conflict (candidate_id) do nothing`);
-  return arOf(rowsOf(await db.execute(sql`select * from candidate_auto_releases where candidate_id = ${o.candidateId}::uuid`))[0] as Record<string, unknown>);
+/** Which rule released (or held) a candidate: the owner's versioned rule, or the platform default (owner decision 5 Dec 2026: enabled at 75) when no rule row exists. */
+export type AutoReleaseRuleSource = "OWNER_POLICY" | "PLATFORM_DEFAULT";
+export interface AutoReleaseRow { candidateId: string; ruleSource: AutoReleaseRuleSource; policyVersion: number | null; strength: number; minStrength: number; confidenceModel: string; researchPackageId: string | null; releasedAt: string }
+const arOf = (r: Record<string, unknown>): AutoReleaseRow => ({ candidateId: String(r["candidate_id"]), ruleSource: r["rule_source"] === "PLATFORM_DEFAULT" ? "PLATFORM_DEFAULT" : "OWNER_POLICY", policyVersion: r["policy_version"] === null || r["policy_version"] === undefined ? null : Number(r["policy_version"]),
+  strength: Number(r["strength"]), minStrength: Number(r["min_strength"]), confidenceModel: String(r["confidence_model"]), researchPackageId: r["research_package_id"] ? String(r["research_package_id"]) : null, releasedAt: iso(r["created_at"]) });
+export interface AutoReleaseRecordInput { candidateId: string; ruleSource?: AutoReleaseRuleSource; policyVersion: number | null; strength: number; minStrength: number; confidenceModel: string; researchPackageId: string | null }
+/**
+ * Records ONE automatic release (idempotent: a candidate is released at most once, whoever races) and, for the call that wrote it, its audit_events row 'opportunity.auto_released' with the score, the
+ * threshold, the comparison (score >= threshold) and the rule. Returns the stored row (this call's, or the earlier one). Runs in one transaction when the handle has one, so a release is never stored
+ * without its audit row.
+ */
+export async function recordAutoRelease(db: Dbx & Partial<Pick<Db, "transaction">>, o: AutoReleaseRecordInput): Promise<AutoReleaseRow> {
+  const source: AutoReleaseRuleSource = o.ruleSource ?? (o.policyVersion === null ? "PLATFORM_DEFAULT" : "OWNER_POLICY");
+  const run = async (x: Dbx): Promise<AutoReleaseRow> => {
+    const ins = rowsOf(await x.execute(sql`insert into candidate_auto_releases (candidate_id, rule_source, policy_version, strength, min_strength, confidence_model, research_package_id) values (${o.candidateId}::uuid, ${source}, ${o.policyVersion}, ${o.strength}, ${o.minStrength}, ${o.confidenceModel}, ${o.researchPackageId}::uuid) on conflict (candidate_id) do nothing returning id`));
+    if (ins.length) await x.execute(sql`insert into audit_events (id, event_type, entity_type, entity_id, actor_type, actor_id, metadata) values (gen_random_uuid(), 'opportunity.auto_released', 'opportunity_candidate', ${o.candidateId}::uuid, 'system', 'service:planning-cycle',
+      ${JSON.stringify({ score: o.strength, threshold: o.minStrength, comparison: "score >= threshold", ruleSource: source, ruleVersion: o.policyVersion, scoreModel: o.confidenceModel, scoreKind: "STRENGTH_UNCALIBRATED", researchPackageId: o.researchPackageId })}::jsonb)`);
+    return arOf(rowsOf(await x.execute(sql`select * from candidate_auto_releases where candidate_id = ${o.candidateId}::uuid`))[0] as Record<string, unknown>);
+  };
+  return typeof db.transaction === "function" ? db.transaction(async (tx) => run(tx as unknown as Dbx)) : run(db);
 }
 export async function autoReleasesFor(db: Dbx, candidateIds: readonly string[]): Promise<Map<string, AutoReleaseRow>> {
   if (candidateIds.length === 0) return new Map();
@@ -52,6 +66,22 @@ export async function autoReleasesFor(db: Dbx, candidateIds: readonly string[]):
 export async function listRecentAutoReleases(db: Dbx, limit: number): Promise<Array<AutoReleaseRow & { underlying: string; source: string; side: string }>> {
   return rowsOf(await db.execute(sql`select r.*, c.underlying, c.source, c.side from candidate_auto_releases r join opportunity_candidates c on c.id = r.candidate_id order by r.created_at desc limit ${Math.min(Math.max(Math.trunc(limit), 1), 100)}`))
     .map((r) => ({ ...arOf(r), underlying: String(r["underlying"]), source: String(r["source"]), side: String(r["side"]) }));
+}
+
+// ─── why a candidate was NOT released automatically (migration 0114) ───────
+export type ReleaseHoldOutcome = "HELD_BELOW_THRESHOLD" | "HELD_RESEARCH" | "HELD_FIXTURE_DATA" | "HELD_INVALID_STOP" | "HELD_EXPIRED" | "HELD_SAFETY";
+export interface ReleaseScreeningRow { candidateId: string; outcome: ReleaseHoldOutcome; strength: number | null; minStrength: number; ruleSource: AutoReleaseRuleSource; policyVersion: number | null; confidenceModel: string; reason: string; screenedAt: string }
+const scOf = (r: Record<string, unknown>): ReleaseScreeningRow => ({ candidateId: String(r["candidate_id"]), outcome: String(r["outcome"]) as ReleaseHoldOutcome, strength: r["strength"] === null || r["strength"] === undefined ? null : Number(r["strength"]), minStrength: Number(r["min_strength"]),
+  ruleSource: r["rule_source"] === "PLATFORM_DEFAULT" ? "PLATFORM_DEFAULT" : "OWNER_POLICY", policyVersion: r["policy_version"] === null || r["policy_version"] === undefined ? null : Number(r["policy_version"]), confidenceModel: String(r["confidence_model"]), reason: String(r["reason"]), screenedAt: iso(r["created_at"]) });
+/** Records that a candidate was held back at the gate, once per distinct (outcome, score, threshold, rule): a candidate held every tick for the same reason adds no row. */
+export async function recordReleaseScreening(db: Dbx, o: Omit<ReleaseScreeningRow, "screenedAt">): Promise<void> {
+  await db.execute(sql`insert into candidate_release_screenings (candidate_id, outcome, strength, min_strength, rule_source, policy_version, confidence_model, reason) values (${o.candidateId}::uuid, ${o.outcome}, ${o.strength}, ${o.minStrength}, ${o.ruleSource}, ${o.policyVersion}, ${o.confidenceModel}, ${o.reason.slice(0, 300)}) on conflict do nothing`);
+}
+/** The NEWEST screening of each candidate asked for (candidates never held back are absent). */
+export async function latestReleaseScreenings(db: Dbx, candidateIds: readonly string[]): Promise<Map<string, ReleaseScreeningRow>> {
+  if (candidateIds.length === 0) return new Map();
+  const r = rowsOf(await db.execute(sql`select distinct on (candidate_id) * from candidate_release_screenings where candidate_id = any(${`{${candidateIds.join(",")}}`}::uuid[]) order by candidate_id, created_at desc, id`)).map(scOf);
+  return new Map(r.map((x) => [x.candidateId, x] as const));
 }
 
 // ─── a trader's own auto-execution rule (PAPER only) ───────────────────────

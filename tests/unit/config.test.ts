@@ -31,18 +31,12 @@ describe("loadConfig safety defaults", () => {
     }
   });
 
-  it("rejects LIVE_TRADING=true unless TRADING_MODE=live", () => {
+  it("LIVE_TRADING=true is the per-trader live master switch: the process mode stays paper (owner decision 5 Dec 2026)", () => {
     process.env.LIVE_TRADING = "true";
     process.env.TRADING_MODE = "paper";
-    expect(() => loadConfig()).toThrow(/Configuration conflict/);
-  });
-
-  it("allows LIVE_TRADING=true only when TRADING_MODE=live", () => {
-    process.env.LIVE_TRADING = "true";
-    process.env.TRADING_MODE = "live";
     const config = loadConfig();
     expect(config.liveTradingEnabled).toBe(true);
-    expect(config.tradingMode).toBe("live");
+    expect(config.tradingMode).toBe("paper");
   });
 
   it("throws when DATABASE_URL is missing", () => {

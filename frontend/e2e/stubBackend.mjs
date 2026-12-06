@@ -325,12 +325,136 @@ const EP = JSON.parse(readFileSync(new URL("./fixtures/emergencyPolicy.sample.js
 const MP = JSON.parse(readFileSync(new URL("./fixtures/managementPolicy.sample.json", import.meta.url), "utf8")); let mpApproved = false;
 // Phase 10 step 42 (0100): the REAL /admin/auto-release and /auto-execution output (tests/integration/auth/autoRulesApi.test.ts, R5_CAPTURE=1): off until a rule is saved here
 const AR = JSON.parse(readFileSync(new URL("./fixtures/autoRules.sample.json", import.meta.url), "utf8")); let arOn = false; const aeOn = new Set();
+/** Owner decision 5 Dec 2026 (0114): the one score per candidate, as the planning package labels it (uncalibrated: never a probability) */
+const SSCORE = (v) => ({ value: v, scale: "0-100", kind: "STRENGTH_UNCALIBRATED", model: "confidence-strength-v1", winProbability: null, label: `Strength ${v}/100 (not a win probability; not yet calibrated on real outcomes)` });
+/** The rule in force: the saved owner rule once this stub saved one, else the platform default (ON at 75) */
+const arRule = () => (arOn ? { source: "OWNER_POLICY", version: AR.releaseOn.current.version, enabled: AR.releaseOn.current.enabled, threshold: AR.releaseOn.current.minStrength } : { source: "PLATFORM_DEFAULT", version: null, enabled: true, threshold: 75 });
+/**
+ * 5 Dec 2026: SYNTHETIC signal history (apps/api/src/signalHistoryApi.ts, proved by tests/integration/signalHistory/signalHistory.test.ts). Mirrored: ADMIN only (403), an import needs a verified SIGNAL
+ * channel of the stub's Telegram registry and a READY capture client seen in the last 3 minutes (409 telegram_not_signed_in / capture_offline), one active import per channel (409 active_job_exists),
+ * cancel of a finished import 409 not_active, learning refused (409 REFUSED) until the calls were evaluated, activate/retire only by the platform owner (403 owner_only), activation needs a validated
+ * rule and a 10-300 character note. NOT mirrored: the capture client's paging, the evaluator, the learner and Kite (Fetch always answers no_market_data_source). Cleared by /__reset.
+ */
+const SH = { jobs: [], evaluated: false, ruleSets: [], rules: new Map(), series: [], pb: { latest: 0, active: null, keys: new Map() } }; // TR-01: pb = the synthetic channel's measured playbook (owner-activated)
+const SH_METHOD = { holdoutFraction: 0.3, minTrainTrades: 30, minHoldoutTrades: 15, minTrainExpectancyR: 0.1, minHoldoutRetention: 0.5, walkForwardFolds: 3, maxConditions: 3 };
 // Phase 10 step 43 (0101): the REAL /telegram-link outputs (tests/integration/auth/telegramLinkApi.test.ts, R5_CAPTURE=1); the bot is on in the stub. POST /__tg-link?email= (TEST-ONLY) marks a trader linked, as the bot would after a code
 const TGL = JSON.parse(readFileSync(new URL("./fixtures/telegramLink.sample.json", import.meta.url), "utf8")); const tgLinked = new Set();
 // 0107: the REAL /trading-mode outputs (apps/api/src/tradingModeApi.ts over a synthetic store; frontend/e2e/fixtures/tradingMode.sample.json). PAPER only; a LIVE request is refused (403) and recorded here for the browser test (GET /__trading-mode-refusals)
 const TM = JSON.parse(readFileSync(new URL("./fixtures/tradingMode.sample.json", import.meta.url), "utf8")); const tmSet = new Set(); const tmRefusals = [];
 const SHARED = [/^\/opportunities\//, /^\/research\//, /^\/intelligence\//];
 
+// ── 5 Dec 2026 (owner decision, migrations 0109-0113): the trader's OWN broker connections and live trading (apps/api/src/brokerApi.ts), and the administrator's one-click Kite sign-in
+// target (GET /integrations/kite/sign-in, T4). SYNTHETIC: no broker is ever contacted; a "session" is a flag in this process. The server's live MASTER SWITCH is OFF here, exactly as on a
+// server where the owner has not turned live trading on: a trader may connect, verify and even SELECT Live, but Live is never in effect (activation.unmet keeps MASTER_SWITCH) and every
+// live order preview is refused. Shapes follow frontend/src/bff/schemas.brokers.ts (strict relay). TEST-ONLY control: POST /__brokers/reset clears every trader's broker state.
+const LIVE_PHRASE = "I UNDERSTAND LIVE ORDERS USE REAL MONEY", LIVE_REAUTH_MS = 30 * 60_000;
+const bf = (key, label, secret, pattern) => ({ key, label, secret, pattern });
+const BROKER_REG = [
+  { id: "kite", name: "Zerodha Kite", signIn: ["REDIRECT"], appFields: [bf("apiKey", "API key", false, "^[A-Za-z0-9]{6,64}$"), bf("apiSecret", "API secret", true, "^[A-Za-z0-9]{6,64}$")], sessionFields: [], supportsStopOrders: true, marketOrdersAllowedByBroker: true, notes: ["Kite sessions end at 06:00 IST every day.", "Set your Kite app's redirect URL to this page."], docs: ["https://kite.trade/docs/connect/v3/"] },
+  { id: "upstox", name: "Upstox", signIn: ["REDIRECT"], appFields: [bf("apiKey", "API key", false, "^[A-Za-z0-9-]{6,64}$"), bf("apiSecret", "API secret", true, "^[A-Za-z0-9]{6,64}$")], sessionFields: [], supportsStopOrders: true, marketOrdersAllowedByBroker: true, notes: ["Upstox tokens end at 03:30 IST."], docs: ["https://upstox.com/developer/api-documentation/"] },
+  { id: "dhan", name: "Dhan", signIn: ["PASTE"], appFields: [bf("clientId", "Dhan client ID", false, "^[0-9]{6,12}$")], sessionFields: [bf("accessToken", "Access token", true, "^.{20,4096}$")], supportsStopOrders: true, marketOrdersAllowedByBroker: true, notes: ["Generate an access token on Dhan's web page and paste it here."], docs: ["https://dhanhq.co/docs/v2/"] },
+  { id: "angelone", name: "Angel One", signIn: ["KEY"], appFields: [bf("apiKey", "SmartAPI key", false, "^[A-Za-z0-9]{6,64}$"), bf("clientCode", "Client code", false, "^[A-Za-z0-9]{4,16}$"), bf("totpSecret", "TOTP secret", true, "^[A-Z2-7]{16,64}$")], sessionFields: [], supportsStopOrders: true, marketOrdersAllowedByBroker: false, notes: ["TWINS gets today's token with your stored key."], docs: ["https://smartapi.angelbroking.com/docs"] },
+];
+const BROKER_CONDITIONS = ["MASTER_SWITCH", "TRADER_SELECTED", "BROKER_VERIFIED", "SESSION_VALID", "KILL_SWITCH_OFF", "LIMITS_CONFIGURED", "VAULT_CONFIGURED"];
+const brokerState = new Map(); // per trader id: { conns: Map, mode: { version, requested, connectionId, selectedAt }, limits: [] }
+const brokerOf = (uid) => brokerState.get(uid) ?? brokerState.set(uid, { conns: new Map(), mode: { version: 0, requested: "PAPER", connectionId: null, selectedAt: null }, limits: [] }).get(uid);
+const brokerView = (c) => ({ id: c.id, broker: c.broker, name: c.name, label: c.label, status: c.status, accountRef: c.accountRef, sessionExpiresAt: c.sessionExpiresAt, verifiedAt: c.verifiedAt, lastErrorCode: c.lastErrorCode, createdAt: c.createdAt, updatedAt: c.updatedAt,
+  disconnectedAt: c.disconnectedAt, hasAppCredentials: c.hasAppCredentials, hasSession: c.hasSession, supportsStopOrders: c.supportsStopOrders, marketOrdersAllowedByBroker: c.marketOrdersAllowedByBroker });
+const brokerActivation = (st) => {
+  const now = Date.now(), live = [...st.conns.values()].filter((c) => c.status === "VERIFIED"), chosen = st.mode.connectionId ? st.conns.get(st.mode.connectionId) : live[0];
+  const met = { MASTER_SWITCH: false /* the server's live master switch: OFF in this stub, always */, TRADER_SELECTED: st.mode.requested === "LIVE", BROKER_VERIFIED: !!chosen && chosen.status === "VERIFIED",
+    SESSION_VALID: !!chosen && chosen.hasSession && Date.parse(chosen.sessionExpiresAt ?? "") > now, KILL_SWITCH_OFF: true, LIMITS_CONFIGURED: st.limits.length > 0, VAULT_CONFIGURED: true };
+  const unmet = BROKER_CONDITIONS.filter((k) => !met[k]);
+  return { effective: unmet.length === 0 ? "LIVE" : "PAPER", requested: st.mode.requested, conditions: BROKER_CONDITIONS.map((id) => ({ id, met: met[id] })), unmet };
+};
+const brokerJson = (raw) => { try { const b = raw ? JSON.parse(raw) : {}; return b && typeof b === "object" && !Array.isArray(b) ? b : null; } catch { return null; } };
+const onlyKeys = (b, keys) => Object.keys(b).every((k) => keys.includes(k));
+const KITE_ADMIN_INSTANCE = "5a5a5a5a-0000-4000-8000-00000000c17e";
+/** Handles the broker, live and Kite sign-in routes; answers true when it did. */
+function brokerRoutes(req, res, url, raw, user) {
+  const p = url.pathname, E = (status, error, message, reasons = []) => { send(res, status, { error, message, reasons }); return true; }, ok = (body) => { send(res, 200, body); return true; };
+  // T4: the administrator's one-click Kite sign-in target and its login start (the start answers Zerodha's own sign-in address; the browser test intercepts it, nothing is contacted)
+  if (p === "/integrations/kite/sign-in") {
+    if (req.method !== "GET") return E(404, "NOT_FOUND", "not found");
+    if (user.role !== "ADMIN") return E(404, "NOT_FOUND", "not found");
+    return ok({ version: "kite-session-v1", state: "SIGN_IN_REQUIRED", instanceId: KITE_ADMIN_INSTANCE, sessionEndsAt: null, nextCutoffAt: nextSixIst(), cutoffIst: "06:00 IST", loginStartPath: `/integrations/instances/${KITE_ADMIN_INSTANCE}/login/start`, connectionsPath: "/integrations" });
+  }
+  if (p === `/integrations/instances/${KITE_ADMIN_INSTANCE}/login/start` && req.method === "POST") {
+    if (user.role !== "ADMIN") return E(404, "NOT_FOUND", "not found");
+    const b = brokerJson(raw); if (!b || Object.keys(b).length) return E(422, "VALIDATION", "invalid body");
+    const state = `${KITE_ADMIN_INSTANCE}.${randomBytes(24).toString("base64url")}`;
+    return ok({ url: `https://kite.zerodha.com/connect/login?v=3&api_key=stubkiteapp&redirect_params=${encodeURIComponent(`state=${state}`)}`, state, expiresAt: new Date(Date.now() + 600_000).toISOString(), codeParam: "request_token" });
+  }
+  if (!(p === "/brokers" || p.startsWith("/brokers/") || p === "/live" || p.startsWith("/live/"))) return false;
+  if (user.role !== "TRADER") return E(404, "NOT_FOUND", "not found"); // TRADER only, own data only
+  const st = brokerOf(user.id), now = new Date().toISOString(), b = req.method === "POST" ? brokerJson(raw) : {};
+  if (b === null) return E(422, "VALIDATION", "a JSON object is required");
+  const empty = () => Object.keys(b).length === 0, latestLimits = () => st.limits.at(-1) ?? null;
+  if (req.method === "GET") {
+    if ([...url.searchParams.keys()].length) return E(422, "VALIDATION", "unknown query parameter");
+    if (p === "/brokers") return ok({ brokers: BROKER_REG, masterSwitch: false, vaultConfigured: true, killSwitchActive: false, confirmationPhrase: LIVE_PHRASE, mode: { ...st.mode }, activation: brokerActivation(st), connections: [...st.conns.values()].map(brokerView), limits: latestLimits() });
+    if (p === "/live/limits") return ok({ limits: latestLimits() });
+    if (p === "/live/orders") return ok({ orders: [], tickets: [] }); // nothing is ever placed: the master switch is off
+    if (p === "/live/positions") return [...st.conns.values()].some((c) => c.hasSession) ? ok({ positions: [] }) : E(409, "NO_BROKER_SESSION", "sign in to your broker first", ["no_session"]);
+    if (p === "/live/funds") return [...st.conns.values()].some((c) => c.hasSession) ? ok({ funds: { available: 250000, asOf: now } }) : E(409, "NO_BROKER_SESSION", "sign in to your broker first", ["no_session"]);
+    return E(404, "NOT_FOUND", "not found");
+  }
+  if (req.method !== "POST") return E(404, "NOT_FOUND", "not found");
+  if (p === "/brokers/connections") {
+    const meta = BROKER_REG.find((m) => m.id === b.broker);
+    if (!onlyKeys(b, ["broker", "label", "app"]) || !meta || typeof b.label !== "string" || !/^[A-Za-z0-9 ._()-]{1,60}$/.test(b.label)) return E(422, "VALIDATION", "invalid field", ["broker / label"]);
+    const app = b.app ?? {}; if (typeof app !== "object" || Array.isArray(app) || Object.entries(app).some(([k, v]) => !meta.appFields.some((f) => f.key === k) || typeof v !== "string" || !new RegExp(meta.appFields.find((f) => f.key === k).pattern).test(v))) return E(422, "VALIDATION", "invalid field", ["app"]);
+    if ([...st.conns.values()].some((c) => c.broker === meta.id && c.status !== "DISCONNECTED")) return E(409, "CONFLICT", "you already have a connection to this broker", ["duplicate_broker"]);
+    const hasApp = meta.appFields.every((f) => typeof app[f.key] === "string" && app[f.key] !== ""), id = randomUUID();
+    const c = { id, broker: meta.id, name: meta.name, label: b.label, status: hasApp ? "CONNECTED" : "PENDING", accountRef: null, sessionExpiresAt: null, verifiedAt: null, lastErrorCode: null, createdAt: now, updatedAt: now, disconnectedAt: null,
+      hasAppCredentials: hasApp, hasSession: false, sessionIssuedAt: null, supportsStopOrders: meta.supportsStopOrders, marketOrdersAllowedByBroker: meta.marketOrdersAllowedByBroker }; // the credential values themselves are never kept
+    st.conns.set(id, c); return ok({ connection: brokerView(c) });
+  }
+  const cm = /^\/brokers\/connections\/([0-9a-f-]{36})\/(sign-in|session|verify|disconnect)$/.exec(p);
+  if (cm) {
+    const c = st.conns.get(cm[1]); if (!c || c.status === "DISCONNECTED") return E(404, "NOT_FOUND", "not found");
+    const meta = BROKER_REG.find((m) => m.id === c.broker), act = cm[2];
+    if (act === "sign-in") { if (!empty()) return E(422, "VALIDATION", "invalid body"); if (!meta.signIn.includes("REDIRECT")) return E(409, "CONFLICT", "this broker has no redirect sign-in", ["sign_in_not_supported"]); if (!c.hasAppCredentials) return E(409, "CONFLICT", "save your API app first", ["app_missing"]);
+      return ok({ loginUrl: c.broker === "kite" ? "https://kite.zerodha.com/connect/login?v=3&api_key=stubtraderapp" : "https://api.upstox.com/v2/login/authorization/dialog?client_id=stubtraderapp" }); }
+    if (act === "session") {
+      if (!onlyKeys(b, ["state", "params"]) || typeof b.params !== "object" || b.params === null) return E(422, "VALIDATION", "invalid field", ["params"]);
+      const pasted = typeof b.params.accessToken === "string" && b.params.accessToken.length >= 20, key = meta.signIn.includes("KEY") && c.hasAppCredentials && Object.keys(b.params).length === 0;
+      if (!pasted && !key) { c.status = "ERROR"; c.lastErrorCode = "SESSION_INVALID"; c.updatedAt = now; return E(409, "SESSION_REFUSED", "the broker did not accept this sign-in", ["session_invalid"]); }
+      Object.assign(c, { status: "VERIFIED", hasSession: true, sessionIssuedAt: now, sessionExpiresAt: nextSixIst(), verifiedAt: now, lastErrorCode: null, updatedAt: now, accountRef: `***${c.broker.slice(0, 2).toUpperCase()}42` });
+      return ok({ connection: brokerView(c) });
+    }
+    if (act === "verify") { if (!empty()) return E(422, "VALIDATION", "invalid body"); if (!c.hasSession) return E(409, "NO_BROKER_SESSION", "sign in to your broker first", ["no_session"]); c.verifiedAt = now; c.updatedAt = now; return ok({ connection: brokerView(c) }); }
+    if (!empty()) return E(422, "VALIDATION", "invalid body");
+    Object.assign(c, { status: "DISCONNECTED", hasSession: false, hasAppCredentials: false, sessionExpiresAt: null, accountRef: null, disconnectedAt: now, updatedAt: now });
+    if (st.mode.connectionId === c.id) st.mode = { version: st.mode.version + 1, requested: "PAPER", connectionId: null, selectedAt: now };
+    st.conns.delete(c.id); return ok({ disconnected: true, cancel: { attempted: 0, cancelled: 0, failed: [] } });
+  }
+  if (p === "/brokers/mode") {
+    if (!onlyKeys(b, ["mode", "expectedVersion", "connectionId", "confirmation"]) || !["PAPER", "LIVE"].includes(b.mode) || !Number.isInteger(b.expectedVersion)) return E(422, "VALIDATION", "invalid field", ["mode / expectedVersion"]);
+    if (b.expectedVersion !== st.mode.version) return E(409, "CONFLICT", "your selection changed since you read it: nothing was written", ["version_changed"]);
+    if (b.mode === "LIVE") { // as the real service: every refusal reason at once; a valid selection is recorded even while the master switch keeps Live out of effect
+      const reasons = [], c = b.connectionId ? st.conns.get(b.connectionId) : null;
+      if (b.confirmation !== LIVE_PHRASE) reasons.push("confirmation_phrase");
+      if (!c || c.status !== "VERIFIED") reasons.push("broker_not_verified");
+      if (!c || !c.hasSession || Date.parse(c.sessionExpiresAt ?? "") <= Date.now()) reasons.push("broker_session_invalid"); else if (Date.now() - Date.parse(c.sessionIssuedAt) > LIVE_REAUTH_MS) reasons.push("reauthentication_required");
+      if (reasons.length) return E(409, "LIVE_SELECTION_REFUSED", "Live was not selected", reasons);
+      st.mode = { version: st.mode.version + 1, requested: "LIVE", connectionId: c.id, selectedAt: now };
+    } else st.mode = { version: st.mode.version + 1, requested: "PAPER", connectionId: null, selectedAt: now };
+    return ok({ requested: st.mode.requested, version: st.mode.version, activation: brokerActivation(st) });
+  }
+  if (p === "/live/limits") {
+    const n = (k, min, max, int) => typeof b[k] === "number" && Number.isFinite(b[k]) && b[k] >= min && b[k] <= max && (!int || Number.isInteger(b[k]));
+    const keys = ["dailyLossLimit", "maxOrderValue", "maxOpenPositions", "marketOrdersAllowed", "liveAutoExecute", "defaultLots", "expectedVersion"];
+    if (!onlyKeys(b, keys) || !keys.every((k) => k in b) || !n("dailyLossLimit", 1, 1e8) || !n("maxOrderValue", 1, 1e9) || !n("maxOpenPositions", 1, 100, true) || !n("defaultLots", 1, 50, true) || typeof b.marketOrdersAllowed !== "boolean" || typeof b.liveAutoExecute !== "boolean") return E(422, "VALIDATION", "invalid field", ["limits"]);
+    if (b.expectedVersion !== (latestLimits()?.version ?? 0)) return E(409, "CONFLICT", "your limits changed since you read them: nothing was written", ["version_changed"]);
+    const row = { version: (latestLimits()?.version ?? 0) + 1, dailyLossLimit: b.dailyLossLimit, maxOrderValue: b.maxOrderValue, maxOpenPositions: b.maxOpenPositions, marketOrdersAllowed: b.marketOrdersAllowed, liveAutoExecute: b.liveAutoExecute, defaultLots: b.defaultLots, createdAt: now };
+    st.limits.push(row); return ok({ limits: row });
+  }
+  if (p === "/live/orders/preview") { const a = brokerActivation(st); return a.effective === "LIVE" ? E(500, "INTERNAL", "unreachable") : E(409, "LIVE_NOT_ACTIVE", "Live trading is not in effect: no live order can be previewed", a.unmet.map((x) => x.toLowerCase())); }
+  if (p === "/live/orders/cancel-all") return empty() ? ok({ attempted: 0, cancelled: 0, failed: [] }) : E(422, "VALIDATION", "invalid body");
+  if (/^\/live\/orders\/[0-9a-f-]{36}\/(confirm|cancel)$/.test(p)) return E(404, "NOT_FOUND", "no such live order or ticket");
+  return E(404, "NOT_FOUND", "not found");
+}
 http.createServer((req, res) => {
   const url = new URL(req.url, "http://stub"); let raw = "";
   req.on("data", (c) => { raw += c; });
@@ -352,7 +476,8 @@ http.createServer((req, res) => {
     // D52 test hook (stub only): make a trader's current Access Code expired, as time passing would
     if (url.pathname === "/__expireCode") { const rec = USERS[String(url.searchParams.get("to") ?? "").toLowerCase()]; if (!rec || !accessOf(rec)) return send(res, 404, { ok: false }); rec.codeExpiresAt = new Date(Date.now() - 60_000).toISOString(); return send(res, 200, { ok: true }); }
     if (url.pathname === "/__trading-mode-refusals") return send(res, 200, { refusals: tmRefusals.length }); // 0107 TEST-ONLY: how many LIVE requests the stub refused
-    if (url.pathname === "/__reset") { tmSet.clear(); tmRefusals.length = 0; REVIEWS.clear(); ML_LABELS.clear(); epApproved = false; mpApproved = false; arOn = false; aeOn.clear(); tgLinked.clear(); INBOX.clear(); inboxCalls.length = 0; reassignments.length = 0; reassignCalls.length = 0; tgChannels.clear(); tgCalls.length = 0; tgCapture = { authorizationState: "NOT_CONNECTED", floodWaitUntil: null, lastErrorCode: null, clientVersion: null, channelsWatched: 0, lastSeenAt: null }; USERS["pw1@example.test"] = PW_USER(); USERS["recover@example.test"] = RECOVER_USER(); for (const r of Object.values(USERS)) if (r.user.role === "TRADER" && !r.ephemeral) { delete r.accessCode; delete r.codeRevoked; delete r.codeExpiresAt; delete r.lastSignInAt; if (r.seedName !== undefined) { r.user.displayName = r.seedName; delete r.seedName; } delete r.accessCodeIssuedAt; if (r.user.email === "legacy@example.test") r.noCode = true; } setupState.open = false; setupState.attempts = 0; accountRequests.clear(); traderFailures.clear(); mailState.channel = "LOCAL_OUTBOX"; resets.clear(); outbox.length = 0; for (const [e, u] of Object.entries(USERS)) if (u.ephemeral) delete USERS[e]; mdvChecks.clear(); choiceCalls.length = 0; traderPolicies.clear(); traderActive.clear(); traderCalls.length = 0; traderEvents.length = 0; traderGroups.clear(); invitations.clear(); newsState.clear(); newsCalls.length = 0; webState.clear(); webCalls.length = 0; panelState.clear(); panelCalls.length = 0; aiState = aiFresh(); aiCalls.length = 0; expState.disabled.clear(); expState.diags.length = 0; log.length = 0; failures.clear(); decOverrides.clear(); approvalLog.clear(); approvalCalls.length = 0; execRequests.clear(); execCalls.length = 0; posOv.clear(); orderOv.clear(); exitOrders.clear(); stopEntries.clear(); mgCalls.length = 0; hubState.clear(); hubCalls.length = 0; quantState.clear(); intelState.clear(); platformState.datasets.length = 0; platformState.instruments.length = 0; platformState.fees.length = 0; platformState.options.length = 0; platformState.contractMaster = null; storedRecon.state = null; quantCalls.length = 0; return send(res, 200, {}); }
+    if (url.pathname === "/__brokers/reset" && req.method === "POST") { brokerState.clear(); return send(res, 200, { ok: true }); }
+    if (url.pathname === "/__reset") { brokerState.clear(); tmSet.clear(); tmRefusals.length = 0; REVIEWS.clear(); ML_LABELS.clear(); epApproved = false; mpApproved = false; arOn = false; aeOn.clear(); SH.jobs.length = 0; SH.evaluated = false; SH.ruleSets.length = 0; SH.rules.clear(); SH.series.length = 0; SH.pb = { latest: 0, active: null, keys: new Map() }; tgLinked.clear(); INBOX.clear(); inboxCalls.length = 0; reassignments.length = 0; reassignCalls.length = 0; tgChannels.clear(); tgCalls.length = 0; tgCapture = { authorizationState: "NOT_CONNECTED", floodWaitUntil: null, lastErrorCode: null, clientVersion: null, channelsWatched: 0, lastSeenAt: null }; USERS["pw1@example.test"] = PW_USER(); USERS["recover@example.test"] = RECOVER_USER(); for (const r of Object.values(USERS)) if (r.user.role === "TRADER" && !r.ephemeral) { delete r.accessCode; delete r.codeRevoked; delete r.codeExpiresAt; delete r.lastSignInAt; if (r.seedName !== undefined) { r.user.displayName = r.seedName; delete r.seedName; } delete r.accessCodeIssuedAt; if (r.user.email === "legacy@example.test") r.noCode = true; } setupState.open = false; setupState.attempts = 0; accountRequests.clear(); traderFailures.clear(); mailState.channel = "LOCAL_OUTBOX"; resets.clear(); outbox.length = 0; for (const [e, u] of Object.entries(USERS)) if (u.ephemeral) delete USERS[e]; mdvChecks.clear(); choiceCalls.length = 0; traderPolicies.clear(); traderActive.clear(); traderCalls.length = 0; traderEvents.length = 0; traderGroups.clear(); invitations.clear(); newsState.clear(); newsCalls.length = 0; webState.clear(); webCalls.length = 0; panelState.clear(); panelCalls.length = 0; aiState = aiFresh(); aiCalls.length = 0; expState.disabled.clear(); expState.diags.length = 0; log.length = 0; failures.clear(); decOverrides.clear(); approvalLog.clear(); approvalCalls.length = 0; execRequests.clear(); execCalls.length = 0; posOv.clear(); orderOv.clear(); exitOrders.clear(); stopEntries.clear(); mgCalls.length = 0; hubState.clear(); hubCalls.length = 0; quantState.clear(); intelState.clear(); platformState.datasets.length = 0; platformState.instruments.length = 0; platformState.fees.length = 0; platformState.options.length = 0; platformState.contractMaster = null; storedRecon.state = null; quantCalls.length = 0; return send(res, 200, {}); }
     if (url.pathname === "/__expire") { sessions.clear(); return send(res, 200, {}); }
     if (url.pathname === "/auth/login" && req.method === "POST") {
       let b; try { b = JSON.parse(raw); } catch { return err(res, 422, "VALIDATION", "a JSON object is required"); }
@@ -451,6 +576,7 @@ http.createServer((req, res) => {
     }
     if (url.pathname === "/auth/logout" && req.method === "POST") { if (bearer) sessions.delete(bearer[1]); return send(res, 204); }
     if (!user) return err(res, 401, "UNAUTHENTICATED", "authentication required");
+    if (brokerRoutes(req, res, url, raw, user)) return; // 5 Dec 2026: brokers, live trading and the Kite sign-in target (SYNTHETIC, master switch off)
     // D5: the trader's own capital and risk policy. Mirrors the two rules the browser must show (a looser policy is refused field by field; available above total is refused);
     // the full rules are proven against the real database in tests/integration/auth/ownCapitalRisk.test.ts. Nothing is stored: each save answers the next version number.
     if ((url.pathname === "/capital/profile" || url.pathname === "/risk/policy") && req.method === "POST") {
@@ -1235,6 +1361,117 @@ http.createServer((req, res) => {
         arOn = true; return send(res, 201, AR.releaseApproved); }
       return send(res, 200, arOn ? AR.releaseOn : AR.releaseNone);
     }
+    if (url.pathname.startsWith("/admin/signal-history/")) {
+      const E = (st, error, message, reasons = []) => send(res, st, { error, message, reasons }); let b = {};
+      if (user.role !== "ADMIN") return E(403, "FORBIDDEN", "not permitted");
+      if (req.method === "POST") { try { b = raw ? JSON.parse(raw) : {}; } catch { return E(422, "VALIDATION", "a JSON object is required"); } }
+      const p = url.pathname.slice("/admin/signal-history".length), now = new Date(), nowIso = now.toISOString(), owner = !!USERS[user.email]?.superAdmin;
+      const cap = () => ({ status: tgCapture.lastSeenAt === null ? "NOT_CONNECTED" : tgCapture.authorizationState === "READY" ? "CONNECTED" : tgCapture.authorizationState, authorizationState: tgCapture.authorizationState, lastSeenAt: tgCapture.lastSeenAt, floodWaitUntil: tgCapture.floodWaitUntil });
+      // TR-01: the synthetic channel's track record (built by the evaluation) and its measured playbook, as the REAL track-record routes return them
+      const LABEL = "telegram:-1009876543210", dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).toISOString();
+      const trackView = () => ({ channel: LABEL, liveLabel: "tg_chat_-1009876543210", status: "BUILT", asOf: dayStart, tier: "A", tierLabel: "HIGH_TRUST", reason: "SCORECARD", evaluable: 96, scorecardAsOf: dayStart, labelled: 96, skippedMixedBatches: 0, aliasLinked: true, aliasReason: null });
+      const trackRow = () => { const c = [...tgChannels.values()].find((x) => x.chatId === "-1009876543210");
+        return { channel: LABEL, channelId: c?.id ?? null, title: c?.title ?? null, liveLabel: "tg_chat_-1009876543210", trust: { tier: "A", label: "HIGH_TRUST", reason: "SCORECARD", evaluable: 96, asOf: dayStart, pointInTime: true },
+          lastBuild: { at: nowIso, status: "BUILT", trigger: "EVALUATION", aliasLinked: true }, playbook: { latestVersion: SH.pb.latest, playbooks: SH.pb.latest ? 1 : 0, active: SH.pb.active },
+          measured: { evaluatedCalls: 96, profileCalls: 28, resolvedOutOfSample: 68, avgR: 0.21, winRate: 0.56, refusals: [] } }; };
+      if (p === "/track-records" && req.method === "GET") return send(res, 200, { version: "signal-history-track-record-v1", minimumSample: 30, minimumPlaybookResolved: 30, channels: SH.evaluated ? [trackRow()] : [],
+        notes: ["The trust tier is what research reads for a live signal from this channel, point in time: only calls resolved before the signal count.", "Historical association only; not a forecast."] });
+      if (p === "/track-records/rebuild" && req.method === "POST") {
+        if (Object.keys(b).some((k) => k !== "channel")) return E(422, "VALIDATION", "unknown field");
+        if (b.channel !== undefined && (!SH.evaluated || b.channel !== LABEL)) return E(404, "NOT_FOUND", "no imported history for this channel", ["no_history"]);
+        return send(res, 200, { asOf: dayStart, trackRecords: SH.evaluated ? [trackView()] : [], failed: [] });
+      }
+      if (p === "/track-records/playbook" && req.method === "POST") {
+        if (!owner) return E(403, "FORBIDDEN", "only the platform owner may change which learned rules the scanner uses", ["owner_only"]);
+        if (Object.keys(b).some((k) => !["channel", "expectedVersion", "idempotencyKey", "note"].includes(k))) return E(422, "VALIDATION", "unknown field");
+        const note = typeof b.note === "string" ? b.note.trim() : ""; if (note.length < 10 || note.length > 300) return E(422, "VALIDATION", "say why, in 10-300 characters", ["bad_note"]);
+        if (typeof b.idempotencyKey !== "string" || !/^[A-Za-z0-9_-]{8,80}$/.test(b.idempotencyKey) || !Number.isInteger(b.expectedVersion)) return E(422, "VALIDATION", "bad body");
+        if (!SH.evaluated || b.channel !== LABEL) return E(404, "NOT_FOUND", "no imported history for this channel", ["no_history"]);
+        const prior = SH.pb.keys.get(b.idempotencyKey); if (prior) return send(res, 200, { ...prior, replayed: true });
+        if (b.expectedVersion !== SH.pb.latest) return E(409, "CONFLICT", "the channel's playbook changed since you read it: nothing was written", ["stale_version"]);
+        SH.pb.latest += 1; SH.pb.active = { version: SH.pb.latest, activatedAt: nowIso, resolved: 68, avgR: 0.21, winRate: 0.56 };
+        const result = { status: "ACTIVATED", channel: LABEL, playbook: { playbookId: randomUUID(), version: SH.pb.latest, activatedBy: "platform owner" }, evaluation: { resolved: 68, avgR: 0.21, winRate: 0.56, drift: "STABLE", profileCalls: 28, profileWindowEnd: "2029-09-01T04:00:00.000Z", costPerTradeR: 0.05 },
+          note: "From now on the strength of this channel's signals includes this playbook's out-of-sample result (the strategy component). Every other check (research, stop-loss, risk, the release gate, each trader's rules) is unchanged." };
+        SH.pb.keys.set(b.idempotencyKey, result); return send(res, 201, result);
+      }
+      const group = (value, calls, traded, wins, e) => ({ value, calls, traded, wins, losses: traded - wins, notTraded: calls - traded, winRate: traded ? wins / traded : null, winRateInterval: traded >= 10 ? { lower: 0.41, upper: 0.66 } : null, expectancyR: traded ? e : null,
+        avgWinR: traded ? 1.4 : null, avgLossR: traded ? -0.9 : null, profitFactor: traded ? 1.6 : null, fillRate: calls ? traded / calls : null, sampleSize: traded, reliability: traded >= 100 ? "HIGH" : traded >= 50 ? "MEDIUM" : traded >= 20 ? "LOW" : "INSUFFICIENT" });
+      if (p === "/imports" && req.method === "GET") return send(res, 200, { version: "signal-history-v1", capture: cap(), limits: { maxDays: 730, maxMessages: 100000, pagesPerRound: 10, messagesPerPage: 50 }, jobs: SH.jobs.slice().reverse(),
+        notes: ["The owner's Telegram account must be signed in to the capture client (the owner signs in once, in their own terminal); TWINS never signs in by itself.", "Imported history is research data: it never becomes a live signal, a risk decision or a trade."] });
+      const jm = /^\/imports\/([0-9a-f-]{36})(\/cancel)?$/.exec(p), job = jm ? SH.jobs.find((j) => j.id === jm[1]) : null;
+      if (jm && !jm[2] && req.method === "GET") return job ? send(res, 200, { job, capture: cap() }) : E(404, "NOT_FOUND", "not found");
+      if (jm && jm[2] && req.method === "POST") {
+        if (!job) return E(404, "NOT_FOUND", "not found");
+        if (!["REQUESTED", "RUNNING", "WAITING_FLOOD"].includes(job.state)) return E(409, "CONFLICT", "this import has already finished", ["not_active"]);
+        job.state = "CANCELLED"; job.finishedAt = nowIso; return send(res, 200, { job });
+      }
+      if (p === "/imports" && req.method === "POST") {
+        if (Object.keys(b).some((k) => !["channelId", "days", "from", "to", "maxMessages"].includes(k))) return E(422, "VALIDATION", "unknown field");
+        const days = b.days ?? 365; if (!Number.isInteger(days) || days < 1 || days > 730) return E(422, "VALIDATION", "give days (1-730) or from and to", ["bad_range"]);
+        const c = tgChannels.get(String(b.channelId)); if (!c || c.state === "REMOVED") return E(404, "NOT_FOUND", "not found");
+        if (c.purpose !== "SIGNAL") return E(409, "CONFLICT", "only a SIGNAL channel's history is imported for learning", ["not_a_signal_channel"]);
+        if ((c.state !== "ACTIVE" && c.state !== "PAUSED") || !c.chatId) return E(409, "CONFLICT", "verify the channel first", ["channel_not_verified"]);
+        if (tgCapture.authorizationState !== "READY" || !tgCapture.lastSeenAt) return E(409, "CONFLICT", "the owner's Telegram account is not signed in to the capture client", ["telegram_not_signed_in"]);
+        if (now.getTime() - Date.parse(tgCapture.lastSeenAt) > 180_000) return E(409, "CONFLICT", "the capture client has not reported in the last 3 minutes", ["capture_offline"]);
+        if (SH.jobs.some((j) => j.channelId === c.id && ["REQUESTED", "RUNNING", "WAITING_FLOOD"].includes(j.state))) return E(409, "CONFLICT", "an import of this channel is already running", ["active_job_exists"]);
+        const from = new Date(now.getTime() - days * 86_400_000), oldest = new Date(now.getTime() - Math.round(days * 0.25) * 86_400_000);
+        const j = { id: randomUUID(), channelId: c.id, state: "RUNNING", rangeFrom: from.toISOString(), rangeTo: nowIso, maxMessages: b.maxMessages ?? 100000, pages: 4, messagesRead: 200, messagesImported: 182, duplicates: 12, revisions: 2, skipped: 4,
+          oldestReachedAt: oldest.toISOString(), newestSeenAt: nowIso, floodWaitUntil: null, lastErrorCode: null, errors: [], requestedAt: nowIso, startedAt: nowIso, lastPageAt: nowIso, finishedAt: null, progress: 0.25 };
+        SH.jobs.push(j); return send(res, 201, { job: j });
+      }
+      if (p === "/evaluate" && req.method === "POST") {
+        if (Object.keys(b).length) return E(422, "VALIDATION", "unknown field");
+        const first = !SH.evaluated; SH.evaluated = true;
+        return send(res, 200, { report: { version: "signal-history-eval-v1", channels: 1, messages: 182, calls: 120, inserted: first ? 120 : 0, updated: 0, kept: first ? 0 : 120, byState: { EVALUATED: 96, WAITING_MARKET_DATA: 18, NOT_EVALUABLE: 6 }, waitingFor: [{ need: "BANKNIFTY 44000 CE 2031-01-02 premium", count: 18 }], decode: { originals: 120, followUpsLinked: 34, claims: 120, notEvaluable: 6 } },
+          trackRecords: [trackView()],
+          note: "Calls waiting for market data are evaluated as soon as their series is stored (fetch from Kite or upload a file, then evaluate again). No price is ever estimated." });
+      }
+      if (p === "/performance" && req.method === "GET") {
+        const dim = url.searchParams.get("dimension") ?? "channel", e = SH.evaluated;
+        const rows = !e ? [] : dim === "channel" ? [group("telegram:-1009876543210", 120, 96, 54, 0.21)] : dim === "direction" ? [group("BULLISH", 70, 58, 35, 0.31), group("BEARISH", 50, 38, 19, 0.06)] : [group("OPENING", 60, 50, 31, 0.34), group("MIDDAY", 60, 46, 23, 0.07)];
+        return send(res, 200, { performance: { version: "signal-performance-v1", costPerTradeR: 0.05, overall: e ? group("ALL", 120, 96, 54, 0.21) : group("ALL", 0, 0, 0, null), byState: e ? { EVALUATED: 96, WAITING_MARKET_DATA: 18, NOT_EVALUABLE: 6 } : {},
+          waitingFor: e ? [{ need: "BANKNIFTY 44000 CE 2031-01-02 premium", count: 18 }] : [], byOutcome: e ? { TARGET: 54, STOP: 42 } : {}, dimensions: { [dim]: rows }, notes: ["A historical record of SYNTHETIC calls, net of 0.05R costs per trade. It does not forecast future results."] } });
+      }
+      if (p === "/market-data" && req.method === "GET") return send(res, 200, { needs: SH.evaluated ? [{ kind: "OPTION_PREMIUM", symbol: "BANKNIFTY", market: "NFO", strike: 44000, optionType: "CE", expiry: "2031-01-02", from: "2030-12-20T03:45:00.000Z", to: "2031-01-02T10:00:00.000Z", calls: 18, source: "FILE_UPLOAD", label: "BANKNIFTY 44000 CE 2031-01-02 premium" }] : [], series: SH.series,
+        notes: ["Index bars (NIFTY, BANKNIFTY, SENSEX) come from the feed owner's read-only Kite connection (Fetch).", "Kite has no history for EXPIRED option contracts: upload their premium bars as a twins-historical-bars-v1 file."] });
+      if (p === "/market-data/fetch" && req.method === "POST") return E(409, "CONFLICT", "no market-data source is wired on this server", ["no_market_data_source"]);
+      if (p === "/market-data/upload" && req.method === "POST") {
+        const ds = b.dataset; if (!ds || ds.format !== "twins-historical-bars-v1" || !Array.isArray(ds.series) || !ds.series.length) return E(422, "VALIDATION", "the dataset is not a valid twins-historical-bars-v1 document", ["dataset_invalid"]);
+        const stored = ds.series.map((x) => { const bars = Array.isArray(x.bars) ? x.bars : []; SH.series.push({ id: randomUUID(), kind: String(x.kind ?? "option_premium").slice(0, 20), symbol: String(x.symbol ?? "").slice(0, 30), market: x.market ?? null, strike: x.strike ?? null, optionType: x.option_type ?? null, expiry: x.expiry ?? null, intervalSeconds: x.interval_seconds ?? 300, source: "FILE_UPLOAD", bars: bars.length, firstBarAt: bars[0]?.t ?? null, lastBarAt: bars[bars.length - 1]?.t ?? null });
+          return { symbol: String(x.symbol ?? "").slice(0, 30), kind: String(x.kind ?? "").slice(0, 20), inserted: bars.length, ignored: 0, rejected: 0 }; });
+        return send(res, 200, { stored });
+      }
+      if (p === "/learning/run" && req.method === "POST") {
+        if (!SH.evaluated) return send(res, 409, { status: "REFUSED", reason: "not enough evaluated calls to learn from", summary: { samples: 0 } });
+        const latest = SH.ruleSets[SH.ruleSets.length - 1]; if (latest) return send(res, 200, { status: "UNCHANGED", ruleSet: latest, validated: latest.validatedRules, rejected: 2 });
+        const id = randomUUID(), version = SH.ruleSets.length + 1, slice = (trades, wins, e, from, to) => ({ trades, wins, winRate: trades ? wins / trades : null, expectancyR: e, sdR: 0.9, lowerBoundR: e - 0.15, from, to });
+        const rs = { id, version, algorithmVersion: "signal-rule-learning-v1", method: SH_METHOD, summary: { rules: 4 }, contentSha256: "c".repeat(64), samples: 96, validatedRules: 2, trainFrom: "2029-01-01T03:45:00.000Z", trainTo: "2030-05-01T10:00:00.000Z",
+          holdoutFrom: "2030-05-02T03:45:00.000Z", holdoutTo: "2030-12-31T10:00:00.000Z", state: "PROPOSED", activatedAt: null, retiredAt: null, createdAt: nowIso };
+        SH.ruleSets.push(rs);
+        SH.rules.set(id, [
+          { id: randomUUID(), ruleKey: "direction=BULLISH&timeOfDay=OPENING", conditions: { direction: "BULLISH", timeOfDay: "OPENING" }, status: "VALIDATED", reasons: [], train: { ...slice(38, 24, 0.34, rs.trainFrom, rs.trainTo), folds: [{ trades: 12, expectancyR: 0.3 }, { trades: 13, expectancyR: 0.41 }, { trades: 13, expectancyR: 0.29 }] }, holdout: slice(17, 10, 0.27, rs.holdoutFrom, rs.holdoutTo) },
+          { id: randomUUID(), ruleKey: "entryStyle=breakout&rewardRisk=2_3", conditions: { entryStyle: "breakout", rewardRisk: "2_3" }, status: "VALIDATED", reasons: [], train: slice(33, 18, 0.22, rs.trainFrom, rs.trainTo), holdout: slice(16, 9, 0.18, rs.holdoutFrom, rs.holdoutTo) },
+          { id: randomUUID(), ruleKey: "direction=BEARISH", conditions: { direction: "BEARISH" }, status: "REJECTED", reasons: ["TRAIN_EXPECTANCY_BELOW_MINIMUM"], train: slice(31, 15, 0.04, rs.trainFrom, rs.trainTo), holdout: slice(0, 0, null, null, null) },
+          { id: randomUUID(), ruleKey: "timeOfDay=MIDDAY", conditions: { timeOfDay: "MIDDAY" }, status: "REJECTED", reasons: ["HOLDOUT_SAMPLE_BELOW_MINIMUM"], train: slice(34, 19, 0.15, rs.trainFrom, rs.trainTo), holdout: slice(9, 4, 0.02, rs.holdoutFrom, rs.holdoutTo) },
+        ]);
+        return send(res, 201, { status: "CREATED", ruleSet: rs, validated: 2, rejected: 2 });
+      }
+      if (p === "/learning/rule-sets" && req.method === "GET") return send(res, 200, { ruleSets: SH.ruleSets.slice().reverse(), active: SH.ruleSets.find((x) => x.state === "ACTIVE") ?? null, defaultMethod: SH_METHOD });
+      const rm2 = /^\/learning\/rule-sets\/([0-9a-f-]{36})(?:\/(activate|retire))?$/.exec(p), rs = rm2 ? SH.ruleSets.find((x) => x.id === rm2[1]) : null;
+      if (rm2 && !rm2[2] && req.method === "GET") return rs ? send(res, 200, { ruleSet: rs, rules: SH.rules.get(rs.id) ?? [] }) : E(404, "NOT_FOUND", "not found");
+      if (rm2 && rm2[2] && req.method === "POST") {
+        if (!owner) return E(403, "FORBIDDEN", "only the platform owner may change which learned rules the scanner uses", ["owner_only"]);
+        if (!rs) return E(404, "NOT_FOUND", "not found");
+        if (rm2[2] === "retire") { if (rs.state === "RETIRED") return E(409, "CONFLICT", "this rule set is already retired", ["not_active"]); rs.state = "RETIRED"; rs.retiredAt = nowIso; return send(res, 200, { ruleSet: rs }); }
+        const note = typeof b.note === "string" ? b.note.trim() : ""; if (note.length < 10 || note.length > 300) return E(422, "VALIDATION", "say why, in 10-300 characters", ["bad_note"]);
+        if (rs.state !== "PROPOSED") return E(409, "CONFLICT", "only a proposed rule set can be activated", ["not_proposed"]);
+        if (!rs.validatedRules) return E(409, "CONFLICT", "this rule set has no validated rule", ["no_validated_rules"]);
+        const prev = SH.ruleSets.find((x) => x.state === "ACTIVE"); if (prev) { prev.state = "RETIRED"; prev.retiredAt = nowIso; }
+        rs.state = "ACTIVE"; rs.activatedAt = nowIso;
+        return send(res, 200, { ruleSet: rs, retiredVersion: prev ? prev.version : null, note: "The opportunity scanner uses this set's VALIDATED rules from its next scan. A matching setup becomes a research candidate (source INDEPENDENT) and goes through research, stop-loss validation, risk and the release gate like every other." });
+      }
+      return E(404, "NOT_FOUND", "not found");
+    }
     if (url.pathname === "/telegram-link" && req.method === "GET") return send(res, 200, tgLinked.has(user.id) ? TGL.linked : TGL.notLinked); // Phase 10 step 43 (0101): the trader's OWN link
     if (url.pathname === "/telegram-link/code" && req.method === "POST") return send(res, 200, TGL.code);
     if (url.pathname === "/telegram-link/unlink" && req.method === "POST") return send(res, 200, { unlinked: tgLinked.delete(user.id) });
@@ -1592,6 +1829,20 @@ http.createServer((req, res) => {
       if (user.role !== "TRADER") return err(res, 404, "NOT_FOUND", "not found"); // an ADMIN holds no private permission
       if (url.pathname === "/accounts") return send(res, 200, { accounts: ACCOUNTS });
       if (url.pathname === "/counterfactuals") return send(res, 200, CF.traderA); // every stub trader sees the captured trader A response
+      // v8 P&L calendar (mirrors apps/api/src/userApi.ts GET /analytics/daily-pnl; the sums are proven on PostgreSQL in tests/integration/auth/dailyPnlApi.test.ts). SYNTHETIC: a deterministic
+      // pattern of trading days for any requested month, one day of test (FIXTURE) money; the summary is computed here exactly as the server does (real days only), in paise to stay exact.
+      if (url.pathname === "/analytics/daily-pnl") {
+        const from = url.searchParams.get("from") ?? "", to = url.searchParams.get("to") ?? "", DAY = /^\d{4}-\d{2}-\d{2}$/;
+        if (!DAY.test(from) || !DAY.test(to) || to < from) return err(res, 422, "VALIDATION", "from and to are required dates (YYYY-MM-DD)");
+        const PATTERN = { 2: 412050, 3: -118000, 6: 905075, 7: 120000, 8: -640025, 9: 1520000, 10: 233000, 13: 98000, 14: -287550, 15: 1104000, 16: 341000, 17: -56000, 20: 617218, 21: 154000, 22: -910000, 23: 288000 };
+        const days = [], month = from.slice(0, 7), last = Number(to.slice(8, 10));
+        for (let d = 1; d <= last; d++) { const p = PATTERN[d]; if (p === undefined) continue; const day = `${month}-${String(d).padStart(2, "0")}`; if (day > to) break; days.push({ day, netPnl: (p / 100).toFixed(2), trades: 1 + (d % 3), fixtureNetPnl: null, fixtureTrades: 0, partial: d === 23 ? 1 : 0, missing: 0, corrected: 0 }); }
+        if (last >= 24) days.push({ day: `${month}-24`, netPnl: null, trades: 0, fixtureNetPnl: "1250.00", fixtureTrades: 1, partial: 0, missing: 0, corrected: 0 });
+        const real = days.filter((d) => d.netPnl !== null), paise = (v) => Math.round(Number(v) * 100), total = real.reduce((t, d) => t + paise(d.netPnl), 0);
+        const best = real.filter((d) => paise(d.netPnl) > 0).sort((x, y) => paise(y.netPnl) - paise(x.netPnl))[0] ?? null, worst = real.filter((d) => paise(d.netPnl) < 0).sort((x, y) => paise(x.netPnl) - paise(y.netPnl))[0] ?? null;
+        return send(res, 200, { from, to, timeZone: "Asia/Kolkata", mode: "PAPER", accountId: url.searchParams.get("accountId"), days,
+          summary: { netPnl: real.length ? (total / 100).toFixed(2) : null, profitDays: real.filter((d) => paise(d.netPnl) > 0).length, lossDays: real.filter((d) => paise(d.netPnl) < 0).length, flatDays: real.filter((d) => paise(d.netPnl) === 0).length, best: best && { day: best.day, netPnl: best.netPnl }, worst: worst && { day: worst.day, netPnl: worst.netPnl } } });
+      }
       if (url.pathname === "/approvals") return send(res, 200, { pending: [{ ...DECISION, expired: false, action: { available: true } }], history: [] });
       if (url.pathname === "/decisions") {
         const sc = SCENARIO[user.email], k = `${user.email}/decisions`;
@@ -1684,9 +1935,16 @@ http.createServer((req, res) => {
       if (!user || user.role !== "ADMIN") return err(res, 403, "FORBIDDEN", "not permitted");
       if ([...url.searchParams.keys()].some((k) => k !== "limit")) return send(res, 422, { error: "VALIDATION", message: "unknown query parameter", reasons: [] });
       const view = (c) => ({ candidateId: c.id, source: c.source, state: c.state, underlying: c.underlying, exchange: c.exchange, side: c.side, setup: c.setup, entryLow: c.entryLow, entryHigh: c.entryHigh, stopLoss: c.stopLoss, targets: c.targets, rankScore: c.rankScore, dataSource: c.dataSource, createdAt: c.createdAt, expiresAt: c.expiresAt });
-      const pending = CANDS.filter((c) => c.state === "READY_FOR_DECISION" && c.strike === null && !REVIEWS.has(c.id)).slice(0, 50).map(view);
+      // Owner decision 5 Dec 2026 (0114), SYNTHETIC: every pending candidate carries its release screen (held back below the rule's threshold, or not screened yet), the rule in force and two
+      // automatic releases (the option candidate 2 and candidate 8, which are never pending here). The shape is the real route's (tests/integration/distribution/autoReleaseDefault75.test.ts).
+      const rule = arRule(), ready = CANDS.filter((c) => c.state === "READY_FOR_DECISION" && c.strike === null && !REVIEWS.has(c.id)).slice(0, 50);
+      const pending = ready.map((c, i) => { const sc = 60 + (i % 10); return { ...view(c), release: i % 7 === 6
+        ? { status: "NOT_SCREENED", outcome: null, successScore: null, threshold: rule.threshold, label: "waiting for the next pipeline tick", reason: null, screenedAt: null }
+        : { status: "HELD_BACK", outcome: "HELD_BELOW_THRESHOLD", successScore: SSCORE(sc), threshold: rule.threshold, label: `held back (score ${sc} < ${rule.threshold})`, reason: null, screenedAt: T0 } }; });
+      const autoReleased = [CANDS[1], CANDS[7]].map((c, i) => ({ candidateId: c.id, successScore: SSCORE(i ? 78.5 : 82), threshold: rule.threshold, ruleSource: rule.source, ruleVersion: rule.version, releasedAt: T0, candidate: view(c) }));
       const reviewed = [...REVIEWS.values()].reverse().map((r) => ({ ...r, candidate: view(CANDS.find((c) => c.id === r.candidateId)) }));
-      return send(res, 200, { mode: "required", pending, reviewed, note: "No candidate reaches any trader until you approve it. A rejection withholds it from every trader. A review is final." });
+      return send(res, 200, { mode: "required", pending, reviewed, autoRelease: { ...rule, comparison: "score >= threshold", scoreModel: "confidence-strength-v1" }, autoReleased,
+        note: `A candidate scoring ${rule.threshold} or more is released to traders automatically; below that it waits here as held back, and you can release it anyway. A rejection withholds it from every trader. A review is final.` });
     }
     const rvm = /^\/admin\/opportunities\/([0-9a-f-]{36})\/review$/.exec(url.pathname);
     if (rvm && req.method === "POST") {

@@ -50,3 +50,29 @@ export function priceProviderFrom(lp: { readonly name: string; price(q: { market
     },
   };
 }
+
+/**
+ * E2E-02 / TR-26 (5 Dec 2026): the DATA LABEL of a snapshot price, from the source the snapshot itself declares, exactly as the API's paper price source labels it (apps/api/src/userOps.ts apiPriceSource
+ * with providerRegistry.priceLabelForSource): LIVE only for a registered real price source (the Kite feed: `LIVE_PRICE_SOURCES`, which the API's provider registry lists for its PRICES provider),
+ * FIXTURE for anything else (an unrecognised name, anything that looks like a fixture, no declared source, no snapshot). It never guesses LIVE.
+ */
+export const LIVE_PRICE_SOURCES: readonly string[] = ["kite-rest", "kite-websocket"];
+const FIXTURE_SOURCE_MARK = /fixture|demo|synthetic|test|memory|sample|mock/i;
+export function priceLabelForDeclaredSource(source: string | null | undefined, liveSources: readonly string[] = LIVE_PRICE_SOURCES): "LIVE" | "FIXTURE" {
+  if (!source || FIXTURE_SOURCE_MARK.test(source)) return "FIXTURE";
+  return liveSources.includes(source) ? "LIVE" : "FIXTURE";
+}
+/** The source a snapshot declares, read from its provider's name: the snapshot providers name themselves `file:<declared source>` (agents/ohlcProviders.ts); anything else declares none. */
+export function declaredSourceOfProvider(name: string): string | null {
+  const m = /^file:(.{1,60})$/.exec(name);
+  return m ? (m[1] as string) : null;
+}
+/**
+ * The worker's paper price source (automatic execution and the trade-management loop): `priceProviderFrom` over the research agents' last-price snapshot and option-quote source, labelled by the
+ * snapshot's declared source EACH time it is asked (a `reload:` snapshot is replaced while the worker runs, and its provider's name follows the file it is serving now). Before 5 Dec 2026 the worker
+ * labelled every price FIXTURE, so trades filled or exited on the owner's real feed were counted as test data (no real daily P&L, excluded from calibration).
+ */
+export function snapshotPriceProvider(lp: { readonly name: string; price(q: { market: string; symbol: string }): Promise<PriceObservation | null> }, optionQuotes: OptionPremiumSource | null = null, liveSources: readonly string[] = LIVE_PRICE_SOURCES): PriceProvider {
+  const inner = priceProviderFrom(lp, "FIXTURE", optionQuotes);
+  return { get name() { return inner.name; }, get dataSource() { return priceLabelForDeclaredSource(declaredSourceOfProvider(lp.name), liveSources); }, price: (q) => inner.price(q) };
+}

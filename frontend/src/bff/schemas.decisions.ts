@@ -6,6 +6,7 @@
 import { z } from "zod";
 import { WORKFLOW_STATES } from "@/lib/workflowStates";
 import { Comparables, DecisionExplanation, PermittedSize, StopLossValidation } from "./schemas.verified093b";
+import { SuccessScore } from "./schemas.autoRules";
 
 const txt = (n = 400) => z.string().max(n), id = z.string().max(64), ts = z.string().max(40);
 const Invalidated = z.object({ reasonCode: txt(80), at: ts }).nullable();
@@ -45,7 +46,9 @@ export const DecisionDetailRelay = z.object({
   /** PL-02 (Phase 9 step 39): the case's TWINS_PLAN (twins-plan-v1), separate from the source's plan; absent from a service before step 39. */
   twinsPlan: TwinsPlanRelay.nullable().optional(),
   /** Phase 10 step 42: the candidate's confidence STRENGTH (0-100; not a probability, uncalibrated) the automatic rules compare with their minimum; absent from a service before step 42. */
-  strength: z.object({ score: z.number().finite().min(0).max(100), model: txt(60), calibrationStatus: z.enum(["UNCALIBRATED", "CALIBRATING", "CALIBRATED"]) }).nullable().optional(),
+  strength: z.object({ score: z.number().finite().min(0).max(100), model: txt(60), calibrationStatus: z.enum(["UNCALIBRATED", "CALIBRATING", "CALIBRATED"]),
+    /** owner decision 5 Dec 2026: the same one score per candidate as the admin queue and the auto-release rule (a strength, not a win probability); absent from a service before 0114 */
+    successScore: SuccessScore.optional() }).nullable().optional(),
 });
 export const ComparablesRelay = z.object({ decisionId: id, comparables: Comparables });
 export const ExecutionPreviewRelay = z.object({ decisionId: id, mode: z.literal("PAPER"), simulated: z.literal(true), approved: z.boolean(), invalidated: z.boolean(), expired: z.boolean(), executionEnabled: z.boolean(), instrument: txt(120), exchange: txt(20), side: z.enum(["BUY", "SELL"]), quantity: txt(40).nullable(), lots: z.number().int().nullable(), orderType: z.literal("MARKET"), maxLossAtStop: txt(40).nullable(), slippageBps: z.number(), maxPriceAgeSeconds: z.number(), fillFraction: z.number(), priceSource: z.object({ name: txt(80), dataSource: z.enum(["FIXTURE", "LIVE", "HISTORICAL"]) }).nullable(), requestState: txt(40).nullable() });

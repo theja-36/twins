@@ -89,3 +89,24 @@ export async function getChannelFunnel(db: Dbx, sourceId: string, policyVersion:
   const c = (await db.execute(sql`select o.state, count(*)::int as n from opportunity_candidates o join options_claims c on c.id = o.claim_id join telegram_messages m on m.id = c.telegram_message_id where o.source = 'TELEGRAM' and m.telegram_source_id = ${sourceId}::uuid group by o.state`)).rows.map(row);
   return { claims: { claim: Number(a["claim"] ?? 0), ambiguous: Number(a["ambiguous"] ?? 0), unsupported: Number(a["unsupported"] ?? 0) }, candidacy: Object.fromEntries(b.map((x) => [x["outcome"] as string, Number(x["n"])])), candidates: Object.fromEntries(c.map((x) => [x["state"] as string, Number(x["n"])])), firstClaimAt: dn(a["first_at"]), lastClaimAt: dn(a["last_at"]) };
 }
+
+// ── E2E-01: the ACTIVE playbook of a Telegram candidate's channel (the strategy component of the confidence strength) ─────────────────────────────
+export interface ActiveChannelPlaybook { playbookId: string; version: number; sampleSize: number; performance: unknown; activatedAt: Date; activePlaybooks: number }
+/**
+ * The ACTIVE, owner-activated playbook version of the channel a TELEGRAM candidate came from (`strategy_playbooks.telegram_source_id` = the channel of the candidate's message), point in time:
+ * only a version whose activation (`learning_versions.activated_at`) is at or before `now`. `activePlaybooks` says how many such playbooks the channel has (the caller must not pick one of several).
+ * Null for any other candidate, a channel with none, or a candidate whose claim / message is not stored. Read only.
+ */
+export async function activeChannelPlaybookForCandidate(db: Dbx, candidateId: string, now: Date): Promise<ActiveChannelPlaybook | null> {
+  const r = await db.execute(sql`select p.id as playbook_id, v.version, v.sample_size, v.performance, l.activated_at, count(*) over () as active_playbooks
+    from opportunity_candidates c
+    join options_claims oc on oc.id = c.claim_id
+    join telegram_messages m on m.id = oc.telegram_message_id
+    join strategy_playbooks p on p.source_kind = 'TELEGRAM_CHANNEL' and p.telegram_source_id = m.telegram_source_id
+    join playbook_versions v on v.playbook_id = p.id and v.state = 'ACTIVE'
+    join learning_versions l on l.kind = 'PLAYBOOK' and l.subject_id = p.id and l.version = v.version and l.state = 'ACTIVE' and l.activated_at is not null and l.activated_at <= ${now.toISOString()}::timestamptz
+    where c.id = ${candidateId}::uuid and c.source = 'TELEGRAM'
+    order by p.created_at, p.id limit 1`);
+  const w = r.rows[0] ? row(r.rows[0]) : null;
+  return w ? { playbookId: w["playbook_id"] as string, version: Number(w["version"]), sampleSize: Number(w["sample_size"]), performance: w["performance"] ?? null, activatedAt: d(w["activated_at"]), activePlaybooks: Number(w["active_playbooks"]) } : null;
+}

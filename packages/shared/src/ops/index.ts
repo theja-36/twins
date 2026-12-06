@@ -10,3 +10,4 @@ export * from "./captureCoverage";
 export * from "./hostDisk";
 export * from "./hostDiskProbe";
 export * from "./outageGuard";
+export * from "./channelSilence";

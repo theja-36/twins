@@ -49,8 +49,9 @@ describe("step 16: one clock per paper trade", () => {
   it("PRODUCTION BEHAVIOUR IS UNCHANGED: with no injected clock nothing is passed, and the database's own now() stamps the rows", async () => {
     // the production callers build their execution deps WITHOUT a clock
     const api = readFileSync("apps/api/src/userOps.ts", "utf8"), worker = readFileSync("services/worker/src/index.ts", "utf8");
-    expect(api).toMatch(/const evalDeps = \{ db, specs, regime: null, portfolio: paperPortfolioProvider\(db\), quotes: null, strategy: null \};/);
-    expect(worker).toMatch(/const mgmtDeps = \{ eval: \{ db: workerDb\.db, specs: specProvider, regime: null, portfolio: paperPortfolioProvider\(workerDb\.db\), quotes: null, strategy: null \}/);
+    // (E2E-01, 5 Dec 2026: the strategy evidence is the channel playbook provider, no longer null; still no clock)
+    expect(api).toMatch(/const evalDeps = \{ db, specs, regime: null, portfolio: paperPortfolioProvider\(db\), quotes: null, strategy: channelPlaybookStrategyProvider\(db\) \};/);
+    expect(worker).toMatch(/const mgmtDeps = \{ eval: \{ db: workerDb\.db, specs: specProvider, regime: null, portfolio: paperPortfolioProvider\(workerDb\.db\), quotes: null, strategy: strategyProvider \}/);
     const noClock = { ...execDeps(), eval: { ...evalDeps(), now: undefined } };
     expect(injectedTime(noClock)).toBeNull(); expect(injectedTime(execDeps())?.toISOString()).toBe(NOW.toISOString());
     // the store, given no time, stamps with the database clock (between two readings of it); given one, stores exactly that

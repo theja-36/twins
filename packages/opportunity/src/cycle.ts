@@ -1,5 +1,5 @@
-import { runCandidateResearch, type AgentEngineConfig, type AgentRegistry, type LastPriceProvider, type OhlcProvider, type OrchestrationDeps, type RegimeProvider } from "@twins/agents";
-import { ACTIVE_CANDIDATE_STATES, applyRevalidation, beginScan, completeScan, createCandidateQueue, failScan, insertScanCandidates, listCandidates, storeResearchPackage, type Db } from "@twins/database";
+import { candidateResearchContext, runCandidateResearch, type AgentEngineConfig, type AgentRegistry, type LastPriceProvider, type OhlcProvider, type OrchestrationDeps, type RegimeProvider } from "@twins/agents";
+import { ACTIVE_CANDIDATE_STATES, activeRuleSet, applyRevalidation, beginScan, completeScan, createCandidateQueue, failScan, insertScanCandidates, listCandidates, storeResearchPackage, type Db } from "@twins/database";
 import { refuseUnlessSafe } from "@twins/risk";
 import { opportunityConfigSha256, type OpportunityConfig } from "./config";
 import type { ScanCalendar } from "./screen";
@@ -7,6 +7,7 @@ import { dispatchResearch, type DispatchResult } from "./dispatch";
 import { revalidate } from "./lifecycle";
 import { buildUniverse, runOpportunityScan, SCAN_ENGINE_VERSION, SCAN_KIND } from "./scan";
 import { SETUP_DETECTOR_VERSION } from "./setups";
+import type { ActiveLearnedRules } from "./learnedRules";
 
 /**
  * One engine cycle for a scheduled slot: scan -> revalidate active candidates -> research. Idempotent per slot (the scan is keyed on the slot; research claims are atomic), so a redelivered or retried job repeats nothing.
@@ -18,6 +19,8 @@ export interface CycleDeps {
   /** V-1: the instrument's tick from the instrument terms (the worker passes its spec provider's answer); absent = unknown, recorded as missing evidence. */
   tickSize?: (underlying: string, exchange: string) => Promise<number | null>;
   scope?: { underlyings: readonly string[] };
+  /** 5 Dec 2026: the VALIDATED rules of the ACTIVE learned rule set; absent = read from the database (signal_rule_sets, 0120). A read failure scans without rules (recorded in the report). */
+  learnedRules?: () => Promise<ActiveLearnedRules | null>;
   now?: () => Date; isEligible?: (underlying: string) => boolean | Promise<boolean>; research?: OrchestrationDeps; refuse?: (operation: string) => Promise<void>; log?: (event: string, fields: Record<string, unknown>) => void;
 }
 export interface CycleReport {
@@ -25,6 +28,8 @@ export interface CycleReport {
   scan: { state: string; status: string | null; errorKind: string | null; created: number; duplicates: number; superseded: number; skipped: number } | null;
   revalidation: { checked: number; valid: number; invalidated: number; expired: number; unverifiable: number };
   research: DispatchResult | null;
+  /** 5 Dec 2026: the learned rules the scan used (absent when the slot did not scan). */
+  learnedRules?: { mode: string; ruleSetVersion: number | null; rules: number };
 }
 const refusal = (e: unknown): boolean => typeof e === "object" && e !== null && (e as { code?: unknown }).code === "safety_refused";
 
@@ -41,7 +46,11 @@ export async function runOpportunityCycle(slotKey: string, d: CycleDeps): Promis
     // GR-03: the active underlying-level candidates (the scanner's and administrators' ideas; a channel claim names an option, so it is not compared) that a new proposal on a correlated instrument must not double
     const active = (await listCandidates(d.db, { states: ACTIVE_CANDIDATE_STATES, limit: 200, ...(d.scope ? { scope: d.scope } : {}) }))
       .filter((x) => x.optionType === null && (x.source === "INDEPENDENT" || x.source === "ADMIN_IDEA")).map((x) => ({ candidateId: x.id, underlying: x.underlying, side: x.side, rankScore: x.rankScore, source: x.source }));
-    const out = await runOpportunityScan({ ...(d.tickSize ? { tickSize: d.tickSize } : {}), active, universe, ohlc: d.ohlc, regime: d.regime, calendar: d.calendar ?? null, config: c, now, slotKey });
+    const mode = c.learnedRules ?? "boost";
+    let learnedSet: ActiveLearnedRules | null = null;
+    if (mode !== "off") { try { learnedSet = await (d.learnedRules ?? (() => loadActiveLearnedRules(d.db)))(); } catch { learnedSet = null; d.log?.("opportunity.learned_rules.unavailable", { slotKey }); } }
+    report.learnedRules = learnedSet ? { mode, ruleSetVersion: learnedSet.version, rules: learnedSet.rules.length } : { mode, ruleSetVersion: null, rules: 0 };
+    const out = await runOpportunityScan({ learned: { set: learnedSet, mode }, ...(d.tickSize ? { tickSize: d.tickSize } : {}), active, universe, ohlc: d.ohlc, regime: d.regime, calendar: d.calendar ?? null, config: c, now, slotKey });
     try {
       if (out.status === "FAILED") {
         await failScan(d.db, begin.scanId, { errorKind: out.errorKind ?? "UNKNOWN", universeSize: out.universeSize, skipped: out.skipped, now });
@@ -79,10 +88,17 @@ async function researchStage(d: CycleDeps, now: Date): Promise<DispatchResult> {
   const c = d.config, queue = createCandidateQueue(d.db, d.scope);
   return dispatchResearch({
     queue, now, enabled: d.agentConfig.enabled, batchSize: c.researchBatchSize, maxAttempts: c.researchMaxAttempts, leaseMs: c.researchLeaseMinutes * 60_000, ...(d.log ? { log: d.log } : {}),
-    research: (cand) => runCandidateResearch(cand, {
-      registry: d.registry, config: d.agentConfig, deps: { now: () => now, ...(d.research ?? {}) }, ...(d.refuse ? { refuse: d.refuse } : {}),
-      sink: { save: (candidateId, build) => storeResearchPackage(d.db, (version) => build(version), candidateId) },
-    }),
+    research: async (cand) => {
+      // E2E-01: a channel signal's research gets its stored message's revision state and the channel's measured track record (source intelligence, point in time); before, both were always missing.
+      // Null for a scanner or administrator candidate (agents/research/telegramContext.ts decides; this stage stays source-agnostic).
+      const tc = await candidateResearchContext(d.db, cand);
+      if (tc) d.log?.("opportunity.research.context", { candidateId: cand.id, ...tc.facts });
+      return runCandidateResearch(cand, {
+        registry: d.registry, config: d.agentConfig, deps: { now: () => now, ...(d.research ?? {}) }, ...(d.refuse ? { refuse: d.refuse } : {}),
+        ...(tc ? { sourceIntelligence: tc.sourceIntelligence, signalContext: tc.signalContext } : {}),
+        sink: { save: (candidateId, build) => storeResearchPackage(d.db, (version) => build(version), candidateId) },
+      });
+    },
   });
 }
 /**
@@ -93,4 +109,11 @@ export async function runResearchOnly(d: CycleDeps): Promise<{ skipped: "DISABLE
   if (!d.config.enabled) return { skipped: "DISABLED", research: null };
   try { await (d.refuse ?? refuseUnlessSafe)("opportunity.research"); } catch (e) { if (refusal(e)) return { skipped: "SAFETY_REFUSED", research: null }; throw e; }
   return { skipped: null, research: await researchStage(d, (d.now ?? (() => new Date()))()) };
+}
+
+/** The ACTIVE learned rule set, VALIDATED rules only, in the scanner's shape. */
+export async function loadActiveLearnedRules(db: Db): Promise<ActiveLearnedRules | null> {
+  const s = await activeRuleSet(db);
+  if (!s || s.rules.length === 0) return null;
+  return { ruleSetId: s.id, version: s.version, algorithmVersion: s.algorithmVersion, rules: s.rules.map((r) => ({ ruleKey: r.ruleKey, conditions: r.conditions, holdout: r.holdout, train: r.train })) };
 }

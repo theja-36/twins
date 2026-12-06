@@ -38,3 +38,5 @@ export * from "./autoRulesStore";
 export * from "./tradingModeStore";
 export * from "./traderTelegramStore";
 export * from "./contractMasterStore";
+export * from "./brokerStore";
+export * from "./signalHistoryStore";

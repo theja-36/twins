@@ -12,3 +12,5 @@ export * from "./cycle";
 export * from "./analysis";
 export * from "./userSettings";
 export * from "./distribution";
+export * from "./autoRelease";
+export * from "./strategyEvidence";

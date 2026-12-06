@@ -4,7 +4,7 @@ import type { BrokerPlaceRequest, BrokerExecutionAdapter } from "./adapter";
 /**
  * The live order ledger: one record per order TWINS asked a broker to place, and an APPEND-ONLY list of events on it, each chained to the previous one by
  * SHA-256 (the same idea as the audit trail). A record's state is never edited without an event saying why; `verifyLiveChain` detects any change to a past event.
- * The store is behind an interface: `memoryLiveLedger` here (tests, demonstrations); a database-backed one needs its own migration (not built; see the matrix).
+ * The store is behind an interface: `memoryLiveLedger` here (tests, demonstrations); the database-backed one is `sqlLiveLedger` (sqlLedger.ts, migration 0112).
  */
 export type LiveOrderState = "SUBMITTING" | "UNKNOWN" | "OPEN" | "PARTIALLY_FILLED" | "FILLED" | "CANCELLED" | "REJECTED" | "NOT_PLACED";
 export const TERMINAL_LIVE_STATES: readonly LiveOrderState[] = ["FILLED", "CANCELLED", "REJECTED", "NOT_PLACED"];
@@ -26,12 +26,13 @@ export interface LiveOrderLedger {
   create(r: Omit<LiveOrderRecord, "id" | "events" | "state" | "brokerOrderId" | "filledQuantity" | "averagePrice">, first: { at: Date; detail: LiveEvent["detail"] }): Promise<LiveOrderRecord>;
   append(userId: string, id: string, e: { at: Date; type: LiveEventType; detail: LiveEvent["detail"]; patch?: Partial<Pick<LiveOrderRecord, "state" | "brokerOrderId" | "filledQuantity" | "averagePrice">> }): Promise<LiveOrderRecord>;
 }
-const GENESIS = "0".repeat(64);
+export const LIVE_GENESIS_HASH = "0".repeat(64);
+const GENESIS = LIVE_GENESIS_HASH;
 const canon = (v: unknown): string => JSON.stringify(v, (_k, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
-const hashEvent = (recordId: string, e: Omit<LiveEvent, "hash">): string => createHash("sha256").update(canon({ recordId, ...e })).digest("hex");
+export const hashLiveEvent = (recordId: string, e: Omit<LiveEvent, "hash">): string => createHash("sha256").update(canon({ recordId, ...e })).digest("hex");
 export function verifyLiveChain(r: LiveOrderRecord): { ok: boolean; brokenAt: number | null } {
   let prev = GENESIS;
-  for (const e of r.events) { const { hash, ...rest } = e; if (e.prevHash !== prev || hashEvent(r.id, rest) !== hash) return { ok: false, brokenAt: e.seq }; prev = hash; }
+  for (const e of r.events) { const { hash, ...rest } = e; if (e.prevHash !== prev || hashLiveEvent(r.id, rest) !== hash) return { ok: false, brokenAt: e.seq }; prev = hash; }
   return { ok: true, brokenAt: null };
 }
 const copy = (r: LiveOrderRecord): LiveOrderRecord => structuredClone(r);
@@ -40,7 +41,7 @@ export function memoryLiveLedger(): LiveOrderLedger & { raw: Map<string, LiveOrd
   const raw = new Map<string, LiveOrderRecord>();
   const event = (r: LiveOrderRecord, at: Date, type: LiveEventType, detail: LiveEvent["detail"]): void => {
     const prevHash = r.events.at(-1)?.hash ?? GENESIS, base = { seq: r.events.length + 1, at: at.toISOString(), type, detail, prevHash };
-    r.events.push({ ...base, hash: hashEvent(r.id, base) });
+    r.events.push({ ...base, hash: hashLiveEvent(r.id, base) });
   };
   return {
     raw,

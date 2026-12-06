@@ -1,0 +1,16 @@
+# PREPARED, NOT INSTALLED (kit monitoring). Read-only health check of every TWINS background job; alerts through twins-alert.sh.
+#   install -m 0644 twins-health-check.service twins-health-check.timer /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now twins-health-check.timer
+[Unit]
+Description=TWINS VPS health check of the scheduler jobs, worker loops and API schedules (read-only)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash /opt/twins/current/infrastructure/vps-hostinger/kits/monitoring/health-check-vps.sh
+# exit 1-3 are verdicts already alerted by the script, not unit failures
+SuccessExitStatus=1 2 3
+TimeoutStartSec=120
+Nice=10
+NoNewPrivileges=true
+PrivateTmp=true

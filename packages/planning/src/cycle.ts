@@ -1,15 +1,24 @@
 import { listActiveAccounts, listActiveControls, listCandidates, getEffectiveCapitalProfile, getEffectiveRiskPolicy, recordUserHalt } from "@twins/database";
 import { haltTriggers, DEFAULT_RISK_EXTRAS } from "./risk";
 import { candidateStrength, evaluateCandidateForAccount, type EvaluationDeps } from "./evaluate";
+import { effectiveAutoReleaseRule, screenForRelease, type AutoReleaseRuleSource, type ReleaseScreenOutcome } from "./autoRelease";
 import { adminGate, distributionDecision, type AdminApprovalMode, type DistributionDecision, type DistributionDefault, type OwnPolicyFigures, type TraderPolicy } from "./distribution";
 
 /** D27: the distribution step. `policies` lists every ACTIVE trader with their latest administrator policy; `record` stores one decision per (candidate, trader) and must succeed before anything is evaluated. */
 export interface DistributionDeps { policies: () => Promise<TraderPolicy[]>; dflt: DistributionDefault; record: (userId: string, d: { candidateId: string } & DistributionDecision) => Promise<boolean>; /** Phase 2 (0088): true when an administrator reassigned this candidate AWAY from this trader; such a pair is never evaluated for them again. */ withdrawn?: (userId: string, candidateId: string) => Promise<boolean>;
   /** GR-05 (0091): the administrator's approval before distribution (see adminGate). `verdicts` returns the review of each candidate that has one. Absent: no gate (tests, and the behaviour before step 10). */
   approval?: { mode: AdminApprovalMode; verdicts: (candidateIds: readonly string[]) => Promise<ReadonlyMap<string, { decision: "APPROVED" | "REJECTED" }>>;
-    /** Phase 10 step 42 (0100): the administrator's AUTO-RELEASE rule. A candidate with NO review passes the gate when the rule is enabled, its strength is at or above the minimum and its research is
-     * SUPPORTIVE or NEUTRAL and not halted; the release is recorded once (`record`) before it counts. Absent, disabled or unreadable: the manual review is required, exactly as before. */
-    autoRelease?: { policy: () => Promise<{ version: number; enabled: boolean; minStrength: number } | null>; record: (o: { candidateId: string; policyVersion: number; strength: number; minStrength: number; confidenceModel: string; researchPackageId: string | null }) => Promise<void> } } }
+    /** Phase 10 step 42 (0100) + owner decision 5 Dec 2026 (0114): the AUTO-RELEASE rule (see autoRelease.ts). A candidate with NO review passes the gate when the rule in force is enabled and
+     * `screenForRelease` says RELEASED (score >= threshold, research SUPPORTIVE or NEUTRAL and not halted, not FIXTURE, a structurally valid stop, not expired, the safety state allows new work).
+     * `policy` returns the owner's latest rule version, or null for none: then the PLATFORM DEFAULT applies (enabled at 75). A rule that cannot be read holds everything (fail closed).
+     * The release is recorded once (`record`, with its audit row) before it counts; a held candidate is recorded by `screened` (optional) so the administrator sees why.
+     * `safety` (optional) throws when the runtime safety state refuses new work (the kill switch): nothing is released that tick. Absent `autoRelease`: the manual review is required, as before. */
+    autoRelease?: { policy: () => Promise<{ version: number; enabled: boolean; minStrength: number } | null>;
+      record: (o: { candidateId: string; ruleSource: AutoReleaseRuleSource; policyVersion: number | null; strength: number; minStrength: number; confidenceModel: string; researchPackageId: string | null }) => Promise<void>;
+      screened?: (o: { candidateId: string; outcome: Exclude<ReleaseScreenOutcome, "RELEASED">; strength: number | null; minStrength: number; ruleSource: AutoReleaseRuleSource; policyVersion: number | null; confidenceModel: string; reason: string }) => Promise<void>;
+      safety?: () => Promise<void>;
+      /** the candidates (of those asked) already released automatically in an earlier tick: they stay released (like an approval) and are not screened again. Unreadable: they are screened again. */
+      alreadyReleased?: (candidateIds: readonly string[]) => Promise<ReadonlySet<string>> } } }
 
 /** Evaluation settings. DISABLED by default; strict parsing (a malformed value throws at start-up). */
 export interface EvaluationConfig { enabled: boolean; batchLimit: number; reevaluateMinutes: number }
@@ -22,7 +31,7 @@ export function loadEvaluationConfig(env: Record<string, string | undefined> = p
 }
 /** `haltCheckFailed`: accounts whose halt state could not be established this cycle (their candidates were NOT evaluated: fail closed). `haltConfigFault`: at least one of them failed with a configuration error (permission denied or missing function), which a retry cannot fix and an operator must see. */
 /** `awaitingReview` / `adminRejected` (GR-05): candidates the administrator's gate held back this cycle (no review yet, or the reviews could not be read) and candidates the administrator rejected. */
-export interface EvaluationCycleReport { skipped: "DISABLED" | null; candidates: number; accounts: number; distributed: number; withheld: number; evaluated: number; recent: number; notConfigured: number; failed: number; haltsSet: number; haltCheckFailed: number; haltConfigFault: boolean; verdicts: Record<string, number>; autoReleased: number; awaitingReview: number; adminRejected: number }
+export interface EvaluationCycleReport { skipped: "DISABLED" | null; candidates: number; accounts: number; distributed: number; withheld: number; evaluated: number; recent: number; notConfigured: number; failed: number; haltsSet: number; haltCheckFailed: number; haltConfigFault: boolean; verdicts: Record<string, number>; autoReleased: number; awaitingReview: number; adminRejected: number; /** held back at the gate by the auto-release screen this cycle (below the threshold or another gate) */ heldBack: number; heldBelowThreshold: number; /** the auto-release rule in force this cycle (null: not wired, or unreadable) */ autoReleaseRule: { source: AutoReleaseRuleSource; version: number | null; enabled: boolean; minScore: number } | null }
 const pgCode = (e: unknown): string | null => { const o = e as { code?: unknown; cause?: { code?: unknown } } | null; const c = o?.code ?? o?.cause?.code; return typeof c === "string" ? c : null; };
 /** SQLSTATE 42501 (insufficient privilege) and 42883 (undefined function): the runtime role cannot call the halt door. Not retried. */
 const CONFIG_FAULT = new Set(["42501", "42883"]);
@@ -38,7 +47,7 @@ const CONFIG_FAULT = new Set(["42501", "42883"]);
 export interface CycleScope { underlyings: readonly string[]; users?: readonly string[] }
 export function accountsInScope<A extends { userId: string }>(accounts: readonly A[], scope?: CycleScope): A[] { const users = scope?.users; return users ? accounts.filter((a) => users.includes(a.userId)) : [...accounts]; }
 export async function runEvaluationCycle(d: EvaluationDeps & { config: EvaluationConfig; distribution?: DistributionDeps; scope?: CycleScope; /** Market feed scope (D3): candidates are evaluated only for users this allows. Halts are established for every account regardless. Absent: every account, as before. */ marketDataUsers?: (userId: string) => boolean }): Promise<EvaluationCycleReport> {
-  const r: EvaluationCycleReport = { skipped: null, candidates: 0, accounts: 0, distributed: 0, withheld: 0, evaluated: 0, recent: 0, notConfigured: 0, failed: 0, haltsSet: 0, haltCheckFailed: 0, haltConfigFault: false, verdicts: {}, autoReleased: 0, awaitingReview: 0, adminRejected: 0 };
+  const r: EvaluationCycleReport = { skipped: null, candidates: 0, accounts: 0, distributed: 0, withheld: 0, evaluated: 0, recent: 0, notConfigured: 0, failed: 0, haltsSet: 0, haltCheckFailed: 0, haltConfigFault: false, verdicts: {}, autoReleased: 0, awaitingReview: 0, adminRejected: 0, heldBack: 0, heldBelowThreshold: 0, autoReleaseRule: null };
   if (!d.config.enabled) return { ...r, skipped: "DISABLED" };
   const now = (d.now ?? (() => new Date()))(), X = d.extras ?? DEFAULT_RISK_EXTRAS;
   const cands = await listCandidates(d.db, { states: ["READY_FOR_DECISION"], limit: d.config.batchLimit, ...(d.scope ? { scope: { underlyings: d.scope.underlyings } } : {}) });
@@ -51,19 +60,35 @@ export async function runEvaluationCycle(d: EvaluationDeps & { config: Evaluatio
   if (gate && cands.length) {
     try { verdicts = await gate.verdicts(cands.map((c) => c.id)); } catch (e) { r.failed++; d.log?.("planning.admin_review_read_failed", { candidates: cands.length, errorName: e instanceof Error ? e.name : "Error", failClosed: true }); }
   }
-  // Phase 10 step 42: the AUTO-RELEASE rule, for candidates with no review only (a person's review always wins; a REJECTED candidate is never released). Recorded before it counts; any failure holds.
+  // Phase 10 step 42 + owner decision 5 Dec 2026: the AUTO-RELEASE rule, for candidates with no review only (a person's review always wins; a REJECTED candidate is never released).
+  // Recorded before it counts; any failure holds (fail closed).
   if (gate?.autoRelease && verdicts) {
-    let rule: { version: number; enabled: boolean; minStrength: number } | null = null;
-    try { rule = await gate.autoRelease.policy(); } catch (e) { d.log?.("planning.auto_release_rule_read_failed", { errorName: e instanceof Error ? e.name : "Error", failClosed: true }); }
+    const ar = gate.autoRelease;
+    let rule: ReturnType<typeof effectiveAutoReleaseRule> | null = null;
+    try { rule = effectiveAutoReleaseRule(await ar.policy()); } catch (e) { d.log?.("planning.auto_release_rule_read_failed", { errorName: e instanceof Error ? e.name : "Error", failClosed: true }); }
+    r.autoReleaseRule = rule;
     if (rule && rule.enabled) {
+      let safetyRefused = false;
+      if (ar.safety) { try { await ar.safety(); } catch (e) { safetyRefused = true; d.log?.("planning.auto_release_safety_refused", { errorName: e instanceof Error ? e.name : "Error", failClosed: true }); } }
       const released = new Map(verdicts);
+      let before: ReadonlySet<string> = new Set();
+      const unreviewed = cands.filter((c) => !released.has(c.id)).map((c) => c.id);
+      if (ar.alreadyReleased && unreviewed.length) { try { before = await ar.alreadyReleased(unreviewed); } catch (e) { d.log?.("planning.auto_release_read_failed", { errorName: e instanceof Error ? e.name : "Error" }); } }
       for (const c of cands) {
         if (released.has(c.id)) continue;
+        if (before.has(c.id)) { released.set(c.id, { decision: "APPROVED" }); continue; } // released in an earlier tick: it stays released
         try {
-          const st = await candidateStrength(d, c, now), assessment = st.stored?.assessment ?? null;
-          if (st.halted || (assessment !== "RESEARCH_SUPPORTIVE" && assessment !== "RESEARCH_NEUTRAL") || st.conf.score < rule.minStrength) continue;
-          await gate.autoRelease.record({ candidateId: c.id, policyVersion: rule.version, strength: st.conf.score, minStrength: rule.minStrength, confidenceModel: st.conf.modelVersion, researchPackageId: st.stored?.id ?? null });
+          const st = await candidateStrength(d, c, now), score = st.conf.score;
+          const sc = screenForRelease({ score, minScore: rule.minScore, assessment: st.stored?.assessment ?? null, halted: st.halted, fixtureBacked: st.conf.caps.some((k) => k.code === "FIXTURE_BACKED"), safetyRefused,
+            candidate: { side: c.side, entryLow: c.entryLow, entryHigh: c.entryHigh, stopLoss: c.stopLoss, dataSource: c.dataSource, expiresAt: c.expiresAt }, now });
+          if (sc.outcome !== "RELEASED") {
+            r.heldBack++; if (sc.outcome === "HELD_BELOW_THRESHOLD") r.heldBelowThreshold++;
+            if (ar.screened) { try { await ar.screened({ candidateId: c.id, outcome: sc.outcome, strength: Number.isFinite(score) ? score : null, minStrength: rule.minScore, ruleSource: rule.source, policyVersion: rule.version, confidenceModel: st.conf.modelVersion, reason: sc.reason }); } catch (e) { d.log?.("planning.auto_release_screening_record_failed", { candidateId: c.id, errorName: e instanceof Error ? e.name : "Error" }); } }
+            continue;
+          }
+          await ar.record({ candidateId: c.id, ruleSource: rule.source, policyVersion: rule.version, strength: score, minStrength: rule.minScore, confidenceModel: st.conf.modelVersion, researchPackageId: st.stored?.id ?? null });
           released.set(c.id, { decision: "APPROVED" }); r.autoReleased++;
+          d.log?.("planning.auto_released", { candidateId: c.id, score, threshold: rule.minScore, ruleSource: rule.source, ruleVersion: rule.version });
         } catch (e) { d.log?.("planning.auto_release_failed", { candidateId: c.id, errorName: e instanceof Error ? e.name : "Error", failClosed: true }); }
       }
       verdicts = released;

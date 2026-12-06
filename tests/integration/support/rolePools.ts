@@ -7,7 +7,7 @@ import pg from "pg";
 import { createDb, type Db } from "../../../packages/database/src/index";
 import { requireTestDatabaseUrl } from "../targetConfig";
 
-export type RoleScript = "app" | "system" | "auth" | "platform" | "bot" | "traderBot";
+export type RoleScript = "app" | "system" | "auth" | "platform" | "bot" | "traderBot" | "feedSchedule";
 const FILE: Record<RoleScript, { file: string; vars: string[] }> = {
   app: { file: "app-role.sql", vars: ["app_role"] },
   system: { file: "system-role.sql", vars: ["system_role"] },
@@ -15,14 +15,20 @@ const FILE: Record<RoleScript, { file: string; vars: string[] }> = {
   platform: { file: "platform-role.sql", vars: ["platform_role"] },
   bot: { file: "approval-bot-role.sql", vars: ["bot_role"] },
   traderBot: { file: "trader-bot-role.sql", vars: ["trader_bot_role"] }, // Phase C SE-13: run AFTER "app" for the same role
+  feedSchedule: { file: "feed-schedule-role.sql", vars: ["feed_schedule_role"] }, // migration 0108: run AFTER "app" for the same role; its allow-list comes from `values`
 };
-const sqlFor = (script: RoleScript, role: string): string => FILE[script].vars.reduce((s, v) => s.replaceAll(`:"${v}"`, `"${role}"`).replaceAll(`:'${v}'`, `'${role}'`), readFileSync(`infrastructure/staging/${FILE[script].file}`, "utf8"));
+/** psql's substitution of the role variable(s) and of any other `-v name=value` (`values`, quoted as :'name' only; values are test-controlled UUID lists). */
+const sqlFor = (script: RoleScript, role: string, values: Record<string, string> = {}): string => {
+  let text = FILE[script].vars.reduce((s, v) => s.replaceAll(`:"${v}"`, `"${role}"`).replaceAll(`:'${v}'`, `'${role}'`), readFileSync(`infrastructure/staging/${FILE[script].file}`, "utf8"));
+  for (const [k, v] of Object.entries(values)) { if (!/^[0-9a-f,-]*$/.test(v)) throw new Error("role script values must be UUID lists"); text = text.replaceAll(`:'${k}'`, `'${v}'`); }
+  return text;
+};
 
 /** Creates `role` (NOLOGIN) if absent and applies the scripts in order (e.g. ["app", "system"] for the worker's system role). */
-export async function roleFromScripts(owner: pg.Client, role: string, scripts: RoleScript[]): Promise<void> {
+export async function roleFromScripts(owner: pg.Client, role: string, scripts: RoleScript[], values: Record<string, string> = {}): Promise<void> {
   if (!/^[a-z][a-z0-9_]{2,62}$/.test(role)) throw new Error("bad role name");
   await owner.query(`do $$ begin if not exists (select 1 from pg_roles where rolname = '${role}') then create role ${role} nologin; end if; end $$`);
-  for (const s of scripts) await owner.query(sqlFor(s, role));
+  for (const s of scripts) await owner.query(sqlFor(s, role, values));
 }
 export async function dropRoles(owner: pg.Client, roles: string[]): Promise<void> {
   for (const r of roles) await owner.query(`drop owned by ${r}`).then(() => owner.query(`drop role if exists ${r}`)).catch(() => undefined);

@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import { ADMIN_INTELLIGENCE_ROUTES, ANALYTICS_ROUTES, INTEGRATION_CONTROL_ROUTES, ROLE_PERMISSIONS, SHARED_ROUTES, TRADING_PRIVATE_ROUTES, roleHasPermission } from "../../../packages/api-contracts/src/index";
 import { ACCOUNT, DECISION, build } from "../../support/contractHarness";
 
-const url = (p: string, req: readonly string[]): string => p.replace(/:id/g, DECISION) + (req.length ? `?${req.map((n) => `${n}=${ACCOUNT}`).join("&")}` : "");
+/** A valid value for each required query key: an account id, except the daily P&L range (v8: `from` and `to` are IST calendar dates, validated by the route). */
+const SAMPLE: Readonly<Record<string, string>> = { from: "2026-11-01", to: "2026-11-30" };
+const url = (p: string, req: readonly string[]): string => p.replace(/:id/g, DECISION) + (req.length ? `?${req.map((n) => `${n}=${SAMPLE[n] ?? ACCOUNT}`).join("&")}` : "");
 
 describe("ADMIN cannot reach private trader routes", () => {
   it("every private TRADING and analytics route answers 404 NOT_FOUND to an ADMIN session, and the data layer is never called", async () => {

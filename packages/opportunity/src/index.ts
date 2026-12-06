@@ -13,3 +13,4 @@ export * from "./correlation";
 export * from "./evidence";
 export * from "./idea";
 export * from "./ticks";
+export * from "./learnedRules";

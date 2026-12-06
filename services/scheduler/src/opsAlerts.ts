@@ -4,8 +4,8 @@ import { sql } from "drizzle-orm";
 import type { Redis } from "ioredis";
 import { Queue } from "bullmq";
 import type { Db } from "@twins/database";
-import { alertsAwaitingDelivery, budgetUncertainSummary, captureCoverageRows, listHeartbeats, markAlertDelivery, raiseAlert, recentScheduleRuns, resolveAlertsExcept, firstSlots } from "@twins/database";
-import { assessFreshness, captureCoverage, captureFactsOf, evaluateOpsAlerts, FEED_FILE_KINDS, heartbeatVerdict, HOST_DISK_ALERT, hostDiskVerdict, queueVerdict, RULE, scheduleStatus, type AuditVerifyFacts, type CanaryFacts, type ExchangeCalendar, type FeedFacts, type HeartbeatRow, type HostDiskVerdict, type PublishedSchedule, type QueueProgress, type OpsAlertCandidate, type ProviderReconciliationFacts } from "@twins/shared";
+import { alertsAwaitingDelivery, armUndeliveredAlerts, signalChannelActivity, budgetUncertainSummary, captureCoverageRows, listHeartbeats, markAlertDelivery, raiseAlert, recentScheduleRuns, resolveAlertsExcept, firstSlots } from "@twins/database";
+import { assessChannelSilence, assessFreshness, captureCoverage, captureFactsOf, evaluateOpsAlerts, FEED_FILE_KINDS, heartbeatVerdict, HOST_DISK_ALERT, hostDiskVerdict, queueVerdict, RULE, scheduleStatus, type AuditVerifyFacts, type CanaryFacts, type ExchangeCalendar, type FeedFacts, type HeartbeatRow, type HostDiskVerdict, type PublishedSchedule, type QueueProgress, type OpsAlertCandidate, type ProviderReconciliationFacts } from "@twins/shared";
 import { buildAlert, type AlertContext, type AlertSender } from "@twins/alerting";
 
 /**
@@ -20,8 +20,8 @@ import { buildAlert, type AlertContext, type AlertSender } from "@twins/alerting
  * already OPEN ops.host.disk_low open: an unreadable disk is not evidence that space came back.
  */
 type X = Pick<Db, "execute" | "transaction">;
-export interface OpsAlertDeps { db: X; redis: Redis | null; sender: AlertSender | null; context: AlertContext; statusDir: string | null; /** GR-15: the owner feed directory (TWINS_OWNER_FEED_DIR), read only; null: no feed rule */ feedDir?: string | null; /** Step 45: reads and judges the host's free disk space (never throws); absent: no disk rule */ hostDisk?: () => Promise<HostDiskVerdict>; /** Step 45 (GR-01): the pairs of providers with STORED observations of the same instrument, already judged (packages/dataquality; reads the database only, never a provider); absent: no reconciliation rule */ providerReconciliation?: (now: Date) => Promise<ProviderReconciliationFacts[]>; calendar: ExchangeCalendar; schedules: () => PublishedSchedule[]; schedulerStartedAt: Date; expectedComponents: string[]; queues: readonly string[]; now?: () => Date; log: (event: string, fields: Record<string, unknown>) => void }
-export interface OpsAlertReport { candidates: number; opened: number; touched: number; resolved: number; delivered: number; deliveryFailed: number; notConfigured: number; inputsUnavailable: string[] }
+export interface OpsAlertDeps { /** T4 (T-1): trading hours of silence before a followed SIGNAL channel alerts (null or absent: the rule is off). */ channelSilenceHours?: number | null; db: X; redis: Redis | null; sender: AlertSender | null; context: AlertContext; statusDir: string | null; /** GR-15: the owner feed directory (TWINS_OWNER_FEED_DIR), read only; null: no feed rule */ feedDir?: string | null; /** Step 45: reads and judges the host's free disk space (never throws); absent: no disk rule */ hostDisk?: () => Promise<HostDiskVerdict>; /** Step 45 (GR-01): the pairs of providers with STORED observations of the same instrument, already judged (packages/dataquality; reads the database only, never a provider); absent: no reconciliation rule */ providerReconciliation?: (now: Date) => Promise<ProviderReconciliationFacts[]>; calendar: ExchangeCalendar; schedules: () => PublishedSchedule[]; schedulerStartedAt: Date; expectedComponents: string[]; queues: readonly string[]; now?: () => Date; log: (event: string, fields: Record<string, unknown>) => void }
+export interface OpsAlertReport { candidates: number; opened: number; touched: number; resolved: number; delivered: number; deliveryFailed: number; notConfigured: number; inputsUnavailable: string[]; /** SA-12: alerts raised before a destination existed, re-armed for delivery this pass */ armed?: number }
 
 const audit = (db: Pick<Db, "execute">, type: string, alertId: string, meta: Record<string, string | number | boolean | null>): Promise<unknown> =>
   db.execute(sql`insert into audit_events (id, event_type, entity_type, entity_id, actor_type, actor_id, metadata) values (gen_random_uuid(), ${type}, 'ops_alert', ${alertId}::uuid, 'system', 'scheduler', ${JSON.stringify(meta)}::jsonb)`);
@@ -121,7 +121,9 @@ export async function evaluateOpsAlertsOnce(d: OpsAlertDeps): Promise<OpsAlertRe
   const hostDisk = d.hostDisk ? await d.hostDisk().catch(() => hostDiskVerdict({ readable: false, reason: "UNREADABLE" })) : undefined;
   // Step 45 (GR-01): provider reconciliation over STORED observations (no provider call); unreadable = an unavailable input (nothing resolves on it)
   const reconciliation = d.providerReconciliation ? await d.providerReconciliation(now).catch(() => { unavailable.push("provider_reconciliation"); return undefined; }) : undefined;
-  const candidates: OpsAlertCandidate[] = evaluateOpsAlerts({ now: now.getTime(), components, queues, schedules, budgets, backup, redisOk: d.redis ? redisOk : true, canary, audit: auditVerify, feeds, ...(capture ? { capture } : {}), ...(hostDisk ? { hostDisk } : {}), ...(reconciliation ? { reconciliation } : {}) });
+  // T4 (T-1): followed SIGNAL channels that posted nothing for N trading hours (signal-channel-silence-v1); unreadable = an unavailable input (nothing resolves on it)
+  const channelSilence = d.channelSilenceHours ? await signalChannelActivity(d.db).then((rows) => assessChannelSilence(rows, now, d.calendar, d.channelSilenceHours as number)).catch(() => { unavailable.push("signal_channels"); return undefined; }) : undefined;
+  const candidates: OpsAlertCandidate[] = evaluateOpsAlerts({ now: now.getTime(), components, queues, schedules, budgets, backup, redisOk: d.redis ? redisOk : true, canary, audit: auditVerify, feeds, ...(capture ? { capture } : {}), ...(channelSilence ? { channelSilence } : {}), ...(hostDisk ? { hostDisk } : {}), ...(reconciliation ? { reconciliation } : {}) });
   const r: OpsAlertReport = { candidates: candidates.length, opened: 0, touched: 0, resolved: 0, delivered: 0, deliveryFailed: 0, notConfigured: 0, inputsUnavailable: unavailable };
 
   for (const c of candidates) {
@@ -142,6 +144,8 @@ export async function evaluateOpsAlertsOnce(d: OpsAlertDeps): Promise<OpsAlertRe
   }
   // external delivery: only what the sender CONFIRMS is DELIVERED
   if (d.sender) {
+    // SA-12: alerts raised while no destination existed (before this host had one, or by the worker, which sends nothing) are owed a delivery now
+    for (const a of await armUndeliveredAlerts(d.db)) { r.armed = (r.armed ?? 0) + 1; await audit(d.db, "ops.alert.delivery_armed", a.id, { rule: a.ruleId, severity: a.severity }); }
     for (const a of await alertsAwaitingDelivery(d.db, 5, 5 * 60_000)) {
       const payload = buildAlert({ event: a.ruleId.replace(/[^a-z0-9_.]/g, "_").slice(0, 60), severity: a.severity, code: a.ruleId.split(".").slice(-1)[0] ?? "ops_alert", summary: a.summary, details: { ...a.details, kind: a.subject.slice(0, 60) } }, d.context, now);
       let ok = false; try { ok = await d.sender.send(payload); } catch { ok = false; }

@@ -1,15 +1,7 @@
 import Link from "next/link";
-import { EmptyArt, Logo } from "@/ui/art";
+import { Compass } from "lucide-react";
+
+export const metadata = { title: "Not found" };
 export default function NotFound() {
-  return (
-    <main className="login" id="main">
-      <div className="panel notfound">
-        <div className="brand"><Logo /><div><b>TWINS</b></div></div>
-        <EmptyArt kind="search" />
-        <h1>Page not found</h1>
-        <p className="small muted">This page does not exist, or is not available to you.</p>
-        <p className="m-0"><Link className="btn primary" href="/">Back to start</Link></p>
-      </div>
-    </main>
-  );
+  return <main className="auth-main" id="main"><div className="auth-card"><div className="state"><span className="state-icon" aria-hidden><Compass /></span><h1 className="page-title">Page not found</h1><p>This address does not exist in TWINS.</p><Link className="btn" href="/">Go home</Link></div></div></main>;
 }

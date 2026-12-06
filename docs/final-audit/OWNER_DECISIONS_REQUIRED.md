@@ -32,6 +32,8 @@ Financial risk policy impact: NO CHANGE. No option below changes capital, sizing
 - **Recommendation:** (a). Completing the sign-in is owner-only. The fix to the schedule error and an alert on repeated failure are engineering work that needs the owner's yes.
 - **Risk:** low. Market data is read-only, and this changes no risk rule.
 - **If no decision:** no market data, no research, no decisions and no paper trades for any user. The failures stay silent (info-level logs).
+- **Update, completion pass (4 Dec 2026, `COMPLETION_PASS_2026-12-04.md`):** the engineering half of (a) is done in the repository, not deployed. The listing failed because the schedules run outside any request and the API role may not bind a user there (42501 on every tick). Migration 0108 and the new `twins_feed_schedule` role fix it, and repeated failures now alert. What remains is yours: approve the deploy, then the daily Kite sign-in and the RSS licences.
+- **Opportunity scanner (AI-03, new switch):** the scheduler never queued a scan because the VPS compose file hard-coded it off. It is now `OPPORTUNITY_SCANNER=on|off` in `switches.env`, default off (today's behaviour). Turning it on creates research candidates from the owner feed's bars every 15 minutes in market hours; everything after them (strategy gate, risk, your review, distribution) is unchanged. Recommendation: on, after the feed has worked for a day.
 
 ### OD-02 Market-data licence scope
 - **Evidence:** `FEED_OWNER` is set, so OWNER_ONLY scope is active (VERIFIED 4 Dec). Market-derived reads and decisions are refused to every user except the owner and co-holders; `FEED_COHOLDERS` is empty.
@@ -53,6 +55,7 @@ Financial risk policy impact: NO CHANGE. No option below changes capital, sizing
 - **Recommendation:** (a) now, (b) once OD-07 is decided.
 - **Risk:** more alert noise. The capture-gap rule must first be fixed so it clears (T-7).
 - **If no decision:** critical events are recorded but nobody is told.
+- **Update, completion pass (4 Dec 2026):** (a) needed no new routing: the relay was configured, but an alert raised while no destination existed kept `NOT_CONFIGURED` for ever, and the worker raises its CRITICAL integrity alert with no sender by design. Fixed in the repository (not deployed): the scheduler re-arms such alerts and delivers them. Expect one delivery of each open alert after the deploy, including the capture-gap alert, whose cause (T-7) is still to be confirmed from production data.
 
 ### OD-05 Key escrow
 - **Evidence:** the off-host backup upload was verified on 3 Dec 18:14 UTC (daily, weekly, monthly). There is no evidence that the age private identity or the vault key ring is held off-host. There is no restore-drill timer.

@@ -40,20 +40,30 @@ export interface LiveEngineDeps {
   /** The server's own revalidation of the decision and its approval at the moment of sending (approved, unexpired, still qualified, risk re-check passes, owner). */
   revalidate: (o: { userId: string; decisionId: string; approvalId: string; terms: LiveOrderIntent }) => Promise<{ ok: boolean; reasons: string[] }>;
   alert?: (a: LiveAlert) => void;
+  /**
+   * Owner decision 5 Dec 2026 (per-trader live trading): the ONLY way a BROKER adapter passes the gate. The per-trader service supplies it and re-computes, at every call, the trader's
+   * live activation (packages/brokers/src/activation.ts: master switch on, trader selected LIVE, verified broker with a valid session, kill switch off, limits configured). Absent = refused.
+   */
+  brokerGate?: () => Promise<{ allowed: boolean; reasons: string[] }>;
 }
 export type SubmitOutcome =
   | { status: "REFUSED"; reasons: string[]; checks: LiveCheck[] }
   | { status: "DUPLICATE" | "ACKNOWLEDGED" | "REJECTED" | "UNKNOWN"; order: LiveOrderRecord };
 
-/** The gate in front of every broker. A real broker is refused here with no exception: no setting, flag or environment value opens it (decision D24). */
-export function liveAdapterGate(a: Pick<BrokerExecutionAdapter, "kind">): { allowed: boolean; reasons: string[] } {
-  return a.kind === "MOCK" ? { allowed: true, reasons: [] } : { allowed: false, reasons: ["real_broker_execution_not_authorised"] };
+/**
+ * The gate in front of every broker. A MOCK adapter always passes. A real (BROKER) adapter passes ONLY when the engine was given a `brokerGate` and it answers allowed now (owner decision
+ * 5 Dec 2026, replacing D24's unconditional refusal); with no gate, or a gate that fails or throws, it is refused. Environment values alone never open it.
+ */
+export function liveAdapterGate(a: Pick<BrokerExecutionAdapter, "kind">, broker?: { allowed: boolean; reasons: string[] } | null): { allowed: boolean; reasons: string[] } {
+  if (a.kind === "MOCK") return { allowed: true, reasons: [] };
+  if (broker && broker.allowed === true) return { allowed: true, reasons: [] };
+  return { allowed: false, reasons: broker?.reasons.length ? ["real_broker_execution_not_authorised", ...broker.reasons] : ["real_broker_execution_not_authorised"] };
 }
 const canon = (v: unknown): string => JSON.stringify(v, (_k, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
 export const liveTermsHash = (t: LiveOrderIntent): string => createHash("sha256").update(canon(t)).digest("hex");
 /** Exact decimal check that a price sits on the tick grid (never floating point). null when it cannot be decided. */
 export function onGrid(price: number, tick: string): boolean | null {
-  const p = String(price), dec = (s: string): number => (s.includes(".") ? s.split(".")[1]!.length : 0);
+  const p = String(price), dec = (s: string): number => (s.split(".")[1] ?? "").length;
   if (!/^\d+(\.\d+)?$/.test(p) || !/^\d+(\.\d+)?$/.test(tick)) return null;
   const d = Math.max(dec(p), dec(tick)), scale = (s: string): bigint => BigInt(s.replace(".", "") + "0".repeat(d - dec(s))), t = scale(tick);
   return t === 0n ? null : scale(p) % t === 0n;
@@ -65,11 +75,16 @@ export class LiveExecutionEngine {
   constructor(private readonly d: LiveEngineDeps) { this.policy = { ...DEFAULT_LIVE_POLICY, ...(d.policy ?? {}) }; }
   private now(): Date { return (this.d.now ?? (() => new Date()))(); }
   private alert(a: LiveAlert): void { try { this.d.alert?.(a); } catch { /* an alert sink can never break execution */ } }
+  private async gate(): Promise<{ allowed: boolean; reasons: string[] }> {
+    if (this.d.adapter.kind === "MOCK") return liveAdapterGate(this.d.adapter);
+    const g = this.d.brokerGate ? await this.d.brokerGate().catch(() => ({ allowed: false, reasons: ["live_activation_unreadable"] })) : null;
+    return liveAdapterGate(this.d.adapter, g);
+  }
 
   /** Step 1. Reads the broker and checks the order. Sends nothing and writes nothing. */
   async preview(t: LiveOrderIntent): Promise<LivePreview> {
     const checks: LiveCheck[] = [], add = (name: string, ok: boolean, detail: string): void => { checks.push({ name, ok, detail }); }, a = this.d.adapter, nowMs = this.now().getTime();
-    const gate = liveAdapterGate(a); add("broker", gate.allowed, gate.allowed ? "a mock broker: nothing real is sent" : "a real broker: live execution is not authorised");
+    const gate = await this.gate(); add("broker", gate.allowed, !gate.allowed ? "a real broker: live execution is not active for this trader" : a.kind === "MOCK" ? "a mock broker: nothing real is sent" : "your own broker: a REAL order");
     add("order_type", t.orderType === "LIMIT" || t.orderType === "SL" || this.policy.allowMarketOrders, t.orderType === "MARKET" || t.orderType === "SL-M" ? "market orders are not sent (policy)" : "limit order");
     const needsLimit = t.orderType === "LIMIT" || t.orderType === "SL", needsTrigger = t.orderType === "SL" || t.orderType === "SL-M";
     add("prices_present", (!needsLimit || (t.limitPrice !== null && t.limitPrice > 0)) && (!needsTrigger || (t.triggerPrice !== null && t.triggerPrice > 0)), "a limit price for limit orders, a trigger price for stop orders");
@@ -98,7 +113,7 @@ export class LiveExecutionEngine {
   /** Steps 2 and 3. Sends the order the person confirmed, after every check passes again now. Idempotent per user, decision and terms. */
   async submit(o: { userId: string; decisionId: string; approvalId: string; terms: LiveOrderIntent; confirmedTermsHash: string }): Promise<SubmitOutcome> {
     const refused = (reasons: string[], checks: LiveCheck[] = []): SubmitOutcome => ({ status: "REFUSED", reasons, checks });
-    const gate = liveAdapterGate(this.d.adapter); if (!gate.allowed) return refused(gate.reasons);
+    const gate = await this.gate(); if (!gate.allowed) return refused(gate.reasons);
     const termsHash = liveTermsHash(o.terms); if (o.confirmedTermsHash !== termsHash) return refused(["confirmation_does_not_match_terms"]);
     const key = createHash("sha256").update(`${o.userId}|${o.decisionId}|${termsHash}`).digest("hex").slice(0, 20); // fits a broker order tag
     const existing = await this.d.ledger.byKey(o.userId, key);
@@ -131,16 +146,16 @@ export class LiveExecutionEngine {
       const b = (r.brokerOrderId ? book.find((x) => x.brokerOrderId === r.brokerOrderId) : undefined) ?? book.find((x) => x.tag === r.key);
       if (!b) {
         if (r.state === "UNKNOWN" || r.state === "SUBMITTING") {
-          const first = Date.parse(r.events[0]!.at);
-          if (at.getTime() - first >= this.policy.unknownGraceMs) { await this.d.ledger.append(r.userId, r.id, { at, type: "NOT_PLACED", detail: { reason: "not in the broker's order book after the grace period" }, patch: { state: "NOT_PLACED" } }); changed++; }
+          const firstAt = r.events[0]?.at, first = firstAt === undefined ? Number.NaN : Date.parse(firstAt); // no recorded start: never aged out, stays UNKNOWN for a person
+          if (Number.isFinite(first) && at.getTime() - first >= this.policy.unknownGraceMs) { await this.d.ledger.append(r.userId, r.id, { at, type: "NOT_PLACED", detail: { reason: "not in the broker's order book after the grace period" }, patch: { state: "NOT_PLACED" } }); changed++; }
           else stillUnknown++;
         } else { missing.push(r.id); this.alert({ severity: "CRITICAL", code: "LIVE_ORDER_MISSING_AT_BROKER", detail: `order ${r.id} (${r.brokerOrderId}) is not in the broker's order book` }); }
         continue;
       }
       changed += await this.apply(r, b, at);
     }
-    // orphans: broker orders no TWINS record accounts for (checked against every record, open or closed, of every user)
-    const all = await this.d.ledger.list(null), known = new Set(all.flatMap((r) => [r.brokerOrderId, r.key]).filter(Boolean) as string[]);
+    // orphans: broker orders no TWINS record accounts for (checked against every record, open or closed, of this user; an operator's run (null) checks every user's). Each trader has their own broker account.
+    const all = await this.d.ledger.list(userId), known = new Set(all.flatMap((r) => [r.brokerOrderId, r.key]).filter(Boolean) as string[]);
     const orphans = book.filter((b) => !known.has(b.brokerOrderId) && !(b.tag && known.has(b.tag))).map((b) => b.brokerOrderId);
     if (orphans.length) this.alert({ severity: "CRITICAL", code: "LIVE_ORPHAN_BROKER_ORDERS", detail: `${orphans.length} order(s) at the broker were not placed by TWINS` });
     return { checked: mine.length, changed, stillUnknown, missingAtBroker: missing, orphans };
@@ -178,7 +193,7 @@ export class LiveExecutionEngine {
   async modify(userId: string, id: string, change: { quantity?: number; limitPrice?: number }): Promise<{ ok: boolean; reason: string | null; order: LiveOrderRecord | null }> {
     const r = await this.d.ledger.get(userId, id); if (!r) return { ok: false, reason: "not_found", order: null };
     if (!r.brokerOrderId || TERMINAL_LIVE_STATES.includes(r.state)) return { ok: false, reason: "not_open", order: r };
-    if (!liveAdapterGate(this.d.adapter).allowed) return { ok: false, reason: "real_broker_execution_not_authorised", order: r };
+    if (!(await this.gate()).allowed) return { ok: false, reason: "real_broker_execution_not_authorised", order: r };
     try { await this.d.assertOrderAllowed("live.modify"); } catch { return { ok: false, reason: "trading_halted_or_disabled", order: r }; }
     const ap = r.request, inst = await this.d.adapter.instrument(ap.contract).catch(() => null);
     const bad = ((): string | null => {

@@ -16,6 +16,7 @@
 import type { CollectionRunRow, IntegrationInstanceRow } from "@twins/database";
 import { accessBlocks, collectable, sourceById } from "./sourceCatalogue.js";
 import { reviewedSourceOf } from "./sourceService.js";
+import { errorCodeOf, FailureStreak, type ScheduleAlertSink } from "../integrations/scheduleFailures.js";
 
 export const FEED_SCHEDULE_VERSION = "nw02-feed-schedule-v1";
 /** Ceiling of the failure back-off (owner decision: a conservative default; a failing feed is retried at most once a day). */
@@ -87,9 +88,17 @@ export interface FeedScheduleDeps {
   safety?: () => Promise<string | null>;
   now?: () => Date;
   log?: (event: string, fields: Record<string, string | number | boolean | null>) => void;
+  /** Final-audit completion (B-18, AI-12): told ONCE when FEED_SCHEDULE_FAILING_TICKS ticks in a row failed (an owner's connections could not be listed, or every collection failed). */
+  alert?: ScheduleAlertSink;
   maxPerTick?: number;
+  /** T4 (news-auto-enable-v1, ./autoEnable.ts): turns an approved, never-enabled feed connection on through the Hub's enable path. Absent: approved connections wait for the button, as before. */
+  autoEnable?: (ownerId: string, instanceId: string) => Promise<string>;
 }
-export interface FeedTickSummary { considered: number; refused: Record<string, number>; notDue: Record<string, number>; started: number; reused: number; failed: number; skipped: string | null }
+export interface FeedTickSummary { /** T4: connections turned on after their licence approval in this tick */ autoEnabled?: number; considered: number; refused: Record<string, number>; notDue: Record<string, number>; started: number; reused: number; failed: number; skipped: string | null; lastError?: string }
+/** A tick FAILED when something failed and nothing was started or reused (a safety skip is not a failure: it is the owner's switch). */
+export const feedTickFailed = (s: FeedTickSummary): boolean => s.skipped === null && s.failed > 0 && s.started + s.reused + (s.autoEnabled ?? 0) === 0;
+/** Consecutive failing ticks before the one operator alert (with the default one-minute tick: five minutes). */
+export const FEED_SCHEDULE_FAILING_TICKS = 5;
 
 /** One pass: every named owner's feed connections; at most `maxPerTick` collections started. Errors are counted per connection, never thrown. */
 export async function runFeedScheduleTick(d: FeedScheduleDeps): Promise<FeedTickSummary> {
@@ -99,11 +108,16 @@ export async function runFeedScheduleTick(d: FeedScheduleDeps): Promise<FeedTick
   if (refusal) { s.skipped = refusal; log("news.feed_schedule.skipped", { reason: refusal }); return s; }
   for (const owner of d.owners) {
     let instances: IntegrationInstanceRow[];
-    try { instances = await d.listInstances(owner); } catch { s.failed++; log("news.feed_schedule.owner_failed", { owner: owner.slice(0, 8) }); continue; }
+    try { instances = await d.listInstances(owner); } catch (e) { s.failed++; s.lastError = errorCodeOf(e); log("news.feed_schedule.owner_failed", { owner: owner.slice(0, 8), code: s.lastError }); continue; }
     for (const inst of instances) {
       if (inst.providerId !== "news-feed") continue;
       s.considered++;
       const why = feedScheduleRefusal(inst);
+      if (why === "NOT_ENABLED" && d.autoEnable) { // T4: an administrator's licence approval starts collection without a second visit (news-auto-enable-v1)
+        let outcome = "FAILED"; try { outcome = await d.autoEnable(owner, inst.id); } catch (e) { outcome = `FAILED_${errorCodeOf(e)}`.slice(0, 40); }
+        if (outcome === "ENABLED") { s.autoEnabled = (s.autoEnabled ?? 0) + 1; log("news.feed_schedule.auto_enabled", { instance: inst.id.slice(0, 8) }); continue; } // collected from the next tick
+        if (outcome !== "NO_APPROVAL" && outcome !== "TURNED_OFF_BY_A_PERSON") log("news.feed_schedule.auto_enable_waiting", { instance: inst.id.slice(0, 8), outcome });
+      }
       if (why) { s.refused[why] = (s.refused[why] ?? 0) + 1; continue; }
       if (s.started + s.reused >= cap) { s.notDue["TICK_CAP"] = (s.notDue["TICK_CAP"] ?? 0) + 1; continue; }
       try {
@@ -115,8 +129,8 @@ export async function runFeedScheduleTick(d: FeedScheduleDeps): Promise<FeedTick
         if (r.created) s.started++; else s.reused++;
         log("news.feed_schedule.collected", { instance: inst.id.slice(0, 8), status: r.run.status, created: r.created, code: r.run.errorCode });
       } catch (e) {
-        s.failed++;
-        log("news.feed_schedule.collect_failed", { instance: inst.id.slice(0, 8), error: e instanceof Error ? e.name : "Error" });
+        s.failed++; s.lastError = errorCodeOf(e);
+        log("news.feed_schedule.collect_failed", { instance: inst.id.slice(0, 8), error: e instanceof Error ? e.name : "Error", code: s.lastError });
       }
     }
   }
@@ -127,12 +141,16 @@ export async function runFeedScheduleTick(d: FeedScheduleDeps): Promise<FeedTick
 export function startFeedSchedule(cfg: FeedScheduleConfig, d: Omit<FeedScheduleDeps, "owners">): () => void {
   if (!cfg.enabled) { d.log?.("news.feed_schedule.disabled", { version: FEED_SCHEDULE_VERSION }); return () => undefined; }
   let busy = false;
+  const streak = new FailureStreak({ threshold: FEED_SCHEDULE_FAILING_TICKS, event: "news.feed_schedule_failing", code: "NEWS_FEED_SCHEDULE_FAILING", summary: "The TWINS news-feed schedule has failed on every tick for several minutes: no RSS/Atom news is being collected.", ...(d.alert ? { alert: d.alert } : {}), ...(d.log ? { log: d.log } : {}) });
   const timer = setInterval(() => {
     if (busy) return;
     busy = true;
     runFeedScheduleTick({ ...d, owners: cfg.owners })
-      .then((s) => d.log?.("news.feed_schedule.tick", { considered: s.considered, started: s.started, reused: s.reused, failed: s.failed, skipped: s.skipped }))
-      .catch(() => d.log?.("news.feed_schedule.tick_failed", {}))
+      .then((s) => {
+        d.log?.("news.feed_schedule.tick", { autoEnabled: s.autoEnabled ?? 0, considered: s.considered, started: s.started, reused: s.reused, failed: s.failed, skipped: s.skipped, ...(s.lastError ? { code: s.lastError } : {}) });
+        if (feedTickFailed(s)) streak.fail(s.lastError ?? "UNKNOWN"); else if (s.skipped === null) streak.ok();
+      })
+      .catch((e: unknown) => { const code = errorCodeOf(e); d.log?.("news.feed_schedule.tick_failed", { code }); streak.fail(code); })
       .finally(() => { busy = false; });
   }, cfg.tickMs);
   timer.unref?.();

@@ -862,7 +862,7 @@ class LiveTradingGuard(unittest.TestCase):
 
     def test_refuses_before_anything_else_happens(self):
         with mock.patch.object(t1, "TdTransport", side_effect=AssertionError("must not be constructed")):
-            code, _ = self._run({"LIVE_TRADING": "true"})
+            code, _ = self._run({"LIVE_TRADING": "TRUE"})  # malformed (a well-formed "true" is the live master switch since 5 Dec 2026)
         self.assertEqual(code, 81)
 
     def test_fails_closed_when_the_shared_guard_cannot_be_loaded(self):

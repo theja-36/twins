@@ -340,8 +340,36 @@ def check_private_dir(path, what):
 
 
 def check_session_dir(path):
-    """The TDLib database lives in a private (0700) directory owned by this user that is not a symbolic link. It is created if missing."""
+    """The TDLib database lives in a private (0700) directory owned by this user that is not a symbolic link. It is created if missing.
+    Final audit SA-16: TDLib creates its own files (db.sqlite*, td.binlog, ...) with the process umask, so on the VPS they were 0644 inside the 0700 directory. Every regular file directly
+    in the directory, owned by this user and not a link, is narrowed to 0600 (owner read/write) before the client starts; the directory itself stays the only barrier as before. Files TDLib
+    creates later inherit the 0077 umask set below."""
     check_private_dir(path, "session")
+    os.umask(0o077)
+    narrow_session_files(path)
+
+
+def narrow_session_files(path):
+    """Narrows every regular, owned, non-link file directly in `path` to 0600. Returns the number changed. Never follows a link and never touches anything it does not own."""
+    changed = 0
+    try:
+        names = os.listdir(path)
+    except OSError:
+        return 0
+    for name in names:
+        full = os.path.join(path, name)
+        try:
+            info = os.lstat(full)
+        except OSError:
+            continue
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or not (info.st_mode & 0o077):
+            continue
+        try:
+            os.chmod(full, 0o600)  # a regular file (lstat above) in a 0700 directory this user owns: nobody else can swap it for a link in between
+            changed += 1
+        except OSError:
+            continue
+    return changed
 
 
 def check_state_dir(path):
