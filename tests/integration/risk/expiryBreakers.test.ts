@@ -12,7 +12,7 @@ import { verifyAuditChains, verifyAuditChainsWithPool } from "../../../packages/
 import { createAlerter, type AlertPayload } from "../../../packages/alerting/src/index";
 import {
   breakerAlert, breakerGate, createRiskDecision, evaluateCircuitBreakers, evaluatePortfolioRisk, expireRiskDecision, expireStaleRiskDecisions, getCircuitBreakerStatus, getRiskDecision, ingestLossEvents, listRiskDecisions,
-  listStaleRiskDecisions, loadPortfolioConfig, recordLossEvent, RiskDecisionError, sizeRiskDecision, syntheticLossSource, weeklyPeriod, type BreakerEventRecord, type PortfolioOptions, type RiskDecisionInput,
+  listRecentDecisionSummaries, listStaleRiskDecisions, loadPortfolioConfig, recordLossEvent, RiskDecisionError, sizeRiskDecision, syntheticLossSource, weeklyPeriod, type BreakerEventRecord, type PortfolioOptions, type RiskDecisionInput,
 } from "../../../packages/risk/src/index";
 import { configureRuntimeState, inMemoryStateSource, type InMemoryStateSource } from "../../../packages/runtime-state/src/index";
 import { runCli } from "../../../scripts/ops/risk-control";
@@ -81,6 +81,17 @@ const cb = (asOf: Date, extra: { onBreakerEvent?: (e: BreakerEventRecord) => voi
 const types = (r: { events: BreakerEventRecord[] }) => r.events.filter((e) => e.created).map((e) => `${e.scope}:${e.eventType}`);
 
 describe("risk decision expiry", () => {
+  it("Phase 5: the list read shows a decision past its window as DUE to expire, without changing it; once housekeeping records EXPIRED, nothing is due", async () => {
+    const m = await makeSized(), now = Date.now(), find = async (asOf: Date) => (await listRecentDecisionSummaries(db(), 200, undefined, { asOf })).find((d) => d.id === m.decisionId);
+    const before = await raw(m.decisionId);
+    expect(await find(new Date(now + 29 * MIN))).toMatchObject({ status: "PENDING", expiryDue: false });
+    const due = await find(new Date(now + 31 * MIN));
+    expect(due).toMatchObject({ status: "PENDING", effectiveStatus: "PENDING", expiryDue: true }); expect(Date.parse(due!.validUntil!)).toBeLessThanOrEqual(now + 31 * MIN);
+    expect(await raw(m.decisionId)).toEqual(before); // a read changes nothing
+    const out = await expireRiskDecision(db(), m.decisionId, { asOf: new Date(now + 31 * MIN) }); expect(out.result).toBe("expired");
+    expect(await find(new Date(now + 31 * MIN))).toMatchObject({ effectiveStatus: "SUPERSEDED", validUntil: null, expiryDue: false });
+    expect((await listRecentDecisionSummaries(db(), 200, undefined, { asOf: new Date(now + 31 * MIN) })).find((d) => d.id === out.expiredId)).toMatchObject({ status: "EXPIRED", validUntil: null, expiryDue: false });
+  });
   it("a stale PENDING decision becomes a NEW EXPIRED version; the original row is untouched and nothing before the window is touched", async () => {
     const m = await makeSized();
     const before = await raw(m.decisionId);
@@ -158,6 +169,9 @@ describe("risk decision expiry", () => {
     expect(rows).toHaveLength(3);
   });
   it("the batch job is idempotent, honours dry-run, and two jobs running at once expire each decision once", async () => {
+    // The job is bounded (200 per run, oldest first) by design. In the full integration suite earlier files leave hundreds of unexpired decisions in the shared database, so on a run that starts with a backlog the two concurrent
+    // runs below would spend their whole batch on OLD rows and never reach this test's two decisions (observed: zero EXPIRED rows, no duplicates). Drain the backlog first so the concurrency assertions are about concurrency only.
+    for (let i = 0; i < 50; i += 1) if ((await expireStaleRiskDecisions(db(), { asOf: new Date(Date.now() + 31 * MIN), limit: 1000 })).expired.length === 0) break;
     const a = await makeSized(), b = await makeSized();
     const asOf = new Date(Date.now() + 31 * MIN);
     const dry = await expireStaleRiskDecisions(db(), { asOf, dryRun: true });

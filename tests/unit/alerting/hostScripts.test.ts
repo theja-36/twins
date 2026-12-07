@@ -117,7 +117,7 @@ describe("twins-alert.sh (host alert sender)", () => {
     const dead = await sink(500);
     writeFileSync(join(dir, "dead.env"), `TWINS_ALERT_WEBHOOK_URL=${dead.url}\n`);
     try { expect((await run(ALERT, ["--test", "a.b", "INFO", "svc", "code", "ok"], { TWINS_ALERT_ENV_FILE: join(dir, "dead.env") })).code).toBe(1); } finally { dead.close(); }
-  });
+  }, 20_000); // step 24: seven script runs (bash and curl each) plus curl's own 1 s retry delay against the failing sink; 1.2-2.3 s normally, past 5 s once at a load average above 30
 });
 
 describe("twins-health-check.sh", () => {

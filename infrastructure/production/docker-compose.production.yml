@@ -1,0 +1,280 @@
+# TWINS PRODUCTION stack (Phase C, infrastructure item 10). PAPER TRADING ONLY. NOTHING here has been started, built or deployed: running it is the owner's decision (OD-1: the host).
+# Differences from infrastructure/staging/docker-compose.staging.yml (which is tied to the shared Coolify/Traefik host):
+#   - its OWN TLS edge: Caddy with ACME (Let's Encrypt), host name from TWINS_HOSTNAME; the only published ports are 80 and 443, on the edge container only;
+#   - the web app (Next.js + BFF, Dockerfile.frontend) as a service; the browser talks only to the BFF, the API is on private networks and is NOT routed publicly;
+#   - every credential (database URLs, Redis URL, API key, webhook secret, the credential-VAULT KEY RING) comes from Docker SECRET FILES, never from this file or an env file:
+#     with-secrets.sh reads /run/secrets/<name> into the environment of the one process it execs (exit 78 if a configured secret is missing or empty);
+#   - health checks for every long-running service: the API's READINESS (/health/ready: database, Redis, migrations at head), the worker's and scheduler's own fresh HEARTBEAT
+#     (heartbeat-check.mjs), the web app's /login, PostgreSQL and Redis;
+#   - memory and CPU limits, json-file log rotation (10 MB x 3), read-only root file systems, no-new-privileges, all capabilities dropped.
+#
+#   cp infrastructure/production/production.env.example /etc/twins/production.env   # root:root 0600; non-secret settings only
+#   create the secret files listed under `secrets:` below in ${TWINS_SECRETS_DIR} (see docs/twins/RUNBOOK_OPERATIONS.md, "Production compose")
+#   docker compose -f infrastructure/production/docker-compose.production.yml --env-file /etc/twins/production.env config -q      # validate only
+#   docker compose ... --profile migrate run --rm migrate      # after a backup; the API stays NOT READY until the migrations are at head
+#   docker compose ... up -d
+# The scheduler is a profile (`--profile scheduler`), like staging and the local launcher: the owner switches it on. It always runs PROVIDER-FREE here (no market-data job).
+name: twins-production
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+x-hardening: &hardening
+  restart: unless-stopped
+  init: true
+  logging: *logging
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+  read_only: true
+  tmpfs: ["/tmp:size=64m,mode=1777"]
+  pids_limit: 256
+
+x-app-env: &app-env
+  # Fixed safety posture (literals: the env file cannot change them).
+  APP_ENV: production
+  TRADING_MODE: paper
+  LIVE_TRADING: "false"
+  NODE_ENV: production
+  TWINS_ENV_NAME: production
+  TWINS_IMAGE_TAG: ${TWINS_IMAGE_TAG:?set TWINS_IMAGE_TAG}
+  TWINS_ALERT_RELAY_URL: http://alert-relay:8099/v1/alert
+  TWINS_ALERT_RELAY_TOKEN: ${TWINS_ALERT_RELAY_TOKEN:-}   # the bearer the relay accepts from the internal network (empty = alerts recorded as undelivered)
+
+x-app-image: &app-image
+  image: twins-app:${TWINS_IMAGE_TAG:?set TWINS_IMAGE_TAG}   # built from infrastructure/staging/Dockerfile (the same image for api, worker, scheduler, migrate)
+  pull_policy: never
+
+x-scripts: &scripts
+  # with-secrets.sh and heartbeat-check.mjs, read-only, from the checked-out repository on the host
+  - ./with-secrets.sh:/opt/twins/with-secrets.sh:ro
+  - ./heartbeat-check.mjs:/opt/twins/heartbeat-check.mjs:ro
+
+services:
+  postgres:
+    <<: *hardening
+    image: postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea   # PostgreSQL 16.15 (same digest as staging, resolved 2026-10-21)
+    read_only: false
+    cap_add: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"]
+    environment:
+      POSTGRES_DB: twins
+      POSTGRES_USER: twins_owner
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: [postgres_password]
+    command: ["postgres", "-c", "max_connections=60", "-c", "shared_buffers=256MB", "-c", "log_min_duration_statement=1000"]
+    volumes: [twins_pgdata:/var/lib/postgresql/data]
+    networks: [backend]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U twins_owner -d twins"], interval: 10s, timeout: 5s, retries: 6, start_period: 20s }
+    stop_signal: SIGINT
+    stop_grace_period: 60s
+    mem_limit: 1g
+    cpus: 1.0
+    shm_size: 128m
+
+  redis:
+    <<: *hardening
+    image: redis:7-alpine@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499   # Redis 7.4.11 (same digest as staging)
+    user: redis
+    # BullMQ REQUIRES noeviction (an evicting policy silently drops jobs and locks); the cap bounds memory, and finished jobs are bounded by queue-retention-v1 (removeOnComplete/removeOnFail).
+    # The password is read from the secret file into a 0600 config on the tmpfs, never into the process arguments.
+    command: ["sh", "-c", "umask 077 && printf 'requirepass %s\\n' \"$$(cat /run/secrets/redis_password)\" > /tmp/redis-auth.conf && exec redis-server /tmp/redis-auth.conf --appendonly yes --maxmemory 256mb --maxmemory-policy noeviction"]
+    secrets: [redis_password]
+    volumes: [twins_redisdata:/data]
+    networks: [backend]
+    healthcheck: { test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$(cat /run/secrets/redis_password)\" redis-cli ping | grep -q PONG"], interval: 10s, timeout: 5s, retries: 6 }
+    stop_grace_period: 30s
+    mem_limit: 320m
+    cpus: 0.5
+
+  # EXPLICIT one-shot migration (owner action, after a backup): docker compose ... --profile migrate run --rm migrate
+  # packages/database/src/migrate.ts refuses (exit 1, nothing applied) a journal that drizzle would apply out of order or skip, and checks the result. Then the role scripts are applied, the
+  # readiness grant included. The owner's URL is used ONLY here and by audit-verify.
+  migrate:
+    <<: [*hardening, *app-image]
+    restart: "no"
+    profiles: ["migrate"]
+    entrypoint: ["/bin/sh", "/opt/twins/with-secrets.sh", "DATABASE_URL=db_url_owner", "REDIS_URL=redis_url", "--"]
+    command: ["node", "--import", "tsx", "/app/packages/database/src/migrate.ts"]
+    environment: *app-env
+    secrets: [db_url_owner, redis_url]
+    volumes: *scripts
+    depends_on: { postgres: { condition: service_healthy } }
+    networks: [backend]
+    mem_limit: 384m
+    cpus: 0.5
+
+  # EXPLICIT, read-only audit-chain verification (profile ops); run daily by the host's timer (see the runbook). Status + anchor files on the host, outside the database volume.
+  audit-verify:
+    <<: [*hardening, *app-image]
+    restart: "no"
+    profiles: ["ops"]
+    entrypoint: ["/bin/sh", "/opt/twins/with-secrets.sh", "DATABASE_URL=db_url_owner", "--", "node", "--import", "tsx", "/app/scripts/ops/verify-audit-chain.ts"]
+    command: ["--require-ddl-watch", "--anchor-file", "/monitor/audit-anchor.json", "--status-file", "/monitor/audit-verify.json"]
+    environment: *app-env
+    secrets: [db_url_owner]
+    volumes:
+      - ./with-secrets.sh:/opt/twins/with-secrets.sh:ro
+      - ${TWINS_MONITOR_DIR:-/var/lib/twins-monitor}:/monitor
+    depends_on: { postgres: { condition: service_healthy } }
+    networks: [backend]
+    mem_limit: 256m
+    cpus: 0.25
+
+  # The ONLY container holding the alert destination; the only one with outbound internet besides the edge. Its settings come from the env file (optional: empty = alerts are recorded as NOT_CONFIGURED).
+  alert-relay:
+    <<: [*hardening, *app-image]
+    command: ["node", "--import", "tsx", "/app/scripts/ops/alert-relay.ts"]
+    environment:
+      APP_ENV: production
+      TRADING_MODE: paper
+      LIVE_TRADING: "false"
+      NODE_ENV: production
+      TWINS_ALERT_RELAY_TOKEN: ${TWINS_ALERT_RELAY_TOKEN:-}
+      TWINS_ALERT_WEBHOOK_URL: ${TWINS_ALERT_WEBHOOK_URL:-}
+      TWINS_ALERT_WEBHOOK_SECRET: ${TWINS_ALERT_WEBHOOK_SECRET:-}
+      TWINS_ALERT_TELEGRAM_BOT_TOKEN: ${TWINS_ALERT_TELEGRAM_BOT_TOKEN:-}
+      TWINS_ALERT_TELEGRAM_CHAT_ID: ${TWINS_ALERT_TELEGRAM_CHAT_ID:-}
+    networks: [backend, alert_egress]
+    healthcheck: { test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8099/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"], interval: 15s, timeout: 5s, retries: 3 }
+    mem_limit: 128m
+    cpus: 0.25
+
+  api:
+    <<: [*hardening, *app-image]
+    entrypoint: ["/bin/sh", "/opt/twins/with-secrets.sh",
+      "DATABASE_URL=db_url_app", "TWINS_AUTH_DATABASE_URL=db_url_auth", "TWINS_PLATFORM_DATABASE_URL=db_url_platform", "REDIS_URL=redis_url",
+      "TWINS_API_KEY=api_key", "TELEGRAM_WEBHOOK_SECRET=webhook_secret", "TWINS_SECRET_KEYS=vault_keys", "TWINS_SECRET_ACTIVE_KEY=vault_active_key", "--"]
+    command: ["node", "--import", "tsx", "/app/apps/api/src/index.ts"]
+    environment:
+      <<: *app-env
+      HOST: 0.0.0.0                 # inside the container; nothing publishes this port
+      PORT: "4000"
+      TWINS_STATUS_DIR: /monitor
+      TWINS_PUBLIC_ORIGIN: https://${TWINS_HOSTNAME:?set TWINS_HOSTNAME}
+      TWINS_TELEGRAM_ALLOWED_CHAT_IDS: ${TWINS_TELEGRAM_ALLOWED_CHAT_IDS:-}
+      TWINS_TELEGRAM_OPTIONS_ONLY: "true"
+    secrets: [db_url_app, db_url_auth, db_url_platform, redis_url, api_key, webhook_secret, vault_keys, vault_active_key]
+    volumes:
+      - ./with-secrets.sh:/opt/twins/with-secrets.sh:ro
+      - ${TWINS_MONITOR_DIR:-/var/lib/twins-monitor}/export:/monitor:ro   # status files (backup, audit verification) for Operations, read-only
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    networks: [backend, web]
+    # READINESS, not just liveness: not healthy until the database and Redis answer and the migrations are at this image's head (apps/api/src/readiness.ts).
+    healthcheck: { test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"], interval: 15s, timeout: 5s, retries: 4, start_period: 60s }
+    stop_grace_period: 30s
+    mem_limit: 512m
+    cpus: 1.0
+
+  worker:
+    <<: [*hardening, *app-image]
+    entrypoint: ["/bin/sh", "/opt/twins/with-secrets.sh", "DATABASE_URL=db_url_system", "REDIS_URL=redis_url", "--"]
+    command: ["node", "--import", "tsx", "/app/services/worker/src/index.ts"]
+    environment:
+      <<: *app-env
+      TWINS_TELEGRAM_ALLOWED_CHAT_IDS: ${TWINS_TELEGRAM_ALLOWED_CHAT_IDS:-}
+      TWINS_TELEGRAM_OPTIONS_ONLY: "true"
+    secrets: [db_url_system, redis_url]
+    volumes: *scripts
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    networks: [backend]          # internal only: an accidental provider call fails closed
+    healthcheck: { test: ["CMD", "node", "/opt/twins/heartbeat-check.mjs", "worker"], interval: 30s, timeout: 10s, retries: 3, start_period: 60s }
+    stop_grace_period: 30s
+    mem_limit: 768m
+    cpus: 1.0
+
+  scheduler:
+    <<: [*hardening, *app-image]
+    profiles: ["scheduler"]
+    entrypoint: ["/bin/sh", "/opt/twins/with-secrets.sh", "DATABASE_URL=db_url_system", "REDIS_URL=redis_url", "--"]
+    command: ["node", "--import", "tsx", "/app/services/scheduler/src/index.ts"]
+    environment:
+      <<: *app-env
+      TWINS_SCHEDULER_PROVIDER_JOBS: "off"   # literal: no market-data job, no outside provider call
+      MARKET_WATCHLIST: ""
+      TWINS_OPPORTUNITY_ENABLED: "false"
+      TWINS_STATUS_DIR: /monitor
+    secrets: [db_url_system, redis_url]
+    volumes:
+      - ./with-secrets.sh:/opt/twins/with-secrets.sh:ro
+      - ./heartbeat-check.mjs:/opt/twins/heartbeat-check.mjs:ro
+      - ${TWINS_MONITOR_DIR:-/var/lib/twins-monitor}/export:/monitor:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    networks: [backend]
+    healthcheck: { test: ["CMD", "node", "/opt/twins/heartbeat-check.mjs", "scheduler"], interval: 30s, timeout: 10s, retries: 3, start_period: 60s }
+    stop_grace_period: 15s
+    mem_limit: 256m
+    cpus: 0.25
+
+  frontend:
+    <<: *hardening
+    image: twins-frontend:${TWINS_IMAGE_TAG:?set TWINS_IMAGE_TAG}   # infrastructure/production/Dockerfile.frontend
+    pull_policy: never
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+      TWINS_API_BASE_URL: http://api:4000
+      TWINS_PUBLIC_ORIGIN: https://${TWINS_HOSTNAME:?set TWINS_HOSTNAME}
+      TWINS_COOKIE_MODE: host       # secure __Host- cookies and HSTS; never the dev mode here
+    depends_on: { api: { condition: service_healthy } }
+    networks: [web, web_proxy]
+    healthcheck: { test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"], interval: 15s, timeout: 5s, retries: 4, start_period: 30s }
+    stop_grace_period: 20s
+    mem_limit: 512m
+    cpus: 1.0
+
+  # TLS edge: the ONLY published ports. The certificate is obtained and renewed by Caddy (ACME HTTP-01/TLS-ALPN-01 on 80/443); its state is in the caddy_data volume.
+  edge:
+    <<: *hardening
+    image: caddy:2.8.4-alpine   # pinned by version; resolve and pin the digest on the build host before the first start (not resolvable offline here)
+    read_only: true
+    cap_add: ["NET_BIND_SERVICE"]
+    environment:
+      TWINS_HOSTNAME: ${TWINS_HOSTNAME:?set TWINS_HOSTNAME}
+      TWINS_ACME_EMAIL: ${TWINS_ACME_EMAIL:?set TWINS_ACME_EMAIL}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    ports: ["80:80", "443:443", "443:443/udp"]
+    depends_on: { frontend: { condition: service_healthy } }
+    networks: [web_proxy, edge]
+    healthcheck: { test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:80/edge-health"], interval: 30s, timeout: 5s, retries: 3 }
+    mem_limit: 128m
+    cpus: 0.5
+
+networks:
+  backend: { internal: true }     # databases, API, worker, scheduler, relay: no route out
+  web: { internal: true }         # the web app <-> the API
+  web_proxy: { internal: true }   # the edge <-> the web app
+  edge: {}                        # the edge's own outbound (ACME) and the published ports
+  alert_egress: {}                # the alert relay's outbound only
+
+volumes:
+  twins_pgdata:
+  twins_redisdata:
+  caddy_data:
+  caddy_config:
+
+# Secret FILES (one value per file, no trailing newline needed). Host directory ${TWINS_SECRETS_DIR} (default /etc/twins/secrets), root-owned 0700; each file 0400 and owned by the uid
+# that reads it inside its container: 1000 (the image's `node` user) for the app secrets, 999 for redis_password, root for postgres_password. Compose (non-swarm) bind-mounts them read-only
+# at /run/secrets/<name>; they never appear in `docker inspect`'s environment, an image layer or this file.
+secrets:
+  postgres_password: { file: "${TWINS_SECRETS_DIR:-/etc/twins/secrets}/postgres_password" }
+  redis_password: { file: "${TWINS_SECRETS_DIR:-/etc/twins/secrets}/redis_password" }
+  db_url_owner: { file: "${TWINS_SECRETS_DIR:-/etc/twins/secrets}/db_url_owner" }
+  db_url_app: { file: "${TWINS_SECRETS_DIR:-/etc/twins/secrets}/db_url_app" }
+  db_url_auth: { file: "${TWINS_SECRETS_DIR:-/etc/twins/secrets}/db_url_auth" }
+  db_url_platform: { file: "${TWINS_SECRETS_DIR:-/etc/twins/secrets}/db_url_platform" }
+  db_url_system: { file: "${TWINS_SECRETS_DIR:-/etc/twins/secrets}/db_url_system" }
+  redis_url: { file: "${TWINS_SECRETS_DIR:-/etc/twins/secrets}/redis_url" }
+  api_key: { file: "${TWINS_SECRETS_DIR:-/etc/twins/secrets}/api_key" }
+  webhook_secret: { file: "${TWINS_SECRETS_DIR:-/etc/twins/secrets}/webhook_secret" }
+  vault_keys: { file: "${TWINS_SECRETS_DIR:-/etc/twins/secrets}/vault_keys" }               # the credential-vault KEY RING as JSON {"<id>":"<base64 key>",...}; escrow it (OD-4)
+  vault_active_key: { file: "${TWINS_SECRETS_DIR:-/etc/twins/secrets}/vault_active_key" }   # the id of the active key

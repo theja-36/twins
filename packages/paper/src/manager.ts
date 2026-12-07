@@ -1,9 +1,12 @@
 import type { PaperConfig } from "./config";
-import type { CloseReason, PaperExit, PaperTrade, Side, Tick, TradeEvent } from "./types";
+import type { CloseReason, EntryType, PaperExit, PaperTrade, Side, Tick, TradeEvent } from "./types";
 
 /**
  * Trade management for PAPER trades: simulated entry fill, stop loss, up to three partial targets, break-even stop and trailing stop. Pure functions over a JSON value: no clock, no
  * database, no network, no broker. Conservative on a single price: the stop is checked before targets, fills are never better than the limit, and slippage is always adverse.
+ * Step 45: a pending entry is a LIMIT entry (the default) or a STOP entry (`entryType: "STOP"`), which waits for the price to trade through its trigger and then fills at the observed price
+ * (with adverse slippage; never at the trigger; never at or beyond the first target). A stop entry expires, is cancelled on a stop-loss breach and at the session end exactly as a limit entry
+ * is (the same code path). Nothing in this package creates one yet: `tradeFromDecision` (service.ts) always makes a limit entry, because a risk decision carries no entry type.
  */
 export class PaperTradeError extends Error {
   constructor(readonly code: string) { super(`invalid paper trade: ${code}`); }
@@ -12,11 +15,12 @@ const sgn = (s: Side): 1 | -1 => (s === "BUY" ? 1 : -1);
 const round = (x: number): number => Math.round(x * 1e6) / 1e6;
 const posNum = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x) && x > 0;
 
-export interface NewTrade { id: string; riskDecisionId: string; symbol: string; side: Side; quantity: number; entryPrice: number; stop: number; targets: number[]; now: string }
+export interface NewTrade { id: string; riskDecisionId: string; symbol: string; side: Side; quantity: number; entryPrice: number; stop: number; targets: number[]; now: string; /** step 45: LIMIT when absent. STOP makes `entryPrice` a trigger (see EntryType). */ entryType?: EntryType }
 
 export function createTrade(i: NewTrade): { trade: PaperTrade; events: TradeEvent[] } {
   if (!/^[A-Za-z0-9 _&.:-]{1,64}$/.test(i.symbol)) throw new PaperTradeError("symbol");
   if (i.side !== "BUY" && i.side !== "SELL") throw new PaperTradeError("side");
+  if (i.entryType !== undefined && i.entryType !== "LIMIT" && i.entryType !== "STOP") throw new PaperTradeError("entry_type");
   if (!Number.isInteger(i.quantity) || i.quantity < 1 || i.quantity > 10_000_000) throw new PaperTradeError("quantity");
   if (![i.entryPrice, i.stop, ...i.targets].every(posNum)) throw new PaperTradeError("price");
   if (i.targets.length < 1 || i.targets.length > 3) throw new PaperTradeError("targets");
@@ -25,11 +29,11 @@ export function createTrade(i: NewTrade): { trade: PaperTrade; events: TradeEven
   let prev = i.entryPrice;
   for (const t of i.targets) { if (s * (t - prev) <= 0) throw new PaperTradeError("target_order"); prev = t; }
   const trade: PaperTrade = {
-    id: i.id, riskDecisionId: i.riskDecisionId, symbol: i.symbol, side: i.side, quantity: i.quantity, entryPrice: i.entryPrice, initialStop: i.stop, stop: i.stop, targets: [...i.targets],
+    id: i.id, riskDecisionId: i.riskDecisionId, symbol: i.symbol, side: i.side, quantity: i.quantity, entryPrice: i.entryPrice, ...(i.entryType === "STOP" ? { entryType: "STOP" as const } : {}), initialStop: i.stop, stop: i.stop, targets: [...i.targets],
     state: "PENDING_ENTRY", fillPrice: null, remainingQuantity: i.quantity, targetsHit: 0, trailingActive: false, extreme: null, worst: null, realizedPnl: 0, exits: [], createdAt: i.now,
     openedAt: null, closedAt: null, closeReason: null, cancelReason: null,
   };
-  return { trade, events: [{ type: "CREATED", at: i.now, price: i.entryPrice, quantity: i.quantity, detail: { side: i.side, stop: i.stop, targets: i.targets.length } }] };
+  return { trade, events: [{ type: "CREATED", at: i.now, price: i.entryPrice, quantity: i.quantity, detail: { side: i.side, stop: i.stop, targets: i.targets.length, ...(i.entryType === "STOP" ? { entryType: "STOP" } : {}) } }] };
 }
 
 /** Quantity closed at target index `i` (0-based) of `n` targets: the configured fraction of the original quantity, the last target takes everything that remains. */
@@ -70,6 +74,21 @@ export function step(trade: PaperTrade, tick: Tick, cfg: PaperConfig): { trade: 
     if (s * (tick.price - t.initialStop) <= 0) {
       t = { ...t, state: "CANCELLED", cancelReason: "STOP_BREACHED_BEFORE_ENTRY", closedAt: tick.at };
       return { trade: t, events: [{ type: "CANCELLED", at: tick.at, price: tick.price, quantity: null, detail: { reason: "STOP_BREACHED_BEFORE_ENTRY" } }] };
+    }
+    if (t.entryType === "STOP") {
+      // step 45, a STOP entry: nothing fills until the observed price is at or THROUGH the trigger (BUY: at or above; SELL: at or below). The fill is the OBSERVED price with adverse slippage, never the trigger:
+      // after a gap through the trigger the fill is the gap price. (The stop-loss check above cannot fire on the same tick: the trigger lies on the entry side of the stop.)
+      // Two things keep it honest. (1) Only a price observed at or after the trade was created can trigger it: an older price says nothing about a move since. (2) A fill at or beyond the FIRST TARGET is not
+      // made: every other entry fills between the stop and target 1 (a limit never fills worse than its limit), and a trade opened beyond target 1 would at once book that target at a price the market did
+      // not trade at while the trade was open. Such a gap leaves the entry pending (it may fill if the price comes back inside target 1; otherwise it expires like any pending entry).
+      if (s * (tick.price - t.entryPrice) >= 0 && Date.parse(tick.at) >= Date.parse(t.createdAt)) {
+        const fill = round(tick.price * (1 + s * bps));
+        if (s * ((t.targets[0] as number) - fill) > 0) {
+          t = { ...t, state: "OPEN", fillPrice: fill, openedAt: tick.at, extreme: fill, worst: fill };
+          events.push({ type: "ENTRY_FILLED", at: tick.at, price: fill, quantity: t.quantity, detail: { entryType: "STOP", trigger: t.entryPrice, observed: tick.price } });
+        }
+      }
+      return { trade: t, events };
     }
     if (s * (t.entryPrice - tick.price) >= 0) { // BUY: price at or below the limit; SELL: at or above
       const fill = round(s === 1 ? Math.min(t.entryPrice, tick.price * (1 + bps)) : Math.max(t.entryPrice, tick.price * (1 - bps))); // never worse than the limit

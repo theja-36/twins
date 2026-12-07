@@ -105,7 +105,8 @@ export function signalIntegrityAgent(rules: AgentRulesConfig): AgentDefinition {
       // ── revisions ──
       c.check();
       const rev = sc.revision ?? {};
-      if (!sc.messageLinked || !rev.known) c.add("CAUTION", "REVISION_STATE_UNKNOWN", "The signal is not linked to a stored message, so its revision state cannot be checked.");
+      // 5 Dec 2026 (e2e agent test): a Telegram candidate IS linked to its stored message but its research input carries no revision state; the summary used to say "not linked", which was false. Same code and severity.
+      if (!sc.messageLinked || !rev.known) c.add("CAUTION", "REVISION_STATE_UNKNOWN", sc.messageLinked ? "The signal is linked to a stored message, but its revision state was not supplied, so it cannot be checked." : "The signal is not linked to a stored message, so its revision state cannot be checked.");
       else {
         if (rev.state === "superseded") c.add("BLOCKING", "REVISION_SUPERSEDED", "A newer revision of this message exists; this version is not actionable.");
         else if (rev.state === "ambiguous") c.add(rules.signal.ambiguousRevision, "REVISION_AMBIGUOUS", "The revisions of this message cannot be ordered reliably.");

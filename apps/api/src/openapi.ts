@@ -20,6 +20,7 @@ export const openApiDocument: Json = {
   components: { securitySchemes: { bearerAuth: { type: "http", scheme: "bearer", description: "TWINS_API_KEY" }, adminBearer: { type: "http", scheme: "bearer", description: "TWINS_ADMIN_API_KEY (a different, longer token; the admin route does not exist unless it is configured)" } } },
   paths: {
     "/health": { get: { tags: ["health"], summary: "Liveness (no auth)", responses: { "200": ok("status, service, appEnv, tradingMode, liveTradingEnabled") } } },
+    "/health/ready": { get: { tags: ["health"], summary: "Readiness (no auth, no detail): database, Redis and migrations at this code's head", responses: { "200": ok("{ status: \"ready\" }"), "503": { description: "{ status: \"not_ready\" } (which check failed is logged, never returned)" } } } },
     "/health/status": { get: read("health", "Database, Redis, runtime controls, outbox counts, last backup and audit verification", ok("status document")) },
     "/risk/decisions": { get: read("risk", "Recent risk decisions (newest first)", ok("{ decisions: DecisionSummary[] }"), [limit(200, 50), { name: "status", in: "query", schema: { type: "string", enum: ["PENDING", "APPROVED_FOR_REVIEW", "REJECTED", "EXPIRED", "SUPERSEDED"] } }]) },
     "/risk/decisions/{id}/summary": { get: read("risk", "One decision (safe fields only)", ok("DecisionSummary"), [uuid]) },

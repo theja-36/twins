@@ -4,9 +4,30 @@
     "outDir": "dist",
     "rootDir": "src"
   },
-  "references": [
+  "references": [{ "path": "../../packages/brokers" }, { "path": "../../packages/dataquality" }, { "path": "../../packages/confidence" },{ "path": "../../packages/webintel" }, { "path": "../../packages/entities" }, { "path": "../../packages/opportunity" }, 
+    {
+      "path": "../../packages/kite"
+    },
+    {
+      "path": "../../packages/signals"
+    },
+    {
+      "path": "../../packages/execution"
+    },
+    {
+      "path": "../../packages/outcomes"
+    }, { "path": "../../packages/quant" },
+    {
+      "path": "../../packages/planning"
+    },
+    {
+      "path": "../../packages/decision"
+    },
     {
       "path": "../../packages/alerting"
+    },
+    {
+      "path": "../../packages/auth"
     },
     {
       "path": "../../packages/audit-chain"

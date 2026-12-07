@@ -1,0 +1,249 @@
+{
+ "_note": "Captured from the REAL route GET /decisions/:id (twinsPlan) by tests/integration/auth/twinsPlan.test.ts (R5_CAPTURE=1). SYNTHETIC candidate and decision on a throwaway database.",
+ "before": {
+  "version": "twins-plan-v1",
+  "caseRef": {
+   "candidateId": "42928836-7c48-431c-9f88-62e36b6dfee3",
+   "decisionId": "34691930-580e-46eb-ac36-b455212fd2b3",
+   "origin": "INDEPENDENT"
+  },
+  "sourcePlan": {
+   "entry": {
+    "kind": "at",
+    "low": 100,
+    "high": 100
+   },
+   "stop": 98,
+   "targets": [
+    104,
+    108,
+    112
+   ],
+   "note": "the setup's levels as the candidate recorded them; TWINS never changes them"
+  },
+  "entry": {
+   "trigger": "at",
+   "permittedRange": {
+    "low": 100,
+    "high": 100
+   },
+   "validFrom": "2026-11-28T12:34:41.870Z",
+   "validUntil": "2031-01-06T05:15:00.000Z",
+   "chase": "never: a price outside the permitted range blocks the entry; the range is never widened"
+  },
+  "initialStop": {
+   "level": 98,
+   "validation": "VALID"
+  },
+  "levels": [
+   {
+    "index": 0,
+    "price": 104,
+    "types": [
+     "PARTIAL_EXIT",
+     "REVIEW_CHECKPOINT"
+    ],
+    "exitLots": 90,
+    "review": "a continuation review under management policy v6",
+    "note": "90 lot(s) exit here"
+   },
+   {
+    "index": 1,
+    "price": 108,
+    "types": [],
+    "exitLots": 0,
+    "review": null,
+    "note": "the ladder exits nothing here and no review runs here: a stated level TWINS takes no action at"
+   },
+   {
+    "index": 2,
+    "price": 112,
+    "types": [
+     "HARD_EXIT_OBJECTIVE"
+    ],
+    "exitLots": 90,
+    "review": null,
+    "note": "everything that remains exits here"
+   }
+  ],
+  "partialExits": {
+   "lotFeasible": true,
+   "lots": 180,
+   "rungs": [
+    {
+     "target": 104,
+     "lots": 90
+    }
+   ],
+   "reason": "whole lots of 180"
+  },
+  "stopAdjustment": {
+   "onlyTighter": true,
+   "validator": "stop-loss-v1",
+   "breakevenAfterTarget": 0,
+   "trailAfterR": "1",
+   "management": "none beyond the fixed rules"
+  },
+  "continuation": {
+   "status": "WOULD_BIND",
+   "policyVersion": 6,
+   "onReviewPass": "NONE",
+   "lockR": null,
+   "onReviewFail": "HOLD_UNDER_RULES",
+   "minMinutesLeft": null,
+   "checks": [
+    "THESIS_INTACT",
+    "TIME_LEFT"
+   ]
+  },
+  "invalidation": {
+   "level": 98,
+   "breachWhen": "BELOW",
+   "condition": "x",
+   "onBreach": "ALERT_ONLY"
+  },
+  "timeExit": {
+   "sessionCloseIst": "15:15 IST",
+   "maxHoldMinutes": null,
+   "expiry": null,
+   "expiryExitIst": null
+  },
+  "fallback": {
+   "emergencyPolicyVersion": 4,
+   "actions": {
+    "KILL_SWITCH": "LEAVE_PROTECTION",
+    "DAILY_LOSS_HALT": "LEAVE_PROTECTION",
+    "DRAWDOWN_HALT": "LEAVE_PROTECTION"
+   }
+  },
+  "basis": [
+   "candidate 42928836-7c48-431c-9f88-62e36b6dfee3 (origin INDEPENDENT): entry, stop, targets and invalidation as recorded",
+   "decision 34691930-580e-46eb-ac36-b455212fd2b3: validity window and permitted size",
+   "the rules a new paper position would carry (position-rules-v1)"
+  ],
+  "absent": []
+ },
+ "open": {
+  "version": "twins-plan-v1",
+  "caseRef": {
+   "candidateId": "42928836-7c48-431c-9f88-62e36b6dfee3",
+   "decisionId": "34691930-580e-46eb-ac36-b455212fd2b3",
+   "origin": "INDEPENDENT"
+  },
+  "sourcePlan": {
+   "entry": {
+    "kind": "at",
+    "low": 100,
+    "high": 100
+   },
+   "stop": 98,
+   "targets": [
+    104,
+    108,
+    112
+   ],
+   "note": "the setup's levels as the candidate recorded them; TWINS never changes them"
+  },
+  "entry": {
+   "trigger": "at",
+   "permittedRange": {
+    "low": 100,
+    "high": 100
+   },
+   "validFrom": "2026-11-28T12:34:41.870Z",
+   "validUntil": "2031-01-06T05:15:00.000Z",
+   "chase": "never: a price outside the permitted range blocks the entry; the range is never widened"
+  },
+  "initialStop": {
+   "level": 98,
+   "validation": "VALID"
+  },
+  "levels": [
+   {
+    "index": 0,
+    "price": 104,
+    "types": [
+     "PARTIAL_EXIT",
+     "REVIEW_CHECKPOINT"
+    ],
+    "exitLots": 90,
+    "review": "a continuation review under management policy v6",
+    "note": "90 lot(s) exit here"
+   },
+   {
+    "index": 1,
+    "price": 108,
+    "types": [],
+    "exitLots": 0,
+    "review": null,
+    "note": "the ladder exits nothing here and no review runs here: a stated level TWINS takes no action at"
+   },
+   {
+    "index": 2,
+    "price": 112,
+    "types": [
+     "HARD_EXIT_OBJECTIVE"
+    ],
+    "exitLots": 90,
+    "review": null,
+    "note": "everything that remains exits here"
+   }
+  ],
+  "partialExits": {
+   "lotFeasible": true,
+   "lots": 180,
+   "rungs": [
+    {
+     "target": 104,
+     "lots": 90
+    }
+   ],
+   "reason": "whole lots of 180"
+  },
+  "stopAdjustment": {
+   "onlyTighter": true,
+   "validator": "stop-loss-v1",
+   "breakevenAfterTarget": 0,
+   "trailAfterR": "1",
+   "management": "none beyond the fixed rules"
+  },
+  "continuation": {
+   "status": "BOUND",
+   "policyVersion": 6,
+   "onReviewPass": "NONE",
+   "lockR": null,
+   "onReviewFail": "HOLD_UNDER_RULES",
+   "minMinutesLeft": null,
+   "checks": [
+    "THESIS_INTACT",
+    "TIME_LEFT"
+   ]
+  },
+  "invalidation": {
+   "level": 98,
+   "breachWhen": "BELOW",
+   "condition": "x",
+   "onBreach": "ALERT_ONLY"
+  },
+  "timeExit": {
+   "sessionCloseIst": "15:15 IST",
+   "maxHoldMinutes": null,
+   "expiry": null,
+   "expiryExitIst": null
+  },
+  "fallback": {
+   "emergencyPolicyVersion": 4,
+   "actions": {
+    "KILL_SWITCH": "LEAVE_PROTECTION",
+    "DAILY_LOSS_HALT": "LEAVE_PROTECTION",
+    "DRAWDOWN_HALT": "LEAVE_PROTECTION"
+   }
+  },
+  "basis": [
+   "candidate 42928836-7c48-431c-9f88-62e36b6dfee3 (origin INDEPENDENT): entry, stop, targets and invalidation as recorded",
+   "decision 34691930-580e-46eb-ac36-b455212fd2b3: validity window and permitted size",
+   "the open position's recorded rules"
+  ],
+  "absent": []
+ }
+}

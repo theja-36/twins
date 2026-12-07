@@ -17,8 +17,9 @@ const SIGNAL = "BUY SENSEX 80000 CE ABOVE 300\n\nTARGET :- 350 / 400\n\nSL :- 25
 
 describe("parser v3: report of past results is not a signal", () => {
   it("is the current version and v2 stays shipped", () => {
-    expect(TELEGRAM_PARSER_VERSION).toBe("telegram-regex-v3");
-    expect(Object.keys(SHIPPED_TELEGRAM_PARSERS).sort()).toEqual(["telegram-regex-v1", TELEGRAM_PARSER_VERSION_V2, TELEGRAM_PARSER_VERSION].sort());
+    // 26 Nov 2026: v4 (filler words are never instruments) builds on v3; every earlier version stays shipped for explicit reparse
+    expect(TELEGRAM_PARSER_VERSION).toBe("telegram-regex-v4");
+    expect(Object.keys(SHIPPED_TELEGRAM_PARSERS).sort()).toEqual(["telegram-regex-v1", TELEGRAM_PARSER_VERSION_V2, "telegram-regex-v3", TELEGRAM_PARSER_VERSION].sort());
   });
   it("classifies result reports as no signal with a reason, while v2 still returns the empty claim", () => {
     for (const t of REPORTS) {

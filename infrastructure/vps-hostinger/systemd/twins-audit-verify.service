@@ -1,0 +1,14 @@
+# TWINS VPS daily read-only audit-chain verification. The unit name matches twins-alert.sh's mapping (-> audit.verification_failed).
+[Unit]
+Description=TWINS VPS audit-chain verification (read-only)
+After=docker.service
+Requires=docker.service
+OnFailure=twins-alert-on-failure@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash /opt/twins/current/infrastructure/vps-hostinger/audit-verify-vps.sh
+TimeoutStartSec=900
+Nice=10
+NoNewPrivileges=true
+PrivateTmp=true

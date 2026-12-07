@@ -1,0 +1,19 @@
+# PREPARED, NOT INSTALLED. Monthly restore drill of the newest LOCAL encrypted backup into a throwaway container (restore-drill.sh).
+# Install only after the owner approves the drill AND decides where the age identity lives during the run (OD-05). The identity must not stay on the VPS:
+# the recommended setup is a recovery host (a different machine) with a copy of /opt/twins/state/backups/local; on the VPS, the owner places the identity at
+# /run/twins-drill/age-identity.txt (tmpfs, cleared at reboot) for the run and removes it afterwards, so this timer then only succeeds when the owner prepared it.
+#   install -m 0644 twins-restore-drill.service twins-restore-drill.timer /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now twins-restore-drill.timer
+[Unit]
+Description=TWINS restore drill (newest local encrypted backup -> throwaway postgres:16 container)
+After=docker.service
+Requires=docker.service
+OnFailure=twins-alert-on-failure@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/twins/current/infrastructure/vps-hostinger/kits/restore-drill/restore-drill.sh --identity /run/twins-drill/age-identity.txt
+TimeoutStartSec=3600
+Nice=10
+IOSchedulingClass=idle
+PrivateTmp=true
+NoNewPrivileges=true

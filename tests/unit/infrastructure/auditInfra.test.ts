@@ -51,7 +51,8 @@ describe("migration 0010 and the verifier specification agree", () => {
 describe("role separation in the staging stack", () => {
   const role = read("infrastructure/staging/app-role.sql");
   it("the runtime services connect as twins_app; migrate, safety-control and audit-verify use the owner credential via the shared anchor", () => {
-    for (const n of ["api", "worker", "scheduler"]) expect(service(n), n).toMatch(/DATABASE_URL: postgresql:\/\/twins_app:\$\{TWINS_APP_DB_PASSWORD:\?/);
+    expect(service("api")).toMatch(/DATABASE_URL: postgresql:\/\/twins_app:\$\{TWINS_APP_DB_PASSWORD:\?/);
+    for (const n of ["worker", "scheduler"]) expect(service(n), n).toMatch(/DATABASE_URL: postgresql:\/\/twins_system:\$\{TWINS_SYSTEM_DB_PASSWORD:\?/); // F5 (0049): only the system role may bind a named user
     for (const n of ["migrate", "safety-control", "audit-verify"]) {
       expect(service(n), n).toContain("environment: *app-env");
       expect(service(n), n).toMatch(/profiles: \["(?:migrate|ops)"\]/);
@@ -80,7 +81,8 @@ describe("role separation in the staging stack", () => {
     expect(mig.split("\n").filter((l) => !l.trim().startsWith("--")).join("\n")).not.toMatch(/\bGRANT\b/i); // it only ever takes privileges away
   });
   it("the API and the worker refuse to start (exit 82) outside development unless they run as the least-privilege role", () => {
-    expect(read("apps/api/src/index.ts")).toMatch(/appEnv !== "development"\) await enforceRuntimeRoleSeparation\("api", getPool\(\)\)/);
+    // R2 closure: outside development the API runs BOTH checks before listening - the runtime role separation and the three-pool boundary (auth and platform pools present, each role inside its boundary)
+    expect(read("apps/api/src/index.ts")).toMatch(/appEnv !== "development"\) \{\s*await enforceRuntimeRoleSeparation\("api", getPool\(\)\);[\s\S]{0,400}?await enforceApiRoleBoundaries\(\{ runtime: getPool\(\), auth: rolePool\("auth"\)\?\.pool \?\? null, platform: rolePool\("platform"\)\?\.pool \?\? null, traderBot: rolePool\("trader_bot"\)\?\.pool \?\? null \}\);\s*\}/); // Phase C SE-13: the optional trader-bot pool is checked too
     expect(read("services/worker/src/index.ts")).toMatch(/appEnv !== "development"\) await enforceRuntimeRoleSeparation\("worker", workerDb\.pool\)/);
   });
 });
@@ -115,5 +117,42 @@ describe("ops one-shot services accept arguments (found in the first real stagin
       expect(block, service).toMatch(new RegExp(`entrypoint: \\["node", "--import", "tsx", "/app/scripts/ops/${script.replace(".", "\\.")}"\\]`));
       expect(block, service).not.toMatch(/\n    command:/);
     }
+  });
+});
+
+describe("risk-control hardening (migration 0047): the files agree with the design", () => {
+  const sql = read("packages/database/drizzle/0047_risk_control_door.sql"), appRole = read("infrastructure/staging/app-role.sql");
+  const noComments = (s: string) => s.split("\n").filter((l) => !l.trim().startsWith("--")).join("\n");
+  it("app-role.sql: risk_control_events is READ-ONLY for the runtime role, the owner allowlist is NO-ACCESS, and the one door is granted explicitly (and revoked from PUBLIC)", () => {
+    const readOnly = must(/read_only text\[\] := ARRAY\[([^\]]*)\]/.exec(appRole))[1] ?? "", none = must(/none_for_runtime text\[\] := ARRAY\[([^\]]*)\]/.exec(appRole))[1] ?? "", insertOnly = must(/insert_only text\[\] := ARRAY\[([^\]]*)\]/.exec(appRole))[1] ?? "";
+    expect(readOnly).toContain("'risk_control_events'"); expect(insertOnly).not.toContain("risk_control_events"); expect(none).toContain("'twins_control_privileged_roles'");
+    expect(appRole).toMatch(/REVOKE ALL ON FUNCTION twins_set_user_halt\(text, text, timestamptz\) FROM PUBLIC;/); expect(appRole).toMatch(/GRANT EXECUTE ON FUNCTION twins_set_user_halt\(text, text, timestamptz\) TO :"app_role";/);
+  });
+  it("migration 0047: the writer role is NOLOGIN NOSUPERUSER NOBYPASSRLS, owns only the door, and the door is a fixed-search_path SECURITY DEFINER that PUBLIC cannot execute", () => {
+    const body = noComments(sql);
+    expect(body).toMatch(/CREATE ROLE twins_control_writer NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT/); expect(body).toMatch(/ALTER ROLE twins_control_writer NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT/);
+    expect(body).toMatch(/GRANT SELECT, INSERT ON public\.risk_control_events TO twins_control_writer/); expect(body).not.toMatch(/GRANT (ALL|UPDATE|DELETE|TRUNCATE)[^;]*twins_control_writer/);
+    expect(body).toMatch(/CREATE FUNCTION public\.twins_set_user_halt\([^)]*\) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp/);
+    expect(body).toMatch(/ALTER FUNCTION public\.twins_set_user_halt\(text, text, timestamptz\) OWNER TO twins_control_writer/); expect(body).toMatch(/REVOKE ALL ON FUNCTION public\.twins_set_user_halt\(text, text, timestamptz\) FROM PUBLIC/);
+    expect(body).toMatch(/REVOKE CREATE ON SCHEMA public FROM twins_control_writer/);
+  });
+  it("migration 0047: the door's fixed columns cannot be chosen by the caller, and the guard keys on session_user", () => {
+    const door = noComments(must(/CREATE FUNCTION public\.twins_set_user_halt[\s\S]*?\n\$\$;/.exec(sql))[0]), guard = noComments(must(/CREATE FUNCTION public\.twins_risk_control_guard[\s\S]*?\n\$\$;/.exec(sql))[0]);
+    expect(door).toMatch(/VALUES \(nid, uid, 'USER', uid::text, p_kind, 'SET', p_reason, 'planning-cycle', 'SYSTEM', p_expires\)/); expect(door).not.toMatch(/'CLEAR'|'OWNER'|'KILL_SWITCH'|'RESTRICTION'(?!,\s*'DAILY)/);
+    expect(guard).toMatch(/role_name = session_user/); expect(guard).not.toMatch(/current_user/); expect(guard).toMatch(/NEW\.actor_kind = 'SYSTEM' AND NEW\.actor = 'planning-cycle'/);
+  });
+  it("migration 0047: the guard, the owner allowlist and both existing append-only triggers are ENABLE ALWAYS, and the allowlist is append-only", () => {
+    const body = noComments(sql);
+    for (const [table, trg] of [["risk_control_events", "risk_control_events_guard"], ["risk_control_events", "risk_control_events_no_update_delete"], ["risk_control_events", "risk_control_events_no_truncate"], ["twins_control_privileged_roles", "twins_control_privileged_roles_no_update_delete"], ["twins_control_privileged_roles", "twins_control_privileged_roles_no_truncate"]] as const)
+      expect(body, trg).toContain(`ALTER TABLE public.${table} ENABLE ALWAYS TRIGGER ${trg};`);
+    expect(body).toMatch(/REVOKE ALL ON public\.twins_control_privileged_roles FROM PUBLIC/);
+  });
+  it("the runtime services that connect as twins_app all enforce role separation at start: the API, the worker and the scheduler (and the channel-news job)", () => {
+    for (const f of ["apps/api/src/index.ts", "services/worker/src/index.ts", "services/scheduler/src/index.ts"]) expect(noComments(read(f)), f).toMatch(/enforceRuntimeRoleSeparation\(/);
+    expect(read("scripts/ops/channel-news-export.ts")).toMatch(/checkRuntimeRolePrivileges\(/);
+    expect(read("services/scheduler/package.json")).toContain('"@twins/audit-chain"'); expect(read("services/scheduler/tsconfig.json")).toContain("packages/audit-chain");
+  });
+  it("the planning cycle writes halts only through the door (no direct control-event insert remains in the runtime path)", () => {
+    const cycle = noComments(read("packages/planning/src/cycle.ts")); expect(cycle).toMatch(/recordUserHalt\(/); expect(cycle).not.toMatch(/setRiskControl|clearRiskControl/);
   });
 });

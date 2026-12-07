@@ -93,7 +93,52 @@ def map_message(message):
     signature = message.get("author_signature")
     if isinstance(signature, str) and 0 < len(signature) <= 128:
         out["authorSignature"] = signature
+    forward = _forward(message.get("forward_info"))
+    if forward:
+        out["forward"] = forward
+    reply = _reply_to(message)
+    if reply:
+        out["replyTo"] = reply
     return out, None
+
+
+def _reply_to(message):
+    """TG-06 (Phase 9 step 19): the message this one replies to, as its SERVER message id, only when it is in the SAME chat (a reply quoting another chat is not a
+    follow-up of this channel's call). TDLib's current shape (reply_to: messageReplyToMessage) and the older one (reply_to_message_id, reply_in_chat_id) are both read.
+    Nothing else of the replied-to message is taken."""
+    chat = message.get("chat_id")
+    reply = message.get("reply_to") if isinstance(message.get("reply_to"), dict) else None
+    if reply is not None:
+        if reply.get("@type") != "messageReplyToMessage":
+            return None
+        in_chat, target = reply.get("chat_id"), reply.get("message_id")
+    else:
+        in_chat, target = message.get("reply_in_chat_id"), message.get("reply_to_message_id")
+    if in_chat not in (None, 0, chat):
+        return None
+    server_id = server_message_id(target)
+    return {"messageId": server_id} if server_id is not None else None
+
+
+def _forward(info):
+    """ADR-030: where a forwarded message came from: the origin kind, and for a channel its chat id and server message id. Never a person's name or id."""
+    if not isinstance(info, dict):
+        return None
+    origin = info.get("origin") if isinstance(info.get("origin"), dict) else {}
+    kind = _snake(origin.get("@type"), "messageOrigin")
+    if kind not in ("channel", "user", "hidden_user", "chat"):
+        return None
+    out = {"kind": kind}
+    if kind == "channel":
+        chat_id, mid = origin.get("chat_id"), server_message_id(origin.get("message_id"))
+        if isinstance(chat_id, int) and not isinstance(chat_id, bool):
+            out["chatId"] = chat_id
+        if mid is not None:
+            out["messageId"] = mid
+    date = info.get("date")
+    if isinstance(date, int) and not isinstance(date, bool) and date > 0:
+        out["date"] = date
+    return out
 
 
 def classify_update(update, allowed_chats):
@@ -143,4 +188,25 @@ def build_history_payload(chat_id, observed_iso, messages, batch_id):
         "messages": list(messages),
         "clientObservedAt": observed_iso,
         "importBatch": {"batchId": batch_id, "lowestMessageId": lowest["id"], "lowestMessageDate": lowest["date"]},
+    }
+
+
+def build_archive_payload(task, page_no, mapped, raw_count, skipped, next_cursor, reached_start, oldest_date, newest_date):
+    """POST body for one ARCHIVE page (5 Dec 2026): the job, the page counts and cursor, and the page's messages reduced to id, date, edit date, text, the in-chat reply and two counters.
+    Entities, media kinds, signatures and forward origins are not sent: the archive needs the call's words and times only."""
+    keep = []
+    for m in mapped:
+        item = {"id": m["id"], "date": m["date"], "text": m["text"]}
+        if "editDate" in m:
+            item["editDate"] = m["editDate"]
+        if isinstance(m.get("replyTo"), dict) and isinstance(m["replyTo"].get("messageId"), int):
+            item["replyToMessageId"] = m["replyTo"]["messageId"]
+        for k in ("views", "forwards"):
+            if k in m:
+                item[k] = m[k]
+        keep.append(item)
+    next_id = server_message_id(next_cursor) if next_cursor else 0
+    return {
+        "schemaVersion": 1, "jobId": task["jobId"], "channelId": task["channelId"], "chatId": str(task["chatId"]), "page": page_no, "read": raw_count, "skippedNoText": skipped,
+        "nextCursor": next_id or 0, "reachedStart": bool(reached_start), "oldestDate": oldest_date, "newestDate": newest_date, "messages": keep,
     }

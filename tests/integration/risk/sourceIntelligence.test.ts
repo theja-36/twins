@@ -24,6 +24,7 @@ import { validIntelligence } from "../../support/intelligenceFixtures";
 import { dailyBars, datasetOf, equitySeries, type Ohlc } from "../../support/outcomeFixtures";
 import { randomLetters } from "../../support/randomLetters";
 import { requireTestDatabaseUrl } from "../targetConfig";
+import { platformTestDb, releasePlatformTestDb } from "../support/rolePools";
 import { must } from "../runtime/harness";
 import { healthy, OPEN_NOW, syntheticProvider } from "./gates";
 import { evaluateMarketRisk, evaluatePortfolioRisk } from "../../../packages/risk/src/index";
@@ -52,7 +53,7 @@ beforeAll(async () => {
   await seedKnowledge();
 });
 afterEach(() => { state.set({ INTAKE_ENABLED: true, KILL_SWITCH_ACTIVE: false }); state.failWith(null); });
-afterAll(async () => { await handle?.close(); await pool.end(); });
+afterAll(async () => { await releasePlatformTestDb(); await handle?.close(); await pool.end(); });
 
 const q = async (sql: string, params: unknown[] = []) => (await pool.query(sql, params)).rows as Array<Record<string, ReturnType<typeof JSON.parse>>>;
 const counts = async (tables: string[]) => Promise.all(tables.map(async (t) => Number(must((await q(`select count(*)::int as n from ${t}`))[0])["n"])));
@@ -313,7 +314,7 @@ describe("fail closed", () => {
 describe("the read-only API", () => {
   it("returns the source summary, a point-in-time estimate and a decision's recorded intelligence, all bearer-protected and writing nothing", async () => {
     const app = Fastify();
-    registerIntelligenceRoutes(app, { db: db(), authorized: (h) => h === "Bearer itest-key" });
+    registerIntelligenceRoutes(app, { db: await platformTestDb(), authorized: (h) => h === "Bearer itest-key" }); // R2 closure D-R2-1: the REAL platform role
     const h = { authorization: "Bearer itest-key" };
     const live = await makeLive(CH);
     const rec = await recordSourceIntelligence(db(), live.pendingId);

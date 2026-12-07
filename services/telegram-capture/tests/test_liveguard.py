@@ -3,7 +3,7 @@ import json
 import os
 import unittest
 
-from twins_capture.liveguard import LIVE_GUARD_EXIT_CODE, enforce_live_trading_guard, evaluate_live_guard
+from twins_capture.liveguard import LIVE_GUARD_EXIT_CODE, enforce_live_trading_guard, evaluate_live_guard, live_trading_allowed
 
 CONTRACT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "tests", "fixtures", "liveGuard", "contract.json")
 
@@ -31,6 +31,7 @@ class LiveGuardConformance(unittest.TestCase):
             ok, reasons = evaluate_live_guard(case["env"])
             self.assertEqual(ok, case["ok"], case["name"])
             self.assertEqual(reasons, case["reasons"], case["name"])
+            self.assertEqual(live_trading_allowed(case["env"]), case["liveAllowed"], case["name"])
 
     def test_enforce_exits_with_the_code_and_prints_reason_codes_only(self):
         for case in self.contract["cases"]:

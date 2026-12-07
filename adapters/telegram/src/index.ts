@@ -39,6 +39,7 @@ export {
 export type {
   UserCaptureChat,
   UserCaptureEntity,
+  UserCaptureForward,
   UserCaptureMedia,
   UserCaptureMessage,
   UserCaptureMethod,

@@ -251,6 +251,10 @@ services:
       # Runtime role (Stage 1 / Task 3): can read and APPEND to the audit tables but not update, delete or truncate them (infrastructure/staging/app-role.sql).
       # The owner credential (POSTGRES_USER) is used only by migrate, safety-control and audit-verify.
       DATABASE_URL: postgresql://twins_app:${TWINS_APP_DB_PASSWORD:?set TWINS_APP_DB_PASSWORD}@twins-staging-postgres-1:5432/${POSTGRES_DB:?set POSTGRES_DB}
+      # R2 closure: the API's two dedicated pools. Authentication (sign-in, sessions, password changes; auth-role.sql, D-R2-4) and the shared-service-key routes over the legacy operator book
+      # (platform-role.sql, D-R2-1). The API refuses to start (exit 82) outside development without both, or if any pool's role crosses its boundary.
+      TWINS_AUTH_DATABASE_URL: postgresql://twins_auth:${TWINS_AUTH_DB_PASSWORD:?set TWINS_AUTH_DB_PASSWORD}@twins-staging-postgres-1:5432/${POSTGRES_DB:?set POSTGRES_DB}
+      TWINS_PLATFORM_DATABASE_URL: postgresql://twins_platform:${TWINS_PLATFORM_DB_PASSWORD:?set TWINS_PLATFORM_DB_PASSWORD}@twins-staging-postgres-1:5432/${POSTGRES_DB:?set POSTGRES_DB}
       REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@twins-staging-redis-1:6379
       HOST: 0.0.0.0              # inside the container only; the host publish below is loopback-only
       PORT: "4000"
@@ -315,7 +319,7 @@ services:
     command: ["node", "--import", "tsx", "/app/services/worker/src/index.ts"]
     environment:
       <<: *app-env
-      DATABASE_URL: postgresql://twins_app:${TWINS_APP_DB_PASSWORD:?set TWINS_APP_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:?set POSTGRES_DB}   # runtime role, see api
+      DATABASE_URL: postgresql://twins_system:${TWINS_SYSTEM_DB_PASSWORD:?set TWINS_SYSTEM_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:?set POSTGRES_DB}   # F5: the SYSTEM role (may bind a named user for background cycles); the API keeps twins_app
       # Same intake guards as the API; the worker enforces them again on every queued job (a job queued earlier or by
       # another producer is still checked). Empty = no chat approved. Options-only is a literal.
       TWINS_TELEGRAM_ALLOWED_CHAT_IDS: ${TWINS_TELEGRAM_ALLOWED_CHAT_IDS:-}
@@ -338,6 +342,8 @@ services:
       TWINS_REDUCE_ONLY_SHADOW: ${TWINS_REDUCE_ONLY_SHADOW:-false}
       # Durable copy of shadow results in `shadow_observations` (HB-25; needs migration 0032 applied BEFORE this is true). Default false = log only.
       TWINS_SHADOW_PERSIST: ${TWINS_SHADOW_PERSIST:-false}
+      # Classify each new options claim at intake (Master Build Stage 03; evidence only, never blocks intake, writes codes not text). OFF unless staging.env says true. Needs migration 0033.
+      TWINS_CLASSIFY_ON_INTAKE: ${TWINS_CLASSIFY_ON_INTAKE:-false}
       # Planning capital for position sizing (owner decision 2026-11-06: INR 1,00,000). Sizing is planning only: no order, no broker call. Empty = unset = nothing is sized.
       TWINS_SIZING_AVAILABLE_CAPITAL: ${TWINS_SIZING_AVAILABLE_CAPITAL:-}
       # Per-source DEFAULT level basis for option stops (owner decision 2026-11-07): comma-separated <channel identifier>=premium. Empty = no source configured. Applied only when the message is silent and the stop is below 10% of the strike.
@@ -363,7 +369,7 @@ services:
     command: ["node", "--import", "tsx", "/app/services/scheduler/src/index.ts"]
     environment:
       <<: *app-env
-      DATABASE_URL: postgresql://twins_app:${TWINS_APP_DB_PASSWORD:?set TWINS_APP_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:?set POSTGRES_DB}   # runtime role, see api
+      DATABASE_URL: postgresql://twins_system:${TWINS_SYSTEM_DB_PASSWORD:?set TWINS_SYSTEM_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:?set POSTGRES_DB}   # F5: the SYSTEM role (may bind a named user for background cycles); the API keeps twins_app
       MARKET_WATCHLIST: ""
     depends_on:
       redis: { condition: service_healthy }

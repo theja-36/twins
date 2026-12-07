@@ -153,6 +153,9 @@ export async function createHarness(opts: {
         // The harness's market provider writes SYNTHETIC bars; name that source/context so the analysis uses them and never depends on
         // real (Yahoo) bars that may be sitting in a shared database and ageing past the freshness window.
         analysisMarket: { source: SYNTHETIC_SOURCE, timeframe: "1d", context: "synthetic" },
+        // The worker's market refresh is OFF by default (26 Nov 2026: it called Yahoo Finance unapproved); this harness registers a SYNTHETIC provider in
+        // that slot and relies on the refresh to write its bars, so it opts in explicitly. No real provider is ever reached (the network guard).
+        marketRefresh: "yahoo",
       });
     },
     { connection: workerRedis, concurrency: 1 },

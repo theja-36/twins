@@ -1,0 +1,176 @@
+/* TWINS trading pieces, terminal edition (5 Dec 2026): the dashboard greeting, signal cards, the P&L calendar, hub cards, first-run steps. Colour carries meaning only. */
+
+/* the dashboard greeting ("Hi, name") and its one-line state */
+.hero { display: flex; align-items: flex-end; gap: var(--s5); flex-wrap: wrap; padding: 4px 0 16px; border-bottom: 1px solid var(--line); }
+.hero > div:first-child { flex: 1 1 420px; min-width: 0; }
+.hello { font-size: var(--fs-22); font-weight: 300; color: var(--ink); letter-spacing: -0.01em; }
+.headline { margin-top: 6px; font-size: var(--fs-15); font-weight: 400; color: var(--ink-2); line-height: 1.45; }
+.headline em { font-style: normal; font-weight: 600; }
+.headline .yes { color: var(--up); }
+.headline .no { color: var(--down); }
+.lede-line { margin-top: 4px; color: var(--ink-3); font-size: 12.5px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* signal cards: compact, a side stripe on the left, figures in a tight grid */
+.sig-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--s3); align-items: start; margin: 0; padding: 0; list-style: none; }
+.sig { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 12px 18px; position: relative; overflow: hidden; }
+.sig::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--line-2); }
+.sig[data-side="BUY"]::before { background: var(--up); }
+.sig[data-side="SELL"]::before { background: var(--down); }
+.sig[data-done]::before { background: var(--line-2); }
+.sig-head { display: flex; align-items: flex-start; gap: 10px; }
+.sig-name { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sig-name b { font-size: var(--fs-14); font-weight: 500; overflow-wrap: anywhere; }
+.sig-time { flex: none; font-size: var(--fs-12); font-weight: 500; color: var(--ink-3); white-space: nowrap; }
+.sig-time[data-tone="warn"] { color: var(--warn); }
+.sig-levels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; margin: 0; }
+.sig-levels dt { font-size: 11px; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.05em; }
+.sig-levels dd { margin: 1px 0 0; font-size: var(--fs-14); font-weight: 400; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.sig-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid var(--line); }
+.sig-foot > :first-child { flex: 1 1 auto; min-width: 0; }
+.sig-acts { display: flex; gap: 6px; flex-wrap: wrap; }
+button.sig { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 12px; width: 100%; padding: 14px 16px 12px 18px; position: relative; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); transition: border-color var(--t) var(--ease), background var(--t) var(--ease); }
+button.sig:hover { border-color: var(--line-2); background: var(--hover); }
+button.sig:focus-visible { box-shadow: var(--focus); }
+
+/* the P&L calendar (four shades each way) */
+.cal { display: flex; flex-direction: column; gap: 12px; }
+.cal-head { display: flex; align-items: center; gap: 8px; }
+.cal-head h3 { font-size: var(--fs-14); font-weight: 500; }
+.cal-nav { margin-left: auto; display: inline-flex; gap: 2px; }
+.cal-sum { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0; }
+.cal-sum dt { font-size: var(--fs-12); color: var(--ink-3); }
+.cal-sum dd { margin: 1px 0 0; font-size: var(--fs-18); font-weight: 400; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; max-width: 560px; }
+.cal[data-compact] .cal-grid { max-width: 420px; gap: 3px; }
+.cal-dow { text-align: center; font-size: 10.5px; font-weight: 500; color: var(--ink-3); text-transform: uppercase; }
+.cal-day { height: 40px; border-radius: var(--r-sm); background: var(--muted); display: flex; align-items: center; justify-content: center; gap: 2px; font-size: var(--fs-12); font-weight: 500; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.cal[data-compact] .cal-day { height: 32px; font-size: 11px; }
+.cal-day[data-empty] { background: transparent; }
+.cal-day[data-today] { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cal-mark { font-weight: 700; font-size: 11px; }
+.cal-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; font-size: 11px; color: var(--ink-3); }
+.cal-legend i { width: 12px; height: 12px; border-radius: 2px; background: var(--muted); display: inline-block; }
+.cal-legend span { margin: 0 4px; }
+[data-sign="up"][data-level="1"] { background: var(--cal-up-1); color: var(--cal-up-1-ink); }
+[data-sign="up"][data-level="2"] { background: var(--cal-up-2); color: var(--cal-up-2-ink); }
+[data-sign="up"][data-level="3"] { background: var(--cal-up-3); color: var(--cal-up-3-ink); }
+[data-sign="up"][data-level="4"] { background: var(--cal-up-4); color: var(--cal-up-4-ink); }
+[data-sign="down"][data-level="1"] { background: var(--cal-dn-1); color: var(--cal-dn-1-ink); }
+[data-sign="down"][data-level="2"] { background: var(--cal-dn-2); color: var(--cal-dn-2-ink); }
+[data-sign="down"][data-level="3"] { background: var(--cal-dn-3); color: var(--cal-dn-3-ink); }
+[data-sign="down"][data-level="4"] { background: var(--cal-dn-4); color: var(--cal-dn-4-ink); }
+[data-sign="test"] { background: repeating-linear-gradient(135deg, var(--muted) 0 5px, var(--line-2) 5px 7px); color: var(--ink); }
+
+/* hub cards: an area's sections, each opening its own page */
+.hub { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: var(--s3); }
+.hub-card { all: unset; box-sizing: border-box; cursor: pointer; display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--line); transition: border-color var(--t) var(--ease), background var(--t) var(--ease); }
+a.hub-card { color: inherit; text-decoration: none; }
+.hub-card:hover { border-color: var(--line-2); background: var(--hover); text-decoration: none; }
+.hub-card:focus-visible { box-shadow: var(--focus); }
+.hub-ic { width: 32px; height: 32px; border-radius: var(--r); display: grid; place-items: center; flex: none; background: var(--accent-soft); color: var(--accent-ink); }
+.hub-ic svg { width: 16px; height: 16px; }
+.hub-card[data-tone="ok"] .hub-ic { background: var(--up-soft); color: var(--up); }
+.hub-card[data-tone="warn"] .hub-ic { background: var(--warn-soft); color: var(--warn); }
+.hub-card[data-tone="bad"] .hub-ic { background: var(--down-soft); color: var(--down); }
+.hub-card b { display: block; font-size: var(--fs-14); font-weight: 500; }
+.hub-card p { margin: 2px 0 8px; font-size: var(--fs-12); color: var(--ink-3); }
+.back { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 400; color: var(--ink-2); align-self: flex-start; }
+.back:hover { color: var(--accent-ink); }
+.back svg { width: 14px; height: 14px; }
+
+/* first-run steps */
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+.step { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: var(--r); border: 1px solid var(--line); background: var(--surface); color: inherit; font-size: 12.5px; text-decoration: none; }
+.step:hover { border-color: var(--line-2); background: var(--hover); text-decoration: none; }
+.step b { display: block; font-size: var(--fs-13); font-weight: 500; }
+.step svg { width: 16px; height: 16px; color: var(--ink-3); margin-top: 1px; }
+.step[data-done] svg { color: var(--up); }
+
+/* the dashboard layout: summary blocks, then two columns */
+.dash-cols { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--s5); align-items: start; }
+.dash-note { font-size: 12.5px; color: var(--ink-3); }
+@media (max-width: 1200px) { .dash-cols { grid-template-columns: minmax(0, 1fr); } }
+
+@media (max-width: 560px) {
+  .sig-grid { grid-template-columns: minmax(0, 1fr); }
+  .sig-acts { width: 100%; } .sig-acts > * { flex: 1 1 0; min-height: 36px; }
+  .cal-day { height: 34px; }
+}
+/* the same levels inside a card that is one button (a button cannot hold a <dl>) */
+button.sig .sig-levels, button.sig .sig-head, button.sig .sig-foot { display: grid; }
+button.sig .sig-head { display: flex; }
+button.sig .sig-foot { display: flex; }
+.sig-levels .dt { display: block; font-size: 11px; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.05em; }
+.sig-levels .dd { display: block; margin-top: 1px; font-size: var(--fs-14); font-weight: 400; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.sig-acts .error-text { flex-basis: 100%; }
+
+/* ── trader pieces, 6 Dec 2026 (owner feedback: five places, Paper/Live made clear, a useful market watch) ── */
+/* small shared helpers inside cards and forms */
+.card-pad { padding: 12px 16px; }
+.card-note { padding: 8px 16px; border-bottom: 1px solid var(--line); font-size: var(--fs-12); color: var(--ink-3); background: var(--surface-2); }
+.cell-2 { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.cell-2 > b { font-weight: 500; }
+.cell-2 > span { font-size: var(--fs-12); color: var(--ink-3); }
+.actions-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.actions-end > span:first-child { margin-right: auto; }
+.switch-row { display: flex; align-items: center; gap: 10px; font-size: var(--fs-13); }
+.form-tight { gap: 12px 16px; }
+.row-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.checklist { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-13); }
+.checklist li { display: flex; align-items: center; gap: 8px; }
+.quiet-line { font-size: 12.5px; color: var(--ink-3); line-height: 1.5; }
+.quiet-line b { font-weight: 500; color: var(--ink-2); }
+
+/* Account › Broker & live: one sentence, four steps, the next step's box */
+.live-status { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 16px; border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: var(--r-lg); background: var(--surface); }
+.live-status[data-mode="live"] { border-left-color: var(--down); background: var(--down-soft); }
+.live-sentence { flex: 1 1 320px; font-size: var(--fs-14); color: var(--ink); line-height: 1.5; }
+.live-sentence b { font-weight: 600; }
+.live-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); overflow: hidden; }
+.live-steps li { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; min-width: 0; border-right: 1px solid var(--line); }
+.live-steps li:last-child { border-right: 0; }
+.live-step-n { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: var(--fs-12); font-weight: 600; background: var(--muted); color: var(--ink-3); }
+.live-step-n svg { width: 14px; height: 14px; }
+.live-steps li[data-state="done"] .live-step-n { background: var(--up-soft); color: var(--up); }
+.live-steps li[data-state="next"] { background: var(--accent-soft); }
+.live-steps li[data-state="next"] .live-step-n { background: var(--accent); color: var(--on-accent); }
+.live-step-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: var(--fs-12); color: var(--ink-3); }
+.live-step-text b { font-size: var(--fs-13); font-weight: 500; color: var(--ink); }
+.live-steps li[data-state="todo"] .live-step-text b { color: var(--ink-2); font-weight: 400; }
+.live-next { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; padding: 12px 16px; border: 1px dashed var(--line-2); border-radius: var(--r-lg); }
+.live-next > p { flex: 1 1 320px; font-size: var(--fs-13); color: var(--ink-2); }
+.live-next .error-text { flex-basis: 100%; }
+
+/* Positions › Live: key figures with the two order actions beside them */
+.live-bar { display: flex; align-items: stretch; gap: var(--s3); flex-wrap: wrap; }
+.live-bar .kpis { flex: 1 1 480px; }
+.live-acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* the dashboard: one column when nothing is open (the calendar alone) */
+.dash-cols[data-single] { grid-template-columns: minmax(0, 560px); }
+
+/* the market watch, grouped: waiting first, then open positions */
+.watch-group { border-bottom: 1px solid var(--line); }
+.watch-group:last-child { border-bottom: 0; }
+.watch-gh { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 14px; background: var(--surface-2); border-bottom: 1px solid var(--line); }
+.watch-gh h2 { font-size: 11px; font-weight: 500; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink-3); }
+.watch-gh .count { min-width: 18px; padding: 0 5px; border-radius: var(--r-sm); background: var(--muted); color: var(--ink); font-size: 11px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+.watch-gh-link { margin-left: auto; font-size: var(--fs-12); }
+.watch-note { padding: 10px 14px; font-size: 12px; color: var(--ink-3); line-height: 1.5; }
+.watch-note[data-tone="bad"] { color: var(--down); }
+.watch-note .btn { margin-left: 4px; }
+.watch-group .skeleton { padding: 12px 14px; }
+
+@media (max-width: 900px) {
+  .live-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .live-steps li:nth-child(2) { border-right: 0; }
+  .live-steps li:nth-child(-n + 2) { border-bottom: 1px solid var(--line); }
+}
+@media (max-width: 560px) {
+  .live-steps { grid-template-columns: minmax(0, 1fr); }
+  .live-steps li { border-right: 0; border-bottom: 1px solid var(--line); }
+  .live-steps li:last-child { border-bottom: 0; }
+  .live-next .btn, .live-status .btn { width: 100%; }
+  .live-acts { width: 100%; } .live-acts .btn { flex: 1 1 0; }
+  .actions-end > span:first-child { flex-basis: 100%; }
+}

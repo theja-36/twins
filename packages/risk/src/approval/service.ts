@@ -3,7 +3,8 @@ import { desc, eq, sql } from "drizzle-orm";
 import { schema, type Db } from "@twins/database";
 import { evaluateSafety } from "@twins/runtime-state";
 import { breakerGate } from "../breakers/record";
-import { loadExpiryConfig } from "../expiry/config";
+import { loadExpiryConfig, validityMs, type ExpiryConfig } from "../expiry/config";
+import { databaseNow } from "../expiry/record";
 import { getRiskDecision, listRiskDecisions, refuseUnlessSafe, RiskDecisionError, type RiskDecisionRecord } from "../riskDecisions";
 import { buildApprovalCardData, renderApprovalCard, type ApprovalCardData } from "./card";
 import { latestResearchAssessment, loadResearchEligibilityConfig, researchEligibilityReasons, type ResearchEligibilityConfig } from "./researchEligibility";
@@ -91,9 +92,22 @@ export interface DecisionSummary {
   expiry: string | null; strike: string | null; optionType: string | null; side: string | null; entryPrice: string | null; stopLoss: string | null; stopLossBasis: string | null; targets: string[];
   plannedQuantity: string | null; plannedNotional: string | null; plannedMaxLossAmount: string | null; plannedMaxLossPercent: string | null; riskReward: string | null; confidenceScore: string | null; sourceTrustTier: string | null;
   reasonCode: string; createdAt: string; createdBy: string;
+  /**
+   * When this version's validity window ends (PENDING: 30 minutes, APPROVED_FOR_REVIEW: 15, from the same settings housekeeping uses). Null for a status that does not expire, and for a
+   * superseded version.
+   */
+  validUntil: string | null;
+  /**
+   * True when that window has passed but no EXPIRED version has been recorded yet. Housekeeping records it (the scheduler's risk_decision_expiry, or `risk-control expiry run`); until then
+   * nothing can approve the decision (the approval checks the same window). Null when the read had no clock.
+   */
+  expiryDue: boolean | null;
 }
-export function summarizeDecision(d: RiskDecisionRecord): DecisionSummary {
+/** `timing` (the database's now and the expiry settings) adds `expiryDue`; without it `validUntil` is still given, from the configured settings. */
+export function summarizeDecision(d: RiskDecisionRecord, timing?: { now: Date; expiry: ExpiryConfig }): DecisionSummary {
+  const w = d.supersededById === null ? validityMs(d.status, timing?.expiry ?? loadExpiryConfig()) : null, until = w === null ? null : new Date(d.createdAt.getTime() + w);
   return {
+    validUntil: until ? until.toISOString() : null, expiryDue: timing ? until !== null && until.getTime() <= timing.now.getTime() : null,
     id: d.id, version: d.decisionVersion, status: d.status, effectiveStatus: d.effectiveStatus, supersededById: d.supersededById, subjectKind: d.signalId ? "signal" : "options_claim", market: d.market, instrumentType: d.instrumentType, symbol: d.symbol,
     expiry: d.expiry, strike: d.strike, optionType: d.optionType, side: d.side, entryPrice: d.entryPrice, stopLoss: d.stopLoss, stopLossBasis: d.stopLossBasis, targets: [d.target1, d.target2, d.target3].filter((x): x is string => x !== null),
     plannedQuantity: d.plannedQuantity, plannedNotional: d.plannedNotional, plannedMaxLossAmount: d.plannedMaxLossAmount, plannedMaxLossPercent: d.plannedMaxLossPercent, riskReward: d.plannedRiskRewardRatio, confidenceScore: d.confidenceScore,
@@ -110,8 +124,10 @@ export async function listRecentApprovals(db: Db, limit = 50): Promise<ApprovalS
   const rows = await db.select().from(schema.riskApprovals).orderBy(desc(schema.riskApprovals.createdAt), desc(schema.riskApprovals.id)).limit(Math.min(Math.max(limit, 1), 200));
   return rows.map((r) => ({ id: r.id, riskDecisionId: r.riskDecisionId, decisionVersion: r.decisionVersion, action: r.action, ...maskRef(r.actor), reason: r.reason, validUntil: r.validUntil ? r.validUntil.toISOString() : null, createdAt: r.createdAt.toISOString() }));
 }
-export async function listRecentDecisionSummaries(db: Db, limit = 50, status?: RiskDecisionRecord["status"]): Promise<DecisionSummary[]> {
-  return (await listRiskDecisions(db, { limit, ...(status ? { status } : {}) })).map(summarizeDecision);
+/** `opts.asOf` reads the list as at another instant (tests and audits); by default the database clock, as housekeeping uses. */
+export async function listRecentDecisionSummaries(db: Db, limit = 50, status?: RiskDecisionRecord["status"], opts: { asOf?: Date; expiry?: ExpiryConfig } = {}): Promise<DecisionSummary[]> {
+  const timing = { now: opts.asOf ?? (await databaseNow(db)), expiry: opts.expiry ?? loadExpiryConfig() };
+  return (await listRiskDecisions(db, { limit, ...(status ? { status } : {}) })).map((d) => summarizeDecision(d, timing));
 }
 
 export interface SafeEligibility { eligible: boolean; reasons: string[]; validUntil: string | null; assessedAt: string; decision: DecisionSummary | null }

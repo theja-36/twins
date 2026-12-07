@@ -3,12 +3,13 @@ import { and, asc, desc, eq, inArray, lte, sql } from "drizzle-orm";
 import { schema, type Db } from "@twins/database";
 import { InputError } from "../readers";
 import type { ScoredSignal } from "../scorecards/metrics";
-import { canonicalSources } from "../scorecards/run";
+import { canonicalSources, resolutionTime } from "../scorecards/run";
 import type { Tier } from "../scorecards/tiers";
 import {
   computeConfidence, CONFIDENCE_ALGORITHM_VERSION, resolveConfidenceConfig, type ConfidenceConfig, type ConfidenceConfigOverride, type ConfidenceEstimate, type DataQualityInput, type MarketContext, type PatternView, type SignalForConfidence,
 } from "./confidence";
 import { deriveFeatures, FEATURE_VERSION, patternKeys, type Features } from "./features";
+import { selectTraining } from "./training";
 import { computePatternStats, PATTERN_ALGORITHM_VERSION, resolvePatternConfig, type PatternConfig, type PatternMetrics } from "./stats";
 
 /**
@@ -35,7 +36,7 @@ async function loadSamples(db: Db): Promise<Sample[]> {
   const latest = new Map<string, (typeof rows)[number]>();
   for (const r of rows) latest.set(r.id, r);
   const labelRows = await db.select({
-    id: L.id, nId: L.normalizedRecordId, outcome: L.finalOutcome, quality: L.dataQuality, targets: L.targetEvaluations, runId: L.runId,
+    id: L.id, nId: L.normalizedRecordId, outcome: L.finalOutcome, quality: L.dataQuality, targets: L.targetEvaluations, slTouch: L.slFirstTouchAt, dataWindow: L.dataWindow, runId: L.runId,
     ds: sql<string | null>`case when ${DS.id} is null then null else ${DS.providerId} || '|' || ${DS.datasetId} || '|' || ${DS.datasetVersion} || '|' || ${DS.contentSha256} end`,
   }).from(L).innerJoin(ER, eq(ER.id, L.runId)).leftJoin(DS, eq(DS.id, L.datasetId)).orderBy(asc(ER.createdAt), asc(L.id));
   const lastLabel = new Map<string, (typeof labelRows)[number]>();
@@ -45,26 +46,33 @@ async function loadSamples(db: Db): Promise<Sample[]> {
     const isSignal = o.parseStatus === "SIGNAL" || o.parseStatus === "OPTIONS_CLAIM";
     if (!isSignal) continue;
     const label = o.nId ? lastLabel.get(o.nId) : undefined;
-    const th = Array.isArray(label?.targets) ? (label?.targets as Array<{ status?: string }>) : [];
+    const th = Array.isArray(label?.targets) ? (label?.targets as Array<{ status?: string; firstTouchAt?: string | null }>) : [];
+    const resolvedAt = label ? resolutionTime(label.outcome, o.at, th, label.slTouch, label.dataWindow) : undefined;
     const tg = Array.isArray(o.targets) ? (o.targets as unknown[]).map(num).filter((x): x is number => x !== null) : [];
     const features = deriveFeatures({ market: o.market, instrumentType: o.instrumentType, underlying: o.underlying, optionType: o.optionType, side: o.side, entry: (o.entry ?? null) as never, stopLoss: num(o.stopLoss), targets: tg, expiryDate: o.expiryDate, timestamp: o.at });
     out.push({
       channel: o.channel, at: o.at, features, labelId: label?.id ?? null, evalRunId: label?.runId ?? null, dataset: label?.ds ?? null,
-      scored: { key: `${o.channel}|${o.mid}`, at: o.at, isSignal: true, outcome: label?.outcome ?? null, targetHits: [th[0]?.status === "TARGET_HIT", th[1]?.status === "TARGET_HIT", th[2]?.status === "TARGET_HIT"], dataQuality: label?.quality ?? null, slPresent: num(o.stopLoss) !== null, slValid: (o.slv as { result?: string } | null)?.result === "VALID", revisions: 0, adverseSlRevision: false, evidenceConflict: false },
+      scored: { key: `${o.channel}|${o.mid}`, at: o.at, isSignal: true, ...(resolvedAt !== undefined ? { resolvedAt } : {}), outcome: label?.outcome ?? null, targetHits: [th[0]?.status === "TARGET_HIT", th[1]?.status === "TARGET_HIT", th[2]?.status === "TARGET_HIT"], dataQuality: label?.quality ?? null, slPresent: num(o.stopLoss) !== null, slValid: (o.slv as { result?: string } | null)?.result === "VALID", revisions: 0, adverseSlRevision: false, evidenceConflict: false },
     });
   }
   return out.sort((a, b) => a.at.getTime() - b.at.getTime() || (a.scored.key < b.scored.key ? -1 : 1));
 }
 
+/** Rows per statement for the batched writes below (bound parameters stay far under PostgreSQL's limit). */
+const BATCH = 500;
+const chunks = <T>(xs: readonly T[], n: number): T[][] => { const out: T[][] = []; for (let i = 0; i < xs.length; i += n) out.push(xs.slice(i, i + n)); return out; };
+/**
+ * Step 24: one multi-row INSERT per 500 definitions, then one read per 1 000 ids (it was two round trips per definition: 2 158 definitions took 4.4 s on a test database).
+ * The audit chain is unchanged: its BEFORE trigger reads the table's last row, and a row inserted earlier in the same statement is visible to it, so the chain advances row by row
+ * in the sorted order, exactly as before; a conflicting (already registered) row is skipped as before.
+ */
 async function ensureDefinitions(db: Db, keys: Map<string, { level: number; features: Record<string, string> }>, createdBy: string): Promise<Map<string, string>> {
+  const sorted = [...keys.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([keyText, k]) => ({ keyText, patternKey: defKey(keyText), k }));
+  for (const c of chunks(sorted, BATCH)) await db.insert(D).values(c.map((x) => ({ patternKey: x.patternKey, keyText: x.keyText, level: x.k.level, features: x.k.features, definitionVersion: FEATURE_VERSION, createdBy }))).onConflictDoNothing({ target: D.patternKey });
+  const byKey = new Map<string, string>();
+  for (const c of chunks(sorted, 1000)) for (const r of await db.select({ id: D.id, patternKey: D.patternKey }).from(D).where(inArray(D.patternKey, c.map((x) => x.patternKey)))) byKey.set(r.patternKey, r.id);
   const ids = new Map<string, string>();
-  for (const [keyText, k] of [...keys.entries()].sort(([a], [b]) => (a < b ? -1 : 1))) {
-    const patternKey = defKey(keyText);
-    const [ins] = await db.insert(D).values({ patternKey, keyText, level: k.level, features: k.features, definitionVersion: FEATURE_VERSION, createdBy }).onConflictDoNothing({ target: D.patternKey }).returning({ id: D.id });
-    const [row] = ins ? [ins] : await db.select({ id: D.id }).from(D).where(eq(D.patternKey, patternKey));
-    if (!row) throw new InputError("pattern_not_registered");
-    ids.set(keyText, row.id);
-  }
+  for (const x of sorted) { const id = byKey.get(x.patternKey); if (!id) throw new InputError("pattern_not_registered"); ids.set(x.keyText, id); }
   return ids;
 }
 
@@ -87,7 +95,7 @@ export async function rebuildPatternMetrics(db: Db, o: MetricsOptions): Promise<
   mustActor(o.createdBy);
   const cfg = resolvePatternConfig(o.config);
   const cutoff = new Date(o.asOf.getTime() - cfg.embargoDays * DAY);
-  const training = (await loadSamples(db)).filter((s) => s.at.getTime() <= cutoff.getTime());
+  const training = selectTraining(await loadSamples(db), o.asOf, cfg.embargoDays);
   const groups = new Map<string, { level: number; features: Record<string, string>; samples: Sample[] }>();
   for (const s of training) for (const k of patternKeys(s.features)) (groups.get(k.keyText) ?? groups.set(k.keyText, { level: k.level, features: k.features, samples: [] }).get(k.keyText) as { samples: Sample[] }).samples.push(s);
   // source trust tiers are a descriptive mix per pattern (latest tier per canonical source; not point-in-time - the mix is context, not an input to the metrics)
@@ -117,7 +125,7 @@ export async function rebuildPatternMetrics(db: Db, o: MetricsOptions): Promise<
     if (existing) return { runId: existing.id, created: false, patterns: stats.length, trainingSignals: training.length, sufficient };
     const [run] = await tx.insert(PR).values({ runKey, algorithmVersion: algorithm, config: cfg, configSha256: sha(JSON.stringify(cfg)), asOf: o.asOf, embargoCutoff: cutoff, labelSetSha256, inputSummary, patternCount: stats.length, createdBy: o.createdBy }).returning({ id: PR.id });
     const runId = (run as { id: string }).id;
-    for (const { keyText, g, st } of stats) {
+    const rows = stats.map(({ keyText, g, st }) => {
       const tierMix: Record<string, number> = {}, dqMix: Record<string, number> = {};
       for (const s of g.samples) {
         const t = (tierOf.get(s.channel)?.tier ?? "UNKNOWN") as string;
@@ -125,11 +133,10 @@ export async function rebuildPatternMetrics(db: Db, o: MetricsOptions): Promise<
         const dq = s.scored.dataQuality ?? "UNEVALUATED";
         dqMix[dq] = (dqMix[dq] ?? 0) + 1;
       }
-      await tx.insert(PS).values({
-        runId, patternId: defIds.get(keyText) as string, level: g.level, evidenceStatus: st.status, flags: st.flags, sampleSize: st.sampleSize, metrics: st.metrics,
-        mixes: { sourceTrustTier: tierMix, dataQuality: dqMix }, firstObserved: st.firstObserved, lastObserved: st.lastObserved, createdBy: o.createdBy,
-      });
-    }
+      return { runId, patternId: defIds.get(keyText) as string, level: g.level, evidenceStatus: st.status, flags: st.flags, sampleSize: st.sampleSize, metrics: st.metrics,
+        mixes: { sourceTrustTier: tierMix, dataQuality: dqMix }, firstObserved: st.firstObserved, lastObserved: st.lastObserved, createdBy: o.createdBy };
+    });
+    for (const c of chunks(rows, BATCH)) await tx.insert(PS).values(c); // step 24: one statement per 500 snapshots, in the same sorted order (it was one per snapshot: 2 154 took about 15 s)
     return { runId, created: true, patterns: stats.length, trainingSignals: training.length, sufficient };
   });
 }

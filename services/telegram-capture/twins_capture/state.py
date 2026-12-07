@@ -48,6 +48,10 @@ class State(object):
     def record_alert(self, reason):
         self._write("alert.json", {"reason": reason, "ts": int(self._clock())})
 
+    def record_login(self, result):
+        """The last `login` outcome as a code (login_ok, login_interrupted, login_code_not_accepted, ...), for the launcher's message. Never a phone, code or password."""
+        self._write("login.json", {"result": result, "ts": int(self._clock())})
+
     def protected_content(self):
         return self._read("chat.json").get("protected_content")
 

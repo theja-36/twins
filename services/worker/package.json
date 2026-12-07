@@ -19,6 +19,7 @@
     "@twins/config": "*",
     "@twins/database": "*",
     "@twins/decision-intelligence": "*",
+    "@twins/entities": "*",
     "@twins/ingestion": "*",
     "@twins/shared": "*",
     "@twins/signals": "*",
@@ -29,7 +30,15 @@
     "@twins/alerting": "*",
     "@twins/paper": "*",
     "@twins/providers": "*",
-    "@twins/risk": "*"
+    "@twins/opportunity": "*",
+    "@twins/planning": "*",
+    "@twins/decision": "*",
+    "@twins/outcomes": "*",
+    "@twins/quant": "*",
+    "@twins/execution": "*",
+    "@twins/risk": "*",
+    "@twins/webintel": "*",
+    "@twins/brokers": "*"
   },
   "devDependencies": {
     "tsx": "^4.16.0"

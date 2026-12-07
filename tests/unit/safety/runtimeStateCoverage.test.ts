@@ -84,9 +84,9 @@ describe("every boundary calls its gate", () => {
     expect(guarded).toHaveLength(callbacks.length);
   });
 
-  it("read-only routes are not gated: existing records stay readable under the kill switch (only the two intake POST routes call the gate)", () => {
+  it("read-only routes are not gated: existing records stay readable under the kill switch (only the intake POST routes call the gate: the platform bot webhook, the user-capture ingest and, since Stage 10.5, the per-connection Telegram webhook; since Phase C, the scheduled RSS collector (NW-02) refuses to collect under the same intake gate)", () => {
     const api = strip(read("apps/api/src/index.ts")) + strip(read("apps/api/src/internalIngest.ts"));
-    expect([...api.matchAll(/evaluateSafety\(/g)]).toHaveLength(2);
+    expect([...api.matchAll(/evaluateSafety\(/g)]).toHaveLength(4);
   });
 
   it("the only .placeOrder( call site is the gated execution wrapper; nothing else obtains a provider from the registry", () => {

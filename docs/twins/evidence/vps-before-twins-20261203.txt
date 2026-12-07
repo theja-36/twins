@@ -1,0 +1,62 @@
+# VPS state BEFORE TWINS — 2026-12-03T02:44:41Z (read-only; no secret values)
+## containers (name | image id | started | restarts | health)
+/arcatic-web | 32a005d2bae6 | 2026-12-03T02:26:42.920794702Z | 0 | healthy | mem=1073741824 cpus=1500000000
+/hermes | bc79a80fc9cb | 2026-12-01T21:11:02.994302625Z | 0 | healthy | mem=6442450944 cpus=3000000000
+
+template parsing error: template: :1:90: executing "" at <.State.Health>: map has no entry for key "Health"
+/hos-n8n | ad0b4e4601b7 | 2026-12-02T00:46:15.906288475Z | 0 | healthy | mem=2147483648 cpus=1500000000
+/hos-ollama | 7e8c7ba387b1 | 2026-12-02T22:43:23.797173086Z | 0 | healthy | mem=5368709120 cpus=3000000000
+/hos-postgres | f9cf3e1f0066 | 2026-12-01T09:19:03.1556961Z | 0 | healthy | mem=2147483648 cpus=1500000000
+## networks
+76e8397af7c2 bridge bridge
+a1e8513661bb hermes-os_ai bridge
+20736451cd4c hermes-os_core bridge
+cae2f070d1c2 host host
+657ba67dba40 none null
+## volumes (count)
+31
+## config hashes
+db29751d0c92f00be9aaf0d0b5b2b72d73a504408925df51b971c77f55cc368e /opt/hermes-os/caddy/Caddyfile
+332e66f5f08829a9c087ec8d06343195f722b546a1c853aaf4cab0f2add5cc39 /opt/hermes-os/compose.yaml
+81b12359e94ab9f70e7a8747a5aa91b2cabdd1405e40a2a6ce373f9f3e80198b /opt/hermes-os/.env
+## listening TCP
+*:443
+*:80
+0.0.0.0:22
+127.0.0.1:3000
+127.0.0.1:39737
+127.0.0.1:39811
+127.0.0.1:5678
+127.0.0.1:65529
+127.0.0.1:8642
+127.0.0.1:9119
+127.0.0.53%lo:53
+127.0.0.54:53
+[::]:22
+## ufw
+Status: active
+
+     To                         Action      From
+     --                         ------      ----
+[ 1] 22/tcp                     ALLOW IN    Anywhere                   # SSH
+[ 2] 80/tcp                     ALLOW IN    Anywhere                   # HTTP traefik
+[ 3] 443/tcp                    ALLOW IN    Anywhere                   # HTTPS traefik
+[ 4] 443/udp                    ALLOW IN    Anywhere                   # HTTP3 traefik
+[ 5] 22/tcp (v6)                ALLOW IN    Anywhere (v6)              # SSH
+[ 6] 80/tcp (v6)                ALLOW IN    Anywhere (v6)              # HTTP traefik
+[ 7] 443/tcp (v6)               ALLOW IN    Anywhere (v6)              # HTTPS traefik
+[ 8] 443/udp (v6)               ALLOW IN    Anywhere (v6)              # HTTP3 traefik
+
+## timers (hos-*)
+hos-backup.timer
+hos-bridge.timer
+hos-claude-runner.timer
+hos-hermes-profiles.timer
+hos-monitor.timer
+hos-restore-drill.timer
+hos-security-scan.timer
+## site checks
+https://srv1789481.hstgr.cloud/login -> 200
+127.0.0.1:3000 -> 307
+127.0.0.1:5678 -> 200
+127.0.0.1:8642 -> 404

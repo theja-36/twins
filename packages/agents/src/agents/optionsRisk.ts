@@ -1,3 +1,4 @@
+import { CHAIN_ANALYTICS_VERSION, OPTIONS_MODEL_VERSION, analyseChain, impliedVolatility, valueOption } from "@twins/shared";
 import { AgentUnavailableError, type AgentContract, type AgentDefinition } from "../contract";
 import { Collector, COMMON_OUTPUT_FIELDS, evidenceRef, fin } from "./common";
 import { loadMarketBars } from "./ohlcCommon";
@@ -19,12 +20,17 @@ import type { AgentRulesConfig } from "./rules";
  *   CAUTION  : elevated IV / rising IV / IV above the at-the-money level; expiry within the caution window; moderate theta / gamma / vega; delta near 0 or 1; deep ITM; low OI / volume; unlisted strike;
  *              premium below intrinsic value or very low; missing greeks; stale quote; unusable chain
  *   NEUTRAL  : too few dimensions could be assessed;  SUPPORTIVE: nothing cautionary and at least four dimensions assessed
+ *
+ * Since 1.1.0 the agent also STATES, as INFO findings with their figures in the finding's detail (the output schema is unchanged: the contract allows 30 fields and all are in use), (a) the implied volatility and Greeks the pricing model `bsm-generalised-v1` derives from the
+ * premium (only when a risk-free rate is configured; never a default) and (b) the chain's structure (put/call ratio, max pain, open-interest walls, at-the-money volatility, skew, implied move).
+ * These are evidence for the reader, labelled by their model. NO RULE ABOVE READS THEM: a provider's missing Greeks are still GREEKS_INCOMPLETE, and no model figure can raise, lower or
+ * replace a verdict, a dimension count or a provider-reported value.
  */
 export const OPTIONS_RISK_AGENT_ID = "options-risk-v1";
 
 export function optionsRiskContract(): AgentContract {
   return {
-    agentId: OPTIONS_RISK_AGENT_ID, agentName: "Options Risk Agent", version: "1.0.0",
+    agentId: OPTIONS_RISK_AGENT_ID, agentName: "Options Risk Agent", version: "1.1.0",
     requiredInputs: ["risk_decision"], optionalInputs: ["signal_context", "signal_features", "source_intelligence"],
     outputSchema: { fields: {
       ...COMMON_OUTPUT_FIELDS, applicable: { type: "boolean" }, provider: { type: "string" }, chainProvider: { type: "string" }, side: { type: "string" }, optionType: { type: "string" }, strike: { type: "number" },
@@ -153,6 +159,20 @@ export function optionsRiskAgent(rules: AgentRulesConfig, quotes: OptionsQuotePr
         if (!chain.rows.some((r) => r.strike === strike && r.optionType === query.optionType)) c.add("CAUTION", "STRIKE_NOT_IN_CHAIN", `The strike ${strike} is not listed in the option chain.`, { strike });
         const atm = chain.rows.filter((r) => r.iv !== null).sort((a, b) => Math.abs(a.strike - (u as number)) - Math.abs(b.strike - (u as number)) || a.strike - b.strike)[0];
         if (atm && atm.iv !== null && q.iv !== null && q.iv / atm.iv >= O.ivAtmRatioCaution) c.add("CAUTION", "IV_ABOVE_ATM", `Implied volatility (${r2(q.iv)}%) is ${r2(q.iv / atm.iv)} times the at-the-money level (${r2(atm.iv)}%).`, { ratio: r2(q.iv / atm.iv) });
+        // chain structure (chain-analytics-v1): a description of positioning for the reader. INFO only; a figure the chain cannot support is left out, never estimated.
+        const ca = analyseChain({ underlyingPrice: u, years: hours > 0 ? hours / 8760 : null, rows: chain.rows.map((r) => ({ strike: r.strike, kind: r.optionType, openInterest: r.openInterest, volume: r.volume, iv: r.iv })) });
+        const parts: string[] = [], d: Record<string, number | string> = { version: CHAIN_ANALYTICS_VERSION, strikes: ca.coverage.strikes };
+        const put = (key: string, v: number | null | undefined, text: (x: number) => string): void => { if (v !== null && v !== undefined) { d[key] = r2(v); parts.push(text(v)); } };
+        // summaries are cut at 280 characters by the contract, so the wording is compact; every figure is also in the detail
+        put("putCallRatio", ca.putCallRatioOpenInterest, (x) => `put/call OI ratio ${r2(x)}`);
+        put("maxPainStrike", ca.maxPain?.strike, (x) => `max pain ${x}${ca.maxPain?.distancePct != null ? ` (${r2(ca.maxPain.distancePct)}% away)` : ""}`);
+        put("callWallStrike", ca.callWall?.strike, (x) => `call OI peak ${x} (${r2(ca.callWall?.sharePct ?? 0)}%)`);
+        put("putWallStrike", ca.putWall?.strike, (x) => `put OI peak ${x} (${r2(ca.putWall?.sharePct ?? 0)}%)`);
+        put("atmIv", ca.atmIv, (x) => `ATM IV ${r2(x)}%`);
+        put("skewPoints", ca.skew?.points, (x) => `puts ${r2(Math.abs(x))} IV points ${x >= 0 ? "over" : "under"} calls`);
+        put("expectedMovePct", ca.expectedMovePct, (x) => `1-sd move ${r2(x)}%`);
+        if (parts.length > 0) c.add("INFO", "CHAIN_STRUCTURE", `Chain positioning, not a forecast (${ca.coverage.strikes} strikes): ${parts.join("; ")}.`, d);
+        else c.add("INFO", "CHAIN_STRUCTURE_THIN", `The option chain is too thin to describe its structure (${ca.notes.join(", ").slice(0, 200) || "no usable rows"}).`);
       }
 
       // greeks
@@ -185,6 +205,23 @@ export function optionsRiskAgent(rules: AgentRulesConfig, quotes: OptionsQuotePr
         const ad = Math.abs(q.delta);
         if (ad < O.deltaLow) c.add("CAUTION", "DELTA_LOW", `The absolute delta is ${r2(ad)}.`, { delta: r2(q.delta) });
         else if (ad > O.deltaHigh) c.add("CAUTION", "DELTA_HIGH", `The absolute delta is ${r2(ad)}.`, { delta: r2(q.delta) });
+      }
+
+      // model-derived evidence (bsm-generalised-v1): stated BESIDE the provider's figures, never instead of them. INFO only: no rule in this agent reads it, so it cannot change the verdict.
+      if (O.modelRatePct === null) c.add("INFO", "OPTION_MODEL_NOT_CONFIGURED", "No risk-free rate is configured, so no model-derived implied volatility or Greeks are stated.");
+      else if (hours > 0) {
+        const rate = O.modelRatePct / 100, m = { kind: query.optionType, underlying: u, strike, years: hours / 8760, rate, carry: O.modelUnderlying === "FUTURES" ? 0 : rate };
+        const solved = impliedVolatility({ ...m, price: premium });
+        const val = solved.ok ? valueOption({ ...m, volatility: solved.volatility }) : null;
+        if (!solved.ok || !val || !val.ok) {
+          const reason = !solved.ok ? solved.reason : val && !val.ok ? val.reason : "UNKNOWN";
+          c.add("INFO", "MODEL_IV_NOT_DERIVABLE", `The pricing model (${OPTIONS_MODEL_VERSION}) cannot derive an implied volatility from the premium ${r2(premium)}: ${reason}.`, { model: OPTIONS_MODEL_VERSION, reason });
+        } else {
+          const g = val.greeks, mIv = solved.volatility * 100, mTheta = (Math.abs(g.theta) / premium) * 100, mGamma = g.gamma * u * 0.01, mVega = (g.vega / premium) * 100;
+          c.add("INFO", "MODEL_DERIVED_VALUES", `Model-derived (${OPTIONS_MODEL_VERSION}, rate ${O.modelRatePct}%, ${O.modelUnderlying} basis): implied volatility ${r2(mIv)}%, delta ${r2(g.delta)}, decay ${r2(mTheta)}% of premium per day, delta change ${r2(mGamma)} per 1% move, ${r2(mVega)}% of premium per volatility point.`,
+            { basis: "MODEL_DERIVED", model: OPTIONS_MODEL_VERSION, ratePct: O.modelRatePct, underlying: O.modelUnderlying, iv: r2(mIv), delta: r2(g.delta), thetaPct: r2(mTheta), gammaDeltaPer1Pct: r2(mGamma), vegaPct: r2(mVega) });
+          if (q.iv !== null) c.add("INFO", "MODEL_IV_AGAINST_PROVIDER", `The provider reports an implied volatility of ${r2(q.iv)}%; the model derives ${r2(mIv)}% from the premium (${r2(Math.abs(mIv - q.iv))} points ${mIv >= q.iv ? "higher" : "lower"}).`, { providerIv: r2(q.iv), modelIv: r2(mIv), differencePoints: r2(mIv - q.iv) });
+        }
       }
 
       // strike distance

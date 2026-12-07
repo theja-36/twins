@@ -212,6 +212,23 @@ describe("worker crash and duplicate delivery", () => {
     expect(await refresh(row.id)).toMatchObject({ status: "COMPLETED", attemptCount: 2 });
     expect(await counts(chatId)).toMatchObject({ messages: 1, signals: 1, validations: 1 });
   });
+  it("a recovered row is due at once by the DATABASE clock even when the reconciler's clock runs ahead of it (27 Nov 2026: a 1-2 ms skew made the case above flaky)", async () => {
+    const chatId = uniqueChatId(); const id = rand();
+    const { post } = await makeApp();
+    await post(live(chatId, [msg(id)]));
+    const row = await rowOf(chatId, String(id));
+    must(await claimOutboxRow(dbHandle.db, row.id, "dead-worker:98"));
+    // the reconciler's clock is a full minute AHEAD of the database (an exaggerated skew, so the outcome does not depend on timing): the lease looks expired and the row is recovered
+    const summary = await reconcile({ now: new Date(Date.now() + 60_000), leaseMs: 30_000 });
+    expect(summary.leasesRecovered).toBeGreaterThanOrEqual(1);
+    const recovered = await refresh(row.id);
+    expect(recovered).toMatchObject({ status: "FAILED", lastError: "lease_expired" });
+    // due by the database's own clock: before the fix available_at was the reconciler's time, a minute in the database's future, and this claim found nothing
+    const due = await dbHandle.pool.query("select available_at <= now() due from telegram_intake_outbox where id = $1", [row.id]);
+    expect(due.rows[0]).toEqual({ due: true });
+    await work(row.id);
+    expect(await refresh(row.id)).toMatchObject({ status: "COMPLETED", attemptCount: 2 });
+  });
 
   it("a worker whose lease was reclaimed cannot complete the row (lease lost); the replay is idempotent", async () => {
     const chatId = uniqueChatId();

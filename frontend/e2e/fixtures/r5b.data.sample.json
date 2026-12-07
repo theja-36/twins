@@ -1,0 +1,2325 @@
+{
+ "dataCentre": {
+  "instruments": [
+   {
+    "id": "b4db9ea1-fc75-415b-ae5c-2ec553b01551",
+    "mine": true,
+    "visibility": "PRIVATE",
+    "instrument": "NFO:SYNTH26012920000CE",
+    "kind": "OPTION",
+    "underlying": "NSE:SYNTH",
+    "expiry": "2026-01-29",
+    "strike": "20000",
+    "optionType": "CE",
+    "lotSize": 25,
+    "tickSize": "0.05",
+    "segment": "OPT_TEST",
+    "effectiveFrom": "2025-10-30",
+    "effectiveTo": null,
+    "source": "synthetic contract file (test fixture)",
+    "createdAt": "2026-11-19T10:58:11.536Z"
+   },
+   {
+    "id": "d7784d93-9214-4c9f-8103-bd601991675e",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "instrument": "NSE:PLAT2E2AEE",
+    "kind": "EQUITY",
+    "underlying": null,
+    "expiry": null,
+    "strike": null,
+    "optionType": null,
+    "lotSize": 10,
+    "tickSize": "0.05",
+    "segment": "TEST",
+    "effectiveFrom": "2025-01-01",
+    "effectiveTo": null,
+    "source": "synthetic platform master (test fixture)",
+    "createdAt": "2026-11-19T10:42:19.470Z"
+   },
+   {
+    "id": "d69d86e5-344f-4dd1-9df1-7a1a852a86b4",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "instrument": "NSE:PLAT92FC7F",
+    "kind": "EQUITY",
+    "underlying": null,
+    "expiry": null,
+    "strike": null,
+    "optionType": null,
+    "lotSize": 10,
+    "tickSize": "0.05",
+    "segment": "TEST",
+    "effectiveFrom": "2025-01-01",
+    "effectiveTo": null,
+    "source": "synthetic platform master (test fixture)",
+    "createdAt": "2026-11-19T10:58:11.406Z"
+   },
+   {
+    "id": "618dc1db-b9aa-4dee-825a-b99234726f07",
+    "mine": true,
+    "visibility": "PRIVATE",
+    "instrument": "NSE:SYNTH",
+    "kind": "EQUITY",
+    "underlying": null,
+    "expiry": null,
+    "strike": null,
+    "optionType": null,
+    "lotSize": 25,
+    "tickSize": "0.05",
+    "segment": "TEST",
+    "effectiveFrom": "2025-01-01",
+    "effectiveTo": null,
+    "source": "synthetic contract note (test fixture)",
+    "createdAt": "2026-11-19T10:58:10.843Z"
+   }
+  ],
+  "fees": [
+   {
+    "id": "3f95eaed-1818-4e1e-b557-0298d78e2740",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "feeVersion": "d4-1032EF-b3",
+    "segment": "SEGB_1032EF",
+    "sourceKind": "OPERATOR_FILE",
+    "effectiveFrom": "2026-02-14T18:30:00.000Z",
+    "effectiveTo": null,
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "SEGB_1032EF",
+     "brokerage": {
+      "kind": "FLAT",
+      "perOrder": "20"
+     },
+     "sourceRef": null,
+     "sttBuyPct": "0",
+     "feeVersion": "d4-1032EF-b3",
+     "sourceKind": "OPERATOR_FILE",
+     "sttSellPct": "0.0625",
+     "effectiveTo": null,
+     "effectiveFrom": "2026-02-14T18:30:00.000Z",
+     "otherPerOrder": "5",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.05"
+    },
+    "createdAt": "2026-11-19T10:39:29.375Z"
+   },
+   {
+    "id": "6c9e62fe-dda8-4eb9-9fb0-eab0afc4e70f",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "feeVersion": "d4-1032EF-b2",
+    "segment": "SEGB_1032EF",
+    "sourceKind": "OPERATOR_FILE",
+    "effectiveFrom": "2026-02-14T18:30:00.000Z",
+    "effectiveTo": null,
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "SEGB_1032EF",
+     "brokerage": {
+      "kind": "FLAT",
+      "perOrder": "20"
+     },
+     "sourceRef": null,
+     "sttBuyPct": "0",
+     "feeVersion": "d4-1032EF-b2",
+     "sourceKind": "OPERATOR_FILE",
+     "sttSellPct": "0.0625",
+     "effectiveTo": null,
+     "effectiveFrom": "2026-02-14T18:30:00.000Z",
+     "otherPerOrder": "0",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.05"
+    },
+    "createdAt": "2026-11-19T10:39:29.358Z"
+   },
+   {
+    "id": "a1c4729c-c27a-49db-b21f-dc2334ce4ebc",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "feeVersion": "d4-1032EF-b1",
+    "segment": "SEGB_1032EF",
+    "sourceKind": "OPERATOR_FILE",
+    "effectiveFrom": "2025-12-31T18:30:00.000Z",
+    "effectiveTo": "2026-01-31T18:30:00.000Z",
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "SEGB_1032EF",
+     "brokerage": {
+      "kind": "FLAT",
+      "perOrder": "20"
+     },
+     "sourceRef": null,
+     "sttBuyPct": "0",
+     "feeVersion": "d4-1032EF-b1",
+     "sourceKind": "OPERATOR_FILE",
+     "sttSellPct": "0.0625",
+     "effectiveTo": "2026-01-31T18:30:00.000Z",
+     "effectiveFrom": "2025-12-31T18:30:00.000Z",
+     "otherPerOrder": "0",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.05"
+    },
+    "createdAt": "2026-11-19T10:39:29.329Z"
+   },
+   {
+    "id": "d2d3175d-24b7-4e8f-ad53-b70a18a3c100",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "feeVersion": "d4-17EC3F-b2",
+    "segment": "SEGB_17EC3F",
+    "sourceKind": "OPERATOR_FILE",
+    "effectiveFrom": "2026-02-14T18:30:00.000Z",
+    "effectiveTo": null,
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "SEGB_17EC3F",
+     "brokerage": {
+      "kind": "FLAT",
+      "perOrder": "20"
+     },
+     "sourceRef": null,
+     "sttBuyPct": "0",
+     "feeVersion": "d4-17EC3F-b2",
+     "sourceKind": "OPERATOR_FILE",
+     "sttSellPct": "0.0625",
+     "effectiveTo": null,
+     "effectiveFrom": "2026-02-14T18:30:00.000Z",
+     "otherPerOrder": "0",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.05"
+    },
+    "createdAt": "2026-11-19T10:47:58.770Z"
+   },
+   {
+    "id": "fdcbbf2c-8ed2-4c5a-b550-70da95e74da4",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "feeVersion": "d4-17EC3F-b3",
+    "segment": "SEGB_17EC3F",
+    "sourceKind": "OPERATOR_FILE",
+    "effectiveFrom": "2026-02-14T18:30:00.000Z",
+    "effectiveTo": null,
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "SEGB_17EC3F",
+     "brokerage": {
+      "kind": "FLAT",
+      "perOrder": "20"
+     },
+     "sourceRef": null,
+     "sttBuyPct": "0",
+     "feeVersion": "d4-17EC3F-b3",
+     "sourceKind": "OPERATOR_FILE",
+     "sttSellPct": "0.0625",
+     "effectiveTo": null,
+     "effectiveFrom": "2026-02-14T18:30:00.000Z",
+     "otherPerOrder": "5",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.05"
+    },
+    "createdAt": "2026-11-19T10:47:58.780Z"
+   },
+   {
+    "id": "5f0ac313-3966-4b90-b6f4-bc0b66a6b6f7",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "feeVersion": "d4-17EC3F-b1",
+    "segment": "SEGB_17EC3F",
+    "sourceKind": "OPERATOR_FILE",
+    "effectiveFrom": "2025-12-31T18:30:00.000Z",
+    "effectiveTo": "2026-01-31T18:30:00.000Z",
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "SEGB_17EC3F",
+     "brokerage": {
+      "kind": "FLAT",
+      "perOrder": "20"
+     },
+     "sourceRef": null,
+     "sttBuyPct": "0",
+     "feeVersion": "d4-17EC3F-b1",
+     "sourceKind": "OPERATOR_FILE",
+     "sttSellPct": "0.0625",
+     "effectiveTo": "2026-01-31T18:30:00.000Z",
+     "effectiveFrom": "2025-12-31T18:30:00.000Z",
+     "otherPerOrder": "0",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.05"
+    },
+    "createdAt": "2026-11-19T10:47:58.760Z"
+   },
+   {
+    "id": "8b658bff-041b-40b4-8cc8-d53d43a6f94f",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "feeVersion": "d4-72AD35-b2",
+    "segment": "SEGB_72AD35",
+    "sourceKind": "OPERATOR_FILE",
+    "effectiveFrom": "2026-02-14T18:30:00.000Z",
+    "effectiveTo": null,
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "SEGB_72AD35",
+     "brokerage": {
+      "kind": "FLAT",
+      "perOrder": "20"
+     },
+     "sourceRef": null,
+     "sttBuyPct": "0",
+     "feeVersion": "d4-72AD35-b2",
+     "sourceKind": "OPERATOR_FILE",
+     "sttSellPct": "0.0625",
+     "effectiveTo": null,
+     "effectiveFrom": "2026-02-14T18:30:00.000Z",
+     "otherPerOrder": "0",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.05"
+    },
+    "createdAt": "2026-11-19T10:40:08.371Z"
+   },
+   {
+    "id": "ad34e0c8-f074-4849-8611-a6916612e422",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "feeVersion": "d4-72AD35-b3",
+    "segment": "SEGB_72AD35",
+    "sourceKind": "OPERATOR_FILE",
+    "effectiveFrom": "2026-02-14T18:30:00.000Z",
+    "effectiveTo": null,
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "SEGB_72AD35",
+     "brokerage": {
+      "kind": "FLAT",
+      "perOrder": "20"
+     },
+     "sourceRef": null,
+     "sttBuyPct": "0",
+     "feeVersion": "d4-72AD35-b3",
+     "sourceKind": "OPERATOR_FILE",
+     "sttSellPct": "0.0625",
+     "effectiveTo": null,
+     "effectiveFrom": "2026-02-14T18:30:00.000Z",
+     "otherPerOrder": "5",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.05"
+    },
+    "createdAt": "2026-11-19T10:40:08.383Z"
+   },
+   {
+    "id": "27e48182-7295-4a24-85ce-139f4b1be0b9",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "feeVersion": "d4-72AD35-b1",
+    "segment": "SEGB_72AD35",
+    "sourceKind": "OPERATOR_FILE",
+    "effectiveFrom": "2025-12-31T18:30:00.000Z",
+    "effectiveTo": "2026-01-31T18:30:00.000Z",
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "SEGB_72AD35",
+     "brokerage": {
+      "kind": "FLAT",
+      "perOrder": "20"
+     },
+     "sourceRef": null,
+     "sttBuyPct": "0",
+     "feeVersion": "d4-72AD35-b1",
+     "sourceKind": "OPERATOR_FILE",
+     "sttSellPct": "0.0625",
+     "effectiveTo": "2026-01-31T18:30:00.000Z",
+     "effectiveFrom": "2025-12-31T18:30:00.000Z",
+     "otherPerOrder": "0",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.05"
+    },
+    "createdAt": "2026-11-19T10:40:08.355Z"
+   },
+   {
+    "id": "fae5b69a-cced-4107-bf4f-8c87c8d18457",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "feeVersion": "d4-1032EF-2",
+    "segment": "SEG_1032EF",
+    "sourceKind": "OFFICIAL",
+    "effectiveFrom": "2026-01-31T18:30:00.000Z",
+    "effectiveTo": null,
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "SEG_1032EF",
+     "brokerage": {
+      "kind": "NONE"
+     },
+     "sourceRef": "Synthetic rate card 1032EF",
+     "sttBuyPct": "0",
+     "feeVersion": "d4-1032EF-2",
+     "sourceKind": "OFFICIAL",
+     "sttSellPct": "0.0625",
+     "effectiveTo": null,
+     "effectiveFrom": "2026-01-31T18:30:00.000Z",
+     "otherPerOrder": "0",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.05"
+    },
+    "createdAt": "2026-11-19T10:39:29.211Z"
+   },
+   {
+    "id": "d9db516f-e875-407c-8b1d-0596a6fddd86",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "feeVersion": "d4-1032EF-1",
+    "segment": "SEG_1032EF",
+    "sourceKind": "OPERATOR_FILE",
+    "effectiveFrom": "2025-12-31T18:30:00.000Z",
+    "effectiveTo": null,
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "SEG_1032EF",
+     "brokerage": {
+      "kind": "FLAT",
+      "perOrder": "20"
+     },
+     "sourceRef": null,
+     "sttBuyPct": "0",
+     "feeVersion": "d4-1032EF-1",
+     "sourceKind": "OPERATOR_FILE",
+     "sttSellPct": "0.0625",
+     "effectiveTo": null,
+     "effectiveFrom": "2025-12-31T18:30:00.000Z",
+     "otherPerOrder": "0",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.05"
+    },
+    "createdAt": "2026-11-19T10:39:29.197Z"
+   },
+   {
+    "id": "37c4313c-9332-447d-8a24-3b9abea3281b",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "feeVersion": "d4-17EC3F-2",
+    "segment": "SEG_17EC3F",
+    "sourceKind": "OFFICIAL",
+    "effectiveFrom": "2026-01-31T18:30:00.000Z",
+    "effectiveTo": null,
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "SEG_17EC3F",
+     "brokerage": {
+      "kind": "NONE"
+     },
+     "sourceRef": "Synthetic rate card 17EC3F",
+     "sttBuyPct": "0",
+     "feeVersion": "d4-17EC3F-2",
+     "sourceKind": "OFFICIAL",
+     "sttSellPct": "0.0625",
+     "effectiveTo": null,
+     "effectiveFrom": "2026-01-31T18:30:00.000Z",
+     "otherPerOrder": "0",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.05"
+    },
+    "createdAt": "2026-11-19T10:47:58.749Z"
+   },
+   {
+    "id": "f5688fe8-b35e-40ca-9e93-6b5e86649319",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "feeVersion": "d4-17EC3F-1",
+    "segment": "SEG_17EC3F",
+    "sourceKind": "OPERATOR_FILE",
+    "effectiveFrom": "2025-12-31T18:30:00.000Z",
+    "effectiveTo": null,
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "SEG_17EC3F",
+     "brokerage": {
+      "kind": "FLAT",
+      "perOrder": "20"
+     },
+     "sourceRef": null,
+     "sttBuyPct": "0",
+     "feeVersion": "d4-17EC3F-1",
+     "sourceKind": "OPERATOR_FILE",
+     "sttSellPct": "0.0625",
+     "effectiveTo": null,
+     "effectiveFrom": "2025-12-31T18:30:00.000Z",
+     "otherPerOrder": "0",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.05"
+    },
+    "createdAt": "2026-11-19T10:47:58.737Z"
+   },
+   {
+    "id": "1028e114-2567-494b-9c94-3b512da0a2fb",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "feeVersion": "d4-72AD35-2",
+    "segment": "SEG_72AD35",
+    "sourceKind": "OFFICIAL",
+    "effectiveFrom": "2026-01-31T18:30:00.000Z",
+    "effectiveTo": null,
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "SEG_72AD35",
+     "brokerage": {
+      "kind": "NONE"
+     },
+     "sourceRef": "Synthetic rate card 72AD35",
+     "sttBuyPct": "0",
+     "feeVersion": "d4-72AD35-2",
+     "sourceKind": "OFFICIAL",
+     "sttSellPct": "0.0625",
+     "effectiveTo": null,
+     "effectiveFrom": "2026-01-31T18:30:00.000Z",
+     "otherPerOrder": "0",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.05"
+    },
+    "createdAt": "2026-11-19T10:40:08.336Z"
+   },
+   {
+    "id": "4afce7e2-0c5c-4102-a560-2bc70a6e0e6c",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "feeVersion": "d4-72AD35-1",
+    "segment": "SEG_72AD35",
+    "sourceKind": "OPERATOR_FILE",
+    "effectiveFrom": "2025-12-31T18:30:00.000Z",
+    "effectiveTo": null,
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "SEG_72AD35",
+     "brokerage": {
+      "kind": "FLAT",
+      "perOrder": "20"
+     },
+     "sourceRef": null,
+     "sttBuyPct": "0",
+     "feeVersion": "d4-72AD35-1",
+     "sourceKind": "OPERATOR_FILE",
+     "sttSellPct": "0.0625",
+     "effectiveTo": null,
+     "effectiveFrom": "2025-12-31T18:30:00.000Z",
+     "otherPerOrder": "0",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.05"
+    },
+    "createdAt": "2026-11-19T10:40:08.311Z"
+   },
+   {
+    "id": "3462c843-920d-48f3-982e-5299ac7af0ec",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "feeVersion": "plat-T3EF70439-2",
+    "segment": "SEG_T3EF70439",
+    "sourceKind": "OFFICIAL",
+    "effectiveFrom": "2030-08-31T18:30:00.000Z",
+    "effectiveTo": null,
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "SEG_T3EF70439",
+     "brokerage": {
+      "kind": "FLAT",
+      "perOrder": "20"
+     },
+     "sourceRef": "Synthetic rate card for T3EF70439",
+     "sttBuyPct": "0",
+     "feeVersion": "plat-T3EF70439-2",
+     "sourceKind": "OFFICIAL",
+     "sttSellPct": "0.1",
+     "effectiveTo": null,
+     "effectiveFrom": "2030-08-31T18:30:00.000Z",
+     "otherPerOrder": "0",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.00297"
+    },
+    "createdAt": "2026-11-19T10:41:40.005Z"
+   },
+   {
+    "id": "ae2d3259-7bf5-4ea4-8160-86b7c3bc0d90",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "feeVersion": "plat-T3EF70439-1",
+    "segment": "SEG_T3EF70439",
+    "sourceKind": "OPERATOR_FILE",
+    "effectiveFrom": "2030-05-31T18:30:00.000Z",
+    "effectiveTo": null,
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "SEG_T3EF70439",
+     "brokerage": {
+      "kind": "FLAT",
+      "perOrder": "20"
+     },
+     "sourceRef": null,
+     "sttBuyPct": "0",
+     "feeVersion": "plat-T3EF70439-1",
+     "sourceKind": "OPERATOR_FILE",
+     "sttSellPct": "0.1",
+     "effectiveTo": null,
+     "effectiveFrom": "2030-05-31T18:30:00.000Z",
+     "otherPerOrder": "0",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.00297"
+    },
+    "createdAt": "2026-11-19T10:41:39.979Z"
+   },
+   {
+    "id": "1673c554-cd7b-461a-9e64-fad2297978ed",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "feeVersion": "plat-TB3FE89B6-2",
+    "segment": "SEG_TB3FE89B6",
+    "sourceKind": "OFFICIAL",
+    "effectiveFrom": "2030-08-31T18:30:00.000Z",
+    "effectiveTo": null,
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "SEG_TB3FE89B6",
+     "brokerage": {
+      "kind": "FLAT",
+      "perOrder": "20"
+     },
+     "sourceRef": "Synthetic rate card for TB3FE89B6",
+     "sttBuyPct": "0",
+     "feeVersion": "plat-TB3FE89B6-2",
+     "sourceKind": "OFFICIAL",
+     "sttSellPct": "0.1",
+     "effectiveTo": null,
+     "effectiveFrom": "2030-08-31T18:30:00.000Z",
+     "otherPerOrder": "0",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.00297"
+    },
+    "createdAt": "2026-11-19T10:41:35.326Z"
+   },
+   {
+    "id": "f3be9efd-35db-46b6-acd0-db09842ee700",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "feeVersion": "plat-TB3FE89B6-1",
+    "segment": "SEG_TB3FE89B6",
+    "sourceKind": "OPERATOR_FILE",
+    "effectiveFrom": "2030-05-31T18:30:00.000Z",
+    "effectiveTo": null,
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "SEG_TB3FE89B6",
+     "brokerage": {
+      "kind": "FLAT",
+      "perOrder": "20"
+     },
+     "sourceRef": null,
+     "sttBuyPct": "0",
+     "feeVersion": "plat-TB3FE89B6-1",
+     "sourceKind": "OPERATOR_FILE",
+     "sttSellPct": "0.1",
+     "effectiveTo": null,
+     "effectiveFrom": "2030-05-31T18:30:00.000Z",
+     "otherPerOrder": "0",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.00297"
+    },
+    "createdAt": "2026-11-19T10:41:35.293Z"
+   },
+   {
+    "id": "aa961812-2d41-4771-adf3-102e9ef5646c",
+    "mine": true,
+    "visibility": "PRIVATE",
+    "feeVersion": "test-fees-1",
+    "segment": "TEST",
+    "sourceKind": "FIXTURE",
+    "effectiveFrom": "2020-01-01T00:00:00.000Z",
+    "effectiveTo": null,
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "TEST",
+     "brokerage": {
+      "kind": "FLAT",
+      "perOrder": "20"
+     },
+     "sourceRef": null,
+     "sttBuyPct": "0",
+     "feeVersion": "test-fees-1",
+     "sourceKind": "FIXTURE",
+     "sttSellPct": "0.0625",
+     "effectiveTo": null,
+     "effectiveFrom": "2020-01-01T00:00:00.000Z",
+     "otherPerOrder": "0",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.05"
+    },
+    "createdAt": "2026-11-19T10:58:11.056Z"
+   }
+  ],
+  "providers": [
+   {
+    "provider": "kite",
+    "supported": true,
+    "intervals": [
+     60,
+     180,
+     300,
+     600,
+     900,
+     1800,
+     3600,
+     86400
+    ],
+    "note": "Kite Connect historical candles: needs the paid historical-data add-on on the user's own API app.",
+    "enabled": false
+   },
+   {
+    "provider": "upstox",
+    "supported": true,
+    "intervals": [
+     60,
+     180,
+     300,
+     900,
+     1800,
+     3600,
+     86400
+    ],
+    "note": "Upstox historical-candle API (v3) through the user's own access token.",
+    "enabled": false
+   },
+   {
+    "provider": "dhan",
+    "supported": false,
+    "intervals": [],
+    "note": "No historical-candle adapter exists for Dhan in this codebase: import a file exported from Dhan instead.",
+    "enabled": false
+   }
+  ],
+  "providerImport": "DISABLED",
+  "formats": {
+   "bars": "twins-quant-bars-v1",
+   "instruments": "twins-quant-instruments-v1",
+   "fees": "twins-quant-fees-v1",
+   "options": "twins-quant-options-v1"
+  },
+  "csv": {
+   "maxRows": 200000,
+   "maxBytes": 11000000,
+   "columns": [
+    "timestamp | datetime | date (+ time)",
+    "open",
+    "high",
+    "low",
+    "close",
+    "volume (optional)",
+    "oi | open_interest (optional)",
+    "instrument | symbol (optional)"
+   ],
+   "timezones": [
+    "IST",
+    "UTC"
+   ]
+  }
+ },
+ "optionCoverage": {
+  "contracts": 1,
+  "underlyings": [
+   {
+    "underlying": "NSE:SYNTH",
+    "contracts": 1,
+    "expiries": 1,
+    "firstExpiry": "2026-01-29",
+    "lastExpiry": "2026-01-29"
+   }
+  ],
+  "datasets": [
+   {
+    "id": "4f0b8b5b-0d15-4c17-b9d2-fac2a7e5db3a",
+    "visibility": "PRIVATE",
+    "datasetKey": "opts-92fc7f",
+    "version": "v1",
+    "provider": "synthetic-test",
+    "provenance": "FIXTURE",
+    "licenceNote": "Synthetic option rows generated by the test suite.",
+    "retrievedAt": "2026-02-01T04:30:00.000Z",
+    "descriptor": {
+     "kind": "OPTION_SNAPSHOTS",
+     "last": "2026-01-05T04:00:00.000Z",
+     "rows": 3,
+     "first": "2026-01-05T03:50:00.000Z",
+     "instruments": 1,
+     "fieldCoverage": {
+      "ask": 0.6667,
+      "bid": 0.6667,
+      "ltp": 1,
+      "rho": 0,
+      "vega": 0.3333,
+      "delta": 0.6667,
+      "gamma": 0.3333,
+      "theta": 0.3333,
+      "volume": 1,
+      "oiChange": 1,
+      "openInterest": 1,
+      "underlyingPrice": 1,
+      "impliedVolatility": 1
+     }
+    },
+    "createdAt": "2026-11-19T10:58:11.543Z"
+   }
+  ],
+  "snapshots": {
+   "rows": 3,
+   "instruments": 1,
+   "first": "2026-01-05T03:50:00.000Z",
+   "last": "2026-01-05T04:00:00.000Z",
+   "withQuote": 2,
+   "withOpenInterest": 3,
+   "withImpliedVolatility": 3,
+   "greeksProviderReported": 1,
+   "greeksModelDerived": 1
+  },
+  "premiumBars": {
+   "instruments": 0,
+   "bars": 0
+  },
+  "format": "twins-quant-options-v1",
+  "realDataValidation": "BLOCKED",
+  "blockedBecause": "no licensed historical options dataset has been supplied; nothing is computed from a current option chain"
+ },
+ "platform": {
+  "datasets": [
+   {
+    "id": "e429bd75-ee88-41e5-bfa1-89369642dfcf",
+    "visibility": "PLATFORM",
+    "mine": false,
+    "datasetKey": "platform-92fc7f",
+    "version": "v1",
+    "provider": "synthetic-test",
+    "provenance": "FIXTURE",
+    "licenceNote": "Synthetic test fixture, generated in-house; usable by every user of this test database.",
+    "retrievedAt": "2026-02-01T00:00:00.000Z",
+    "contentSha256": "687201f14d578eba8763538859d5d72b662eb7b0d330d9e031014aba03f0feac",
+    "barCount": 150,
+    "series": [
+     {
+      "bars": 150,
+      "last": "2026-01-06T09:55:00.000Z",
+      "first": "2026-01-05T03:45:00.000Z",
+      "master": {
+       "detail": "no dated terms are recorded for this instrument",
+       "status": "NOT_IN_MASTER",
+       "lotSize": null,
+       "segment": null,
+       "tickSize": null,
+       "instrument": "NSE:SYNTH"
+      },
+      "warnings": [],
+      "adjustment": "RAW",
+      "instrument": "NSE:SYNTH",
+      "intervalSeconds": 300
+     }
+    ],
+    "quality": "OK",
+    "createdAt": "2026-11-19T10:58:11.386Z"
+   },
+   {
+    "id": "34a1e0c5-bfd9-4abe-9c9c-90ce2e1ab5e4",
+    "visibility": "PLATFORM",
+    "mine": false,
+    "datasetKey": "x-platform-a83ab5",
+    "version": "v1",
+    "provider": "synthetic-test",
+    "provenance": "FIXTURE",
+    "licenceNote": "Synthetic test fixture, generated in-house; usable by every user of this test database.",
+    "retrievedAt": "2026-02-01T00:00:00.000Z",
+    "contentSha256": "cf69c782659f84bdbe9da84f46079033bafb982d9ec34834cf7e6492c0b1a097",
+    "barCount": 300,
+    "series": [
+     {
+      "bars": 300,
+      "last": "2026-01-08T09:55:00.000Z",
+      "first": "2026-01-05T03:45:00.000Z",
+      "master": {
+       "detail": "no dated terms are recorded for this instrument",
+       "status": "NOT_IN_MASTER",
+       "lotSize": null,
+       "segment": null,
+       "tickSize": null,
+       "instrument": "NSE:SYNTH"
+      },
+      "warnings": [],
+      "adjustment": "RAW",
+      "instrument": "NSE:SYNTH",
+      "intervalSeconds": 300
+     }
+    ],
+    "quality": "OK",
+    "createdAt": "2026-11-19T10:57:41.391Z"
+   },
+   {
+    "id": "593f6055-c09e-435b-9648-8bba54060259",
+    "visibility": "PLATFORM",
+    "mine": false,
+    "datasetKey": "x-platform-dad921",
+    "version": "v1",
+    "provider": "synthetic-test",
+    "provenance": "FIXTURE",
+    "licenceNote": "Synthetic test fixture, generated in-house; usable by every user of this test database.",
+    "retrievedAt": "2026-02-01T00:00:00.000Z",
+    "contentSha256": "cf69c782659f84bdbe9da84f46079033bafb982d9ec34834cf7e6492c0b1a097",
+    "barCount": 300,
+    "series": [
+     {
+      "bars": 300,
+      "last": "2026-01-08T09:55:00.000Z",
+      "first": "2026-01-05T03:45:00.000Z",
+      "master": {
+       "detail": "no dated terms are recorded for this instrument",
+       "status": "NOT_IN_MASTER",
+       "lotSize": null,
+       "segment": null,
+       "tickSize": null,
+       "instrument": "NSE:SYNTH"
+      },
+      "warnings": [],
+      "adjustment": "RAW",
+      "instrument": "NSE:SYNTH",
+      "intervalSeconds": 300
+     }
+    ],
+    "quality": "OK",
+    "createdAt": "2026-11-19T10:46:13.252Z"
+   },
+   {
+    "id": "5bd9cc55-b132-419e-a017-7bee7ff6dbc8",
+    "visibility": "PLATFORM",
+    "mine": false,
+    "datasetKey": "platform-5c137c",
+    "version": "v1",
+    "provider": "synthetic-test",
+    "provenance": "FIXTURE",
+    "licenceNote": "Synthetic. Not market data.",
+    "retrievedAt": null,
+    "contentSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "barCount": 1500,
+    "series": [
+     {
+      "bars": 1500,
+      "last": "2026-01-30T09:55:00.000Z",
+      "first": "2026-01-05T03:45:00.000Z",
+      "warnings": [],
+      "adjustment": "RAW",
+      "instrument": "NSE:SYNTH",
+      "intervalSeconds": 300
+     }
+    ],
+    "quality": "OK",
+    "createdAt": "2026-11-19T10:42:43.083Z"
+   },
+   {
+    "id": "56b50007-859e-4b7f-9ec4-4e0456bae296",
+    "visibility": "PLATFORM",
+    "mine": false,
+    "datasetKey": "platform-2e2aee",
+    "version": "v1",
+    "provider": "synthetic-test",
+    "provenance": "FIXTURE",
+    "licenceNote": "Synthetic test fixture, generated in-house; usable by every user of this test database.",
+    "retrievedAt": "2026-02-01T00:00:00.000Z",
+    "contentSha256": "687201f14d578eba8763538859d5d72b662eb7b0d330d9e031014aba03f0feac",
+    "barCount": 150,
+    "series": [
+     {
+      "bars": 150,
+      "last": "2026-01-06T09:55:00.000Z",
+      "first": "2026-01-05T03:45:00.000Z",
+      "master": {
+       "detail": "no dated terms are recorded for this instrument",
+       "status": "NOT_IN_MASTER",
+       "lotSize": null,
+       "segment": null,
+       "tickSize": null,
+       "instrument": "NSE:SYNTH"
+      },
+      "warnings": [],
+      "adjustment": "RAW",
+      "instrument": "NSE:SYNTH",
+      "intervalSeconds": 300
+     }
+    ],
+    "quality": "OK",
+    "createdAt": "2026-11-19T10:42:19.460Z"
+   }
+  ],
+  "instruments": [
+   {
+    "id": "d7784d93-9214-4c9f-8103-bd601991675e",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "instrument": "NSE:PLAT2E2AEE",
+    "kind": "EQUITY",
+    "underlying": null,
+    "expiry": null,
+    "strike": null,
+    "optionType": null,
+    "lotSize": 10,
+    "tickSize": "0.05",
+    "segment": "TEST",
+    "effectiveFrom": "2025-01-01",
+    "effectiveTo": null,
+    "source": "synthetic platform master (test fixture)",
+    "createdAt": "2026-11-19T10:42:19.470Z"
+   },
+   {
+    "id": "d69d86e5-344f-4dd1-9df1-7a1a852a86b4",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "instrument": "NSE:PLAT92FC7F",
+    "kind": "EQUITY",
+    "underlying": null,
+    "expiry": null,
+    "strike": null,
+    "optionType": null,
+    "lotSize": 10,
+    "tickSize": "0.05",
+    "segment": "TEST",
+    "effectiveFrom": "2025-01-01",
+    "effectiveTo": null,
+    "source": "synthetic platform master (test fixture)",
+    "createdAt": "2026-11-19T10:58:11.406Z"
+   }
+  ],
+  "fees": [
+   {
+    "id": "3f95eaed-1818-4e1e-b557-0298d78e2740",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "feeVersion": "d4-1032EF-b3",
+    "segment": "SEGB_1032EF",
+    "sourceKind": "OPERATOR_FILE",
+    "effectiveFrom": "2026-02-14T18:30:00.000Z",
+    "effectiveTo": null,
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "SEGB_1032EF",
+     "brokerage": {
+      "kind": "FLAT",
+      "perOrder": "20"
+     },
+     "sourceRef": null,
+     "sttBuyPct": "0",
+     "feeVersion": "d4-1032EF-b3",
+     "sourceKind": "OPERATOR_FILE",
+     "sttSellPct": "0.0625",
+     "effectiveTo": null,
+     "effectiveFrom": "2026-02-14T18:30:00.000Z",
+     "otherPerOrder": "5",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.05"
+    },
+    "createdAt": "2026-11-19T10:39:29.375Z"
+   },
+   {
+    "id": "6c9e62fe-dda8-4eb9-9fb0-eab0afc4e70f",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "feeVersion": "d4-1032EF-b2",
+    "segment": "SEGB_1032EF",
+    "sourceKind": "OPERATOR_FILE",
+    "effectiveFrom": "2026-02-14T18:30:00.000Z",
+    "effectiveTo": null,
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "SEGB_1032EF",
+     "brokerage": {
+      "kind": "FLAT",
+      "perOrder": "20"
+     },
+     "sourceRef": null,
+     "sttBuyPct": "0",
+     "feeVersion": "d4-1032EF-b2",
+     "sourceKind": "OPERATOR_FILE",
+     "sttSellPct": "0.0625",
+     "effectiveTo": null,
+     "effectiveFrom": "2026-02-14T18:30:00.000Z",
+     "otherPerOrder": "0",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.05"
+    },
+    "createdAt": "2026-11-19T10:39:29.358Z"
+   },
+   {
+    "id": "a1c4729c-c27a-49db-b21f-dc2334ce4ebc",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "feeVersion": "d4-1032EF-b1",
+    "segment": "SEGB_1032EF",
+    "sourceKind": "OPERATOR_FILE",
+    "effectiveFrom": "2025-12-31T18:30:00.000Z",
+    "effectiveTo": "2026-01-31T18:30:00.000Z",
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "SEGB_1032EF",
+     "brokerage": {
+      "kind": "FLAT",
+      "perOrder": "20"
+     },
+     "sourceRef": null,
+     "sttBuyPct": "0",
+     "feeVersion": "d4-1032EF-b1",
+     "sourceKind": "OPERATOR_FILE",
+     "sttSellPct": "0.0625",
+     "effectiveTo": "2026-01-31T18:30:00.000Z",
+     "effectiveFrom": "2025-12-31T18:30:00.000Z",
+     "otherPerOrder": "0",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.05"
+    },
+    "createdAt": "2026-11-19T10:39:29.329Z"
+   },
+   {
+    "id": "d2d3175d-24b7-4e8f-ad53-b70a18a3c100",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "feeVersion": "d4-17EC3F-b2",
+    "segment": "SEGB_17EC3F",
+    "sourceKind": "OPERATOR_FILE",
+    "effectiveFrom": "2026-02-14T18:30:00.000Z",
+    "effectiveTo": null,
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "SEGB_17EC3F",
+     "brokerage": {
+      "kind": "FLAT",
+      "perOrder": "20"
+     },
+     "sourceRef": null,
+     "sttBuyPct": "0",
+     "feeVersion": "d4-17EC3F-b2",
+     "sourceKind": "OPERATOR_FILE",
+     "sttSellPct": "0.0625",
+     "effectiveTo": null,
+     "effectiveFrom": "2026-02-14T18:30:00.000Z",
+     "otherPerOrder": "0",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.05"
+    },
+    "createdAt": "2026-11-19T10:47:58.770Z"
+   },
+   {
+    "id": "fdcbbf2c-8ed2-4c5a-b550-70da95e74da4",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "feeVersion": "d4-17EC3F-b3",
+    "segment": "SEGB_17EC3F",
+    "sourceKind": "OPERATOR_FILE",
+    "effectiveFrom": "2026-02-14T18:30:00.000Z",
+    "effectiveTo": null,
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "SEGB_17EC3F",
+     "brokerage": {
+      "kind": "FLAT",
+      "perOrder": "20"
+     },
+     "sourceRef": null,
+     "sttBuyPct": "0",
+     "feeVersion": "d4-17EC3F-b3",
+     "sourceKind": "OPERATOR_FILE",
+     "sttSellPct": "0.0625",
+     "effectiveTo": null,
+     "effectiveFrom": "2026-02-14T18:30:00.000Z",
+     "otherPerOrder": "5",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.05"
+    },
+    "createdAt": "2026-11-19T10:47:58.780Z"
+   },
+   {
+    "id": "5f0ac313-3966-4b90-b6f4-bc0b66a6b6f7",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "feeVersion": "d4-17EC3F-b1",
+    "segment": "SEGB_17EC3F",
+    "sourceKind": "OPERATOR_FILE",
+    "effectiveFrom": "2025-12-31T18:30:00.000Z",
+    "effectiveTo": "2026-01-31T18:30:00.000Z",
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "SEGB_17EC3F",
+     "brokerage": {
+      "kind": "FLAT",
+      "perOrder": "20"
+     },
+     "sourceRef": null,
+     "sttBuyPct": "0",
+     "feeVersion": "d4-17EC3F-b1",
+     "sourceKind": "OPERATOR_FILE",
+     "sttSellPct": "0.0625",
+     "effectiveTo": "2026-01-31T18:30:00.000Z",
+     "effectiveFrom": "2025-12-31T18:30:00.000Z",
+     "otherPerOrder": "0",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.05"
+    },
+    "createdAt": "2026-11-19T10:47:58.760Z"
+   },
+   {
+    "id": "8b658bff-041b-40b4-8cc8-d53d43a6f94f",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "feeVersion": "d4-72AD35-b2",
+    "segment": "SEGB_72AD35",
+    "sourceKind": "OPERATOR_FILE",
+    "effectiveFrom": "2026-02-14T18:30:00.000Z",
+    "effectiveTo": null,
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "SEGB_72AD35",
+     "brokerage": {
+      "kind": "FLAT",
+      "perOrder": "20"
+     },
+     "sourceRef": null,
+     "sttBuyPct": "0",
+     "feeVersion": "d4-72AD35-b2",
+     "sourceKind": "OPERATOR_FILE",
+     "sttSellPct": "0.0625",
+     "effectiveTo": null,
+     "effectiveFrom": "2026-02-14T18:30:00.000Z",
+     "otherPerOrder": "0",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.05"
+    },
+    "createdAt": "2026-11-19T10:40:08.371Z"
+   },
+   {
+    "id": "ad34e0c8-f074-4849-8611-a6916612e422",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "feeVersion": "d4-72AD35-b3",
+    "segment": "SEGB_72AD35",
+    "sourceKind": "OPERATOR_FILE",
+    "effectiveFrom": "2026-02-14T18:30:00.000Z",
+    "effectiveTo": null,
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "SEGB_72AD35",
+     "brokerage": {
+      "kind": "FLAT",
+      "perOrder": "20"
+     },
+     "sourceRef": null,
+     "sttBuyPct": "0",
+     "feeVersion": "d4-72AD35-b3",
+     "sourceKind": "OPERATOR_FILE",
+     "sttSellPct": "0.0625",
+     "effectiveTo": null,
+     "effectiveFrom": "2026-02-14T18:30:00.000Z",
+     "otherPerOrder": "5",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.05"
+    },
+    "createdAt": "2026-11-19T10:40:08.383Z"
+   },
+   {
+    "id": "27e48182-7295-4a24-85ce-139f4b1be0b9",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "feeVersion": "d4-72AD35-b1",
+    "segment": "SEGB_72AD35",
+    "sourceKind": "OPERATOR_FILE",
+    "effectiveFrom": "2025-12-31T18:30:00.000Z",
+    "effectiveTo": "2026-01-31T18:30:00.000Z",
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "SEGB_72AD35",
+     "brokerage": {
+      "kind": "FLAT",
+      "perOrder": "20"
+     },
+     "sourceRef": null,
+     "sttBuyPct": "0",
+     "feeVersion": "d4-72AD35-b1",
+     "sourceKind": "OPERATOR_FILE",
+     "sttSellPct": "0.0625",
+     "effectiveTo": "2026-01-31T18:30:00.000Z",
+     "effectiveFrom": "2025-12-31T18:30:00.000Z",
+     "otherPerOrder": "0",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.05"
+    },
+    "createdAt": "2026-11-19T10:40:08.355Z"
+   },
+   {
+    "id": "fae5b69a-cced-4107-bf4f-8c87c8d18457",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "feeVersion": "d4-1032EF-2",
+    "segment": "SEG_1032EF",
+    "sourceKind": "OFFICIAL",
+    "effectiveFrom": "2026-01-31T18:30:00.000Z",
+    "effectiveTo": null,
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "SEG_1032EF",
+     "brokerage": {
+      "kind": "NONE"
+     },
+     "sourceRef": "Synthetic rate card 1032EF",
+     "sttBuyPct": "0",
+     "feeVersion": "d4-1032EF-2",
+     "sourceKind": "OFFICIAL",
+     "sttSellPct": "0.0625",
+     "effectiveTo": null,
+     "effectiveFrom": "2026-01-31T18:30:00.000Z",
+     "otherPerOrder": "0",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.05"
+    },
+    "createdAt": "2026-11-19T10:39:29.211Z"
+   },
+   {
+    "id": "d9db516f-e875-407c-8b1d-0596a6fddd86",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "feeVersion": "d4-1032EF-1",
+    "segment": "SEG_1032EF",
+    "sourceKind": "OPERATOR_FILE",
+    "effectiveFrom": "2025-12-31T18:30:00.000Z",
+    "effectiveTo": null,
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "SEG_1032EF",
+     "brokerage": {
+      "kind": "FLAT",
+      "perOrder": "20"
+     },
+     "sourceRef": null,
+     "sttBuyPct": "0",
+     "feeVersion": "d4-1032EF-1",
+     "sourceKind": "OPERATOR_FILE",
+     "sttSellPct": "0.0625",
+     "effectiveTo": null,
+     "effectiveFrom": "2025-12-31T18:30:00.000Z",
+     "otherPerOrder": "0",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.05"
+    },
+    "createdAt": "2026-11-19T10:39:29.197Z"
+   },
+   {
+    "id": "37c4313c-9332-447d-8a24-3b9abea3281b",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "feeVersion": "d4-17EC3F-2",
+    "segment": "SEG_17EC3F",
+    "sourceKind": "OFFICIAL",
+    "effectiveFrom": "2026-01-31T18:30:00.000Z",
+    "effectiveTo": null,
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "SEG_17EC3F",
+     "brokerage": {
+      "kind": "NONE"
+     },
+     "sourceRef": "Synthetic rate card 17EC3F",
+     "sttBuyPct": "0",
+     "feeVersion": "d4-17EC3F-2",
+     "sourceKind": "OFFICIAL",
+     "sttSellPct": "0.0625",
+     "effectiveTo": null,
+     "effectiveFrom": "2026-01-31T18:30:00.000Z",
+     "otherPerOrder": "0",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.05"
+    },
+    "createdAt": "2026-11-19T10:47:58.749Z"
+   },
+   {
+    "id": "f5688fe8-b35e-40ca-9e93-6b5e86649319",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "feeVersion": "d4-17EC3F-1",
+    "segment": "SEG_17EC3F",
+    "sourceKind": "OPERATOR_FILE",
+    "effectiveFrom": "2025-12-31T18:30:00.000Z",
+    "effectiveTo": null,
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "SEG_17EC3F",
+     "brokerage": {
+      "kind": "FLAT",
+      "perOrder": "20"
+     },
+     "sourceRef": null,
+     "sttBuyPct": "0",
+     "feeVersion": "d4-17EC3F-1",
+     "sourceKind": "OPERATOR_FILE",
+     "sttSellPct": "0.0625",
+     "effectiveTo": null,
+     "effectiveFrom": "2025-12-31T18:30:00.000Z",
+     "otherPerOrder": "0",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.05"
+    },
+    "createdAt": "2026-11-19T10:47:58.737Z"
+   },
+   {
+    "id": "1028e114-2567-494b-9c94-3b512da0a2fb",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "feeVersion": "d4-72AD35-2",
+    "segment": "SEG_72AD35",
+    "sourceKind": "OFFICIAL",
+    "effectiveFrom": "2026-01-31T18:30:00.000Z",
+    "effectiveTo": null,
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "SEG_72AD35",
+     "brokerage": {
+      "kind": "NONE"
+     },
+     "sourceRef": "Synthetic rate card 72AD35",
+     "sttBuyPct": "0",
+     "feeVersion": "d4-72AD35-2",
+     "sourceKind": "OFFICIAL",
+     "sttSellPct": "0.0625",
+     "effectiveTo": null,
+     "effectiveFrom": "2026-01-31T18:30:00.000Z",
+     "otherPerOrder": "0",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.05"
+    },
+    "createdAt": "2026-11-19T10:40:08.336Z"
+   },
+   {
+    "id": "4afce7e2-0c5c-4102-a560-2bc70a6e0e6c",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "feeVersion": "d4-72AD35-1",
+    "segment": "SEG_72AD35",
+    "sourceKind": "OPERATOR_FILE",
+    "effectiveFrom": "2025-12-31T18:30:00.000Z",
+    "effectiveTo": null,
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "SEG_72AD35",
+     "brokerage": {
+      "kind": "FLAT",
+      "perOrder": "20"
+     },
+     "sourceRef": null,
+     "sttBuyPct": "0",
+     "feeVersion": "d4-72AD35-1",
+     "sourceKind": "OPERATOR_FILE",
+     "sttSellPct": "0.0625",
+     "effectiveTo": null,
+     "effectiveFrom": "2025-12-31T18:30:00.000Z",
+     "otherPerOrder": "0",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.05"
+    },
+    "createdAt": "2026-11-19T10:40:08.311Z"
+   },
+   {
+    "id": "3462c843-920d-48f3-982e-5299ac7af0ec",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "feeVersion": "plat-T3EF70439-2",
+    "segment": "SEG_T3EF70439",
+    "sourceKind": "OFFICIAL",
+    "effectiveFrom": "2030-08-31T18:30:00.000Z",
+    "effectiveTo": null,
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "SEG_T3EF70439",
+     "brokerage": {
+      "kind": "FLAT",
+      "perOrder": "20"
+     },
+     "sourceRef": "Synthetic rate card for T3EF70439",
+     "sttBuyPct": "0",
+     "feeVersion": "plat-T3EF70439-2",
+     "sourceKind": "OFFICIAL",
+     "sttSellPct": "0.1",
+     "effectiveTo": null,
+     "effectiveFrom": "2030-08-31T18:30:00.000Z",
+     "otherPerOrder": "0",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.00297"
+    },
+    "createdAt": "2026-11-19T10:41:40.005Z"
+   },
+   {
+    "id": "ae2d3259-7bf5-4ea4-8160-86b7c3bc0d90",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "feeVersion": "plat-T3EF70439-1",
+    "segment": "SEG_T3EF70439",
+    "sourceKind": "OPERATOR_FILE",
+    "effectiveFrom": "2030-05-31T18:30:00.000Z",
+    "effectiveTo": null,
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "SEG_T3EF70439",
+     "brokerage": {
+      "kind": "FLAT",
+      "perOrder": "20"
+     },
+     "sourceRef": null,
+     "sttBuyPct": "0",
+     "feeVersion": "plat-T3EF70439-1",
+     "sourceKind": "OPERATOR_FILE",
+     "sttSellPct": "0.1",
+     "effectiveTo": null,
+     "effectiveFrom": "2030-05-31T18:30:00.000Z",
+     "otherPerOrder": "0",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.00297"
+    },
+    "createdAt": "2026-11-19T10:41:39.979Z"
+   },
+   {
+    "id": "1673c554-cd7b-461a-9e64-fad2297978ed",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "feeVersion": "plat-TB3FE89B6-2",
+    "segment": "SEG_TB3FE89B6",
+    "sourceKind": "OFFICIAL",
+    "effectiveFrom": "2030-08-31T18:30:00.000Z",
+    "effectiveTo": null,
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "SEG_TB3FE89B6",
+     "brokerage": {
+      "kind": "FLAT",
+      "perOrder": "20"
+     },
+     "sourceRef": "Synthetic rate card for TB3FE89B6",
+     "sttBuyPct": "0",
+     "feeVersion": "plat-TB3FE89B6-2",
+     "sourceKind": "OFFICIAL",
+     "sttSellPct": "0.1",
+     "effectiveTo": null,
+     "effectiveFrom": "2030-08-31T18:30:00.000Z",
+     "otherPerOrder": "0",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.00297"
+    },
+    "createdAt": "2026-11-19T10:41:35.326Z"
+   },
+   {
+    "id": "f3be9efd-35db-46b6-acd0-db09842ee700",
+    "mine": false,
+    "visibility": "PLATFORM",
+    "feeVersion": "plat-TB3FE89B6-1",
+    "segment": "SEG_TB3FE89B6",
+    "sourceKind": "OPERATOR_FILE",
+    "effectiveFrom": "2030-05-31T18:30:00.000Z",
+    "effectiveTo": null,
+    "schedule": {
+     "sebiPct": "0.0001",
+     "segment": "SEG_TB3FE89B6",
+     "brokerage": {
+      "kind": "FLAT",
+      "perOrder": "20"
+     },
+     "sourceRef": null,
+     "sttBuyPct": "0",
+     "feeVersion": "plat-TB3FE89B6-1",
+     "sourceKind": "OPERATOR_FILE",
+     "sttSellPct": "0.1",
+     "effectiveTo": null,
+     "effectiveFrom": "2030-05-31T18:30:00.000Z",
+     "otherPerOrder": "0",
+     "stampDutyBuyPct": "0.003",
+     "gstPctOnServices": "18",
+     "exchangeChargePct": "0.00297"
+    },
+    "createdAt": "2026-11-19T10:41:35.293Z"
+   }
+  ],
+  "sizingTerms": [
+   {
+    "id": "62b7bf6e-6c83-4008-8963-3ec0e8731fba",
+    "exchange": "NSE",
+    "underlying": "D41032EF",
+    "instrumentType": "option",
+    "segment": "SEG_1032EF",
+    "lotSize": 7,
+    "tickSize": "0.05",
+    "freezeQuantity": null,
+    "maxLots": null,
+    "sourceKind": "OPERATOR_FILE",
+    "sourceRef": null,
+    "note": "Synthetic terms entered by the test suite",
+    "effectiveFrom": "2031-01-01",
+    "effectiveTo": null,
+    "createdAt": "2026-11-19T10:39:29.106Z",
+    "inForce": false,
+    "verified": false
+   },
+   {
+    "id": "2b92c7b8-3685-4316-9ec2-95526cac4afc",
+    "exchange": "NSE",
+    "underlying": "D41032EF",
+    "instrumentType": "option",
+    "segment": "SEG_1032EF",
+    "lotSize": 65,
+    "tickSize": "0.05",
+    "freezeQuantity": 1800,
+    "maxLots": 20,
+    "sourceKind": "OFFICIAL",
+    "sourceRef": "Synthetic circular 1032EF of 2026-05-20",
+    "note": "Synthetic terms entered by the test suite",
+    "effectiveFrom": "2026-06-01",
+    "effectiveTo": null,
+    "createdAt": "2026-11-19T10:39:29.106Z",
+    "inForce": true,
+    "verified": true
+   },
+   {
+    "id": "1b27b216-be2a-422a-b92a-ef917616122a",
+    "exchange": "NSE",
+    "underlying": "D41032EF",
+    "instrumentType": "option",
+    "segment": "SEG_1032EF",
+    "lotSize": 50,
+    "tickSize": "0.05",
+    "freezeQuantity": null,
+    "maxLots": null,
+    "sourceKind": "OPERATOR_FILE",
+    "sourceRef": null,
+    "note": "Synthetic terms entered by the test suite",
+    "effectiveFrom": "2026-01-01",
+    "effectiveTo": null,
+    "createdAt": "2026-11-19T10:39:29.018Z",
+    "inForce": false,
+    "verified": false
+   },
+   {
+    "id": "7a099125-3bb5-4256-9b9a-2f5a0d2e8c91",
+    "exchange": "NSE",
+    "underlying": "D41032EFE",
+    "instrumentType": "option",
+    "segment": "SEG_1032EF",
+    "lotSize": 20,
+    "tickSize": "0.05",
+    "freezeQuantity": null,
+    "maxLots": null,
+    "sourceKind": "OPERATOR_FILE",
+    "sourceRef": null,
+    "note": "Synthetic terms entered by the test suite",
+    "effectiveFrom": "2026-03-01",
+    "effectiveTo": "2026-04-01",
+    "createdAt": "2026-11-19T10:39:29.144Z",
+    "inForce": false,
+    "verified": false
+   },
+   {
+    "id": "e682f183-c85f-4037-949a-71eca92bbdb1",
+    "exchange": "NSE",
+    "underlying": "D41032EFE",
+    "instrumentType": "option",
+    "segment": "SEG_1032EF",
+    "lotSize": 10,
+    "tickSize": "0.05",
+    "freezeQuantity": null,
+    "maxLots": null,
+    "sourceKind": "OPERATOR_FILE",
+    "sourceRef": null,
+    "note": "Synthetic terms entered by the test suite",
+    "effectiveFrom": "2026-01-01",
+    "effectiveTo": null,
+    "createdAt": "2026-11-19T10:39:29.144Z",
+    "inForce": false,
+    "verified": false
+   },
+   {
+    "id": "eec80730-6b09-4396-a773-8e27220aa692",
+    "exchange": "NSE",
+    "underlying": "D417EC3F",
+    "instrumentType": "option",
+    "segment": "SEG_17EC3F",
+    "lotSize": 7,
+    "tickSize": "0.05",
+    "freezeQuantity": null,
+    "maxLots": null,
+    "sourceKind": "OPERATOR_FILE",
+    "sourceRef": null,
+    "note": "Synthetic terms entered by the test suite",
+    "effectiveFrom": "2031-01-01",
+    "effectiveTo": null,
+    "createdAt": "2026-11-19T10:47:58.655Z",
+    "inForce": false,
+    "verified": false
+   },
+   {
+    "id": "1b518373-8fe9-4e05-ad61-3073c495a54e",
+    "exchange": "NSE",
+    "underlying": "D417EC3F",
+    "instrumentType": "option",
+    "segment": "SEG_17EC3F",
+    "lotSize": 65,
+    "tickSize": "0.05",
+    "freezeQuantity": 1800,
+    "maxLots": 20,
+    "sourceKind": "OFFICIAL",
+    "sourceRef": "Synthetic circular 17EC3F of 2026-05-20",
+    "note": "Synthetic terms entered by the test suite",
+    "effectiveFrom": "2026-06-01",
+    "effectiveTo": null,
+    "createdAt": "2026-11-19T10:47:58.655Z",
+    "inForce": true,
+    "verified": true
+   },
+   {
+    "id": "4ddb1dca-0993-4657-8b01-3e3c3388cd80",
+    "exchange": "NSE",
+    "underlying": "D417EC3F",
+    "instrumentType": "option",
+    "segment": "SEG_17EC3F",
+    "lotSize": 50,
+    "tickSize": "0.05",
+    "freezeQuantity": null,
+    "maxLots": null,
+    "sourceKind": "OPERATOR_FILE",
+    "sourceRef": null,
+    "note": "Synthetic terms entered by the test suite",
+    "effectiveFrom": "2026-01-01",
+    "effectiveTo": null,
+    "createdAt": "2026-11-19T10:47:58.465Z",
+    "inForce": false,
+    "verified": false
+   },
+   {
+    "id": "274be75d-bcf1-4380-8d54-d8adb4cc1cfc",
+    "exchange": "NSE",
+    "underlying": "D417EC3FE",
+    "instrumentType": "option",
+    "segment": "SEG_17EC3F",
+    "lotSize": 20,
+    "tickSize": "0.05",
+    "freezeQuantity": null,
+    "maxLots": null,
+    "sourceKind": "OPERATOR_FILE",
+    "sourceRef": null,
+    "note": "Synthetic terms entered by the test suite",
+    "effectiveFrom": "2026-03-01",
+    "effectiveTo": "2026-04-01",
+    "createdAt": "2026-11-19T10:47:58.692Z",
+    "inForce": false,
+    "verified": false
+   },
+   {
+    "id": "0c669b81-e308-4f2d-973b-9894b6a1e326",
+    "exchange": "NSE",
+    "underlying": "D417EC3FE",
+    "instrumentType": "option",
+    "segment": "SEG_17EC3F",
+    "lotSize": 10,
+    "tickSize": "0.05",
+    "freezeQuantity": null,
+    "maxLots": null,
+    "sourceKind": "OPERATOR_FILE",
+    "sourceRef": null,
+    "note": "Synthetic terms entered by the test suite",
+    "effectiveFrom": "2026-01-01",
+    "effectiveTo": null,
+    "createdAt": "2026-11-19T10:47:58.692Z",
+    "inForce": false,
+    "verified": false
+   },
+   {
+    "id": "9039f0af-4fdf-4ec8-95bd-11f7ae06a542",
+    "exchange": "NSE",
+    "underlying": "D472AD35",
+    "instrumentType": "option",
+    "segment": "SEG_72AD35",
+    "lotSize": 7,
+    "tickSize": "0.05",
+    "freezeQuantity": null,
+    "maxLots": null,
+    "sourceKind": "OPERATOR_FILE",
+    "sourceRef": null,
+    "note": "Synthetic terms entered by the test suite",
+    "effectiveFrom": "2031-01-01",
+    "effectiveTo": null,
+    "createdAt": "2026-11-19T10:40:07.921Z",
+    "inForce": false,
+    "verified": false
+   },
+   {
+    "id": "3ee18d92-fc02-40b5-a2b3-7d87c8c6e716",
+    "exchange": "NSE",
+    "underlying": "D472AD35",
+    "instrumentType": "option",
+    "segment": "SEG_72AD35",
+    "lotSize": 65,
+    "tickSize": "0.05",
+    "freezeQuantity": 1800,
+    "maxLots": 20,
+    "sourceKind": "OFFICIAL",
+    "sourceRef": "Synthetic circular 72AD35 of 2026-05-20",
+    "note": "Synthetic terms entered by the test suite",
+    "effectiveFrom": "2026-06-01",
+    "effectiveTo": null,
+    "createdAt": "2026-11-19T10:40:07.921Z",
+    "inForce": true,
+    "verified": true
+   },
+   {
+    "id": "8d4cf13e-94e7-465b-8e80-b78522e52a37",
+    "exchange": "NSE",
+    "underlying": "D472AD35",
+    "instrumentType": "option",
+    "segment": "SEG_72AD35",
+    "lotSize": 50,
+    "tickSize": "0.05",
+    "freezeQuantity": null,
+    "maxLots": null,
+    "sourceKind": "OPERATOR_FILE",
+    "sourceRef": null,
+    "note": "Synthetic terms entered by the test suite",
+    "effectiveFrom": "2026-01-01",
+    "effectiveTo": null,
+    "createdAt": "2026-11-19T10:40:07.615Z",
+    "inForce": false,
+    "verified": false
+   },
+   {
+    "id": "fffebac9-84ba-438d-93e5-77436daa7f1a",
+    "exchange": "NSE",
+    "underlying": "D472AD35E",
+    "instrumentType": "option",
+    "segment": "SEG_72AD35",
+    "lotSize": 20,
+    "tickSize": "0.05",
+    "freezeQuantity": null,
+    "maxLots": null,
+    "sourceKind": "OPERATOR_FILE",
+    "sourceRef": null,
+    "note": "Synthetic terms entered by the test suite",
+    "effectiveFrom": "2026-03-01",
+    "effectiveTo": "2026-04-01",
+    "createdAt": "2026-11-19T10:40:07.982Z",
+    "inForce": false,
+    "verified": false
+   },
+   {
+    "id": "c3644be0-92df-4bfd-bff7-d76211ffc6cb",
+    "exchange": "NSE",
+    "underlying": "D472AD35E",
+    "instrumentType": "option",
+    "segment": "SEG_72AD35",
+    "lotSize": 10,
+    "tickSize": "0.05",
+    "freezeQuantity": null,
+    "maxLots": null,
+    "sourceKind": "OPERATOR_FILE",
+    "sourceRef": null,
+    "note": "Synthetic terms entered by the test suite",
+    "effectiveFrom": "2026-01-01",
+    "effectiveTo": null,
+    "createdAt": "2026-11-19T10:40:07.982Z",
+    "inForce": false,
+    "verified": false
+   },
+   {
+    "id": "8767d7cd-6943-4308-a769-e263d244fbc1",
+    "exchange": "NSE",
+    "underlying": "PL92FC7F",
+    "instrumentType": "future",
+    "segment": "TEST",
+    "lotSize": 50,
+    "tickSize": "0.05",
+    "freezeQuantity": null,
+    "maxLots": null,
+    "sourceKind": "OPERATOR_FILE",
+    "sourceRef": null,
+    "note": "Synthetic sizing terms generated by the test suite",
+    "effectiveFrom": "2025-01-01",
+    "effectiveTo": null,
+    "createdAt": "2026-11-19T10:58:11.446Z",
+    "inForce": true,
+    "verified": false
+   },
+   {
+    "id": "9cb6a239-df2b-4e66-89d2-07331dc41001",
+    "exchange": "NSE",
+    "underlying": "PL92FC7F",
+    "instrumentType": "option",
+    "segment": "TEST",
+    "lotSize": 50,
+    "tickSize": "0.05",
+    "freezeQuantity": 1800,
+    "maxLots": null,
+    "sourceKind": "OFFICIAL",
+    "sourceRef": "Synthetic circular (test fixture, not an exchange document)",
+    "note": "Synthetic sizing terms generated by the test suite",
+    "effectiveFrom": "2025-01-01",
+    "effectiveTo": null,
+    "createdAt": "2026-11-19T10:58:11.446Z",
+    "inForce": true,
+    "verified": true
+   },
+   {
+    "id": "ee5b154e-653c-4af5-a629-31e86f04f1f0",
+    "exchange": "NSE",
+    "underlying": "T3EF70439",
+    "instrumentType": "equity",
+    "segment": "SEG_T3EF70439",
+    "lotSize": 50,
+    "tickSize": "0.05",
+    "freezeQuantity": null,
+    "maxLots": null,
+    "sourceKind": "OFFICIAL",
+    "sourceRef": "Synthetic circular for T3EF70439",
+    "note": "Synthetic terms entered by the test suite",
+    "effectiveFrom": "2030-09-01",
+    "effectiveTo": null,
+    "createdAt": "2026-11-19T10:41:40.002Z",
+    "inForce": false,
+    "verified": true
+   },
+   {
+    "id": "155c8d78-a104-4a38-9ece-e2cd1b992efd",
+    "exchange": "NSE",
+    "underlying": "T3EF70439",
+    "instrumentType": "equity",
+    "segment": "SEG_T3EF70439",
+    "lotSize": 25,
+    "tickSize": "0.05",
+    "freezeQuantity": null,
+    "maxLots": null,
+    "sourceKind": "OPERATOR_FILE",
+    "sourceRef": null,
+    "note": "Synthetic terms entered by the test suite",
+    "effectiveFrom": "2030-06-01",
+    "effectiveTo": null,
+    "createdAt": "2026-11-19T10:41:39.928Z",
+    "inForce": false,
+    "verified": false
+   },
+   {
+    "id": "0e1ee198-0aca-491e-b7aa-44c32a598714",
+    "exchange": "NSE",
+    "underlying": "TB3FE89B6",
+    "instrumentType": "equity",
+    "segment": "SEG_TB3FE89B6",
+    "lotSize": 50,
+    "tickSize": "0.05",
+    "freezeQuantity": null,
+    "maxLots": null,
+    "sourceKind": "OFFICIAL",
+    "sourceRef": "Synthetic circular for TB3FE89B6",
+    "note": "Synthetic terms entered by the test suite",
+    "effectiveFrom": "2030-09-01",
+    "effectiveTo": null,
+    "createdAt": "2026-11-19T10:41:35.322Z",
+    "inForce": false,
+    "verified": true
+   },
+   {
+    "id": "4c334b8e-5a4c-4901-b4f9-5dc3f9465288",
+    "exchange": "NSE",
+    "underlying": "TB3FE89B6",
+    "instrumentType": "equity",
+    "segment": "SEG_TB3FE89B6",
+    "lotSize": 25,
+    "tickSize": "0.05",
+    "freezeQuantity": null,
+    "maxLots": null,
+    "sourceKind": "OPERATOR_FILE",
+    "sourceRef": null,
+    "note": "Synthetic terms entered by the test suite",
+    "effectiveFrom": "2030-06-01",
+    "effectiveTo": null,
+    "createdAt": "2026-11-19T10:41:35.229Z",
+    "inForce": false,
+    "verified": false
+   }
+  ],
+  "options": [],
+  "formats": {
+   "bars": "twins-quant-bars-v1",
+   "instruments": "twins-quant-instruments-v1",
+   "fees": "twins-quant-fees-v1",
+   "options": "twins-quant-options-v1",
+   "sizingTerms": "twins-sizing-terms-v1"
+  },
+  "sizingSource": "DATABASE",
+  "licenceRule": "A platform dataset needs a licence note of at least 20 characters and its retrieval time. Simulated data is refused."
+ },
+ "datasets": [
+  {
+   "id": "e429bd75-ee88-41e5-bfa1-89369642dfcf",
+   "visibility": "PLATFORM",
+   "mine": false,
+   "datasetKey": "platform-92fc7f",
+   "version": "v1",
+   "provider": "synthetic-test",
+   "provenance": "FIXTURE",
+   "licenceNote": "Synthetic test fixture, generated in-house; usable by every user of this test database.",
+   "retrievedAt": "2026-02-01T00:00:00.000Z",
+   "contentSha256": "687201f14d578eba8763538859d5d72b662eb7b0d330d9e031014aba03f0feac",
+   "barCount": 150,
+   "series": [
+    {
+     "bars": 150,
+     "last": "2026-01-06T09:55:00.000Z",
+     "first": "2026-01-05T03:45:00.000Z",
+     "master": {
+      "detail": "no dated terms are recorded for this instrument",
+      "status": "NOT_IN_MASTER",
+      "lotSize": null,
+      "segment": null,
+      "tickSize": null,
+      "instrument": "NSE:SYNTH"
+     },
+     "warnings": [],
+     "adjustment": "RAW",
+     "instrument": "NSE:SYNTH",
+     "intervalSeconds": 300
+    }
+   ],
+   "quality": "OK",
+   "createdAt": "2026-11-19T10:58:11.386Z"
+  },
+  {
+   "id": "7af54173-7fba-4f87-b497-6584af52420a",
+   "visibility": "PRIVATE",
+   "mine": true,
+   "datasetKey": "upstox-92fc7f",
+   "version": "v1",
+   "provider": "upstox",
+   "provenance": "REAL",
+   "licenceNote": "test double: synthetic rows, not provider data",
+   "retrievedAt": "2026-11-19T10:58:11.228Z",
+   "contentSha256": "92bdd84efc2c12054a0194f78568826075661ab8aa606e368845da1ef488ce96",
+   "barCount": 75,
+   "series": [
+    {
+     "bars": 75,
+     "last": "2026-01-05T09:55:00.000Z",
+     "first": "2026-01-05T03:45:00.000Z",
+     "master": {
+      "detail": "terms from 2025-01-01 (synthetic contract note (test fixture))",
+      "status": "IN_MASTER",
+      "lotSize": 25,
+      "segment": "TEST",
+      "tickSize": "0.05",
+      "instrument": "NSE:SYNTH"
+     },
+     "warnings": [],
+     "adjustment": "NOT_STATED",
+     "instrument": "NSE:SYNTH",
+     "intervalSeconds": 300
+    }
+   ],
+   "quality": "OK",
+   "createdAt": "2026-11-19T10:58:11.242Z"
+  },
+  {
+   "id": "71e0b33a-9e36-4926-bcce-a6f4a29f261b",
+   "visibility": "PRIVATE",
+   "mine": true,
+   "datasetKey": "csv-92fc7f",
+   "version": "v2",
+   "provider": "synthetic-test",
+   "provenance": "FIXTURE",
+   "licenceNote": "Synthetic bars generated by the test suite. Not market data.",
+   "retrievedAt": null,
+   "contentSha256": "687201f14d578eba8763538859d5d72b662eb7b0d330d9e031014aba03f0feac",
+   "barCount": 150,
+   "series": [
+    {
+     "bars": 150,
+     "last": "2026-01-06T09:55:00.000Z",
+     "first": "2026-01-05T03:45:00.000Z",
+     "master": {
+      "detail": "terms from 2025-01-01 (synthetic contract note (test fixture))",
+      "status": "IN_MASTER",
+      "lotSize": 25,
+      "segment": "TEST",
+      "tickSize": "0.05",
+      "instrument": "NSE:SYNTH"
+     },
+     "warnings": [],
+     "adjustment": "NOT_STATED",
+     "instrument": "NSE:SYNTH",
+     "intervalSeconds": 300
+    }
+   ],
+   "quality": "OK",
+   "createdAt": "2026-11-19T10:58:10.958Z"
+  },
+  {
+   "id": "f3ec229d-9f85-4973-a77f-4909bd5d5f1b",
+   "visibility": "PRIVATE",
+   "mine": true,
+   "datasetKey": "csvjson-92fc7f",
+   "version": "v1",
+   "provider": "synthetic-test",
+   "provenance": "FIXTURE",
+   "licenceNote": "Synthetic bars generated by the test suite. Not market data.",
+   "retrievedAt": null,
+   "contentSha256": "687201f14d578eba8763538859d5d72b662eb7b0d330d9e031014aba03f0feac",
+   "barCount": 150,
+   "series": [
+    {
+     "bars": 150,
+     "last": "2026-01-06T09:55:00.000Z",
+     "first": "2026-01-05T03:45:00.000Z",
+     "master": {
+      "detail": "no dated terms are recorded for this instrument",
+      "status": "NOT_IN_MASTER",
+      "lotSize": null,
+      "segment": null,
+      "tickSize": null,
+      "instrument": "NSE:SYNTH"
+     },
+     "warnings": [],
+     "adjustment": "RAW",
+     "instrument": "NSE:SYNTH",
+     "intervalSeconds": 300
+    }
+   ],
+   "quality": "OK",
+   "createdAt": "2026-11-19T10:58:10.810Z"
+  },
+  {
+   "id": "8826f4a4-2d5e-402e-9f35-b4b34249df7f",
+   "visibility": "PRIVATE",
+   "mine": true,
+   "datasetKey": "csv-92fc7f",
+   "version": "v1",
+   "provider": "synthetic-test",
+   "provenance": "FIXTURE",
+   "licenceNote": "Synthetic bars generated by the test suite. Not market data.",
+   "retrievedAt": null,
+   "contentSha256": "687201f14d578eba8763538859d5d72b662eb7b0d330d9e031014aba03f0feac",
+   "barCount": 150,
+   "series": [
+    {
+     "bars": 150,
+     "last": "2026-01-06T09:55:00.000Z",
+     "first": "2026-01-05T03:45:00.000Z",
+     "master": {
+      "detail": "no dated terms are recorded for this instrument",
+      "status": "NOT_IN_MASTER",
+      "lotSize": null,
+      "segment": null,
+      "tickSize": null,
+      "instrument": "NSE:SYNTH"
+     },
+     "warnings": [],
+     "adjustment": "NOT_STATED",
+     "instrument": "NSE:SYNTH",
+     "intervalSeconds": 300
+    }
+   ],
+   "quality": "OK",
+   "createdAt": "2026-11-19T10:58:10.710Z"
+  },
+  {
+   "id": "25c30bac-f615-47b7-975c-11e92b02ed13",
+   "visibility": "PRIVATE",
+   "mine": true,
+   "datasetKey": "replay-92fc7f",
+   "version": "v1",
+   "provider": "synthetic-test",
+   "provenance": "FIXTURE",
+   "licenceNote": "Synthetic bars generated by the test suite. Not market data.",
+   "retrievedAt": null,
+   "contentSha256": "96e75e5ca759b1ea130511a978e0d2b2598e67ba4a901b5767afd661f93d3697",
+   "barCount": 1500,
+   "series": [
+    {
+     "bars": 1500,
+     "last": "2026-01-30T09:55:00.000Z",
+     "first": "2026-01-05T03:45:00.000Z",
+     "master": {
+      "detail": "no dated terms are recorded for this instrument",
+      "status": "NOT_IN_MASTER",
+      "lotSize": null,
+      "segment": null,
+      "tickSize": null,
+      "instrument": "NSE:SYNTH"
+     },
+     "warnings": [],
+     "adjustment": "RAW",
+     "instrument": "NSE:SYNTH",
+     "intervalSeconds": 300
+    }
+   ],
+   "quality": "OK",
+   "createdAt": "2026-11-19T10:58:09.596Z"
+  },
+  {
+   "id": "34a1e0c5-bfd9-4abe-9c9c-90ce2e1ab5e4",
+   "visibility": "PLATFORM",
+   "mine": false,
+   "datasetKey": "x-platform-a83ab5",
+   "version": "v1",
+   "provider": "synthetic-test",
+   "provenance": "FIXTURE",
+   "licenceNote": "Synthetic test fixture, generated in-house; usable by every user of this test database.",
+   "retrievedAt": "2026-02-01T00:00:00.000Z",
+   "contentSha256": "cf69c782659f84bdbe9da84f46079033bafb982d9ec34834cf7e6492c0b1a097",
+   "barCount": 300,
+   "series": [
+    {
+     "bars": 300,
+     "last": "2026-01-08T09:55:00.000Z",
+     "first": "2026-01-05T03:45:00.000Z",
+     "master": {
+      "detail": "no dated terms are recorded for this instrument",
+      "status": "NOT_IN_MASTER",
+      "lotSize": null,
+      "segment": null,
+      "tickSize": null,
+      "instrument": "NSE:SYNTH"
+     },
+     "warnings": [],
+     "adjustment": "RAW",
+     "instrument": "NSE:SYNTH",
+     "intervalSeconds": 300
+    }
+   ],
+   "quality": "OK",
+   "createdAt": "2026-11-19T10:57:41.391Z"
+  },
+  {
+   "id": "593f6055-c09e-435b-9648-8bba54060259",
+   "visibility": "PLATFORM",
+   "mine": false,
+   "datasetKey": "x-platform-dad921",
+   "version": "v1",
+   "provider": "synthetic-test",
+   "provenance": "FIXTURE",
+   "licenceNote": "Synthetic test fixture, generated in-house; usable by every user of this test database.",
+   "retrievedAt": "2026-02-01T00:00:00.000Z",
+   "contentSha256": "cf69c782659f84bdbe9da84f46079033bafb982d9ec34834cf7e6492c0b1a097",
+   "barCount": 300,
+   "series": [
+    {
+     "bars": 300,
+     "last": "2026-01-08T09:55:00.000Z",
+     "first": "2026-01-05T03:45:00.000Z",
+     "master": {
+      "detail": "no dated terms are recorded for this instrument",
+      "status": "NOT_IN_MASTER",
+      "lotSize": null,
+      "segment": null,
+      "tickSize": null,
+      "instrument": "NSE:SYNTH"
+     },
+     "warnings": [],
+     "adjustment": "RAW",
+     "instrument": "NSE:SYNTH",
+     "intervalSeconds": 300
+    }
+   ],
+   "quality": "OK",
+   "createdAt": "2026-11-19T10:46:13.252Z"
+  },
+  {
+   "id": "5bd9cc55-b132-419e-a017-7bee7ff6dbc8",
+   "visibility": "PLATFORM",
+   "mine": false,
+   "datasetKey": "platform-5c137c",
+   "version": "v1",
+   "provider": "synthetic-test",
+   "provenance": "FIXTURE",
+   "licenceNote": "Synthetic. Not market data.",
+   "retrievedAt": null,
+   "contentSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "barCount": 1500,
+   "series": [
+    {
+     "bars": 1500,
+     "last": "2026-01-30T09:55:00.000Z",
+     "first": "2026-01-05T03:45:00.000Z",
+     "warnings": [],
+     "adjustment": "RAW",
+     "instrument": "NSE:SYNTH",
+     "intervalSeconds": 300
+    }
+   ],
+   "quality": "OK",
+   "createdAt": "2026-11-19T10:42:43.083Z"
+  },
+  {
+   "id": "56b50007-859e-4b7f-9ec4-4e0456bae296",
+   "visibility": "PLATFORM",
+   "mine": false,
+   "datasetKey": "platform-2e2aee",
+   "version": "v1",
+   "provider": "synthetic-test",
+   "provenance": "FIXTURE",
+   "licenceNote": "Synthetic test fixture, generated in-house; usable by every user of this test database.",
+   "retrievedAt": "2026-02-01T00:00:00.000Z",
+   "contentSha256": "687201f14d578eba8763538859d5d72b662eb7b0d330d9e031014aba03f0feac",
+   "barCount": 150,
+   "series": [
+    {
+     "bars": 150,
+     "last": "2026-01-06T09:55:00.000Z",
+     "first": "2026-01-05T03:45:00.000Z",
+     "master": {
+      "detail": "no dated terms are recorded for this instrument",
+      "status": "NOT_IN_MASTER",
+      "lotSize": null,
+      "segment": null,
+      "tickSize": null,
+      "instrument": "NSE:SYNTH"
+     },
+     "warnings": [],
+     "adjustment": "RAW",
+     "instrument": "NSE:SYNTH",
+     "intervalSeconds": 300
+    }
+   ],
+   "quality": "OK",
+   "createdAt": "2026-11-19T10:42:19.460Z"
+  }
+ ]
+}

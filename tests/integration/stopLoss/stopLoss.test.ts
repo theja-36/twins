@@ -18,6 +18,7 @@ import { StopLossInvariantError, validateStopLoss } from "../../../packages/stop
 import { buildApp } from "../../support/apiWithTestPolicy";
 import { fixtureQuality, fixtureReport } from "../../unit/decision-intelligence/fixtures";
 import { requireTestDatabaseUrl } from "../targetConfig";
+import { platformTestDb, releasePlatformTestDb } from "../support/rolePools";
 import { TEST_API_KEY, TEST_WEBHOOK_SECRET, must } from "../runtime/harness";
 
 const DATABASE_URL = requireTestDatabaseUrl();
@@ -29,6 +30,7 @@ beforeAll(() => {
   handle = createBoundedDb(DATABASE_URL, { max: 4, idleTimeoutMillis: 10_000 });
 });
 afterAll(async () => {
+  await releasePlatformTestDb();
   await handle?.close();
   await pool.end();
 });
@@ -208,7 +210,7 @@ describe("real validation flow (validateSignal): evidence is appended with every
     const forged = { ...result, stopLoss: validateStopLoss({ instrumentType: "equity", side: "buy", stopLoss: 105, entryPrice: 100 }) };
     await expect(persistDecisionIntelligence(handle.db, forged, `itest-sl-${sfx()}`)).rejects.toBeInstanceOf(StopLossInvariantError);
     // ...and the API reports the eligibility next to the verdict
-    const app = await buildApp({ apiKey: TEST_API_KEY, telegramWebhookSecret: TEST_WEBHOOK_SECRET, telegramQueue: { add: async () => ({ id: "x" }) } as never, db: handle.db });
+    const app = await buildApp({ apiKey: TEST_API_KEY, telegramWebhookSecret: TEST_WEBHOOK_SECRET, telegramQueue: { add: async () => ({ id: "x" }) } as never, db: handle.db, platformDb: await platformTestDb() }); // R2 closure D-R2-1
     try {
       const res = await app.inject({ method: "GET", url: `/signals/${signalId}/validation`, headers: { authorization: `Bearer ${TEST_API_KEY}` } });
       expect(res.statusCode).toBe(200);

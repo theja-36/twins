@@ -21,6 +21,8 @@ ALLOWED_REQUESTS = frozenset(
         "getChat",
         "getSupergroup",
         "getMessage",                    # read one message of an approved chat (to read the new content of an edit)
+        "searchPublicChat",              # ADR-030: resolve a PUBLIC @username to its channel, to verify a channel registered by name (read-only)
+        "addProxy",                      # ADR-030: route Telegram traffic through the local egress allowlist proxy (configuration only)
         "getChatHistory",                # history pilot only: read-only, hard-limited below, used solely by history.py
         "logOut",
         "close",
@@ -31,36 +33,51 @@ CHAT_SCOPED_REQUESTS = frozenset({"getChat", "getMessage", "getChatHistory"})
 HISTORY_PAGE_LIMIT = 50  # hard cap per getChatHistory request, enforced in req() so no caller can widen it
 
 
-class CaptureError(Exception):
-    """A safe, short error. Messages never contain secrets or message content."""
+_TDLIB_ERROR = re.compile(r"^[A-Z][A-Z0-9_]{1,59}\Z")
 
-    def __init__(self, message, code=None):
+
+def tdlib_error_token(text):
+    """TDLib's own error identifier (e.g. PHONE_CODE_INVALID), or None. Anything that is not such an identifier is never kept (it could carry content)."""
+    return text if isinstance(text, str) and _TDLIB_ERROR.match(text) else None
+
+
+class CaptureError(Exception):
+    """A safe, short error. Messages never contain secrets or message content.
+    `reason` is a stable code for the logs, the exit code and the Integration Hub: an error must never surface as a bare "error" (which hides the cause).
+    `tdlib_error` is TDLib's own error identifier when Telegram returned one (an upper-case token, nothing else)."""
+
+    reason = "unexpected_error"
+
+    def __init__(self, message, code=None, reason=None, tdlib_error=None):
         Exception.__init__(self, message)
         self.code = code
+        if reason is not None:
+            self.reason = reason
+        self.tdlib_error = tdlib_error_token(tdlib_error)
 
 
 class FloodWait(CaptureError):
     def __init__(self, seconds, code=429):
-        CaptureError.__init__(self, "Telegram asked to wait", code)
+        CaptureError.__init__(self, "Telegram asked to wait", code, reason="flood_wait")
         self.seconds = seconds
 
 
 def ensure_allowed(request_type):
     if request_type not in ALLOWED_REQUESTS:
-        raise CaptureError("internal error: request type is not allowed")
+        raise CaptureError("internal error: request type is not allowed", reason="request_not_allowed")
 
 
 def req(allowed_chats, request_type, **fields):
     """Builds a request. Any request that names a chat may name ONLY an approved chat (second allowlist, same discipline)."""
     ensure_allowed(request_type)
     if request_type in CHAT_SCOPED_REQUESTS and "chat_id" not in fields:
-        raise CaptureError("internal error: a chat-scoped request must name its chat")  # an omitted chat_id must not skip the approved-chat check
+        raise CaptureError("internal error: a chat-scoped request must name its chat", reason="request_not_allowed")  # an omitted chat_id must not skip the approved-chat check
     if "chat_id" in fields and fields["chat_id"] not in allowed_chats:
-        raise CaptureError("internal error: chat is not approved")
+        raise CaptureError("internal error: chat is not approved", reason="chat_not_approved")
     if request_type == "getChatHistory":
         limit, offset, only_local, from_id = fields.get("limit"), fields.get("offset"), fields.get("only_local"), fields.get("from_message_id")
         if not all(isinstance(v, int) and not isinstance(v, bool) for v in (limit, offset, from_id)) or not 1 <= limit <= HISTORY_PAGE_LIMIT or offset != 0 or from_id < 0 or only_local is not False:
-            raise CaptureError("internal error: getChatHistory parameters are outside the hard limits")
+            raise CaptureError("internal error: getChatHistory parameters are outside the hard limits", reason="request_not_allowed")
     body = {"@type": request_type}
     body.update(fields)
     return body
@@ -80,17 +97,20 @@ def verify_library(transport):
         values[name] = value if isinstance(value, str) else ""
     version = parse_version(values["version"])
     if version is None or version < MIN_TDLIB:
-        raise CaptureError("TDLib is too old; use the pinned build")
+        raise CaptureError("TDLib is too old; use the pinned build", reason="tdlib_too_old")
     if values["commit_hash"] != PINNED_TDLIB_COMMIT:
-        raise CaptureError("TDLib is not the pinned commit; use the pinned build")
+        raise CaptureError("TDLib is not the pinned commit; use the pinned build", reason="tdlib_not_pinned")
     return values["version"], values["commit_hash"]
 
 
 class TdTransport(object):
     def __init__(self, library_path):
         if not os.path.isfile(library_path):
-            raise CaptureError("pinned TDLib library not found")  # deliberately no fallback to any other copy
-        lib = ctypes.CDLL(library_path)
+            raise CaptureError("pinned TDLib library not found", reason="tdlib_library_missing")  # deliberately no fallback to any other copy
+        try:
+            lib = ctypes.CDLL(library_path)
+        except OSError:
+            raise CaptureError("the pinned TDLib library could not be loaded (a system library it needs is missing)", reason="tdlib_library_unloadable")
         try:
             lib.td_create_client_id.restype = ctypes.c_int
             lib.td_send.argtypes = [ctypes.c_int, ctypes.c_char_p]
@@ -100,7 +120,7 @@ class TdTransport(object):
             lib.td_execute.argtypes = [ctypes.c_char_p]
             lib.td_execute.restype = ctypes.c_char_p
         except AttributeError:
-            raise CaptureError("this TDLib version is too old (td_create_client_id is missing)")
+            raise CaptureError("this TDLib version is too old (td_create_client_id is missing)", reason="tdlib_too_old")
         self._lib = lib
 
     def execute(self, request):

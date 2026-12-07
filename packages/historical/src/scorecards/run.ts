@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { schema, type Db } from "@twins/database";
 import { InputError } from "../readers";
-import { computeWindows, SCORECARD_ALGORITHM_VERSION, type Metrics, type ScoredSignal } from "./metrics";
+import { computeWindows, isPointInTimeScorecard, SCORECARD_ALGORITHM_VERSION, type Metrics, type ScoredSignal } from "./metrics";
 import { assignTier, resolveTierConfig, TIER_ALGORITHM_VERSION, TIER_LABELS, type Tier, type TierConfig } from "./tiers";
 
 /**
@@ -32,6 +32,17 @@ export async function registerSources(db: Db, createdBy: string): Promise<{ regi
     registered += rows.length;
   }
   return { registered, total: labels.length };
+}
+
+/**
+ * Registers one IDENTITY for a label that has no imported records of its own (idempotent; append-only like every registry row). Used for a live channel identifier that an archive label is
+ * then explicitly linked to with `linkAlias`. Returns whether it was new.
+ */
+export async function registerIdentity(db: Db, label: string, createdBy: string): Promise<boolean> {
+  mustActor(createdBy);
+  if (!label || label.length > 200) throw new InputError("invalid_channel_label");
+  const rows = await db.insert(R).values({ entryType: "IDENTITY", sourceKey: sourceKeyOf(label), channelLabel: label, createdBy }).onConflictDoNothing({ target: R.sourceKey }).returning({ id: R.id });
+  return rows.length > 0;
 }
 
 /** Explicitly links an alias identity to a canonical one. Never automatic, never silent; one link per alias, forever (the registry is append-only). */
@@ -71,7 +82,20 @@ interface Loaded { signals: ScoredSignal[]; labelIds: string[]; evaluationRunIds
 const num = (v: unknown): number | null => (v === null || v === undefined || !Number.isFinite(Number(v)) ? null : Number(v));
 const canon = (v: unknown): string => JSON.stringify(v ?? null);
 
-async function loadSignals(db: Db, members: string[], evaluationRunIds?: string[]): Promise<Loaded> {
+/** When the outcome became knowable: the latest first touch of a hit target (wins), the stop touch (losses), otherwise the end of the observation window; an invalid signal is known at its message time. Null = cannot be established. */
+export function resolutionTime(outcome: string, messageAt: Date, targets: Array<{ status?: string; firstTouchAt?: string | null }>, slTouch: Date | null, dataWindow: unknown): Date | null {
+  // A touch is stamped with its bar's START; it is only knowable when that bar closes, so the bar length is added. No bar length recorded: not established.
+  const w = typeof dataWindow === "object" && dataWindow !== null ? (dataWindow as Record<string, unknown>) : {};
+  const barMs = typeof w["intervalSeconds"] === "number" && w["intervalSeconds"] > 0 ? w["intervalSeconds"] * 1000 : null;
+  const closes = (d: Date | null): Date | null => (d !== null && barMs !== null ? new Date(d.getTime() + barMs) : null);
+  const t = (v: string | null | undefined): Date | null => { const d = v ? new Date(v) : null; return d && Number.isFinite(d.getTime()) ? d : null; };
+  if (outcome.startsWith("WIN_")) { const hits = targets.filter((x) => x.status === "TARGET_HIT").map((x) => t(x.firstTouchAt)); return hits.length > 0 && hits.every((x) => x !== null) ? closes(new Date(Math.max(...hits.map((x) => (x as Date).getTime())))) : null; }
+  if (outcome === "LOSS_SL") return closes(slTouch);
+  if (outcome === "INVALID_SIGNAL") return messageAt;
+  const end = t(typeof dataWindow === "object" && dataWindow !== null ? ((dataWindow as Record<string, unknown>)["validityEnd"] as string | undefined) : undefined);
+  return end ?? null;
+}
+async function loadSignals(db: Db, members: string[], evaluationRunIds: string[] | undefined, asOf: Date): Promise<Loaded> {
   const S = schema.historicalSourceRecords, N = schema.historicalNormalizedRecords, L = schema.historicalOutcomeLabels, ER = schema.historicalEvaluationRuns, D = schema.historicalDatasets;
   const rows = await db.select({
     id: S.id, channel: S.channelLabel, mid: S.originalMessageId, rev: S.revisionNo, editOf: S.editOfId, at: S.messageTimestamp, editedAt: S.editedAt, author: S.author,
@@ -83,7 +107,7 @@ async function loadSignals(db: Db, members: string[], evaluationRunIds?: string[
   const revisions = [...latestN.values()].filter((r) => r.rev > 0);
 
   const labelRows = await db.select({
-    id: L.id, nId: L.normalizedRecordId, outcome: L.finalOutcome, quality: L.dataQuality, targets: L.targetEvaluations, entryTouch: L.entryFirstTouchAt, runId: L.runId, runCreated: ER.createdAt,
+    id: L.id, nId: L.normalizedRecordId, outcome: L.finalOutcome, quality: L.dataQuality, targets: L.targetEvaluations, entryTouch: L.entryFirstTouchAt, slTouch: L.slFirstTouchAt, dataWindow: L.dataWindow, runId: L.runId, runCreated: ER.createdAt,
     ds: sql<string | null>`case when ${D.id} is null then null else ${D.providerId} || '|' || ${D.datasetId} || '|' || ${D.datasetVersion} || '|' || ${D.contentSha256} end`,
   }).from(L).innerJoin(ER, eq(ER.id, L.runId)).innerJoin(S, eq(S.id, L.sourceRecordId)).leftJoin(D, eq(D.id, L.datasetId))
     .where(and(inArray(S.channelLabel, members), evaluationRunIds ? inArray(L.runId, evaluationRunIds) : undefined)).orderBy(asc(ER.createdAt), asc(L.id));
@@ -97,7 +121,8 @@ async function loadSignals(db: Db, members: string[], evaluationRunIds?: string[
     const isSignal = o.parseStatus === "SIGNAL" || o.parseStatus === "OPTIONS_CLAIM";
     const label = isSignal && o.nId ? latestLabel.get(o.nId) : undefined;
     if (label) used.push(label);
-    const revs = revsOf.get(o.id) ?? [];
+    // A revision made after the as-of instant did not exist then.
+    const revs = (revsOf.get(o.id) ?? []).filter((r) => r.editedAt === null || r.editedAt.getTime() <= asOf.getTime());
     const orig = num(o.stopLoss);
     const buy = String(o.side ?? "").toLowerCase() === "buy";
     const adverse = revs.some((r) => {
@@ -108,9 +133,10 @@ async function loadSignals(db: Db, members: string[], evaluationRunIds?: string[
     const levels = (x: { entry: unknown; targets: unknown; stopLoss: unknown }): string => canon([x.entry, x.targets, num(x.stopLoss)]);
     const entryTouch = label?.entryTouch ?? null;
     const conflict = revs.some((r) => r.editedAt !== null && (r.editedAt.getTime() < o.at.getTime() || (entryTouch !== null && r.editedAt.getTime() > entryTouch.getTime() && levels(r) !== levels(o))));
-    const th = Array.isArray(label?.targets) ? (label?.targets as Array<{ status?: string }>) : [];
+    const th = Array.isArray(label?.targets) ? (label?.targets as Array<{ status?: string; firstTouchAt?: string | null }>) : [];
+    const resolvedAt = label ? resolutionTime(label.outcome, o.at, th, label.slTouch, label.dataWindow) : undefined;
     return {
-      key: `${o.channel}|${o.mid}`, at: o.at, isSignal, outcome: label?.outcome ?? null, targetHits: [th[0]?.status === "TARGET_HIT", th[1]?.status === "TARGET_HIT", th[2]?.status === "TARGET_HIT"],
+      key: `${o.channel}|${o.mid}`, at: o.at, isSignal, ...(resolvedAt !== undefined ? { resolvedAt } : {}), outcome: label?.outcome ?? null, targetHits: [th[0]?.status === "TARGET_HIT", th[1]?.status === "TARGET_HIT", th[2]?.status === "TARGET_HIT"],
       dataQuality: label?.quality ?? null, slPresent: orig !== null, slValid: (o.slv as { result?: string } | null)?.result === "VALID", revisions: revs.length, adverseSlRevision: adverse, evidenceConflict: conflict,
     };
   });
@@ -132,7 +158,7 @@ export interface RebuildOptions { asOf: Date; createdBy: string; tierConfig?: Pa
 export async function rebuildScorecard(db: Db, source: CanonicalSource, o: RebuildOptions): Promise<RebuildResult> {
   mustActor(o.createdBy);
   const cfg: TierConfig = resolveTierConfig(o.tierConfig);
-  const loaded = await loadSignals(db, source.members, o.evaluationRunIds);
+  const loaded = await loadSignals(db, source.members, o.evaluationRunIds, o.asOf);
   const windows = computeWindows(loaded.signals, o.asOf, { costPerTradeR: cfg.costPerTradeR });
   const all = windows[0] as (typeof windows)[number];
   const tier = assignTier(all.metrics, cfg);
@@ -172,7 +198,7 @@ export async function rebuildAll(db: Db, o: RebuildOptions): Promise<RebuildResu
   return out;
 }
 
-export interface TierLookup { tier: Tier; label: string; reason: string; asOf: string | null; scorecardRunId: string | null }
+export interface TierLookup { tier: Tier; label: string; reason: string; asOf: string | null; scorecardRunId: string | null; /** The scorecard algorithm that produced the tier, and whether it is point in time (v2+). A legacy v1 tier is reported with pointInTime false and is not presented as point-in-time. */ algorithmVersion?: string | null; pointInTime?: boolean }
 export type SourceIdentity = string | { channelLabel: string };
 /**
  * Service function for the future sizing / confidence engine. Returns the latest deterministic tier of a source (an alias resolves to its canonical source). Returns UNKNOWN - never throws and
@@ -188,7 +214,9 @@ export async function getLatestSourceTrustTier(db: Db, identity: SourceIdentity)
   const [t] = await db.select().from(T).where(eq(T.sourceId, src.id)).orderBy(desc(T.asOf), desc(T.createdAt), desc(T.id)).limit(1);
   if (!t) return unknown("NO_SCORECARD");
   const tier = t.tier as Tier;
-  return { tier, label: TIER_LABELS[tier], reason: tier === "UNKNOWN" ? "INSUFFICIENT_EVIDENCE" : "SCORECARD", asOf: t.asOf.toISOString(), scorecardRunId: t.runId };
+  const [run] = await db.select({ algorithm: schema.historicalScorecardRuns.algorithmVersion }).from(schema.historicalScorecardRuns).where(eq(schema.historicalScorecardRuns.id, t.runId));
+  const pit = isPointInTimeScorecard(run?.algorithm);
+  return { tier, label: TIER_LABELS[tier], reason: tier === "UNKNOWN" ? "INSUFFICIENT_EVIDENCE" : pit ? "SCORECARD" : "SCORECARD_LEGACY_NOT_POINT_IN_TIME", asOf: t.asOf.toISOString(), scorecardRunId: t.runId, algorithmVersion: run?.algorithm ?? null, pointInTime: pit };
 }
 
 export interface SourceSummary { sourceId: string; channelLabel: string; members: string[]; tier: Tier; tierLabel: string; asOf: string | null; scorecardRunId: string | null; evaluable: number | null; totalEvaluated: number | null; winRateEntered: number | null; netExpectancyR: number | null; grossExpectancyR: number | null; unverifiableRate: number | null; revisionConflictRate: number | null; maxDrawdownR: number | null }

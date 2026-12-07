@@ -64,5 +64,10 @@ RUN npm ci --include=dev
 
 # Non-root runtime; code and the library are read-only to the service user.
 RUN chown -R root:root /app /opt/tdlib && chmod -R a-w /app /opt/tdlib
+# The mount points of the two named volumes (TDLib session database, client state), owned by the runtime user and private. A NEW Docker volume takes the
+# owner and mode of the folder it is mounted on; without these folders Docker creates the volumes root-owned 0755 and the client (rightly) refuses its
+# session directory (owner's first login, 21 Nov 2026). The local launcher also repairs volumes that already exist (twins-local.sh, tg_volumes_ready).
+RUN install -d -m 0755 /var/lib/twins-capture \
+ && install -d -m 0700 -o node -g node /var/lib/twins-capture/tdlib-db /var/lib/twins-capture/state
 USER node
 # No CMD: compose supplies the command per service, so the image cannot start a service by accident.

@@ -51,6 +51,12 @@ export interface IntakeOutbox {
  * (the append-only replay log) is part of the id from the first replay on; a row that was never replayed keeps its original ids, so jobs already in the queue are unaffected.
  */
 export const OUTBOX_JOB_ID = (id: string, attemptCount: number, replayCount = 0): string => (replayCount > 0 ? `outbox-${id}-r${replayCount}-${attemptCount}` : `outbox-${id}-${attemptCount}`);
+/**
+ * Phase C (BE-15, queue-retention-v1): finished outbox jobs are no longer kept in Redis for ever. BullMQ keeps the newest N completed and N failed jobs and removes older ones, so Redis memory is
+ * bounded under its noeviction policy. The outbox ROW in PostgreSQL, not the Redis job, is the durable record: a removed job id can only be re-added by the reconciler for a row that is still
+ * PENDING/FAILED, and the worker's lease claim keeps a COMPLETED row from running twice. The counts are kept generous for forensics (failed jobs longer than completed ones).
+ */
+export const OUTBOX_JOB_RETENTION = { removeOnComplete: { count: 1000 }, removeOnFail: { count: 5000 } } as const;
 
 const sha12 = (text: string): string => createHash("sha256").update(text, "utf8").digest("hex").slice(0, 12);
 
@@ -226,7 +232,12 @@ export interface ExpiredLease {
   attemptCount: number;
 }
 
-/** PROCESSING rows whose lease expired (the worker died): FAILED and immediately due again, or DEAD_LETTER when attempts are exhausted. */
+/**
+ * PROCESSING rows whose lease expired (the worker died): FAILED and immediately due again, or DEAD_LETTER when attempts are exhausted.
+ * "Immediately due" must hold for the claim, which decides by the DATABASE clock (claimOutboxRow). The row is therefore due at the EARLIER of the reconciler's clock and the database's own
+ * now(). With available_at = the reconciler's clock alone, a database clock even a millisecond behind it (measured 1-2 ms on 27 Nov 2026) made the recovered row unclaimable until the
+ * database caught up: an immediate retry found nothing (a flaky durableIntake case, and a needless delay in production).
+ */
 export async function recoverExpiredLeases(db: Db, now: Date, leaseMs: number): Promise<ExpiredLease[]> {
   const cutoff = new Date(now.getTime() - leaseMs);
   const rows = await db
@@ -236,7 +247,7 @@ export async function recoverExpiredLeases(db: Db, now: Date, leaseMs: number): 
       lastError: "lease_expired",
       lockedAt: null,
       lockedBy: null,
-      availableAt: now,
+      availableAt: sql`least(${now.toISOString()}::timestamptz, now())`,
       enqueuedAt: null,
     })
     .where(and(eq(table.status, "PROCESSING"), lte(table.lockedAt, cutoff)))

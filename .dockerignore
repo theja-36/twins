@@ -19,3 +19,8 @@ TWINS_Planning_Pack
 infrastructure/staging/*.env
 # Tests and fixtures are not needed at runtime
 tests
+# Phase C (production compose): the web app's local build output and test artefacts are never part of an image; the production env file never either
+frontend/.next
+frontend/.next-preview
+frontend/test-results
+infrastructure/production/*.env

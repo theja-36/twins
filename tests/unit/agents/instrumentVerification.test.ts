@@ -23,6 +23,7 @@ const REF = (asOf: string | null = "2025-01-01T00:00:00.000Z", extra: Instrument
     rec({ underlying: "NIFTY", instrumentType: "option", expiry: "2025-12-25", strike: 24500, optionType: "CE", lotSize: 75 }), // beyond the 90-day horizon
     rec({ underlying: "BANKNIFTY", instrumentType: "future", expiry: "2025-01-30", multiplier: null, lotSize: null }), // no multiplier / lot size
     rec({ underlying: "FINNIFTY", instrumentType: "future", expiry: "2025-01-30", multiplier: null, lotSize: 40 }),
+    rec({ underlying: "STOCKF", instrumentType: "future", expiry: "2025-01-30", multiplier: 10, lotSize: 10 }), // a STOCK with a future listed and no equity row: not on the index list
     ...extra,
   ],
 });
@@ -64,7 +65,7 @@ describe("Instrument Verification Agent: verdicts", () => {
     ["a strike that is not listed", opt({ strike: 99999 }), "BLOCKING", "STRIKE_NOT_LISTED"],
     ["an expiry that is not listed", opt({ expiry: "2025-02-27" }), "BLOCKING", "EXPIRY_NOT_LISTED"],
     ["a futures expiry that is not listed", fut("NIFTY", { expiry: "2025-02-27" }), "BLOCKING", "EXPIRY_NOT_LISTED"],
-    ["an equity that is not listed (the underlying exists only as a derivative)", inputs({ rd: { symbol: "NIFTY" } }), "BLOCKING", "INSTRUMENT_NOT_FOUND"],
+    ["an equity that is not listed, although a future on it is (a stock, not an index)", inputs({ rd: { symbol: "STOCKF" } }), "BLOCKING", "INSTRUMENT_NOT_FOUND"],
     ["an inactive contract", opt({ strike: 24700 }), "BLOCKING", "CONTRACT_INACTIVE"],
     ["an option with no lot size (default policy BLOCKING)", opt({ strike: 24600 }), "BLOCKING", "MISSING_LOT_SIZE"],
     ["a future with no multiplier or lot size (default policy BLOCKING)", fut("BANKNIFTY"), "BLOCKING", "MISSING_MULTIPLIER"],
@@ -211,11 +212,43 @@ describe("worker wiring: the production agents exist only when the engine is exp
   });
 });
 
+describe("an index named without a contract (owner decision D17a, 19 November 2026)", () => {
+  const index = (symbol = "NIFTY", rd: InputOverrides["rd"] = {}) => inputs({ rd: { symbol, ...rd } });
+  it("an index on the product's list, known through its listed futures and options, is a CAUTION that says a contract must be chosen: not blocked as an unlisted equity, and never verified", async () => {
+    const r = await run(index());
+    expect(r).toMatchObject({ agentId: "instrument-verification-v1", agentVersion: "1.1.0", status: "COMPLETED", verdict: "CAUTION" });
+    expect(codesOf(r)).toEqual(["INDEX_UNDERLYING_NO_CONTRACT"]); expect(r.findings[0]?.summary).toContain("a contract must be chosen");
+    expect(r.outputSnapshot).toMatchObject({ contractFound: false, indexUnderlying: true, blockingCount: 0, cautionCount: 1, failedCodes: ["INDEX_UNDERLYING_NO_CONTRACT"] });
+    for (const s of ["BANKNIFTY", "FINNIFTY"]) expect((await run(index(s))).verdict, s).toBe("CAUTION"); // each has a future in the reference
+  });
+  it("ONLY for the product's own index list: with NIFTY off the list it is blocked as before, and a stock with a future but no equity row is always blocked", async () => {
+    const off: AgentRulesConfig = { ...rules(), constituent: { ...DEFAULT_AGENT_RULES.constituent, indexUnderlyings: ["SENSEX"] } };
+    const r = await run(index(), REF(), off); expect(r.verdict).toBe("BLOCKING"); expect(codesOf(r)).toEqual(["INSTRUMENT_NOT_FOUND"]); expect(r.outputSnapshot["indexUnderlying"]).toBeUndefined();
+    const stock = await run(index("STOCKF")); expect(stock.verdict).toBe("BLOCKING"); expect(codesOf(stock)).toEqual(["INSTRUMENT_NOT_FOUND"]);
+    const listed: AgentRulesConfig = { ...rules(), constituent: { ...DEFAULT_AGENT_RULES.constituent, indexUnderlyings: ["STOCKF"] } };
+    expect((await run(index("STOCKF"), REF(), listed)).verdict).toBe("CAUTION"); // the list is the product's rule, read from the configuration
+  });
+  it("ONLY when the reference itself lists a derivative on it: an index the reference does not know stays blocked", async () => {
+    const r = await run(index("MIDCPNIFTY")); // on the index list, but nothing listed for it in this reference
+    expect(r.verdict).toBe("BLOCKING"); expect(codesOf(r)).toEqual(["UNDERLYING_UNKNOWN"]);
+  });
+  it("everything else about the instrument is still checked: a wrong market or option fields on the index still fail, and a listed equity or a chosen contract is unaffected", async () => {
+    expect((await run(index("NIFTY", { market: "XXX" }))).verdict).toBe("BLOCKING");
+    const stray = await run(index("NIFTY", { strike: 24500 })); expect(stray.verdict).toBe("ADVERSE"); expect(codesOf(stray)).toEqual(expect.arrayContaining(["OPTION_FIELDS_ON_NON_OPTION", "INDEX_UNDERLYING_NO_CONTRACT"]));
+    expect(await run(inputs())).toMatchObject({ verdict: "SUPPORTIVE" }); expect((await run(inputs())).outputSnapshot).toMatchObject({ contractFound: true }); // ACME, a listed equity
+    expect(await run(opt())).toMatchObject({ verdict: "SUPPORTIVE" }); expect((await run(opt({ strike: 99999 }))).verdict).toBe("BLOCKING"); // an index OPTION is verified as a contract, exactly as before
+  });
+  it("a reference that fails while the futures are looked up is a failure, never the caution", async () => {
+    const base = REF(), broken: InstrumentReference = { ...base, name: base.name, asOf: base.asOf, supportsMarket: base.supportsMarket, underlyingKnown: base.underlyingKnown, lookup: base.lookup, listedExpiries: async () => { throw new Error("disk error: /secret/path"); } };
+    const r = await run(index(), broken); expect(r.status).toBe("FAILED"); expect(r.verdict).not.toBe("CAUTION"); expect(JSON.stringify(r)).not.toContain("/secret/path");
+  });
+});
+
 describe("registration", () => {
   it("the production agents register with valid, unique contracts; all can block, none is advisory, weights are the engine's to override", () => {
     const r = createProductionRegistry({ rules: DEFAULT_AGENT_RULES, instrumentReference: REF() });
-    expect(r.snapshot().map((c) => [c.agentId, c.version, c.canBlock, c.advisoryOnly, c.weight])).toEqual([["historical-pattern-v1", "1.0.0", true, false, 50], ["independent-challenger-v1", "1.0.0", true, false, 30], ["index-constituent-impact-v1", "1.0.0", true, false, 50], ["instrument-verification-v1", "1.0.0", true, false, 60], ["liquidity-v1", "1.0.0", true, false, 50], ["macro-global-v1", "1.0.0", true, false, 50], ["market-calendar-v1", "1.0.0", true, false, 50], ["news-sentiment-v1", "1.0.0", true, false, 50], ["options-risk-v1", "1.0.0", true, false, 50], ["price-action-v1", "1.0.0", true, false, 50], ["signal-integrity-v1", "1.0.0", true, false, 60], ["technical-structure-v1", "1.0.0", true, false, 50]]);
-    expect(r.resolve({ disabledAgents: [], requiredAgents: [] }).levels).toEqual([["historical-pattern-v1", "index-constituent-impact-v1", "instrument-verification-v1", "liquidity-v1", "macro-global-v1", "market-calendar-v1", "news-sentiment-v1", "options-risk-v1", "price-action-v1", "signal-integrity-v1", "technical-structure-v1"], ["independent-challenger-v1"]]); // independent: one parallel level
+    expect(r.snapshot().map((c) => [c.agentId, c.version, c.canBlock, c.advisoryOnly, c.weight])).toEqual([["historical-pattern-v1", "1.0.0", true, false, 50], ["independent-challenger-v1", "1.0.0", true, false, 30], ["index-constituent-impact-v1", "1.0.0", true, false, 50], ["instrument-verification-v1", "1.1.0", true, false, 60], ["liquidity-v1", "1.1.0", true, false, 50], ["macro-global-v1", "1.0.0", true, false, 50], ["market-calendar-v1", "1.0.0", true, false, 50], ["market-context-v1", "1.0.0", false, false, 40], ["news-sentiment-v1", "1.0.0", true, false, 50], ["options-risk-v1", "1.1.0", true, false, 50], ["price-action-v1", "1.0.0", true, false, 50], ["signal-integrity-v1", "1.0.0", true, false, 60], ["technical-structure-v1", "1.0.0", true, false, 50]]);
+    expect(r.resolve({ disabledAgents: [], requiredAgents: [] }).levels).toEqual([["historical-pattern-v1", "index-constituent-impact-v1", "instrument-verification-v1", "liquidity-v1", "macro-global-v1", "market-calendar-v1", "market-context-v1", "news-sentiment-v1", "options-risk-v1", "price-action-v1", "signal-integrity-v1", "technical-structure-v1"], ["independent-challenger-v1"]]); // independent: one parallel level
     expect(r.resolve({ disabledAgents: ["instrument-verification-v1", "independent-challenger-v1"], requiredAgents: ["instrument-verification-v1"] }).missingRequired).toEqual([{ agentId: "instrument-verification-v1", reason: "DISABLED" }]);
     expect(() => r.resolve({ disabledAgents: ["instrument-verification-v1"], requiredAgents: [] })).toThrowError(expect.objectContaining({ code: "DEPENDENCY_DISABLED" })); // the challenger reads every other agent: disabling one requires disabling it too
   });

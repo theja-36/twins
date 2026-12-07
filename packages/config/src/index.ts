@@ -13,11 +13,22 @@ function readEnv(name: string): string | undefined {
   return process.env[name];
 }
 
-function parseAppEnv(raw: string | undefined): AppEnv {
+/**
+ * Security review 2 Dec 2026 (finding 2): "development" switches off the database role-separation checks, so it must never be reached by accident.
+ * A value that is set but not one of the three (a typo such as "prod") is refused instead of silently becoming development.
+ * Phase C SE-09 (2 Dec 2026): an unset APP_ENV means development ONLY when NODE_ENV says so explicitly ("development" or "test", as `npm run dev`, vitest and CI set it). With NODE_ENV unset, or
+ * any other value (production included), an unset APP_ENV is refused: development is never the result of two variables both being missing.
+ */
+export const APP_ENV_DEFAULT_NODE_ENVS: readonly string[] = ["development", "test"];
+export function parseAppEnv(raw: string | undefined, nodeEnv: string | undefined = process.env["NODE_ENV"]): AppEnv {
   if (raw === "development" || raw === "staging" || raw === "production") {
     return raw;
   }
-  return "development";
+  if (raw === undefined || raw === "") {
+    if (nodeEnv === undefined || !APP_ENV_DEFAULT_NODE_ENVS.includes(nodeEnv)) throw new Error(`APP_ENV is required when NODE_ENV is ${nodeEnv === undefined || nodeEnv === "" ? "not set" : nodeEnv === "production" ? "production" : "not development or test"} (development, staging or production).`);
+    return "development";
+  }
+  throw new Error("APP_ENV must be development, staging or production.");
 }
 
 function parseTradingMode(raw: string | undefined): TradingMode {
@@ -41,11 +52,10 @@ export function loadConfig(): TwinsConfig {
   const tradingMode = parseTradingMode(readEnv("TRADING_MODE"));
   const liveTradingEnabled = parseLiveTrading(readEnv("LIVE_TRADING"));
 
-  if (liveTradingEnabled && tradingMode !== "live") {
-    throw new Error(
-      "Configuration conflict: LIVE_TRADING=true requires TRADING_MODE=live.",
-    );
-  }
+  // Owner decision, 5 Dec 2026: LIVE_TRADING=true is the per-trader live MASTER SWITCH (packages/config/src/liveGuard.ts). The process mode stays
+  // paper (the paper engine keeps running for every paper trader); a live order is possible only for a trader who meets every activation condition
+  // (packages/brokers/src/activation.ts). The former rule "LIVE_TRADING=true requires TRADING_MODE=live" is withdrawn: TRADING_MODE=live is refused
+  // by the shared guard at every process entry.
 
   const databaseUrl = readEnv("DATABASE_URL");
   const redisUrl = readEnv("REDIS_URL");

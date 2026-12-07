@@ -6,8 +6,9 @@
  */
 import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { createRelayServer, createTelegramSender, createWebhookSender, TelegramConfigError, type AlertSender, type RelayStatus } from "../../packages/alerting/src/index";
+import { createEmailSender, createRelayServer, createTelegramSender, createWebhookSender, TelegramConfigError, type AlertSender, type RelayStatus } from "../../packages/alerting/src/index";
 import { enforceLiveTradingGuard } from "../../packages/config/src/liveGuard";
+import { isMailbox, loadMailTransport } from "../../apps/api/src/mail/transport";
 
 enforceLiveTradingGuard("alert-relay");
 const log = (event: string, fields: Record<string, unknown> = {}): void => console.log(JSON.stringify({ ts: new Date().toISOString(), level: /undelivered|dropped|failed|rejected|config_error/.test(event) ? (/critical/.test(event) ? "error" : "warn") : "info", event, service: "alert-relay", ...fields }));
@@ -23,8 +24,16 @@ try {
   if (tgChat && !tgToken) throw new TelegramConfigError("TWINS_ALERT_TELEGRAM_CHAT_ID is set but TWINS_ALERT_TELEGRAM_BOT_TOKEN is missing");
   if (tgToken && !tgChat) log("relay.telegram_pending", { note: "bot token present but the alert chat id is not resolved yet; Telegram destination disabled" });
   if (tgToken && tgChat) destinations.push(createTelegramSender({ token: tgToken, chatId: tgChat }));
+  // T4 (OD-04 b / OD-07): WARNING and CRITICAL alerts also by e-mail when TWINS_ALERT_EMAIL_TO is set, through the SAME SMTP settings the API uses (TWINS_MAIL_TRANSPORT=smtp, TWINS_SMTP_*)
+  const mailTo = (env["TWINS_ALERT_EMAIL_TO"] ?? "").trim();
+  if (mailTo) {
+    if (!isMailbox(mailTo)) throw new TelegramConfigError("TWINS_ALERT_EMAIL_TO must be one plain e-mail address");
+    const mail = loadMailTransport({ ...env, TWINS_MAIL_TRANSPORT: env["TWINS_MAIL_TRANSPORT"] || (env["TWINS_SMTP_HOST"] ? "smtp" : "none") }); // the relay gets no api.env: SMTP is implied by its host; a broken configuration stops the relay (never a silent drop)
+    if (!mail) throw new TelegramConfigError("TWINS_ALERT_EMAIL_TO is set but TWINS_MAIL_TRANSPORT is none");
+    destinations.push(createEmailSender({ minSeverity: env["TWINS_ALERT_EMAIL_MIN_SEVERITY"] === "CRITICAL" ? "CRITICAL" : "WARNING", deliver: (subject, text) => mail.send({ to: mailTo, subject, text, category: "SYSTEM" }) }));
+  }
 } catch (error) {
-  log("relay.config_error", { reason: error instanceof TelegramConfigError ? error.message : "invalid alert destination configuration" }); // messages name the variable, never its value
+  log("relay.config_error", { reason: error instanceof TelegramConfigError || (error instanceof Error && error.name === "MailConfigError") ? error.message : "invalid alert destination configuration" }); // messages name the variable, never its value
   process.exit(2);
 }
 

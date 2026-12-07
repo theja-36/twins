@@ -6,7 +6,7 @@ import unittest
 
 from fakes import CHAT, TOKEN, Env, tdmsg
 from twins_capture.ingest import Backoff, HttpPoster, IngestFatal, MAX_BACKOFF_SECONDS, MAX_QUEUE, Sink, egress_is_restricted
-from twins_capture.service import EXIT_AUTH, EXIT_BLOCKED, EXIT_CHAT, EXIT_EGRESS, EXIT_INGEST, EXIT_OK, FATAL_HOLD_SECONDS, run_service
+from twins_capture.service import EXIT_AUTH, EXIT_BLOCKED, EXIT_CHAT, EXIT_EGRESS, EXIT_INGEST, EXIT_OK, EXIT_SETUP, FATAL_HOLD_SECONDS, run_service
 from twins_capture.tdlib import CaptureError
 
 
@@ -92,11 +92,12 @@ class SupervisorStops(unittest.TestCase):
             env.close()
 
     def test_old_or_unpinned_library_refuses_to_start(self):
-        env = Env(commit="1" * 40)
-        with self.assertRaises(CaptureError):
-            service(env)
-        self.assertEqual(env.transport.client_ids, 0)
-        env.close()
+        for kwargs, reason in (({"commit": "1" * 40}, "tdlib_not_pinned"), ({"version": "1.8.5"}, "tdlib_too_old")):
+            env = Env(**kwargs)
+            self.assertEqual(service(env), EXIT_SETUP)  # a setup fault: reported with its reason and held, never raised into a restart loop
+            self.assertEqual(env.transport.client_ids, 0)
+            self.assertIn({"event": "capture.alert", "reason": reason}, [{k: r[k] for k in ("event", "reason") if k in r} for r in env.logs()])
+            env.close()
 
     def test_transient_failure_restarts_with_growing_capped_delays_not_in_a_tight_loop(self):
         env = Env()
@@ -408,6 +409,56 @@ class FatalHoldAndEgress(unittest.TestCase):
         egress_is_restricted(connect=lambda target, timeout: (seen.update(target=target, timeout=timeout), Conn())[1])
         self.assertEqual(seen["target"], ("1.1.1.1", 443))  # a public non-Telegram canary
         self.assertLessEqual(seen["timeout"], 5)
+
+
+class EgressProxyOnly(unittest.TestCase):
+    """TG-18 (Phase C): with a SOCKS5 proxy configured, a direct route to Telegram also fails the self-test, so TDLib cannot bypass the proxy."""
+
+    def test_without_a_proxy_only_the_public_canary_is_probed(self):
+        import errno
+        from twins_capture.ingest import egress_check_for, EGRESS_CANARY
+        seen = []
+        def connect(target, timeout):
+            seen.append(target)
+            raise OSError(errno.ENETUNREACH, "unreachable")
+        check = egress_check_for(type("C", (), {"socks5": None})(), connect=connect)
+        self.assertTrue(check())
+        self.assertEqual(seen, [EGRESS_CANARY])
+
+    def test_with_a_proxy_a_direct_telegram_route_refuses_start(self):
+        import errno
+        import socket
+        from twins_capture.ingest import egress_check_for, EGRESS_CANARY, TELEGRAM_DIRECT_CANARY
+        class Conn(object):
+            def close(self):
+                pass
+        def connect(target, timeout):
+            if target == TELEGRAM_DIRECT_CANARY:
+                return Conn()  # Telegram reachable WITHOUT the proxy: the restriction is not in force
+            raise OSError(errno.ENETUNREACH, "unreachable")
+        cfg = type("C", (), {"socks5": ("egress", 1080)})()
+        check = egress_check_for(cfg, connect=connect)
+        self.assertEqual(check.targets, (EGRESS_CANARY, TELEGRAM_DIRECT_CANARY))
+        self.assertFalse(check())
+        def none_reachable(target, timeout):
+            raise socket.timeout()
+        self.assertTrue(egress_check_for(cfg, connect=none_reachable)())
+
+    def test_the_direct_canary_is_inside_telegrams_published_ranges(self):
+        import ipaddress
+        import os
+        from twins_capture.ingest import TELEGRAM_DIRECT_CANARY
+        path = os.path.join(os.path.dirname(__file__), "..", "..", "..", "infrastructure", "staging", "telegram-cidr-ipv4.txt")
+        with open(path) as handle:
+            nets = [ipaddress.ip_network(line.strip()) for line in handle if line.strip() and not line.startswith("#")]
+        self.assertTrue(any(ipaddress.ip_address(TELEGRAM_DIRECT_CANARY[0]) in n for n in nets))
+
+    def test_main_uses_the_configuration_aware_check(self):
+        import os
+        with open(os.path.join(os.path.dirname(__file__), "..", "main.py")) as handle:
+            src = handle.read()
+        self.assertEqual(src.count("egress_check=egress_check_for(cfg)"), 2)
+        self.assertNotIn("egress_check=egress_is_restricted", src)
 
 
 def service_with_check(env, check):

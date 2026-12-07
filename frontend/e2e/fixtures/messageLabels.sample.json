@@ -1,0 +1,360 @@
+{
+ "_note": "Captured from the REAL routes /admin/message-labels* by tests/integration/telegram/messageLabels.test.ts (R5_CAPTURE=1). SYNTHETIC messages (FIXTURE text) and two test administrators.",
+ "created": {
+  "sample": {
+   "id": "d4c07ee9-7755-4655-85cc-7eb24a74515e",
+   "version": "label-sample-v1",
+   "createdBy": "ea29c3e2-01e8-4d8c-9c36-74574310ab53",
+   "seed": "t32",
+   "windowFrom": "2208-09-22T06:00:00.000Z",
+   "windowTo": "2208-09-23T06:00:00.000Z",
+   "requested": 10,
+   "size": 10,
+   "strata": {
+    "CANCEL": {
+     "drawn": 2,
+     "population": 4
+    },
+    "REVISION": {
+     "drawn": 2,
+     "population": 4
+    },
+    "COMMENTARY": {
+     "drawn": 6,
+     "population": 12
+    }
+   },
+   "createdAt": "2026-11-28T09:04:45.034Z",
+   "kind": "EVALUATION",
+   "asOf": null,
+   "expected": null,
+   "agreementSet": 0,
+   "population": 20,
+   "populationCapped": false
+  }
+ },
+ "list": {
+  "version": "label-sample-v1",
+  "rulesVersion": "telegram-message-type-v1",
+  "labels": [
+   "NEW_SIGNAL",
+   "REVISION",
+   "CANCEL",
+   "EXIT_UPDATE",
+   "TARGET_UPDATE",
+   "PERFORMANCE_CLAIM",
+   "COMMENTARY",
+   "UNSURE"
+  ],
+  "minLabelled": 100,
+  "samples": [
+   {
+    "id": "d4c07ee9-7755-4655-85cc-7eb24a74515e",
+    "version": "label-sample-v1",
+    "createdBy": "ea29c3e2-01e8-4d8c-9c36-74574310ab53",
+    "seed": "t32",
+    "windowFrom": "2208-09-22T06:00:00.000Z",
+    "windowTo": "2208-09-23T06:00:00.000Z",
+    "requested": 10,
+    "size": 10,
+    "strata": {
+     "CANCEL": {
+      "drawn": 2,
+      "population": 4
+     },
+     "REVISION": {
+      "drawn": 2,
+      "population": 4
+     },
+     "COMMENTARY": {
+      "drawn": 6,
+      "population": 12
+     }
+    },
+    "createdAt": "2026-11-28T09:04:45.034Z",
+    "kind": "EVALUATION",
+    "asOf": null,
+    "expected": null,
+    "agreementSet": 0,
+    "labelledByMe": 2,
+    "labellers": 2,
+    "labels": 12
+   }
+  ],
+  "notes": [
+   "Labelling is blind: the message, its channel and its time are shown, never what the rules said.",
+   "A sample is drawn by a seed, stratified by what the rules said: the same seed over the same messages draws the same sample.",
+   "A figure is read as evidence only from 100 labelled messages."
+  ]
+ },
+ "next": {
+  "sample": {
+   "id": "d4c07ee9-7755-4655-85cc-7eb24a74515e",
+   "size": 10,
+   "labelledByMe": 0,
+   "kind": "EVALUATION",
+   "agreementSet": 0
+  },
+  "labels": [
+   "NEW_SIGNAL",
+   "REVISION",
+   "CANCEL",
+   "EXIT_UPDATE",
+   "TARGET_UPDATE",
+   "PERFORMANCE_CLAIM",
+   "COMMENTARY",
+   "UNSURE"
+  ],
+  "next": {
+   "messageId": "c9fc26f7-4b98-4374-8082-294e883036c2",
+   "position": 1,
+   "text": "FIXTURE market view 4: nothing to do today",
+   "channel": "tg_s32_e5c96996",
+   "at": "2208-09-23T05:46:00.000Z",
+   "isEdit": false,
+   "isReply": false,
+   "inAgreementSet": false
+  }
+ },
+ "nextB": {
+  "sample": {
+   "id": "d4c07ee9-7755-4655-85cc-7eb24a74515e",
+   "size": 10,
+   "labelledByMe": 2,
+   "kind": "EVALUATION",
+   "agreementSet": 0
+  },
+  "labels": [
+   "NEW_SIGNAL",
+   "REVISION",
+   "CANCEL",
+   "EXIT_UPDATE",
+   "TARGET_UPDATE",
+   "PERFORMANCE_CLAIM",
+   "COMMENTARY",
+   "UNSURE"
+  ],
+  "next": {
+   "messageId": "3c313d35-a373-47b2-a636-55102e356818",
+   "position": 3,
+   "text": "FIXTURE market view 0 (edited)",
+   "channel": "tg_s32_e5c96996",
+   "at": "2208-09-23T05:20:00.000Z",
+   "isEdit": true,
+   "isReply": false,
+   "inAgreementSet": false
+  }
+ },
+ "evaluation": {
+  "sample": {
+   "id": "d4c07ee9-7755-4655-85cc-7eb24a74515e",
+   "seed": "t32",
+   "size": 10,
+   "windowFrom": "2208-09-22T06:00:00.000Z",
+   "windowTo": "2208-09-23T06:00:00.000Z",
+   "strata": {
+    "CANCEL": {
+     "drawn": 2,
+     "population": 4
+    },
+    "REVISION": {
+     "drawn": 2,
+     "population": 4
+    },
+    "COMMENTARY": {
+     "drawn": 6,
+     "population": 12
+    }
+   },
+   "createdAt": "2026-11-28T09:04:45.034Z",
+   "kind": "EVALUATION",
+   "asOf": null,
+   "agreementSet": 0
+  },
+  "rulesVersion": "telegram-message-type-v1",
+  "version": "label-evaluation-v1",
+  "evaluation": {
+   "version": "label-evaluation-v1",
+   "sampleSize": 10,
+   "labelled": 10,
+   "referenced": 9,
+   "unsure": 0,
+   "disagreed": 1,
+   "enoughToRead": false,
+   "minLabelled": 100,
+   "preliminary": false,
+   "agreement": {
+    "correct": 9,
+    "n": 9,
+    "rate": 1,
+    "ci95": [
+     0.700855,
+     1
+    ]
+   },
+   "typedAccuracy": {
+    "correct": 9,
+    "n": 9,
+    "rate": 1,
+    "ci95": [
+     0.700855,
+     1
+    ]
+   },
+   "abstention": {
+    "unclassified": 0,
+    "n": 9,
+    "rate": 0,
+    "ci95": [
+     0,
+     0.299145
+    ]
+   },
+   "perType": [
+    {
+     "type": "NEW_SIGNAL",
+     "support": 0,
+     "predicted": 0,
+     "truePositives": 0,
+     "precision": null,
+     "recall": null
+    },
+    {
+     "type": "REVISION",
+     "support": 2,
+     "predicted": 2,
+     "truePositives": 2,
+     "precision": 1,
+     "recall": 1
+    },
+    {
+     "type": "CANCEL",
+     "support": 2,
+     "predicted": 2,
+     "truePositives": 2,
+     "precision": 1,
+     "recall": 1
+    },
+    {
+     "type": "EXIT_UPDATE",
+     "support": 0,
+     "predicted": 0,
+     "truePositives": 0,
+     "precision": null,
+     "recall": null
+    },
+    {
+     "type": "TARGET_UPDATE",
+     "support": 0,
+     "predicted": 0,
+     "truePositives": 0,
+     "precision": null,
+     "recall": null
+    },
+    {
+     "type": "PERFORMANCE_CLAIM",
+     "support": 0,
+     "predicted": 0,
+     "truePositives": 0,
+     "precision": null,
+     "recall": null
+    },
+    {
+     "type": "COMMENTARY",
+     "support": 5,
+     "predicted": 5,
+     "truePositives": 5,
+     "precision": 1,
+     "recall": 1
+    },
+    {
+     "type": "UNCLASSIFIED",
+     "support": 0,
+     "predicted": 0,
+     "truePositives": 0,
+     "precision": null,
+     "recall": null
+    }
+   ],
+   "confusion": {
+    "NEW_SIGNAL": {
+     "NEW_SIGNAL": 0,
+     "REVISION": 0,
+     "CANCEL": 0,
+     "EXIT_UPDATE": 0,
+     "TARGET_UPDATE": 0,
+     "PERFORMANCE_CLAIM": 0,
+     "COMMENTARY": 0,
+     "UNCLASSIFIED": 0
+    },
+    "REVISION": {
+     "NEW_SIGNAL": 0,
+     "REVISION": 2,
+     "CANCEL": 0,
+     "EXIT_UPDATE": 0,
+     "TARGET_UPDATE": 0,
+     "PERFORMANCE_CLAIM": 0,
+     "COMMENTARY": 0,
+     "UNCLASSIFIED": 0
+    },
+    "CANCEL": {
+     "NEW_SIGNAL": 0,
+     "REVISION": 0,
+     "CANCEL": 2,
+     "EXIT_UPDATE": 0,
+     "TARGET_UPDATE": 0,
+     "PERFORMANCE_CLAIM": 0,
+     "COMMENTARY": 0,
+     "UNCLASSIFIED": 0
+    },
+    "EXIT_UPDATE": {
+     "NEW_SIGNAL": 0,
+     "REVISION": 0,
+     "CANCEL": 0,
+     "EXIT_UPDATE": 0,
+     "TARGET_UPDATE": 0,
+     "PERFORMANCE_CLAIM": 0,
+     "COMMENTARY": 0,
+     "UNCLASSIFIED": 0
+    },
+    "TARGET_UPDATE": {
+     "NEW_SIGNAL": 0,
+     "REVISION": 0,
+     "CANCEL": 0,
+     "EXIT_UPDATE": 0,
+     "TARGET_UPDATE": 0,
+     "PERFORMANCE_CLAIM": 0,
+     "COMMENTARY": 0,
+     "UNCLASSIFIED": 0
+    },
+    "PERFORMANCE_CLAIM": {
+     "NEW_SIGNAL": 0,
+     "REVISION": 0,
+     "CANCEL": 0,
+     "EXIT_UPDATE": 0,
+     "TARGET_UPDATE": 0,
+     "PERFORMANCE_CLAIM": 0,
+     "COMMENTARY": 0,
+     "UNCLASSIFIED": 0
+    },
+    "COMMENTARY": {
+     "NEW_SIGNAL": 0,
+     "REVISION": 0,
+     "CANCEL": 0,
+     "EXIT_UPDATE": 0,
+     "TARGET_UPDATE": 0,
+     "PERFORMANCE_CLAIM": 0,
+     "COMMENTARY": 5,
+     "UNCLASSIFIED": 0
+    }
+   },
+   "interLabeller": {
+    "labellers": 2,
+    "both": 2,
+    "agreed": 1,
+    "rawAgreement": 0.5,
+    "kappa": 0
+   }
+  }
+ }
+}

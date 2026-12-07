@@ -24,8 +24,35 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Phase C (CI item 11): the monthly SCHEDULED run must skip cleanly, not fail, while the drill secrets are not configured (owner decision O4: no destination yet). A MANUAL run without
+  # them fails with a clear message (someone asked for a drill that cannot happen). Secrets cannot be read in a job-level `if`, so this job reports only WHETHER they are set (never a value).
+  preflight:
+    name: drill secrets configured?
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    outputs:
+      configured: ${{ steps.check.outputs.configured }}
+    steps:
+      - id: check
+        env:
+          S1: ${{ secrets.TWINS_DRILL_S3_ENDPOINT }}
+          S2: ${{ secrets.TWINS_DRILL_S3_BUCKET }}
+          S3: ${{ secrets.TWINS_DRILL_S3_ACCESS_KEY_ID }}
+          S4: ${{ secrets.TWINS_DRILL_S3_SECRET_ACCESS_KEY }}
+          S5: ${{ secrets.TWINS_DRILL_AGE_IDENTITY }}
+        run: |
+          if [ -n "$S1" ] && [ -n "$S2" ] && [ -n "$S3" ] && [ -n "$S4" ] && [ -n "$S5" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then echo "::error::the off-host drill secrets are not configured (TWINS_DRILL_S3_* and TWINS_DRILL_AGE_IDENTITY); nothing to drill"; exit 1; fi
+            echo "::notice::the off-host drill secrets are not configured (owner decision O4); the scheduled drill is skipped"
+          fi
+
   drill:
     name: restore drill (recovery host = GitHub-hosted runner)
+    needs: preflight
+    if: needs.preflight.outputs.configured == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:

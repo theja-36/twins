@@ -33,6 +33,9 @@ export interface UserCaptureMedia {
   fileUniqueId?: string;
 }
 
+/** ADR-030: the origin of a forwarded message (never a person's name). */
+export interface UserCaptureForward { kind: "channel" | "user" | "hidden_user" | "chat"; chatId?: number; messageId?: number; date?: number }
+
 export interface UserCaptureMessage {
   id: number;
   /** Unix seconds of the ORIGINAL message. */
@@ -47,6 +50,9 @@ export interface UserCaptureMessage {
   forwards?: number;
   authorSignature?: string;
   hasProtectedContent?: boolean;
+  forward?: UserCaptureForward;
+  /** TG-06 (step 19): the server id of the message this one replies to, in the same chat. */
+  replyTo?: { messageId: number };
 }
 
 export const USER_CAPTURE_CHANNEL_PREFIX = "tg_chat_";

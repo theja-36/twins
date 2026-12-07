@@ -29,14 +29,14 @@ describe("OpenAPI document", () => {
   it("describes exactly the routes that the operator route modules register (no undocumented route, no phantom route)", () => {
     const { seen } = appWithAllRoutes();
     const documented = documentedRoutes();
-    for (const r of documented) if (!r.endsWith(" /health") && !r.endsWith(" /health/status")) expect(seen.has(r), `documented but not registered: ${r}`).toBe(true);
+    for (const r of documented) if (!r.endsWith(" /health") && !r.endsWith(" /health/status") && !r.endsWith(" /health/ready")) expect(seen.has(r), `documented but not registered: ${r}`).toBe(true);
     for (const r of seen) expect(documented.has(r), `registered but not documented: ${r}`).toBe(true);
   });
   it("never documents an order route, and marks every operation with a security scheme except /health", () => {
     const paths = openApiDocument["paths"] as Record<string, Record<string, { security?: unknown }>>;
     for (const [p, item] of Object.entries(paths)) {
       expect(p).not.toMatch(/^\/(orders|fills|positions|gtt|portfolio|margins)|\/place|\/cancel|\/modify/); // `/paper/positions` is the SIMULATION; there is no broker position, order or fill route
-      for (const op of Object.values(item)) if (p !== "/health") expect(op.security, p).toBeTruthy();
+      for (const op of Object.values(item)) if (p !== "/health" && p !== "/health/ready") expect(op.security, p).toBeTruthy(); // Phase C: the readiness probe is unauthenticated and detail-free, like /health
     }
   });
   it("is served only with the bearer token", async () => {
@@ -89,9 +89,19 @@ describe("the API stays inside what the runtime database role may read", () => {
     expect(m, "none_for_runtime list not found").toBeTruthy();
     const barred = [...m![1]!.matchAll(/'([a-z_]+)'/g)].map((x) => x[1]!);
     expect(barred.length).toBeGreaterThan(3); expect(barred).toContain("system_control_events");
+    // R2 closure D-R2-1: the three service-key modules run on the PLATFORM pool (platform-role.sql; wiring pinned by tests/unit/security/legacyBoundary.test.ts). They may name exactly the barred tables that
+    // platform-role.sql grants, and nothing else that is barred; every other API file may name no barred table at all.
+    const platformSql = readFileSync("infrastructure/staging/platform-role.sql", "utf8");
+    const platformGranted = new Set([...platformSql.matchAll(/GRANT SELECT ON ([^;]+?) TO :"platform_role"/g)].flatMap((g) => g[1]!.split(",").map((x) => x.trim())));
+    const PLATFORM_FILES = new Set(["agentsApi.ts", "liveApi.ts", "notificationsApi.ts"]);
     for (const f of readdirSync("apps/api/src").filter((x) => /\.ts$/.test(x))) {
       const code = readFileSync(`apps/api/src/${f}`, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
-      for (const t of barred) expect(code, `${f} must not read ${t}`).not.toMatch(new RegExp(`\\b${t}\\b`));
+      for (const t of barred) {
+        if (PLATFORM_FILES.has(f) && platformGranted.has(t)) continue;
+        expect(code, `${f} must not read ${t}`).not.toMatch(new RegExp(`\\b${t}\\b`));
+      }
     }
+    expect([...platformGranted]).toEqual(expect.arrayContaining(["risk_decisions", "risk_approvals", "paper_trades", "agent_orchestrator_runs", "circuit_breaker_events"]));
+    for (const t of ["user_sessions", "auth_login_failures", "claim_reviews", "approval_bot_state", "system_control_events", "audit_chain_heads", "backtests"]) expect(platformGranted.has(t), t).toBe(false);
   });
 });

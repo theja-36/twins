@@ -1,0 +1,12 @@
+# PREPARED, NOT INSTALLED. Monthly, the 3rd at 22:30 UTC (04:00 IST, outside market hours, after the nightly backup).
+[Unit]
+Description=TWINS monthly restore drill
+
+[Timer]
+OnCalendar=*-*-03 22:30:00 UTC
+Persistent=true
+RandomizedDelaySec=600
+Unit=twins-restore-drill.service
+
+[Install]
+WantedBy=timers.target

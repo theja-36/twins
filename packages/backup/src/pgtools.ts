@@ -100,6 +100,21 @@ async function waitReady(url: string): Promise<void> {
   throw new Error("scratch database did not become ready");
 }
 
+/**
+ * TWINS role names that a schema-only SQL script assigns policies or ownership to (`TO twins_a, twins_b`, `ROLE twins_x`).
+ * Only `twins_` names of lowercase letters, digits and underscores are returned, so the result is safe to interpolate as an identifier.
+ */
+export function rolesReferencedBySchema(sql: string): string[] {
+  const roles = new Set<string>();
+  for (const m of sql.matchAll(/\b(?:TO|ROLE)\s+((?:[a-z0-9_]+\s*,\s*)*[a-z0-9_]+)/g)) {
+    for (const r of (m[1] ?? "").split(",")) {
+      const name = r.trim();
+      if (/^twins_[a-z0-9_]{1,57}$/.test(name)) roles.add(name);
+    }
+  }
+  return [...roles].sort();
+}
+
 /** A throwaway PostgreSQL container on loopback: works on any host with Docker (this is the "recovery host" path). Destroyed afterwards. */
 export function dockerScratch(hooks: ScratchHooks, options: { image?: string; docker?: string } = {}): () => Promise<ScratchDatabase> {
   const image = options.image ?? "postgres:16-alpine";
@@ -120,6 +135,17 @@ export function dockerScratch(hooks: ScratchHooks, options: { image?: string; do
       return {
         label: `docker:${image}`,
         async restore(dumpPath) {
+          // A recovery host has no TWINS roles, but row-level-security policies name them (`CREATE POLICY ... TO twins_x`), and
+          // --no-owner/--no-privileges cannot strip those. Create each referenced role (NOLOGIN, no rights) before restoring.
+          const schema = spawn(docker, ["exec", "-i", name, "pg_restore", "--schema-only", "-f", "-"], { stdio: ["pipe", "pipe", "ignore"] });
+          const chunks: Buffer[] = [];
+          schema.stdout.on("data", (c: Buffer) => chunks.push(c));
+          const schemaExit = new Promise<number>((resolve, reject) => { schema.on("error", reject); schema.on("close", (c) => resolve(c ?? -1)); });
+          await pipeline(createReadStream(dumpPath), schema.stdin);
+          if ((await schemaExit) !== 0) throw new Error("pg_restore --schema-only failed");
+          for (const role of rolesReferencedBySchema(Buffer.concat(chunks).toString("utf8"))) {
+            await pool.query(`do $$ begin if not exists (select 1 from pg_roles where rolname = '${role}') then create role ${role} nologin; end if; end $$`);
+          }
           const child = spawn(docker, ["exec", "-i", name, "pg_restore", "--no-owner", "--no-privileges", "-U", "postgres", "-d", "twins_drill"], { stdio: ["pipe", "ignore", "ignore"] });
           const exit = new Promise<number>((resolve, reject) => { child.on("error", reject); child.on("close", (c) => resolve(c ?? -1)); });
           await pipeline(createReadStream(dumpPath), child.stdin);

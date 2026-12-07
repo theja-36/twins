@@ -1,8 +1,9 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Db } from "@twins/database";
 import {
-  assessApprovalEligibility, createApprovalCard, getRiskDecision, listRecentApprovals, listRecentDecisionSummaries, recordRiskApproval, RiskDecisionError, safeEligibility, summarizeDecision, RISK_DECISION_STATUSES,
+  assessApprovalEligibility, createApprovalCard, databaseNow, getRiskDecision, listRecentApprovals, listRecentDecisionSummaries, loadExpiryConfig, recordRiskApproval, RiskDecisionError, safeEligibility, summarizeDecision, RISK_DECISION_STATUSES,
 } from "@twins/risk";
+import { recordPlatformAudit } from "./platformAudit.js";
 
 /**
  * Risk decision / approval API (Stage 3 / Task 6). INTERNAL: every route requires the bearer token (the same TWINS_API_KEY authentication as the other protected routes);
@@ -42,7 +43,7 @@ export function registerRiskRoutes(app: FastifyInstance, deps: { db: Db; authori
     if (!UUID.test(request.params.id)) return reply.code(400).send({ error: "invalid_input" });
     try {
       const d = await getRiskDecision(db, request.params.id);
-      return d ? summarizeDecision(d) : reply.code(404).send({ error: "not_found" });
+      return d ? summarizeDecision(d, { now: await databaseNow(db), expiry: loadExpiryConfig() }) : reply.code(404).send({ error: "not_found" });
     } catch (error) {
       return fail(reply, error);
     }
@@ -76,7 +77,12 @@ export function registerRiskRoutes(app: FastifyInstance, deps: { db: Db; authori
     if (!guard(request.headers.authorization, reply)) return reply;
     if (!UUID.test(request.params.id)) return reply.code(400).send({ error: "invalid_input" });
     try {
-      const c = await createApprovalCard(db, request.params.id);
+      // R2 closure D-R2-1: the card and its audit row commit together
+      const c = await db.transaction(async (tx) => {
+        const card = await createApprovalCard(tx as unknown as Db, request.params.id);
+        await recordPlatformAudit(tx as unknown as Db, { type: "legacy.approval_card_requested", entityType: "risk_decision", entityId: card.decisionId, credential: "service_key", detail: { outcome: card.created ? "created" : "existing", decisionVersion: card.decisionVersion } });
+        return card;
+      });
       return reply.code(c.created ? 201 : 200).send({ cardId: c.cardId, created: c.created, decisionId: c.decisionId, decisionVersion: c.decisionVersion, expiresAt: c.expiresAt.toISOString() });
     } catch (error) {
       if (error instanceof RiskDecisionError && error.code === "not_approval_eligible") {
@@ -93,7 +99,12 @@ export function registerRiskRoutes(app: FastifyInstance, deps: { db: Db; authori
     const { action, actor, reason } = request.body ?? {};
     if (!UUID.test(request.params.id) || (action !== "APPROVE" && action !== "REJECT") || typeof actor !== "string" || (reason !== undefined && typeof reason !== "string")) return reply.code(400).send({ error: "invalid_input" });
     try {
-      const r = await recordRiskApproval(db, { decisionId: request.params.id, action, actor, ...(reason !== undefined ? { reason } : {}) });
+      // R2 closure D-R2-1: every approve / reject attempt through the service key is audited (recorded, duplicate or refused) in the same transaction as the database door's decision
+      const r = await db.transaction(async (tx) => {
+        const out = await recordRiskApproval(tx as unknown as Db, { decisionId: request.params.id, action, actor, ...(reason !== undefined ? { reason } : {}) });
+        await recordPlatformAudit(tx as unknown as Db, { type: "legacy.risk_approval_requested", entityType: "risk_decision", entityId: request.params.id, credential: "service_key", detail: { action, outcome: out.outcome, reason: out.outcome === "refused" ? out.reason : null } });
+        return out;
+      });
       if (r.outcome === "recorded") return reply.code(201).send({ outcome: "recorded", approvalId: r.approvalId });
       if (r.outcome === "duplicate") return reply.code(409).send({ outcome: "duplicate" });
       return reply.code(409).send({ outcome: "refused", reason: r.reason });

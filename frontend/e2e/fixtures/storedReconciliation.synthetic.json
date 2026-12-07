@@ -1,0 +1,134 @@
+{
+ "_note": "SYNTHETIC, hand-written (Phase C, FE-12): two values of /admin/data-quality reconciliation.stored, in the shape packages/dataquality produces (the same values as frontend/src/components/admin/FeedQualityPanel.stored.test.tsx). The stub serves one of them only after POST /__stored-recon; frontend/src/bff/stubFidelity.test.ts parses both with the relay schema.",
+ "NOT_AVAILABLE": {
+  "policy": "provider-reconciliation-v1",
+  "freshnessPolicy": "freshness-policy-v1",
+  "asOf": "2026-11-27T04:50:00.000Z",
+  "store": "market_observations",
+  "lookbackHours": 120,
+  "toleranceBps": 50,
+  "toleranceTicks": 1,
+  "state": "NOT_AVAILABLE",
+  "reason": "NOT_AVAILABLE: only one provider is connected (every stored observation of the last 5 days comes from yahoo-finance)",
+  "providers": [
+   "yahoo-finance"
+  ],
+  "counts": {
+   "pairs": 0,
+   "match": 0,
+   "divergent": 0,
+   "notComparable": 0
+  },
+  "pairs": []
+ },
+ "DIVERGENT": {
+  "policy": "provider-reconciliation-v1",
+  "freshnessPolicy": "freshness-policy-v1",
+  "asOf": "2026-11-27T04:50:00.000Z",
+  "store": "market_observations",
+  "lookbackHours": 120,
+  "toleranceBps": 50,
+  "toleranceTicks": 1,
+  "state": "DIVERGENT",
+  "reason": "1 of 1 provider pair(s) differ by more than the tolerance; neither provider is taken as the truth",
+  "providers": [
+   "kite",
+   "upstox"
+  ],
+  "counts": {
+   "pairs": 1,
+   "match": 0,
+   "divergent": 1,
+   "notComparable": 0
+  },
+  "pairs": [
+   {
+    "verdict": "DIVERGENT",
+    "reasons": [
+     "close_beyond_tolerance"
+    ],
+    "instrument": "NSE:NIFTY BANK",
+    "kind": "BAR",
+    "intervalSeconds": 900,
+    "toleranceBps": 50,
+    "toleranceTicks": 1,
+    "tickSize": "0.05",
+    "maxSkewSeconds": 0,
+    "skewSeconds": 0,
+    "fields": [
+     {
+      "field": "close",
+      "a": "52000",
+      "b": "52700",
+      "differenceAbs": "700",
+      "differenceBps": "134.6153",
+      "exceedsBps": true,
+      "exceedsTicks": true,
+      "beyondTolerance": true
+     }
+    ],
+    "a": {
+     "provider": "kite",
+     "instrument": "NSE:NIFTY BANK",
+     "provenance": {
+      "class": "UNSTATED",
+      "store": "market_observations",
+      "ref": "market_observations:kite"
+     },
+     "dataTime": "2026-11-27T04:30:00.000Z",
+     "receivedAt": null,
+     "values": {
+      "last": null,
+      "open": null,
+      "high": null,
+      "low": null,
+      "close": "52000"
+     },
+     "freshness": {
+      "kind": "PRICE_BARS_15M",
+      "state": "FRESH",
+      "ageSeconds": 1200,
+      "thresholdSeconds": 1800,
+      "session": "OPEN",
+      "lastSessionClose": "2026-11-26T10:00:00.000Z",
+      "reason": "within the threshold",
+      "rule": "15-minute price bars: 30 minutes in session",
+      "calendarConfigured": false,
+      "version": "freshness-policy-v1"
+     }
+    },
+    "b": {
+     "provider": "upstox",
+     "instrument": "NSE:NIFTY BANK",
+     "provenance": {
+      "class": "UNSTATED",
+      "store": "market_observations",
+      "ref": "market_observations:upstox"
+     },
+     "dataTime": "2026-11-27T04:30:00.000Z",
+     "receivedAt": null,
+     "values": {
+      "last": null,
+      "open": null,
+      "high": null,
+      "low": null,
+      "close": "52700"
+     },
+     "freshness": {
+      "kind": "PRICE_BARS_15M",
+      "state": "FRESH",
+      "ageSeconds": 1200,
+      "thresholdSeconds": 1800,
+      "session": "OPEN",
+      "lastSessionClose": "2026-11-26T10:00:00.000Z",
+      "reason": "within the threshold",
+      "rule": "15-minute price bars: 30 minutes in session",
+      "calendarConfigured": false,
+      "version": "freshness-policy-v1"
+     }
+    },
+    "evaluatedAt": "2026-11-27T04:50:00.000Z"
+   }
+  ]
+ }
+}

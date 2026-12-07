@@ -29,7 +29,11 @@ const istDate = (d: Date): string => new Date(d.getTime() + 330 * 60_000).toISOS
 const isBar = (b: unknown): b is Bar => !!b && typeof (b as Bar).t === "string" && Number.isFinite((b as Bar).o) && Number.isFinite((b as Bar).c) && (b as Bar).c > 0;
 
 export interface IndexContext { symbol: string; market: string; level: number; previousClose: number | null; open: number | null; recentCloses: number[]; asOf: string; changePct1d: number | null }
-/** Per index in the OHLC snapshot, from its daily bars and the last price. An index without a fresh last price is left out (never guessed). */
+/**
+ * Per index in the OHLC snapshot, from its bars and the last price. An index without a fresh last price is left out (never guessed).
+ * The bars may be daily (the Kite exporter) or intraday (the owner feed: 15-minute bars). Bars are grouped by their IST trading day: a day's CLOSE is the close of its LAST bar and today's OPEN
+ * is the open of today's FIRST bar, so `previousClose` and `recentCloses` are daily closes either way (one bar per day = the bar itself).
+ */
 export function indexContexts(ohlc: unknown, last: unknown, now: Date, maxAgeHours = 36): IndexContext[] {
   const series = (ohlc as { series?: Record<string, { bars?: unknown[] }> } | null)?.series ?? {};
   const prices = (last as { prices?: Record<string, { price?: unknown; as_of?: unknown }> } | null)?.prices ?? {};
@@ -39,10 +43,13 @@ export function indexContexts(ohlc: unknown, last: unknown, now: Date, maxAgeHou
     const p = Object.hasOwn(prices, key) ? prices[key] : undefined;
     const level = typeof p?.price === "number" && p.price > 0 ? p.price : null, asOf = typeof p?.as_of === "string" && !Number.isNaN(Date.parse(p.as_of)) ? p.as_of : null;
     if (!m || level === null || asOf === null || now.getTime() - Date.parse(asOf) > maxAgeHours * 3_600_000) continue;
-    const bars = (Array.isArray(s?.bars) ? s.bars : []).filter(isBar).sort((a, b) => (a.t < b.t ? -1 : 1));
-    const prior = bars.filter((b) => b.t.slice(0, 10) < today), todayBar = bars.find((b) => b.t.slice(0, 10) === today);
-    const previousClose = prior.length ? prior[prior.length - 1]!.c : null;
-    out.push({ symbol: m[2]!, market: m[1]!, level, previousClose, open: todayBar?.o ?? null, recentCloses: prior.slice(-20).map((b) => b.c), asOf, changePct1d: previousClose ? pct(level, previousClose) : null });
+    const bars = (Array.isArray(s?.bars) ? s.bars : []).filter(isBar).map((b) => ({ ...b, ms: Date.parse(b.t) })).filter((b) => Number.isFinite(b.ms)).sort((a, b) => a.ms - b.ms);
+    const dailyClose = new Map<string, number>(); // IST day -> close of its last bar (insertion order = day order, the bars being sorted)
+    let todayOpen: number | null = null;
+    for (const b of bars) { const day = istDate(new Date(b.ms)); if (day < today) dailyClose.set(day, b.c); else if (day === today && todayOpen === null) todayOpen = b.o; }
+    const prior = [...dailyClose.values()];
+    const previousClose = prior.length ? prior[prior.length - 1]! : null;
+    out.push({ symbol: m[2]!, market: m[1]!, level, previousClose, open: todayOpen, recentCloses: prior.slice(-20), asOf, changePct1d: previousClose ? pct(level, previousClose) : null });
   }
   return out;
 }

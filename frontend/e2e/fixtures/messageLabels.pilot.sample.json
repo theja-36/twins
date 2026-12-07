@@ -1,0 +1,278 @@
+{
+ "_note": "Captured from the REAL routes by tests/integration/telegram/messageLabels.test.ts (R5_CAPTURE=1): a PILOT sample (step 35) of SYNTHETIC messages, pinned, with an agreement set of 5. TEST data only.",
+ "created": {
+  "sample": {
+   "id": "2ab7d0c6-825c-4004-86ee-0c785102dda9",
+   "version": "label-sample-v1",
+   "createdBy": "42ea0507-35b8-4ab7-ace2-dcde77ce74cf",
+   "seed": "tg10-pilot-t35",
+   "windowFrom": "3151-05-21T03:00:00.000Z",
+   "windowTo": "3151-06-20T03:00:00.000Z",
+   "requested": 12,
+   "size": 12,
+   "strata": {
+    "COMMENTARY": {
+     "drawn": 12,
+     "population": 12
+    }
+   },
+   "createdAt": "2026-11-28T09:04:45.146Z",
+   "kind": "PILOT",
+   "asOf": "3151-06-20T03:00:00.000Z",
+   "expected": 12,
+   "agreementSet": 5,
+   "population": 12,
+   "populationCapped": false
+  }
+ },
+ "list": {
+  "version": "label-sample-v1",
+  "rulesVersion": "telegram-message-type-v1",
+  "labels": [
+   "NEW_SIGNAL",
+   "REVISION",
+   "CANCEL",
+   "EXIT_UPDATE",
+   "TARGET_UPDATE",
+   "PERFORMANCE_CLAIM",
+   "COMMENTARY",
+   "UNSURE"
+  ],
+  "minLabelled": 100,
+  "samples": [
+   {
+    "id": "2ab7d0c6-825c-4004-86ee-0c785102dda9",
+    "version": "label-sample-v1",
+    "createdBy": "42ea0507-35b8-4ab7-ace2-dcde77ce74cf",
+    "seed": "tg10-pilot-t35",
+    "windowFrom": "3151-05-21T03:00:00.000Z",
+    "windowTo": "3151-06-20T03:00:00.000Z",
+    "requested": 12,
+    "size": 12,
+    "strata": {
+     "COMMENTARY": {
+      "drawn": 12,
+      "population": 12
+     }
+    },
+    "createdAt": "2026-11-28T09:04:45.146Z",
+    "kind": "PILOT",
+    "asOf": "3151-06-20T03:00:00.000Z",
+    "expected": 12,
+    "agreementSet": 5,
+    "labelledByMe": 5,
+    "labellers": 2,
+    "labels": 17
+   }
+  ],
+  "notes": [
+   "Labelling is blind: the message, its channel and its time are shown, never what the rules said.",
+   "A sample is drawn by a seed, stratified by what the rules said: the same seed over the same messages draws the same sample.",
+   "A figure is read as evidence only from 100 labelled messages."
+  ]
+ },
+ "evaluation": {
+  "sample": {
+   "id": "2ab7d0c6-825c-4004-86ee-0c785102dda9",
+   "seed": "tg10-pilot-t35",
+   "size": 12,
+   "windowFrom": "3151-05-21T03:00:00.000Z",
+   "windowTo": "3151-06-20T03:00:00.000Z",
+   "strata": {
+    "COMMENTARY": {
+     "drawn": 12,
+     "population": 12
+    }
+   },
+   "createdAt": "2026-11-28T09:04:45.146Z",
+   "kind": "PILOT",
+   "asOf": "3151-06-20T03:00:00.000Z",
+   "agreementSet": 5
+  },
+  "rulesVersion": "telegram-message-type-v1",
+  "version": "label-evaluation-v1",
+  "evaluation": {
+   "version": "label-evaluation-v1",
+   "sampleSize": 12,
+   "labelled": 12,
+   "referenced": 12,
+   "unsure": 0,
+   "disagreed": 0,
+   "enoughToRead": false,
+   "minLabelled": 100,
+   "preliminary": true,
+   "agreement": {
+    "correct": 12,
+    "n": 12,
+    "rate": 1,
+    "ci95": [
+     0.757506,
+     1
+    ]
+   },
+   "typedAccuracy": {
+    "correct": 12,
+    "n": 12,
+    "rate": 1,
+    "ci95": [
+     0.757506,
+     1
+    ]
+   },
+   "abstention": {
+    "unclassified": 0,
+    "n": 12,
+    "rate": 0,
+    "ci95": [
+     0,
+     0.242494
+    ]
+   },
+   "perType": [
+    {
+     "type": "NEW_SIGNAL",
+     "support": 0,
+     "predicted": 0,
+     "truePositives": 0,
+     "precision": null,
+     "recall": null
+    },
+    {
+     "type": "REVISION",
+     "support": 0,
+     "predicted": 0,
+     "truePositives": 0,
+     "precision": null,
+     "recall": null
+    },
+    {
+     "type": "CANCEL",
+     "support": 0,
+     "predicted": 0,
+     "truePositives": 0,
+     "precision": null,
+     "recall": null
+    },
+    {
+     "type": "EXIT_UPDATE",
+     "support": 0,
+     "predicted": 0,
+     "truePositives": 0,
+     "precision": null,
+     "recall": null
+    },
+    {
+     "type": "TARGET_UPDATE",
+     "support": 0,
+     "predicted": 0,
+     "truePositives": 0,
+     "precision": null,
+     "recall": null
+    },
+    {
+     "type": "PERFORMANCE_CLAIM",
+     "support": 0,
+     "predicted": 0,
+     "truePositives": 0,
+     "precision": null,
+     "recall": null
+    },
+    {
+     "type": "COMMENTARY",
+     "support": 12,
+     "predicted": 12,
+     "truePositives": 12,
+     "precision": 1,
+     "recall": 1
+    },
+    {
+     "type": "UNCLASSIFIED",
+     "support": 0,
+     "predicted": 0,
+     "truePositives": 0,
+     "precision": null,
+     "recall": null
+    }
+   ],
+   "confusion": {
+    "NEW_SIGNAL": {
+     "NEW_SIGNAL": 0,
+     "REVISION": 0,
+     "CANCEL": 0,
+     "EXIT_UPDATE": 0,
+     "TARGET_UPDATE": 0,
+     "PERFORMANCE_CLAIM": 0,
+     "COMMENTARY": 0,
+     "UNCLASSIFIED": 0
+    },
+    "REVISION": {
+     "NEW_SIGNAL": 0,
+     "REVISION": 0,
+     "CANCEL": 0,
+     "EXIT_UPDATE": 0,
+     "TARGET_UPDATE": 0,
+     "PERFORMANCE_CLAIM": 0,
+     "COMMENTARY": 0,
+     "UNCLASSIFIED": 0
+    },
+    "CANCEL": {
+     "NEW_SIGNAL": 0,
+     "REVISION": 0,
+     "CANCEL": 0,
+     "EXIT_UPDATE": 0,
+     "TARGET_UPDATE": 0,
+     "PERFORMANCE_CLAIM": 0,
+     "COMMENTARY": 0,
+     "UNCLASSIFIED": 0
+    },
+    "EXIT_UPDATE": {
+     "NEW_SIGNAL": 0,
+     "REVISION": 0,
+     "CANCEL": 0,
+     "EXIT_UPDATE": 0,
+     "TARGET_UPDATE": 0,
+     "PERFORMANCE_CLAIM": 0,
+     "COMMENTARY": 0,
+     "UNCLASSIFIED": 0
+    },
+    "TARGET_UPDATE": {
+     "NEW_SIGNAL": 0,
+     "REVISION": 0,
+     "CANCEL": 0,
+     "EXIT_UPDATE": 0,
+     "TARGET_UPDATE": 0,
+     "PERFORMANCE_CLAIM": 0,
+     "COMMENTARY": 0,
+     "UNCLASSIFIED": 0
+    },
+    "PERFORMANCE_CLAIM": {
+     "NEW_SIGNAL": 0,
+     "REVISION": 0,
+     "CANCEL": 0,
+     "EXIT_UPDATE": 0,
+     "TARGET_UPDATE": 0,
+     "PERFORMANCE_CLAIM": 0,
+     "COMMENTARY": 0,
+     "UNCLASSIFIED": 0
+    },
+    "COMMENTARY": {
+     "NEW_SIGNAL": 0,
+     "REVISION": 0,
+     "CANCEL": 0,
+     "EXIT_UPDATE": 0,
+     "TARGET_UPDATE": 0,
+     "PERFORMANCE_CLAIM": 0,
+     "COMMENTARY": 12,
+     "UNCLASSIFIED": 0
+    }
+   },
+   "interLabeller": {
+    "labellers": 2,
+    "both": 5,
+    "agreed": 5,
+    "rawAgreement": 1,
+    "kappa": null
+   }
+  }
+ }
+}

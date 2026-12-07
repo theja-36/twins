@@ -22,18 +22,51 @@ EXIT_WINDOW_MISMATCH = 3
 EXIT_IMPORT_FAILED = 4
 
 
-def read_window(session, chat_id, now_ts, max_messages=HISTORY_MAX_MESSAGES, max_days=HISTORY_MAX_DAYS, from_ts=None, to_id=None):
+def _history_page(session, chat_id, from_id, limit):
+    """The ONE getChatHistory request of this client (read-only; the request layer caps `limit` at HISTORY_PAGE_LIMIT and refuses anything else). Raw TDLib messages with an integer id."""
+    reply = session.request("getChatHistory", chat_id=chat_id, from_message_id=from_id, offset=0, limit=limit, only_local=False)
+    page = reply.get("messages") if isinstance(reply, dict) else None
+    return [m for m in (page or []) if isinstance(m, dict) and isinstance(m.get("id"), int) and not isinstance(m.get("id"), bool)]
+
+
+# 5 Dec 2026 (owner: import one or two years of a followed channel): the ARCHIVE job. Paged, resumable, bounded per control round; the window itself is the administrator's (at most 730 days,
+# checked again here) and TWINS keeps the cursor, so a stopped import continues where it stopped. Same read-only request, same 50-per-request cap.
+ARCHIVE_MAX_DAYS = 730
+
+
+def read_archive_page(session, chat_id, from_id, oldest_ts, newest_ts):
+    """One page of an archive job, newest first: (messages inside [oldest_ts, newest_ts], next cursor (the oldest TDLib id read), reached_start, raw count).
+    `from_id` 0 starts at the newest message; otherwise the page starts at that id (TDLib includes it, so it is dropped). Reaching a message older than `oldest_ts`,
+    or an empty page (the start of the channel), ends the job."""
+    if not (isinstance(oldest_ts, int) and isinstance(newest_ts, int) and 0 < oldest_ts < newest_ts) or newest_ts - oldest_ts > (ARCHIVE_MAX_DAYS + 1) * 86400 or from_id < 0:
+        raise CaptureError("internal error: archive window exceeds the hard bounds", reason="request_not_allowed")
+    page = sorted([m for m in _history_page(session, chat_id, from_id, HISTORY_PAGE_LIMIT) if from_id == 0 or m["id"] < from_id], key=lambda m: m["id"], reverse=True)
+    if not page:
+        return [], from_id, True, 0
+    kept, reached_start = [], False
+    for message in page:
+        date = message.get("date")
+        if not isinstance(date, int) or isinstance(date, bool):
+            continue
+        if date < oldest_ts:
+            reached_start = True
+            break
+        if date <= newest_ts:
+            kept.append(message)
+    return kept, min(m["id"] for m in page), reached_start, len(page)
+
+
+def read_window(session, chat_id, now_ts, max_messages=HISTORY_MAX_MESSAGES, max_days=HISTORY_MAX_DAYS, from_ts=None, to_id=None, hard_max_messages=HISTORY_MAX_MESSAGES, hard_max_days=HISTORY_MAX_DAYS, max_pages=HISTORY_MAX_PAGES):
     """Raw TDLib messages, newest first. Bounds: at most `max_messages`, none older than `from_ts` (default now - max_days) and none newer than
-    server message id `to_id`. TDLib may return fewer messages than asked, so pages are repeated (bounded) until a bound is reached."""
-    if max_messages > HISTORY_MAX_MESSAGES or max_days > HISTORY_MAX_DAYS:
+    server message id `to_id`. TDLib may return fewer messages than asked, so pages are repeated (bounded) until a bound is reached.
+    The hard bounds default to the pilot's (50 messages, 7 days); an administrator's registry backfill (ADR-030, control.py) may ask for up to 500 messages and 30 days."""
+    if max_messages > hard_max_messages or max_days > hard_max_days or hard_max_messages > 500 or hard_max_days > 30:
         raise CaptureError("internal error: history window exceeds the hard bounds")
     lower = from_ts if from_ts is not None else int(now_ts) - max_days * 86400
     selected, seen, from_id, pages = [], set(), 0, 0
-    while len(selected) < max_messages and pages < HISTORY_MAX_PAGES:
-        reply = session.request("getChatHistory", chat_id=chat_id, from_message_id=from_id, offset=0, limit=min(HISTORY_PAGE_LIMIT, max_messages), only_local=False)
+    while len(selected) < max_messages and pages < max_pages:
+        page = [m for m in _history_page(session, chat_id, from_id, min(HISTORY_PAGE_LIMIT, max_messages)) if m["id"] not in seen]
         pages += 1
-        page = reply.get("messages") if isinstance(reply, dict) else None
-        page = [m for m in (page or []) if isinstance(m, dict) and isinstance(m.get("id"), int) and m["id"] not in seen]
         if not page:
             break
         reached_older = False

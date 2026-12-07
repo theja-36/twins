@@ -8,7 +8,7 @@ import { validateIngestBody } from "../../../apps/api/src/internalIngestValidati
  * No Telegram, no native TDLib, no external network: the Python tests use a scripted fake transport and a loopback HTTP server.
  */
 const DIR = "services/telegram-capture";
-const MODULES = ["config", "safelog", "tdlib", "mapping", "ingest", "state", "session", "service", "history", "liveguard"].map((m) => `${DIR}/twins_capture/${m}.py`);
+const MODULES = ["config", "safelog", "tdlib", "mapping", "ingest", "state", "session", "service", "history", "liveguard", "control"].map((m) => `${DIR}/twins_capture/${m}.py`);
 const MAIN = `${DIR}/main.py`;
 const sources = Object.fromEntries([...MODULES, MAIN].map((f) => [f, readFileSync(f, "utf8")])) as Record<string, string>;
 const all = Object.values(sources).join("\n");
@@ -18,8 +18,9 @@ const tdlib = sources[`${DIR}/twins_capture/tdlib.py`] ?? "";
 const EXPECTED_REQUESTS = [
   "checkAuthenticationCode", "checkAuthenticationPassword", "close", "getChat", "getChatHistory", "getMessage", "getOption", "getSupergroup",
   "loadChats", "logOut", "setAuthenticationPhoneNumber", "setLogStream", "setLogVerbosityLevel", "setTdlibParameters",
+  "searchPublicChat", "addProxy", // ADR-030 (reviewed): resolve a PUBLIC @username to verify a registered channel (read-only); route traffic through the local egress allowlist proxy
 ].sort();
-const NESTED_TYPES = ["chatListArchive", "chatListMain", "logStreamEmpty"];
+const NESTED_TYPES = ["chatListArchive", "chatListMain", "logStreamEmpty", "proxy", "proxyTypeSocks5"];
 const sorted = (xs: Iterable<string>) => [...new Set(xs)].sort();
 const matches = (rx: RegExp, text: string) => [...text.matchAll(rx)].map((m) => m[1] as string);
 
@@ -27,11 +28,12 @@ describe("capture client: exact TDLib request allowlist", () => {
   it("ALLOWED_REQUESTS in the source is exactly the reviewed list", () => {
     const block = /ALLOWED_REQUESTS = frozenset\(\s*\{([\s\S]*?)\}\s*\)/.exec(tdlib)?.[1] ?? "";
     expect(sorted(matches(/"([A-Za-z]+)"/g, block))).toEqual(EXPECTED_REQUESTS);
-    expect(EXPECTED_REQUESTS).toHaveLength(14); // 13 + getChatHistory (history pilot)
+    expect(EXPECTED_REQUESTS).toHaveLength(16); // 13 + getChatHistory (history pilot) + searchPublicChat and addProxy (ADR-030)
   });
   it("every request the code can send is on the list, and every listed request is used", () => {
     const used = sorted([
       ...matches(/\.request\(\s*"([A-Za-z]+)"/g, all).filter((x) => x !== "POST"), // `conn.request("POST", ...)` is the HTTP method, not TDLib
+      ...matches(/\._setup_request\(\s*"[a-z_]+",\s*"([A-Za-z]+)"/g, all), // start-up settings (setTdlibParameters, addProxy) go through _setup_request(reason, type, ...)
       ...matches(/\breq\([^"\n]*"([A-Za-z]+)"/g, all),
       ...matches(/\{"@type":\s*"([A-Za-z]+)"/g, all),
       ...matches(/"((?:set|check)Authentication[A-Za-z]*)"/g, sources[`${DIR}/twins_capture/session.py`] ?? ""),
@@ -43,8 +45,16 @@ describe("capture client: exact TDLib request allowlist", () => {
   });
   it("no request type that sends, forwards, joins, leaves, deletes, read-marks or changes anything exists in the source", () => {
     const forbidden =
-      /\b(sendMessage\w*|sendBotStartMessage|forwardMessages|joinChat\w*|leaveChat|deleteMessages\w*|deleteChat\w*|viewMessages|openChat|closeChat|addChatMember\w*|addChatMembers|setChat\w*|createChat\w*|createNewSupergroupChat|setProfile\w*|setName|setUsername|searchPublicChat\w*|downloadFile|getFile|importContacts|addContact|setBio|toggle\w+|report\w+|banChatMember|setMessage\w*|editMessage\w*|readAllChat\w*|getChatMember\w*|getSupergroupMembers|searchChatMembers|getChatAdministrators|getSupergroupFullInfo|getBasicGroupFullInfo|getMe|getUser\w*|getContacts|searchContacts|getMessages|getMessageThread\w*|searchChatMessages|getCallbackQueryAnswer|getInlineQueryResults)\b/;
+      /\b(sendMessage\w*|sendBotStartMessage|forwardMessages|joinChat\w*|leaveChat|deleteMessages\w*|deleteChat\w*|viewMessages|openChat|closeChat|addChatMember\w*|addChatMembers|setChat\w*|createChat\w*|createNewSupergroupChat|setProfile\w*|setName|setUsername|searchPublicChats|downloadFile|getFile|importContacts|addContact|setBio|toggle\w+|report\w+|banChatMember|setMessage\w*|editMessage\w*|readAllChat\w*|getChatMember\w*|getSupergroupMembers|searchChatMembers|getChatAdministrators|getSupergroupFullInfo|getBasicGroupFullInfo|getMe|getUser\w*|getContacts|searchContacts|getMessages|getMessageThread\w*|searchChatMessages|getCallbackQueryAnswer|getInlineQueryResults)\b/;
     expect(forbidden.test(all)).toBe(false);
+  });
+  it("ADR-030 (reviewed reversal of the earlier ban): searchPublicChat resolves ONE public @username, only inside an administrator-requested verification in control.py", () => {
+    const users = Object.entries(sources).filter(([f, t]) => /"searchPublicChat"/.test(t) && !f.endsWith("tdlib.py")).map(([f]) => f);
+    expect(users).toEqual([`${DIR}/twins_capture/control.py`]);
+    const control = sources[`${DIR}/twins_capture/control.py`] ?? "";
+    expect(control.match(/session\.request\("searchPublicChat", username=task\["username"\]\)/g)?.length).toBe(1);
+    const verify = /def verify\(self, session, task\):[\s\S]*?\n    def backfill/.exec(control)?.[0] ?? "";
+    expect(verify).toContain('session.request("searchPublicChat"'); expect(verify).toContain("session.probe = frozenset()"); // the checked chat is allowed for that check alone
   });
   it("login requests exist only in the interactive login step, never in the update loop or the supervisor", () => {
     const session = sources[`${DIR}/twins_capture/session.py`] ?? "";
@@ -54,11 +64,20 @@ describe("capture client: exact TDLib request allowlist", () => {
     const run = /def run\(self, should_stop\):[\s\S]*?\n    def close/.exec(session)?.[0] ?? "";
     expect(run).not.toMatch(/Authentication|ensure_ready|_login_step|prompt/);
     expect(session).toContain('raise AuthFailure("login_required")');
-    expect(sources[MAIN]).toContain("session.ensure_ready(TerminalIO() if command == \"login\" else None)");
+    // the prompts exist only in the owner's interactive login: owner_session answers them with the IO it is given, and only `login` is given the terminal
+    expect(sources[MAIN]).toContain('session.ensure_ready(io if command == "login" else None)');
+    expect(sources[MAIN].match(/TerminalIO\(\)/g)?.length).toBe(1);
+    expect(sources[MAIN]).toContain("return owner_session(command, cfg, TdTransport(cfg.tdjson), sink, log, state, TerminalIO(), time.time, time.sleep)");
+    expect(/def owner_session[\s\S]*?\n(?:def |class )/.exec(sources[MAIN])?.[0] ?? "").not.toMatch(/run_service/);
   });
   it("a chat-bearing request can only name an approved chat (second allowlist)", () => {
     expect(tdlib).toContain('if "chat_id" in fields and fields["chat_id"] not in allowed_chats');
-    expect(sources[`${DIR}/twins_capture/session.py`]).toContain("req(self.cfg.chat_ids, request_type, **fields)");
+    expect(sources[`${DIR}/twins_capture/session.py`]).toContain("req(self.cfg.chat_ids | self.probe, request_type, **fields)"); // ADR-030: + the one chat being verified or backfilled
+    expect(sources[`${DIR}/twins_capture/session.py`]).toContain("self.probe = frozenset()");
+    const control = sources[`${DIR}/twins_capture/control.py`] ?? "";
+    expect((control.match(/session\.probe = frozenset\(\[chat_id\]\)/g) ?? []).length).toBeGreaterThan(0);
+    expect((control.match(/finally:\n            session\.probe = frozenset\(\)/g) ?? []).length).toBe(3); // reset after every verification, backfill and archive round (5 Dec 2026)
+    for (const [f, t] of Object.entries(sources)) if (!/(session|control)\.py$/.test(f)) expect(t, f).not.toMatch(/\.probe\s*=/);
   });
   it("the pinned TDLib commit is enforced before any client exists, with no fallback library", () => {
     expect(tdlib).toContain('PINNED_TDLIB_COMMIT = "c15d3f5a5de6e3ba5839822c451152e5e18bb700"');
@@ -79,10 +98,11 @@ describe("capture client: no content, no secrets, no escape hatches", () => {
   });
   it("no network code outside the ingest client, no shell, no dynamic code, no serialization of untrusted data", () => {
     for (const [file, text] of Object.entries(sources)) {
-      if (!file.endsWith("ingest.py")) expect(text, file).not.toMatch(/^\s*(import|from)\s+(socket|http|urllib\.request|requests|ssl|asyncio)\b/m);
+      if (!file.endsWith("ingest.py") && !file.endsWith("control.py")) expect(text, file).not.toMatch(/^\s*(import|from)\s+(socket|http|urllib\.request|requests|ssl|asyncio)\b/m); // ADR-030: control.py is the second internal client (same host, same token)
       expect(text, file).not.toMatch(/\b(subprocess|os\.system|os\.popen|eval|exec|pickle|marshal|__import__|importlib)\b/);
     }
     expect(sources[`${DIR}/twins_capture/ingest.py`]).not.toMatch(/^\s*(import|from)\s+(urllib|requests)\b/m); // http.client never follows redirects (tested against a real loopback server)
+    expect(sources[`${DIR}/twins_capture/control.py`]).not.toMatch(/^\s*(import|from)\s+(urllib\.request|requests|socket|ssl)\b/m); // control.py: http.client only, to the same internal host
   });
   it("the session directory is never copied, archived or exported (no session transfer); only logout may delete it", () => {
     expect(all).not.toMatch(/\b(shutil\.(copy\w*|move|make_archive)|tarfile|zipfile|os\.rename|os\.link|os\.symlink)\b/);
@@ -110,7 +130,7 @@ describe("capture client: no content, no secrets, no escape hatches", () => {
   });
   it("ships only the reviewed files", () => {
     expect(readdirSync(DIR).filter((f) => !f.startsWith("__pycache__")).sort()).toEqual(["README.md", "main.py", "tests", "twins_capture"]);
-    expect(readdirSync(`${DIR}/twins_capture`).filter((f) => !f.startsWith("__pycache__")).sort()).toEqual(["__init__.py", "config.py", "history.py", "ingest.py", "liveguard.py", "mapping.py", "safelog.py", "service.py", "session.py", "state.py", "tdlib.py"]);
+    expect(readdirSync(`${DIR}/twins_capture`).filter((f) => !f.startsWith("__pycache__")).sort()).toEqual(["__init__.py", "config.py", "history.py", "ingest.py", "liveguard.py", "mapping.py", "safelog.py", "service.py", "session.py", "state.py", "tdlib.py", "control.py"].sort());
   });
   it("Dockerfile.capture copies the client (services/ is copied wholesale) and python3 is installed", () => {
     const dockerfile = readFileSync("infrastructure/staging/Dockerfile.capture", "utf8");
@@ -144,15 +164,17 @@ describe("capture client: unattended operation under a restart policy", () => {
   const ingest = sources[`${DIR}/twins_capture/ingest.py`] ?? "";
   it("refuses to start unless the egress canary is unreachable, BEFORE any TDLib call or session (fail-closed)", () => {
     expect(service.indexOf("egress_check()")).toBeGreaterThan(0);
-    expect(service.indexOf("egress_check()")).toBeLessThan(service.indexOf("prepare_transport(transport, log)\n    backoff"));
-    expect(service.indexOf("egress_check()")).toBeLessThan(service.indexOf("Session(transport"));
-    expect(sources[MAIN]).toContain("egress_check=egress_is_restricted");
+    const runService = /def run_service\([\s\S]*?\ndef setup_fault/.exec(service)?.[0] ?? "";
+    expect(runService.indexOf("egress_check()")).toBeGreaterThan(0);
+    expect(runService.indexOf("egress_check()")).toBeLessThan(runService.indexOf("prepare_transport(transport, log)")); // the library is first touched after the self-test
+    expect(runService.indexOf("egress_check()")).toBeLessThan(runService.indexOf("Session(transport"));
+    expect(sources[MAIN]).toContain("egress_check=egress_check_for(cfg)"); // Phase C TG-18: egress_check_for wraps egress_is_restricted (canary AND, with a proxy, the Telegram data centre)
     expect(ingest).toContain('EGRESS_CANARY = ("1.1.1.1", 443)');
     expect(ingest).toMatch(/return error\.errno in \(errno\.ENETUNREACH, errno\.EHOSTUNREACH\)/); // a refusal/reset is NOT proof of a restriction
   });
   it("every fatal exit holds 15 minutes after closing TDLib, and nothing in the supervisor re-logs-in", () => {
     expect(service).toContain("FATAL_HOLD_SECONDS = 900");
-    expect(service.match(/_hold\(FATAL_HOLD_SECONDS/g)?.length).toBe(3); // flood block, egress, and the shared fatal path
+    expect(service.match(/_hold\(FATAL_HOLD_SECONDS/g)?.length).toBe(4); // flood block, egress, a setup fault (directories, library) and the shared fatal path
     expect(service).toMatch(/finally:\s+session\.close\(\)[^\n]*\n\s+if fatal is not None:\s+_hold\(FATAL_HOLD_SECONDS/); // close first, then hold
     expect(service).not.toMatch(/Authentication|ensure_ready\(io|TerminalIO/);
   });
@@ -174,11 +196,24 @@ describe("capture client: history pilot (read-only, hard-bounded, two-phase)", (
     expect(tdlibSrc).toContain('CHAT_SCOPED_REQUESTS = frozenset({"getChat", "getMessage", "getChatHistory"})');
     expect(history).toContain("only_local=False");
   });
-  it("the window is bounded at 50 messages / 7 days / 6 pages and the caller cannot widen it", () => {
+  it("5 Dec 2026: an archive round is bounded (10 pages of 50, a pause between pages, a window of at most 730 days checked in the client) and goes to its own internal endpoint", () => {
+    const control = sources[`${DIR}/twins_capture/control.py`] ?? "";
+    expect(control).toContain("ARCHIVE_PAGES_PER_ROUND = 10"); expect(control).toContain("ARCHIVE_PAGE_PAUSE_SECONDS = 1.0"); expect(control).toContain('ARCHIVE_PATH = "/internal/capture/archive"');
+    expect(history).toContain("ARCHIVE_MAX_DAYS = 730");
+    expect(history).toContain("newest_ts - oldest_ts > (ARCHIVE_MAX_DAYS + 1) * 86400");
+    const archive = /def archive\(self, session, task\)[\s\S]*?\n\n\n/.exec(control)?.[0] ?? "";
+    expect(archive).toMatch(/self\.sleep\(ARCHIVE_PAGE_PAUSE_SECONDS\)/);
+    expect(archive).not.toMatch(/poster\.|post_detail/); // never the live ingest path
+    expect(archive).toMatch(/except FloodWait as error:[\s\S]*?raise/);
+  });
+  it("the pilot window is bounded at 50 messages / 7 days / 6 pages; an administrator's backfill (ADR-030) at 500 / 30 / 14, and nothing can widen either", () => {
     expect(history).toContain("HISTORY_MAX_MESSAGES = 50");
     expect(history).toContain("HISTORY_MAX_DAYS = 7");
     expect(history).toContain("HISTORY_MAX_PAGES = 6");
-    expect(history).toContain("if max_messages > HISTORY_MAX_MESSAGES or max_days > HISTORY_MAX_DAYS:");
+    expect(history).toContain("if max_messages > hard_max_messages or max_days > hard_max_days or hard_max_messages > 500 or hard_max_days > 30:");
+    expect(history).toMatch(/hard_max_messages=HISTORY_MAX_MESSAGES, hard_max_days=HISTORY_MAX_DAYS, max_pages=HISTORY_MAX_PAGES\)/);
+    const control = sources[`${DIR}/twins_capture/control.py`] ?? "";
+    expect(control).toContain("BACKFILL_MAX_MESSAGES = 500"); expect(control).toContain("BACKFILL_MAX_DAYS = 30"); expect(control).toContain("BACKFILL_MAX_PAGES = 14");
   });
   it("the dry-run returns before any ingest call; the import verifies the confirmed window BEFORE the first post and never retries", () => {
     const run = /def run_history[\s\S]*$/.exec(history)?.[0] ?? "";
@@ -193,7 +228,7 @@ describe("capture client: history pilot (read-only, hard-bounded, two-phase)", (
   it("the history command takes the chat explicitly and requires the three confirmed parameters to import", () => {
     expect(sources[MAIN]).toContain('"--dry-run"');
     expect(sources[MAIN]).toContain("--import needs --from-ts, --to-id and --expect-count from a confirmed dry-run");
-    expect(sources[MAIN]).toContain("egress_check=egress_is_restricted");
+    expect(sources[MAIN]).toContain("egress_check=egress_check_for(cfg)"); // Phase C TG-18: egress_check_for wraps egress_is_restricted (canary AND, with a proxy, the Telegram data centre)
   });
 });
 

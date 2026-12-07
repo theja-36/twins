@@ -23,7 +23,7 @@ class AllowlistRuntime(unittest.TestCase):
         self.assertEqual(req(frozenset([CHAT]), "getMessage", chat_id=CHAT, message_id=1 << 20)["chat_id"], CHAT)
 
     def test_exactly_fourteen_request_types(self):
-        self.assertEqual(len(ALLOWED_REQUESTS), 14)  # the previous 13 plus getChatHistory (history pilot)
+        self.assertEqual(len(ALLOWED_REQUESTS), 16)  # the previous 13, getChatHistory (history pilot), searchPublicChat and addProxy (ADR-030: verify a channel by @username; the local egress proxy)
         self.assertIn("getChatHistory", ALLOWED_REQUESTS)
 
     def test_get_chat_history_is_hard_limited_in_the_request_layer(self):
@@ -77,6 +77,17 @@ class Mapping(unittest.TestCase):
         self.assertEqual(out["entities"][1]["url"], "https://example.com/x")
         self.assertEqual(out["entities"][2]["language"], "py")
         self.assertNotIn("editDate", out)
+
+    def test_reply_to_a_message_of_the_same_chat_is_kept_as_its_server_id(self):
+        # TG-06: the current TDLib shape and the older one; another chat, a local id or a story reply is not a follow-up
+        cur = dict(tdmsg(CHAT, 80, "cancel this call"), reply_to={"@type": "messageReplyToMessage", "chat_id": CHAT, "message_id": 77 << 20})
+        self.assertEqual(mapping.map_message(cur)[0]["replyTo"], {"messageId": 77})
+        old = dict(tdmsg(CHAT, 81, "exit now"), reply_to_message_id=77 << 20, reply_in_chat_id=CHAT)
+        self.assertEqual(mapping.map_message(old)[0]["replyTo"], {"messageId": 77})
+        for bad in ({"@type": "messageReplyToMessage", "chat_id": CHAT + 1, "message_id": 77 << 20}, {"@type": "messageReplyToMessage", "chat_id": CHAT, "message_id": 77},
+                    {"@type": "messageReplyToStory", "story_sender_chat_id": CHAT, "story_id": 3}):
+            self.assertNotIn("replyTo", mapping.map_message(dict(tdmsg(CHAT, 82, "x"), reply_to=bad))[0])
+        self.assertNotIn("replyTo", mapping.map_message(tdmsg(CHAT, 83, "no reply"))[0])
 
     def test_caption_is_the_text_and_media_kind_is_named(self):
         out, _ = mapping.map_message(tdmsg(CHAT, 5, "caption text", ctype="messageVideoNote"))
@@ -213,6 +224,16 @@ class ChannelChecks(unittest.TestCase):
         self.assertIs(env.state.protected_content(), True)
         env.close()
 
+    def test_a_group_supergroup_resolves_and_a_basic_group_is_refused(self):  # T2 (owner decision 3 Dec 2026)
+        env, session = self.build(is_channel=False)
+        session.resolve_chats()
+        env.close()
+        env, session = self.build(chat_type="chatTypeBasicGroup")
+        with self.assertRaises(ChatUnavailable) as ctx:
+            session.resolve_chats()
+        self.assertEqual(ctx.exception.reason, "not_a_channel")
+        env.close()
+
     def test_a_change_of_the_flag_is_logged(self):
         env, session = self.build()
         session.resolve_chats()
@@ -328,6 +349,33 @@ class ConfigRules(unittest.TestCase):
             os.symlink(tmp, link)
             with self.assertRaises(CaptureError):
                 check_session_dir(link)
+
+    def test_session_files_are_narrowed_to_0600_and_new_files_are_private(self):
+        """Final audit SA-16: TDLib's db.sqlite* were 0644 inside the 0700 session directory on the VPS."""
+        import tempfile
+        old = os.umask(0o022)
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                path = os.path.join(tmp, "db")
+                os.makedirs(path, mode=0o700)
+                for name in ("db.sqlite", "db.sqlite-wal", "td.binlog"):
+                    with open(os.path.join(path, name), "w") as f:
+                        f.write("x")
+                    os.chmod(os.path.join(path, name), 0o644)
+                outside = os.path.join(tmp, "outside")
+                with open(outside, "w") as f:
+                    f.write("x")
+                os.chmod(outside, 0o644)
+                os.symlink(outside, os.path.join(path, "link"))
+                check_session_dir(path)
+                for name in ("db.sqlite", "db.sqlite-wal", "td.binlog"):
+                    self.assertEqual(os.stat(os.path.join(path, name)).st_mode & 0o777, 0o600, name)
+                self.assertEqual(os.stat(outside).st_mode & 0o777, 0o644)  # a link is never followed
+                with open(os.path.join(path, "created-later"), "w") as f:
+                    f.write("x")
+                self.assertEqual(os.stat(os.path.join(path, "created-later")).st_mode & 0o777, 0o600)  # the 0077 umask applies to what TDLib creates next
+        finally:
+            os.umask(old)
 
 
 class NoContentInOutput(unittest.TestCase):

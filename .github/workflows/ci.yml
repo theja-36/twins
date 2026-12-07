@@ -35,12 +35,14 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version-file: .nvmrc # 22: the version of the deployed image (infrastructure/staging/Dockerfile); engines >=20 is covered by the unit/integration matrix
+          node-version-file: .nvmrc # 22: the version of the deployed image (infrastructure/staging/Dockerfile); engines >=22 is covered by the unit/integration matrix (22, 26)
           cache: npm
       - name: Install (lockfile, clean)
         run: npm ci
       - name: Secret scan (tracked files)
         run: npm run scan:secrets
+      - name: Dependency audit (production dependencies, high and critical)
+        run: npm audit --omit=dev --audit-level=high # R1-A: the API ran an end-of-life Fastify with open HIGH advisories because nothing checked; the frontend workflow already audits its own tree
       - name: Lint
         run: npm run lint
       - name: Typecheck
@@ -55,7 +57,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: [20, 22] # package.json engines: ">=20"
+        node: [22, 26] # package.json engines ">=22". 22 = the deployed image (infrastructure/staging/Dockerfile, .nvmrc); 26 = the owner's Mac (the launcher runs the host's Node). Node 20 reached end of life on 30 Apr 2026 and is no longer tested.
     env:
       NODE_ENV: test
     steps:
@@ -88,7 +90,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: [20, 22]
+        node: [22, 26]
     services:
       postgres:
         image: postgres:16-alpine
@@ -147,9 +149,9 @@ jobs:
           retention-days: 14
 
   crash-recovery:
-    name: crash recovery (real SIGKILL, node 22)
+    name: crash recovery (real SIGKILL, node 22) and outage survival
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     # The crash test's child worker refuses any Redis other than the dedicated test Redis on 127.0.0.1:16379, so this job maps its Redis service there.
     services:
       postgres:
@@ -185,10 +187,18 @@ jobs:
         run: npm ci
       - name: Database migration (fresh chain)
         run: npm run db:migrate -w @twins/database
-      - name: Worker crash and recovery (SIGKILL after the message commit; replacement worker recovers the same job)
+      - name: Crash and recovery (worker SIGKILL after the message commit; research SIGKILL before and after the package commit; paper execution SIGKILL between a committed fill and the position update; outcome collection SIGKILL inside the close transaction, after its commit, and during attribution)
         run: |
           mkdir -p reports
-          npx vitest run --config vitest.integration.config.ts tests/integration/runtime/crashRecovery.test.ts --reporter=default --reporter=junit --outputFile.junit=reports/crash-junit.xml
+          npx vitest run --config vitest.integration.config.ts tests/integration/runtime/crashRecovery.test.ts tests/integration/runtime/researchCrashRecovery.test.ts tests/integration/runtime/executionCrashRecovery.test.ts tests/integration/runtime/outcomeCrashRecovery.test.ts --reporter=default --reporter=junit --outputFile.junit=reports/crash-junit.xml
+      # Phase C: the REAL API and worker processes through a 30 s Redis outage and a 30 s PostgreSQL outage (step 45 outage guard). It stops and starts ONLY this job's own two service
+      # containers, by id; the PostgreSQL service keeps its data across the stop (the image's volume).
+      - name: Outage survival (API and worker processes through a Redis outage, then a PostgreSQL outage; no accepted message lost)
+        env:
+          TWINS_OUTAGE_TEST: "1"
+          TWINS_OUTAGE_PG_CONTAINER: ${{ job.services.postgres.id }}
+          TWINS_OUTAGE_REDIS_CONTAINER: ${{ job.services.redis.id }}
+        run: npx vitest run --config vitest.integration.config.ts tests/integration/runtime/outageSurvival.test.ts --reporter=default --reporter=junit --outputFile.junit=reports/outage-junit.xml
       - name: Upload test reports on failure
         if: failure()
         uses: actions/upload-artifact@v4

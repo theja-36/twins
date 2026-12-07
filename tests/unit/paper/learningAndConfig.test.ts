@@ -47,8 +47,8 @@ describe("configuration", () => {
     expect(loadPaperConfig({ TWINS_PAPER_TRADING_ENABLED: "true", TWINS_PAPER_TRAIL: "points:12.5", TWINS_PAPER_EXIT_FRACTIONS: "0.4,0.3,0.3", TWINS_PAPER_SLIPPAGE_BPS: "10" })).toMatchObject({ enabled: true, trail: { kind: "points", value: 12.5 }, exitFractions: [0.4, 0.3, 0.3], slippageBps: 10 });
     for (const env of [{ TWINS_PAPER_TRADING_ENABLED: "yes" }, { TWINS_PAPER_TRAIL: "percent:0" }, { TWINS_PAPER_TRAIL: "x" }, { TWINS_PAPER_EXIT_FRACTIONS: "0.5,0.5,0.5" }, { TWINS_PAPER_EXIT_FRACTIONS: "1,0" }, { TWINS_PAPER_SLIPPAGE_BPS: "-1" }, { TWINS_PAPER_ENTRY_EXPIRY_MIN: "0" }, { TWINS_PAPER_BREAKEVEN: "1" }]) expect(() => loadPaperConfig(env)).toThrow();
   });
-  it("refuses to run with LIVE_TRADING on or outside paper mode", () => {
-    expect(() => assertPaperOnly({ LIVE_TRADING: "true" })).toThrow(); expect(() => assertPaperOnly({ TRADING_MODE: "live" })).toThrow();
+  it("refuses to run with a malformed LIVE_TRADING or outside paper mode; the live master switch (LIVE_TRADING=true, 5 Dec 2026) leaves paper running", () => {
+    expect(() => assertPaperOnly({ LIVE_TRADING: "TRUE" })).toThrow(); expect(() => assertPaperOnly({ LIVE_TRADING: "true", TRADING_MODE: "paper" })).not.toThrow(); expect(() => assertPaperOnly({ TRADING_MODE: "live" })).toThrow();
     expect(() => assertPaperOnly({ LIVE_TRADING: "false", TRADING_MODE: "paper" })).not.toThrow(); expect(() => assertPaperOnly({})).not.toThrow();
   });
 });

@@ -1,0 +1,1943 @@
+{
+ "built": {
+  "status": "CREATED",
+  "model": {
+   "id": "3d1a5215-7645-4e43-9cfb-cf1ca160c1a9",
+   "name": "fixture model",
+   "algorithmVersion": "signal-knowledge-v1",
+   "datasetSha256": "95994a09f1ae0a8f0ad68a38cd283af41eca22b08471fdc4bad58d9caf765f49",
+   "provenance": "FIXTURE",
+   "sources": [
+    {
+     "runId": "8bcf35aa-0998-427d-864e-e0050f64285c",
+     "setId": "adda1356-b13f-4502-bd87-177c78b93584",
+     "scored": 18,
+     "channel": "Fixture channel",
+     "setName": "FIXTURE channel 85d7da",
+     "signals": 18,
+     "provenance": "FIXTURE",
+     "strategyName": "Replay: FIXTURE channel 85d7da",
+     "runCompletedAt": "2026-11-16T05:00:00.000Z",
+     "strategyVersion": 1
+    }
+   ],
+   "summary": {
+    "asOf": "2026-01-29T09:36:00.000Z",
+    "split": {
+     "counts": {
+      "TEST": 4,
+      "TRAIN": 10,
+      "VALIDATION": 4
+     },
+     "purged": 0,
+     "trainEnd": "2026-01-20T05:51:00.000Z",
+     "validationEnd": "2026-01-26T08:21:00.000Z"
+    },
+    "coverage": {
+     "last": "2026-01-29T09:36:00.000Z",
+     "first": "2026-01-05T04:36:00.000Z",
+     "entered": 18,
+     "noEntry": 0,
+     "samples": 18,
+     "channels": 1,
+     "unverifiable": 0,
+     "unverifiableReasons": {}
+    },
+    "patterns": {
+     "total": 14,
+     "lowQuality": 0,
+     "sufficient": 0,
+     "insufficient": 14
+    },
+    "fingerprints": {
+     "total": 18,
+     "stored": 18
+    }
+   },
+   "createdAt": "2026-11-19T21:24:30.798Z",
+   "published": false
+  }
+ },
+ "detail": {
+  "id": "3d1a5215-7645-4e43-9cfb-cf1ca160c1a9",
+  "name": "fixture model",
+  "algorithmVersion": "signal-knowledge-v1",
+  "datasetSha256": "95994a09f1ae0a8f0ad68a38cd283af41eca22b08471fdc4bad58d9caf765f49",
+  "provenance": "FIXTURE",
+  "sources": [
+   {
+    "runId": "8bcf35aa-0998-427d-864e-e0050f64285c",
+    "setId": "adda1356-b13f-4502-bd87-177c78b93584",
+    "scored": 18,
+    "channel": "Fixture channel",
+    "setName": "FIXTURE channel 85d7da",
+    "signals": 18,
+    "provenance": "FIXTURE",
+    "strategyName": "Replay: FIXTURE channel 85d7da",
+    "runCompletedAt": "2026-11-16T05:00:00.000Z",
+    "strategyVersion": 1
+   }
+  ],
+  "summary": {
+   "asOf": "2026-01-29T09:36:00.000Z",
+   "split": {
+    "counts": {
+     "TEST": 4,
+     "TRAIN": 10,
+     "VALIDATION": 4
+    },
+    "purged": 0,
+    "trainEnd": "2026-01-20T05:51:00.000Z",
+    "validationEnd": "2026-01-26T08:21:00.000Z"
+   },
+   "coverage": {
+    "last": "2026-01-29T09:36:00.000Z",
+    "first": "2026-01-05T04:36:00.000Z",
+    "entered": 18,
+    "noEntry": 0,
+    "samples": 18,
+    "channels": 1,
+    "unverifiable": 0,
+    "unverifiableReasons": {}
+   },
+   "patterns": {
+    "total": 14,
+    "lowQuality": 0,
+    "sufficient": 0,
+    "insufficient": 14
+   },
+   "fingerprints": {
+    "total": 18,
+    "stored": 18
+   }
+  },
+  "createdAt": "2026-11-19T21:24:30.798Z",
+  "published": false,
+  "model": {
+   "asOf": "2026-01-29T09:36:00.000Z",
+   "split": {
+    "counts": {
+     "TEST": 4,
+     "TRAIN": 10,
+     "VALIDATION": 4
+    },
+    "purged": 0,
+    "trainEnd": "2026-01-20T05:51:00.000Z",
+    "validationEnd": "2026-01-26T08:21:00.000Z"
+   },
+   "table": [
+    {
+     "thin": true,
+     "train": {
+      "last": "2026-01-19T04:36:00.000Z",
+      "wins": 0,
+      "first": "2026-01-09T07:06:00.000Z",
+      "meanR": -0.0377,
+      "losses": 2,
+      "entered": 2,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 0.0967,
+      "meanMfeR": 0.8921,
+      "ambiguous": 0,
+      "avgLoserR": -0.0377,
+      "evaluable": 2,
+      "regimeMix": {
+       "TRENDING": 1
+      },
+      "avgWinnerR": null,
+      "meanRLower": -0.0508,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.6576,
+      "volatilityMix": {
+       "NORMAL": 1
+      }
+     },
+     "regime": "STRONG_UPTREND",
+     "channel": "Fixture channel",
+     "strategy": "MOMENTUM_TREND",
+     "outOfSample": {
+      "last": "2026-01-29T09:36:00.000Z",
+      "wins": 0,
+      "first": "2026-01-22T06:41:00.000Z",
+      "meanR": -0.3269,
+      "losses": 2,
+      "entered": 2,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 0.0986,
+      "meanMfeR": 0.5579,
+      "ambiguous": 0,
+      "avgLoserR": -0.3269,
+      "evaluable": 2,
+      "regimeMix": {
+       "TRENDING": 1
+      },
+      "avgWinnerR": null,
+      "meanRLower": -0.8812,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.6576,
+      "volatilityMix": {
+       "NORMAL": 1
+      }
+     }
+    },
+    {
+     "thin": true,
+     "train": {
+      "last": "2026-01-13T08:21:00.000Z",
+      "wins": 0,
+      "first": "2026-01-13T08:21:00.000Z",
+      "meanR": -0.0202,
+      "losses": 1,
+      "entered": 1,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 0.1007,
+      "meanMfeR": 1.021,
+      "ambiguous": 0,
+      "avgLoserR": -0.0202,
+      "evaluable": 1,
+      "regimeMix": null,
+      "avgWinnerR": null,
+      "meanRLower": null,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.7935,
+      "volatilityMix": {
+       "HIGH": 1
+      }
+     },
+     "regime": "HIGH_VOLATILITY",
+     "channel": "Fixture channel",
+     "strategy": "UNCLASSIFIED",
+     "outOfSample": {
+      "last": "2026-01-23T07:06:00.000Z",
+      "wins": 0,
+      "first": "2026-01-23T07:06:00.000Z",
+      "meanR": -1.7937,
+      "losses": 1,
+      "entered": 1,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 1.1686,
+      "meanMfeR": 0.1002,
+      "ambiguous": 0,
+      "avgLoserR": -1.7937,
+      "evaluable": 1,
+      "regimeMix": null,
+      "avgWinnerR": null,
+      "meanRLower": null,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.7935,
+      "volatilityMix": {
+       "HIGH": 1
+      }
+     }
+    },
+    {
+     "thin": true,
+     "train": {
+      "last": "2026-01-06T05:26:00.000Z",
+      "wins": 0,
+      "first": "2026-01-05T04:36:00.000Z",
+      "meanR": -0.0293,
+      "losses": 2,
+      "entered": 2,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 0.0981,
+      "meanMfeR": 0.9125,
+      "ambiguous": 0,
+      "avgLoserR": -0.0293,
+      "evaluable": 2,
+      "regimeMix": null,
+      "avgWinnerR": null,
+      "meanRLower": -0.0644,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.6576,
+      "volatilityMix": null
+     },
+     "regime": "INSUFFICIENT_DATA",
+     "channel": "Fixture channel",
+     "strategy": "UNCLASSIFIED",
+     "outOfSample": {
+      "last": null,
+      "wins": 0,
+      "first": null,
+      "meanR": null,
+      "losses": 0,
+      "entered": 0,
+      "noEntry": 0,
+      "winRate": null,
+      "meanMaeR": null,
+      "meanMfeR": null,
+      "ambiguous": 0,
+      "avgLoserR": null,
+      "evaluable": 0,
+      "regimeMix": null,
+      "avgWinnerR": null,
+      "meanRLower": null,
+      "unverifiable": 0,
+      "winRateLower": null,
+      "winRateUpper": null,
+      "volatilityMix": null
+     }
+    },
+    {
+     "thin": true,
+     "train": {
+      "last": "2026-01-16T04:11:00.000Z",
+      "wins": 0,
+      "first": "2026-01-07T05:26:00.000Z",
+      "meanR": -1.7792,
+      "losses": 3,
+      "entered": 3,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 1.0951,
+      "meanMfeR": 0.1006,
+      "ambiguous": 0,
+      "avgLoserR": -1.7792,
+      "evaluable": 3,
+      "regimeMix": {
+       "TRENDING": 1
+      },
+      "avgWinnerR": null,
+      "meanRLower": -1.7898,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.5615,
+      "volatilityMix": {
+       "NORMAL": 1
+      }
+     },
+     "regime": "STRONG_DOWNTREND",
+     "channel": "Fixture channel",
+     "strategy": "UNCLASSIFIED",
+     "outOfSample": {
+      "last": "2026-01-29T03:46:00.000Z",
+      "wins": 0,
+      "first": "2026-01-20T05:51:00.000Z",
+      "meanR": -1.2015,
+      "losses": 3,
+      "entered": 3,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 0.7173,
+      "meanMfeR": 0.413,
+      "ambiguous": 0,
+      "avgLoserR": -1.2015,
+      "evaluable": 3,
+      "regimeMix": {
+       "TRENDING": 1
+      },
+      "avgWinnerR": null,
+      "meanRLower": -2.3617,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.5615,
+      "volatilityMix": {
+       "NORMAL": 1
+      }
+     }
+    },
+    {
+     "thin": true,
+     "train": {
+      "last": "2026-01-14T09:11:00.000Z",
+      "wins": 0,
+      "first": "2026-01-08T06:41:00.000Z",
+      "meanR": -0.9104,
+      "losses": 2,
+      "entered": 2,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 0.5529,
+      "meanMfeR": 0.4729,
+      "ambiguous": 0,
+      "avgLoserR": -0.9104,
+      "evaluable": 2,
+      "regimeMix": {
+       "TRENDING": 1
+      },
+      "avgWinnerR": null,
+      "meanRLower": -2.5987,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.6576,
+      "volatilityMix": {
+       "NORMAL": 1
+      }
+     },
+     "regime": "STRONG_UPTREND",
+     "channel": "Fixture channel",
+     "strategy": "UNCLASSIFIED",
+     "outOfSample": {
+      "last": "2026-01-27T09:36:00.000Z",
+      "wins": 0,
+      "first": "2026-01-27T09:36:00.000Z",
+      "meanR": -1.0986,
+      "losses": 1,
+      "entered": 1,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 0.3831,
+      "meanMfeR": 0.1006,
+      "ambiguous": 0,
+      "avgLoserR": -1.0986,
+      "evaluable": 1,
+      "regimeMix": {
+       "TRENDING": 1
+      },
+      "avgWinnerR": null,
+      "meanRLower": null,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.7935,
+      "volatilityMix": {
+       "NORMAL": 1
+      }
+     }
+    },
+    {
+     "thin": true,
+     "train": {
+      "last": null,
+      "wins": 0,
+      "first": null,
+      "meanR": null,
+      "losses": 0,
+      "entered": 0,
+      "noEntry": 0,
+      "winRate": null,
+      "meanMaeR": null,
+      "meanMfeR": null,
+      "ambiguous": 0,
+      "avgLoserR": null,
+      "evaluable": 0,
+      "regimeMix": null,
+      "avgWinnerR": null,
+      "meanRLower": null,
+      "unverifiable": 0,
+      "winRateLower": null,
+      "winRateUpper": null,
+      "volatilityMix": null
+     },
+     "regime": "UNCERTAIN",
+     "channel": "Fixture channel",
+     "strategy": "UNCLASSIFIED",
+     "outOfSample": {
+      "last": "2026-01-21T06:16:00.000Z",
+      "wins": 0,
+      "first": "2026-01-21T06:16:00.000Z",
+      "meanR": -0.0126,
+      "losses": 1,
+      "entered": 1,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 0.1451,
+      "meanMfeR": 0.8498,
+      "ambiguous": 0,
+      "avgLoserR": -0.0126,
+      "evaluable": 1,
+      "regimeMix": null,
+      "avgWinnerR": null,
+      "meanRLower": null,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.7935,
+      "volatilityMix": null
+     }
+    }
+   ],
+   "params": {
+    "minOos": 10,
+    "wilsonZ": 1.96,
+    "minSample": 30,
+    "trainShare": 0.6,
+    "dominantShare": 0.5,
+    "validationShare": 0.2,
+    "minChannelSignals": 20,
+    "maxUnverifiableShare": 0.5
+   },
+   "version": "signal-knowledge-v1",
+   "channels": [
+    {
+     "mix": {
+      "UNCLASSIFIED": 0.7778,
+      "MOMENTUM_TREND": 0.2222
+     },
+     "note": "only 18 signals: no dominant strategy is named",
+     "scored": 18,
+     "channel": "Fixture channel",
+     "signals": 18,
+     "dominant": null,
+     "unverifiable": 0,
+     "dominantShare": null
+    }
+   ],
+   "coverage": {
+    "last": "2026-01-29T09:36:00.000Z",
+    "first": "2026-01-05T04:36:00.000Z",
+    "entered": 18,
+    "noEntry": 0,
+    "samples": 18,
+    "channels": 1,
+    "unverifiable": 0,
+    "unverifiableReasons": {}
+   },
+   "patterns": [
+    {
+     "why": "8 entered training trades (needs 30)",
+     "test": {
+      "last": "2026-01-29T09:36:00.000Z",
+      "wins": 0,
+      "first": "2026-01-26T08:21:00.000Z",
+      "meanR": -0.8041,
+      "losses": 3,
+      "entered": 3,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 0.4136,
+      "meanMfeR": 0.4706,
+      "ambiguous": 0,
+      "avgLoserR": -0.8041,
+      "evaluable": 3,
+      "regimeMix": {
+       "TRENDING": 1
+      },
+      "avgWinnerR": null,
+      "meanRLower": -1.8221,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.5615,
+      "volatilityMix": {
+       "NORMAL": 1
+      }
+     },
+     "level": 1,
+     "train": {
+      "last": "2026-01-19T04:36:00.000Z",
+      "wins": 0,
+      "first": "2026-01-05T04:36:00.000Z",
+      "meanR": -0.6865,
+      "losses": 8,
+      "entered": 8,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 0.4719,
+      "meanMfeR": 0.6165,
+      "ambiguous": 0,
+      "avgLoserR": -0.6865,
+      "evaluable": 8,
+      "regimeMix": {
+       "TRENDING": 1
+      },
+      "avgWinnerR": null,
+      "meanRLower": -1.3136,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.3244,
+      "volatilityMix": {
+       "HIGH": 0.1667,
+       "NORMAL": 0.8333
+      }
+     },
+     "status": "INSUFFICIENT_EVIDENCE",
+     "keyText": "L1|market=NSE|instrumentType=EQUITY|side=BUY",
+     "validation": {
+      "last": "2026-01-23T07:06:00.000Z",
+      "wins": 0,
+      "first": "2026-01-20T05:51:00.000Z",
+      "meanR": -1.2132,
+      "losses": 3,
+      "entered": 3,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 0.759,
+      "meanMfeR": 0.3477,
+      "ambiguous": 0,
+      "avgLoserR": -1.2132,
+      "evaluable": 3,
+      "regimeMix": {
+       "TRENDING": 1
+      },
+      "avgWinnerR": null,
+      "meanRLower": -2.359,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.5615,
+      "volatilityMix": {
+       "HIGH": 0.3333,
+       "NORMAL": 0.6667
+      }
+     }
+    },
+    {
+     "why": "2 entered training trades (needs 30)",
+     "test": {
+      "last": "2026-01-27T09:36:00.000Z",
+      "wins": 0,
+      "first": "2026-01-27T09:36:00.000Z",
+      "meanR": -1.0986,
+      "losses": 1,
+      "entered": 1,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 0.3831,
+      "meanMfeR": 0.1006,
+      "ambiguous": 0,
+      "avgLoserR": -1.0986,
+      "evaluable": 1,
+      "regimeMix": {
+       "TRENDING": 1
+      },
+      "avgWinnerR": null,
+      "meanRLower": null,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.7935,
+      "volatilityMix": {
+       "NORMAL": 1
+      }
+     },
+     "level": 1,
+     "train": {
+      "last": "2026-01-14T09:11:00.000Z",
+      "wins": 0,
+      "first": "2026-01-08T06:41:00.000Z",
+      "meanR": -0.9104,
+      "losses": 2,
+      "entered": 2,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 0.5529,
+      "meanMfeR": 0.4729,
+      "ambiguous": 0,
+      "avgLoserR": -0.9104,
+      "evaluable": 2,
+      "regimeMix": {
+       "TRENDING": 1
+      },
+      "avgWinnerR": null,
+      "meanRLower": -2.5987,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.6576,
+      "volatilityMix": {
+       "NORMAL": 1
+      }
+     },
+     "status": "INSUFFICIENT_EVIDENCE",
+     "keyText": "L1|market=NSE|instrumentType=EQUITY|side=SELL",
+     "validation": {
+      "last": "2026-01-21T06:16:00.000Z",
+      "wins": 0,
+      "first": "2026-01-21T06:16:00.000Z",
+      "meanR": -0.0126,
+      "losses": 1,
+      "entered": 1,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 0.1451,
+      "meanMfeR": 0.8498,
+      "ambiguous": 0,
+      "avgLoserR": -0.0126,
+      "evaluable": 1,
+      "regimeMix": null,
+      "avgWinnerR": null,
+      "meanRLower": null,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.7935,
+      "volatilityMix": null
+     }
+    },
+    {
+     "why": "8 entered training trades (needs 30)",
+     "test": {
+      "last": "2026-01-29T09:36:00.000Z",
+      "wins": 0,
+      "first": "2026-01-26T08:21:00.000Z",
+      "meanR": -0.8041,
+      "losses": 3,
+      "entered": 3,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 0.4136,
+      "meanMfeR": 0.4706,
+      "ambiguous": 0,
+      "avgLoserR": -0.8041,
+      "evaluable": 3,
+      "regimeMix": {
+       "TRENDING": 1
+      },
+      "avgWinnerR": null,
+      "meanRLower": -1.8221,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.5615,
+      "volatilityMix": {
+       "NORMAL": 1
+      }
+     },
+     "level": 2,
+     "train": {
+      "last": "2026-01-19T04:36:00.000Z",
+      "wins": 0,
+      "first": "2026-01-05T04:36:00.000Z",
+      "meanR": -0.6865,
+      "losses": 8,
+      "entered": 8,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 0.4719,
+      "meanMfeR": 0.6165,
+      "ambiguous": 0,
+      "avgLoserR": -0.6865,
+      "evaluable": 8,
+      "regimeMix": {
+       "TRENDING": 1
+      },
+      "avgWinnerR": null,
+      "meanRLower": -1.3136,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.3244,
+      "volatilityMix": {
+       "HIGH": 0.1667,
+       "NORMAL": 0.8333
+      }
+     },
+     "status": "INSUFFICIENT_EVIDENCE",
+     "keyText": "L2|market=NSE|instrumentType=EQUITY|side=BUY|underlying=SYNTH",
+     "validation": {
+      "last": "2026-01-23T07:06:00.000Z",
+      "wins": 0,
+      "first": "2026-01-20T05:51:00.000Z",
+      "meanR": -1.2132,
+      "losses": 3,
+      "entered": 3,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 0.759,
+      "meanMfeR": 0.3477,
+      "ambiguous": 0,
+      "avgLoserR": -1.2132,
+      "evaluable": 3,
+      "regimeMix": {
+       "TRENDING": 1
+      },
+      "avgWinnerR": null,
+      "meanRLower": -2.359,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.5615,
+      "volatilityMix": {
+       "HIGH": 0.3333,
+       "NORMAL": 0.6667
+      }
+     }
+    },
+    {
+     "why": "2 entered training trades (needs 30)",
+     "test": {
+      "last": "2026-01-27T09:36:00.000Z",
+      "wins": 0,
+      "first": "2026-01-27T09:36:00.000Z",
+      "meanR": -1.0986,
+      "losses": 1,
+      "entered": 1,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 0.3831,
+      "meanMfeR": 0.1006,
+      "ambiguous": 0,
+      "avgLoserR": -1.0986,
+      "evaluable": 1,
+      "regimeMix": {
+       "TRENDING": 1
+      },
+      "avgWinnerR": null,
+      "meanRLower": null,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.7935,
+      "volatilityMix": {
+       "NORMAL": 1
+      }
+     },
+     "level": 2,
+     "train": {
+      "last": "2026-01-14T09:11:00.000Z",
+      "wins": 0,
+      "first": "2026-01-08T06:41:00.000Z",
+      "meanR": -0.9104,
+      "losses": 2,
+      "entered": 2,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 0.5529,
+      "meanMfeR": 0.4729,
+      "ambiguous": 0,
+      "avgLoserR": -0.9104,
+      "evaluable": 2,
+      "regimeMix": {
+       "TRENDING": 1
+      },
+      "avgWinnerR": null,
+      "meanRLower": -2.5987,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.6576,
+      "volatilityMix": {
+       "NORMAL": 1
+      }
+     },
+     "status": "INSUFFICIENT_EVIDENCE",
+     "keyText": "L2|market=NSE|instrumentType=EQUITY|side=SELL|underlying=SYNTH",
+     "validation": {
+      "last": "2026-01-21T06:16:00.000Z",
+      "wins": 0,
+      "first": "2026-01-21T06:16:00.000Z",
+      "meanR": -0.0126,
+      "losses": 1,
+      "entered": 1,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 0.1451,
+      "meanMfeR": 0.8498,
+      "ambiguous": 0,
+      "avgLoserR": -0.0126,
+      "evaluable": 1,
+      "regimeMix": null,
+      "avgWinnerR": null,
+      "meanRLower": null,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.7935,
+      "volatilityMix": null
+     }
+    },
+    {
+     "why": "0 entered training trades (needs 30)",
+     "test": {
+      "last": "2026-01-29T09:36:00.000Z",
+      "wins": 0,
+      "first": "2026-01-29T09:36:00.000Z",
+      "meanR": -0.6097,
+      "losses": 1,
+      "entered": 1,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 0.1006,
+      "meanMfeR": 0.2733,
+      "ambiguous": 0,
+      "avgLoserR": -0.6097,
+      "evaluable": 1,
+      "regimeMix": {
+       "TRENDING": 1
+      },
+      "avgWinnerR": null,
+      "meanRLower": null,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.7935,
+      "volatilityMix": {
+       "NORMAL": 1
+      }
+     },
+     "level": 3,
+     "train": {
+      "last": null,
+      "wins": 0,
+      "first": null,
+      "meanR": null,
+      "losses": 0,
+      "entered": 0,
+      "noEntry": 0,
+      "winRate": null,
+      "meanMaeR": null,
+      "meanMfeR": null,
+      "ambiguous": 0,
+      "avgLoserR": null,
+      "evaluable": 0,
+      "regimeMix": null,
+      "avgWinnerR": null,
+      "meanRLower": null,
+      "unverifiable": 0,
+      "winRateLower": null,
+      "winRateUpper": null,
+      "volatilityMix": null
+     },
+     "status": "INSUFFICIENT_EVIDENCE",
+     "keyText": "L3|market=NSE|instrumentType=EQUITY|side=BUY|underlying=SYNTH|timeOfDay=CLOSING|expiryProximity=NA",
+     "validation": {
+      "last": null,
+      "wins": 0,
+      "first": null,
+      "meanR": null,
+      "losses": 0,
+      "entered": 0,
+      "noEntry": 0,
+      "winRate": null,
+      "meanMaeR": null,
+      "meanMfeR": null,
+      "ambiguous": 0,
+      "avgLoserR": null,
+      "evaluable": 0,
+      "regimeMix": null,
+      "avgWinnerR": null,
+      "meanRLower": null,
+      "unverifiable": 0,
+      "winRateLower": null,
+      "winRateUpper": null,
+      "volatilityMix": null
+     }
+    },
+    {
+     "why": "5 entered training trades (needs 30)",
+     "test": {
+      "last": "2026-01-26T08:21:00.000Z",
+      "wins": 0,
+      "first": "2026-01-26T08:21:00.000Z",
+      "meanR": -0.0177,
+      "losses": 1,
+      "entered": 1,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 0.0925,
+      "meanMfeR": 1.0383,
+      "ambiguous": 0,
+      "avgLoserR": -0.0177,
+      "evaluable": 1,
+      "regimeMix": {
+       "TRENDING": 1
+      },
+      "avgWinnerR": null,
+      "meanRLower": null,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.7935,
+      "volatilityMix": {
+       "NORMAL": 1
+      }
+     },
+     "level": 3,
+     "train": {
+      "last": "2026-01-13T08:21:00.000Z",
+      "wins": 0,
+      "first": "2026-01-06T05:26:00.000Z",
+      "meanR": -0.7356,
+      "losses": 5,
+      "entered": 5,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 0.5056,
+      "meanMfeR": 0.5846,
+      "ambiguous": 0,
+      "avgLoserR": -0.7356,
+      "evaluable": 5,
+      "regimeMix": {
+       "TRENDING": 1
+      },
+      "avgWinnerR": null,
+      "meanRLower": -1.5739,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.4345,
+      "volatilityMix": {
+       "HIGH": 0.25,
+       "NORMAL": 0.75
+      }
+     },
+     "status": "INSUFFICIENT_EVIDENCE",
+     "keyText": "L3|market=NSE|instrumentType=EQUITY|side=BUY|underlying=SYNTH|timeOfDay=MIDDAY|expiryProximity=NA",
+     "validation": {
+      "last": "2026-01-23T07:06:00.000Z",
+      "wins": 0,
+      "first": "2026-01-20T05:51:00.000Z",
+      "meanR": -1.2132,
+      "losses": 3,
+      "entered": 3,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 0.759,
+      "meanMfeR": 0.3477,
+      "ambiguous": 0,
+      "avgLoserR": -1.2132,
+      "evaluable": 3,
+      "regimeMix": {
+       "TRENDING": 1
+      },
+      "avgWinnerR": null,
+      "meanRLower": -2.359,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.5615,
+      "volatilityMix": {
+       "HIGH": 0.3333,
+       "NORMAL": 0.6667
+      }
+     }
+    },
+    {
+     "why": "3 entered training trades (needs 30)",
+     "test": {
+      "last": "2026-01-29T03:46:00.000Z",
+      "wins": 0,
+      "first": "2026-01-29T03:46:00.000Z",
+      "meanR": -1.785,
+      "losses": 1,
+      "entered": 1,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 1.0476,
+      "meanMfeR": 0.1002,
+      "ambiguous": 0,
+      "avgLoserR": -1.785,
+      "evaluable": 1,
+      "regimeMix": {
+       "TRENDING": 1
+      },
+      "avgWinnerR": null,
+      "meanRLower": null,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.7935,
+      "volatilityMix": {
+       "NORMAL": 1
+      }
+     },
+     "level": 3,
+     "train": {
+      "last": "2026-01-19T04:36:00.000Z",
+      "wins": 0,
+      "first": "2026-01-05T04:36:00.000Z",
+      "meanR": -0.6046,
+      "losses": 3,
+      "entered": 3,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 0.4158,
+      "meanMfeR": 0.6697,
+      "ambiguous": 0,
+      "avgLoserR": -0.6046,
+      "evaluable": 3,
+      "regimeMix": {
+       "TRENDING": 1
+      },
+      "avgWinnerR": null,
+      "meanRLower": -1.7479,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.5615,
+      "volatilityMix": {
+       "NORMAL": 1
+      }
+     },
+     "status": "INSUFFICIENT_EVIDENCE",
+     "keyText": "L3|market=NSE|instrumentType=EQUITY|side=BUY|underlying=SYNTH|timeOfDay=OPENING|expiryProximity=NA",
+     "validation": {
+      "last": null,
+      "wins": 0,
+      "first": null,
+      "meanR": null,
+      "losses": 0,
+      "entered": 0,
+      "noEntry": 0,
+      "winRate": null,
+      "meanMaeR": null,
+      "meanMfeR": null,
+      "ambiguous": 0,
+      "avgLoserR": null,
+      "evaluable": 0,
+      "regimeMix": null,
+      "avgWinnerR": null,
+      "meanRLower": null,
+      "unverifiable": 0,
+      "winRateLower": null,
+      "winRateUpper": null,
+      "volatilityMix": null
+     }
+    },
+    {
+     "why": "1 entered training trades (needs 30)",
+     "test": {
+      "last": "2026-01-27T09:36:00.000Z",
+      "wins": 0,
+      "first": "2026-01-27T09:36:00.000Z",
+      "meanR": -1.0986,
+      "losses": 1,
+      "entered": 1,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 0.3831,
+      "meanMfeR": 0.1006,
+      "ambiguous": 0,
+      "avgLoserR": -1.0986,
+      "evaluable": 1,
+      "regimeMix": {
+       "TRENDING": 1
+      },
+      "avgWinnerR": null,
+      "meanRLower": null,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.7935,
+      "volatilityMix": {
+       "NORMAL": 1
+      }
+     },
+     "level": 3,
+     "train": {
+      "last": "2026-01-14T09:11:00.000Z",
+      "wins": 0,
+      "first": "2026-01-14T09:11:00.000Z",
+      "meanR": -0.0491,
+      "losses": 1,
+      "entered": 1,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 0.0975,
+      "meanMfeR": 0.845,
+      "ambiguous": 0,
+      "avgLoserR": -0.0491,
+      "evaluable": 1,
+      "regimeMix": {
+       "TRENDING": 1
+      },
+      "avgWinnerR": null,
+      "meanRLower": null,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.7935,
+      "volatilityMix": {
+       "NORMAL": 1
+      }
+     },
+     "status": "INSUFFICIENT_EVIDENCE",
+     "keyText": "L3|market=NSE|instrumentType=EQUITY|side=SELL|underlying=SYNTH|timeOfDay=CLOSING|expiryProximity=NA",
+     "validation": {
+      "last": null,
+      "wins": 0,
+      "first": null,
+      "meanR": null,
+      "losses": 0,
+      "entered": 0,
+      "noEntry": 0,
+      "winRate": null,
+      "meanMaeR": null,
+      "meanMfeR": null,
+      "ambiguous": 0,
+      "avgLoserR": null,
+      "evaluable": 0,
+      "regimeMix": null,
+      "avgWinnerR": null,
+      "meanRLower": null,
+      "unverifiable": 0,
+      "winRateLower": null,
+      "winRateUpper": null,
+      "volatilityMix": null
+     }
+    },
+    {
+     "why": "1 entered training trades (needs 30)",
+     "test": {
+      "last": null,
+      "wins": 0,
+      "first": null,
+      "meanR": null,
+      "losses": 0,
+      "entered": 0,
+      "noEntry": 0,
+      "winRate": null,
+      "meanMaeR": null,
+      "meanMfeR": null,
+      "ambiguous": 0,
+      "avgLoserR": null,
+      "evaluable": 0,
+      "regimeMix": null,
+      "avgWinnerR": null,
+      "meanRLower": null,
+      "unverifiable": 0,
+      "winRateLower": null,
+      "winRateUpper": null,
+      "volatilityMix": null
+     },
+     "level": 3,
+     "train": {
+      "last": "2026-01-08T06:41:00.000Z",
+      "wins": 0,
+      "first": "2026-01-08T06:41:00.000Z",
+      "meanR": -1.7718,
+      "losses": 1,
+      "entered": 1,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 1.0083,
+      "meanMfeR": 0.1008,
+      "ambiguous": 0,
+      "avgLoserR": -1.7718,
+      "evaluable": 1,
+      "regimeMix": {
+       "TRENDING": 1
+      },
+      "avgWinnerR": null,
+      "meanRLower": null,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.7935,
+      "volatilityMix": {
+       "NORMAL": 1
+      }
+     },
+     "status": "INSUFFICIENT_EVIDENCE",
+     "keyText": "L3|market=NSE|instrumentType=EQUITY|side=SELL|underlying=SYNTH|timeOfDay=MIDDAY|expiryProximity=NA",
+     "validation": {
+      "last": "2026-01-21T06:16:00.000Z",
+      "wins": 0,
+      "first": "2026-01-21T06:16:00.000Z",
+      "meanR": -0.0126,
+      "losses": 1,
+      "entered": 1,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 0.1451,
+      "meanMfeR": 0.8498,
+      "ambiguous": 0,
+      "avgLoserR": -0.0126,
+      "evaluable": 1,
+      "regimeMix": null,
+      "avgWinnerR": null,
+      "meanRLower": null,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.7935,
+      "volatilityMix": null
+     }
+    },
+    {
+     "why": "0 entered training trades (needs 30)",
+     "test": {
+      "last": "2026-01-29T09:36:00.000Z",
+      "wins": 0,
+      "first": "2026-01-29T09:36:00.000Z",
+      "meanR": -0.6097,
+      "losses": 1,
+      "entered": 1,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 0.1006,
+      "meanMfeR": 0.2733,
+      "ambiguous": 0,
+      "avgLoserR": -0.6097,
+      "evaluable": 1,
+      "regimeMix": {
+       "TRENDING": 1
+      },
+      "avgWinnerR": null,
+      "meanRLower": null,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.7935,
+      "volatilityMix": {
+       "NORMAL": 1
+      }
+     },
+     "level": 4,
+     "train": {
+      "last": null,
+      "wins": 0,
+      "first": null,
+      "meanR": null,
+      "losses": 0,
+      "entered": 0,
+      "noEntry": 0,
+      "winRate": null,
+      "meanMaeR": null,
+      "meanMfeR": null,
+      "ambiguous": 0,
+      "avgLoserR": null,
+      "evaluable": 0,
+      "regimeMix": null,
+      "avgWinnerR": null,
+      "meanRLower": null,
+      "unverifiable": 0,
+      "winRateLower": null,
+      "winRateUpper": null,
+      "volatilityMix": null
+     },
+     "status": "INSUFFICIENT_EVIDENCE",
+     "keyText": "L4|market=NSE|instrumentType=EQUITY|side=BUY|underlying=SYNTH|timeOfDay=CLOSING|expiryProximity=NA|stopDistance=LT_1PCT|rewardRisk=LT_1",
+     "validation": {
+      "last": null,
+      "wins": 0,
+      "first": null,
+      "meanR": null,
+      "losses": 0,
+      "entered": 0,
+      "noEntry": 0,
+      "winRate": null,
+      "meanMaeR": null,
+      "meanMfeR": null,
+      "ambiguous": 0,
+      "avgLoserR": null,
+      "evaluable": 0,
+      "regimeMix": null,
+      "avgWinnerR": null,
+      "meanRLower": null,
+      "unverifiable": 0,
+      "winRateLower": null,
+      "winRateUpper": null,
+      "volatilityMix": null
+     }
+    },
+    {
+     "why": "5 entered training trades (needs 30)",
+     "test": {
+      "last": "2026-01-26T08:21:00.000Z",
+      "wins": 0,
+      "first": "2026-01-26T08:21:00.000Z",
+      "meanR": -0.0177,
+      "losses": 1,
+      "entered": 1,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 0.0925,
+      "meanMfeR": 1.0383,
+      "ambiguous": 0,
+      "avgLoserR": -0.0177,
+      "evaluable": 1,
+      "regimeMix": {
+       "TRENDING": 1
+      },
+      "avgWinnerR": null,
+      "meanRLower": null,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.7935,
+      "volatilityMix": {
+       "NORMAL": 1
+      }
+     },
+     "level": 4,
+     "train": {
+      "last": "2026-01-13T08:21:00.000Z",
+      "wins": 0,
+      "first": "2026-01-06T05:26:00.000Z",
+      "meanR": -0.7356,
+      "losses": 5,
+      "entered": 5,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 0.5056,
+      "meanMfeR": 0.5846,
+      "ambiguous": 0,
+      "avgLoserR": -0.7356,
+      "evaluable": 5,
+      "regimeMix": {
+       "TRENDING": 1
+      },
+      "avgWinnerR": null,
+      "meanRLower": -1.5739,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.4345,
+      "volatilityMix": {
+       "HIGH": 0.25,
+       "NORMAL": 0.75
+      }
+     },
+     "status": "INSUFFICIENT_EVIDENCE",
+     "keyText": "L4|market=NSE|instrumentType=EQUITY|side=BUY|underlying=SYNTH|timeOfDay=MIDDAY|expiryProximity=NA|stopDistance=LT_1PCT|rewardRisk=LT_1",
+     "validation": {
+      "last": "2026-01-23T07:06:00.000Z",
+      "wins": 0,
+      "first": "2026-01-20T05:51:00.000Z",
+      "meanR": -1.2132,
+      "losses": 3,
+      "entered": 3,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 0.759,
+      "meanMfeR": 0.3477,
+      "ambiguous": 0,
+      "avgLoserR": -1.2132,
+      "evaluable": 3,
+      "regimeMix": {
+       "TRENDING": 1
+      },
+      "avgWinnerR": null,
+      "meanRLower": -2.359,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.5615,
+      "volatilityMix": {
+       "HIGH": 0.3333,
+       "NORMAL": 0.6667
+      }
+     }
+    },
+    {
+     "why": "3 entered training trades (needs 30)",
+     "test": {
+      "last": "2026-01-29T03:46:00.000Z",
+      "wins": 0,
+      "first": "2026-01-29T03:46:00.000Z",
+      "meanR": -1.785,
+      "losses": 1,
+      "entered": 1,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 1.0476,
+      "meanMfeR": 0.1002,
+      "ambiguous": 0,
+      "avgLoserR": -1.785,
+      "evaluable": 1,
+      "regimeMix": {
+       "TRENDING": 1
+      },
+      "avgWinnerR": null,
+      "meanRLower": null,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.7935,
+      "volatilityMix": {
+       "NORMAL": 1
+      }
+     },
+     "level": 4,
+     "train": {
+      "last": "2026-01-19T04:36:00.000Z",
+      "wins": 0,
+      "first": "2026-01-05T04:36:00.000Z",
+      "meanR": -0.6046,
+      "losses": 3,
+      "entered": 3,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 0.4158,
+      "meanMfeR": 0.6697,
+      "ambiguous": 0,
+      "avgLoserR": -0.6046,
+      "evaluable": 3,
+      "regimeMix": {
+       "TRENDING": 1
+      },
+      "avgWinnerR": null,
+      "meanRLower": -1.7479,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.5615,
+      "volatilityMix": {
+       "NORMAL": 1
+      }
+     },
+     "status": "INSUFFICIENT_EVIDENCE",
+     "keyText": "L4|market=NSE|instrumentType=EQUITY|side=BUY|underlying=SYNTH|timeOfDay=OPENING|expiryProximity=NA|stopDistance=LT_1PCT|rewardRisk=LT_1",
+     "validation": {
+      "last": null,
+      "wins": 0,
+      "first": null,
+      "meanR": null,
+      "losses": 0,
+      "entered": 0,
+      "noEntry": 0,
+      "winRate": null,
+      "meanMaeR": null,
+      "meanMfeR": null,
+      "ambiguous": 0,
+      "avgLoserR": null,
+      "evaluable": 0,
+      "regimeMix": null,
+      "avgWinnerR": null,
+      "meanRLower": null,
+      "unverifiable": 0,
+      "winRateLower": null,
+      "winRateUpper": null,
+      "volatilityMix": null
+     }
+    },
+    {
+     "why": "1 entered training trades (needs 30)",
+     "test": {
+      "last": "2026-01-27T09:36:00.000Z",
+      "wins": 0,
+      "first": "2026-01-27T09:36:00.000Z",
+      "meanR": -1.0986,
+      "losses": 1,
+      "entered": 1,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 0.3831,
+      "meanMfeR": 0.1006,
+      "ambiguous": 0,
+      "avgLoserR": -1.0986,
+      "evaluable": 1,
+      "regimeMix": {
+       "TRENDING": 1
+      },
+      "avgWinnerR": null,
+      "meanRLower": null,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.7935,
+      "volatilityMix": {
+       "NORMAL": 1
+      }
+     },
+     "level": 4,
+     "train": {
+      "last": "2026-01-14T09:11:00.000Z",
+      "wins": 0,
+      "first": "2026-01-14T09:11:00.000Z",
+      "meanR": -0.0491,
+      "losses": 1,
+      "entered": 1,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 0.0975,
+      "meanMfeR": 0.845,
+      "ambiguous": 0,
+      "avgLoserR": -0.0491,
+      "evaluable": 1,
+      "regimeMix": {
+       "TRENDING": 1
+      },
+      "avgWinnerR": null,
+      "meanRLower": null,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.7935,
+      "volatilityMix": {
+       "NORMAL": 1
+      }
+     },
+     "status": "INSUFFICIENT_EVIDENCE",
+     "keyText": "L4|market=NSE|instrumentType=EQUITY|side=SELL|underlying=SYNTH|timeOfDay=CLOSING|expiryProximity=NA|stopDistance=LT_1PCT|rewardRisk=LT_1",
+     "validation": {
+      "last": null,
+      "wins": 0,
+      "first": null,
+      "meanR": null,
+      "losses": 0,
+      "entered": 0,
+      "noEntry": 0,
+      "winRate": null,
+      "meanMaeR": null,
+      "meanMfeR": null,
+      "ambiguous": 0,
+      "avgLoserR": null,
+      "evaluable": 0,
+      "regimeMix": null,
+      "avgWinnerR": null,
+      "meanRLower": null,
+      "unverifiable": 0,
+      "winRateLower": null,
+      "winRateUpper": null,
+      "volatilityMix": null
+     }
+    },
+    {
+     "why": "1 entered training trades (needs 30)",
+     "test": {
+      "last": null,
+      "wins": 0,
+      "first": null,
+      "meanR": null,
+      "losses": 0,
+      "entered": 0,
+      "noEntry": 0,
+      "winRate": null,
+      "meanMaeR": null,
+      "meanMfeR": null,
+      "ambiguous": 0,
+      "avgLoserR": null,
+      "evaluable": 0,
+      "regimeMix": null,
+      "avgWinnerR": null,
+      "meanRLower": null,
+      "unverifiable": 0,
+      "winRateLower": null,
+      "winRateUpper": null,
+      "volatilityMix": null
+     },
+     "level": 4,
+     "train": {
+      "last": "2026-01-08T06:41:00.000Z",
+      "wins": 0,
+      "first": "2026-01-08T06:41:00.000Z",
+      "meanR": -1.7718,
+      "losses": 1,
+      "entered": 1,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 1.0083,
+      "meanMfeR": 0.1008,
+      "ambiguous": 0,
+      "avgLoserR": -1.7718,
+      "evaluable": 1,
+      "regimeMix": {
+       "TRENDING": 1
+      },
+      "avgWinnerR": null,
+      "meanRLower": null,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.7935,
+      "volatilityMix": {
+       "NORMAL": 1
+      }
+     },
+     "status": "INSUFFICIENT_EVIDENCE",
+     "keyText": "L4|market=NSE|instrumentType=EQUITY|side=SELL|underlying=SYNTH|timeOfDay=MIDDAY|expiryProximity=NA|stopDistance=LT_1PCT|rewardRisk=LT_1",
+     "validation": {
+      "last": "2026-01-21T06:16:00.000Z",
+      "wins": 0,
+      "first": "2026-01-21T06:16:00.000Z",
+      "meanR": -0.0126,
+      "losses": 1,
+      "entered": 1,
+      "noEntry": 0,
+      "winRate": 0,
+      "meanMaeR": 0.1451,
+      "meanMfeR": 0.8498,
+      "ambiguous": 0,
+      "avgLoserR": -0.0126,
+      "evaluable": 1,
+      "regimeMix": null,
+      "avgWinnerR": null,
+      "meanRLower": null,
+      "unverifiable": 0,
+      "winRateLower": 0,
+      "winRateUpper": 0.7935,
+      "volatilityMix": null
+     }
+    }
+   ],
+   "notAssessed": [
+    "event-driven strategies (no news timeline is joined to the signals yet)",
+    "options open interest, implied volatility and greeks at signal time (no licensed historical option data)",
+    "market impact and order-book depth"
+   ],
+   "fingerprints": [
+    {
+     "channel": "Fixture channel",
+     "evidence": [
+      "entry at",
+      "side BUY",
+      "regime INSUFFICIENT_DATA",
+      "the message and the market do not point to one strategy"
+     ],
+     "signalId": "5a5baae6-f0ac-499c-90a9-1a7782e55f01",
+     "strategy": "UNCLASSIFIED",
+     "confidence": 0.2,
+     "alternatives": []
+    },
+    {
+     "channel": "Fixture channel",
+     "evidence": [
+      "entry at",
+      "side BUY",
+      "regime INSUFFICIENT_DATA",
+      "the message and the market do not point to one strategy"
+     ],
+     "signalId": "69917008-62b9-4aa3-94fc-0d842456d315",
+     "strategy": "UNCLASSIFIED",
+     "confidence": 0.2,
+     "alternatives": []
+    },
+    {
+     "channel": "Fixture channel",
+     "evidence": [
+      "entry at",
+      "side BUY",
+      "regime STRONG_DOWNTREND",
+      "the message and the market do not point to one strategy"
+     ],
+     "signalId": "5e72c1f6-3876-442e-8bee-2693d321ee94",
+     "strategy": "UNCLASSIFIED",
+     "confidence": 0.2,
+     "alternatives": []
+    },
+    {
+     "channel": "Fixture channel",
+     "evidence": [
+      "entry at",
+      "side SELL",
+      "regime STRONG_UPTREND",
+      "the message and the market do not point to one strategy"
+     ],
+     "signalId": "bbcdcc65-81e6-469d-aa23-e1c8f68847a8",
+     "strategy": "UNCLASSIFIED",
+     "confidence": 0.2,
+     "alternatives": []
+    },
+    {
+     "channel": "Fixture channel",
+     "evidence": [
+      "entry at",
+      "side BUY",
+      "regime STRONG_UPTREND",
+      "enters with the prevailing strong trend"
+     ],
+     "signalId": "a15a390d-684f-4168-b1cb-395bec43067a",
+     "strategy": "MOMENTUM_TREND",
+     "confidence": 0.6,
+     "alternatives": [
+      "BREAKOUT"
+     ]
+    },
+    {
+     "channel": "Fixture channel",
+     "evidence": [
+      "entry at",
+      "side BUY",
+      "regime STRONG_DOWNTREND",
+      "the message and the market do not point to one strategy"
+     ],
+     "signalId": "ca48867e-d5ae-4482-bc5f-bc8438fae4a6",
+     "strategy": "UNCLASSIFIED",
+     "confidence": 0.2,
+     "alternatives": []
+    },
+    {
+     "channel": "Fixture channel",
+     "evidence": [
+      "entry at",
+      "side BUY",
+      "regime HIGH_VOLATILITY",
+      "the message and the market do not point to one strategy"
+     ],
+     "signalId": "44fb4c77-939e-469e-90db-0f11f1be1a6c",
+     "strategy": "UNCLASSIFIED",
+     "confidence": 0.2,
+     "alternatives": []
+    },
+    {
+     "channel": "Fixture channel",
+     "evidence": [
+      "entry at",
+      "side SELL",
+      "regime STRONG_UPTREND",
+      "the message and the market do not point to one strategy"
+     ],
+     "signalId": "0ebe5643-fee3-46a0-a494-f70f7e3bdb4a",
+     "strategy": "UNCLASSIFIED",
+     "confidence": 0.2,
+     "alternatives": []
+    },
+    {
+     "channel": "Fixture channel",
+     "evidence": [
+      "entry at",
+      "side BUY",
+      "regime STRONG_DOWNTREND",
+      "the message and the market do not point to one strategy"
+     ],
+     "signalId": "9f091cb1-1724-41c0-ae36-5561ed9d5923",
+     "strategy": "UNCLASSIFIED",
+     "confidence": 0.2,
+     "alternatives": []
+    },
+    {
+     "channel": "Fixture channel",
+     "evidence": [
+      "entry at",
+      "side BUY",
+      "regime STRONG_UPTREND",
+      "enters with the prevailing strong trend"
+     ],
+     "signalId": "7696bbce-8830-40d9-8ed6-b6fd12c04886",
+     "strategy": "MOMENTUM_TREND",
+     "confidence": 0.6,
+     "alternatives": [
+      "BREAKOUT"
+     ]
+    },
+    {
+     "channel": "Fixture channel",
+     "evidence": [
+      "entry at",
+      "side BUY",
+      "regime STRONG_DOWNTREND",
+      "the message and the market do not point to one strategy"
+     ],
+     "signalId": "3d884ba0-5201-489c-b5dd-52933e1ad676",
+     "strategy": "UNCLASSIFIED",
+     "confidence": 0.2,
+     "alternatives": []
+    },
+    {
+     "channel": "Fixture channel",
+     "evidence": [
+      "entry at",
+      "side SELL",
+      "regime UNCERTAIN",
+      "the message and the market do not point to one strategy"
+     ],
+     "signalId": "c10a1f4e-1f41-4730-b12d-b0283155f1b0",
+     "strategy": "UNCLASSIFIED",
+     "confidence": 0.2,
+     "alternatives": []
+    },
+    {
+     "channel": "Fixture channel",
+     "evidence": [
+      "entry at",
+      "side BUY",
+      "regime STRONG_UPTREND",
+      "enters with the prevailing strong trend"
+     ],
+     "signalId": "b87cba5d-3500-4870-a42b-f31dab1b20f8",
+     "strategy": "MOMENTUM_TREND",
+     "confidence": 0.6,
+     "alternatives": [
+      "BREAKOUT"
+     ]
+    },
+    {
+     "channel": "Fixture channel",
+     "evidence": [
+      "entry at",
+      "side BUY",
+      "regime HIGH_VOLATILITY",
+      "the message and the market do not point to one strategy"
+     ],
+     "signalId": "663bcb93-cfea-4898-be74-a04eb7d04784",
+     "strategy": "UNCLASSIFIED",
+     "confidence": 0.2,
+     "alternatives": []
+    },
+    {
+     "channel": "Fixture channel",
+     "evidence": [
+      "entry at",
+      "side BUY",
+      "regime STRONG_DOWNTREND",
+      "the message and the market do not point to one strategy"
+     ],
+     "signalId": "21e8288b-a7d6-42d4-b5a4-6741866e5bfe",
+     "strategy": "UNCLASSIFIED",
+     "confidence": 0.2,
+     "alternatives": []
+    },
+    {
+     "channel": "Fixture channel",
+     "evidence": [
+      "entry at",
+      "side SELL",
+      "regime STRONG_UPTREND",
+      "the message and the market do not point to one strategy"
+     ],
+     "signalId": "c0223d67-544c-4e2d-b5f4-f824cd016881",
+     "strategy": "UNCLASSIFIED",
+     "confidence": 0.2,
+     "alternatives": []
+    },
+    {
+     "channel": "Fixture channel",
+     "evidence": [
+      "entry at",
+      "side BUY",
+      "regime STRONG_DOWNTREND",
+      "the message and the market do not point to one strategy"
+     ],
+     "signalId": "4cd2c3b5-e78f-438c-ab97-21375aca9249",
+     "strategy": "UNCLASSIFIED",
+     "confidence": 0.2,
+     "alternatives": []
+    },
+    {
+     "channel": "Fixture channel",
+     "evidence": [
+      "entry at",
+      "side BUY",
+      "regime STRONG_UPTREND",
+      "enters with the prevailing strong trend"
+     ],
+     "signalId": "8566893a-f882-48bc-89b2-f344560368d1",
+     "strategy": "MOMENTUM_TREND",
+     "confidence": 0.6,
+     "alternatives": [
+      "BREAKOUT"
+     ]
+    }
+   ],
+   "datasetSha256": "95994a09f1ae0a8f0ad68a38cd283af41eca22b08471fdc4bad58d9caf765f49"
+  }
+ },
+ "overview": {
+  "models": [
+   {
+    "id": "3d1a5215-7645-4e43-9cfb-cf1ca160c1a9",
+    "name": "fixture model",
+    "algorithmVersion": "signal-knowledge-v1",
+    "datasetSha256": "95994a09f1ae0a8f0ad68a38cd283af41eca22b08471fdc4bad58d9caf765f49",
+    "provenance": "FIXTURE",
+    "sources": [
+     {
+      "runId": "8bcf35aa-0998-427d-864e-e0050f64285c",
+      "setId": "adda1356-b13f-4502-bd87-177c78b93584",
+      "scored": 18,
+      "channel": "Fixture channel",
+      "setName": "FIXTURE channel 85d7da",
+      "signals": 18,
+      "provenance": "FIXTURE",
+      "strategyName": "Replay: FIXTURE channel 85d7da",
+      "runCompletedAt": "2026-11-16T05:00:00.000Z",
+      "strategyVersion": 1
+     }
+    ],
+    "summary": {
+     "asOf": "2026-01-29T09:36:00.000Z",
+     "split": {
+      "counts": {
+       "TEST": 4,
+       "TRAIN": 10,
+       "VALIDATION": 4
+      },
+      "purged": 0,
+      "trainEnd": "2026-01-20T05:51:00.000Z",
+      "validationEnd": "2026-01-26T08:21:00.000Z"
+     },
+     "coverage": {
+      "last": "2026-01-29T09:36:00.000Z",
+      "first": "2026-01-05T04:36:00.000Z",
+      "entered": 18,
+      "noEntry": 0,
+      "samples": 18,
+      "channels": 1,
+      "unverifiable": 0,
+      "unverifiableReasons": {}
+     },
+     "patterns": {
+      "total": 14,
+      "lowQuality": 0,
+      "sufficient": 0,
+      "insufficient": 14
+     },
+     "fingerprints": {
+      "total": 18,
+      "stored": 18
+     }
+    },
+    "createdAt": "2026-11-19T21:24:30.798Z",
+    "published": false
+   }
+  ],
+  "publications": [],
+  "published": null,
+  "version": "signal-knowledge-v1",
+  "limits": {
+   "maxSets": 10,
+   "maxFingerprintsStored": 5000
+  }
+ }
+}

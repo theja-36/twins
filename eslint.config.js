@@ -10,10 +10,14 @@ export default [
     ignores: [
       "**/dist/**",
       "**/node_modules/**",
+      // the local tool folder: session worktrees (other checkouts of this repository) and settings, never part of this checkout's code
+      ".claude/**",
       "packages/database/drizzle/**",
       "package-lock.json",
       "**/*.tsbuildinfo",
       "eslint.config.js",
+      // The standalone frontend (Stage 09.2) has its own ESLint config and lockfile; it is linted by its own CI job.
+      "frontend/**",
     ],
   },
 

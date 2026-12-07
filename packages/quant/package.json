@@ -1,0 +1,18 @@
+{
+  "name": "@twins/quant",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "dependencies": {
+    "@twins/agents": "*",
+    "@twins/database": "*",
+    "@twins/historical": "*",
+    "@twins/opportunity": "*",
+    "@twins/planning": "*",
+    "@twins/shared": "*",
+    "@twins/signals": "*",
+    "drizzle-orm": "^0.45.2"
+  }
+}

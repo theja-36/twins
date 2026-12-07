@@ -5,7 +5,8 @@
       "name": "empty environment",
       "env": {},
       "ok": true,
-      "reasons": []
+      "reasons": [],
+      "liveAllowed": false
     },
     {
       "name": "explicit false",
@@ -13,7 +14,8 @@
         "LIVE_TRADING": "false"
       },
       "ok": true,
-      "reasons": []
+      "reasons": [],
+      "liveAllowed": false
     },
     {
       "name": "paper mode",
@@ -22,7 +24,8 @@
         "TRADING_MODE": "paper"
       },
       "ok": true,
-      "reasons": []
+      "reasons": [],
+      "liveAllowed": false
     },
     {
       "name": "shadow mode",
@@ -30,29 +33,39 @@
         "TRADING_MODE": "shadow"
       },
       "ok": true,
-      "reasons": []
+      "reasons": [],
+      "liveAllowed": false
     },
     {
-      "name": "LIVE_TRADING=true",
+      "name": "LIVE_TRADING=true: the master switch on (owner decision 5 Dec 2026)",
       "env": {
         "LIVE_TRADING": "true"
       },
-      "ok": false,
-      "reasons": [
-        "live_trading_not_false"
-      ]
+      "ok": true,
+      "reasons": [],
+      "liveAllowed": true
     },
     {
-      "name": "LIVE_TRADING=true with live mode (a fully 'consistent' live request)",
+      "name": "LIVE_TRADING=true with paper mode",
+      "env": {
+        "LIVE_TRADING": "true",
+        "TRADING_MODE": "paper"
+      },
+      "ok": true,
+      "reasons": [],
+      "liveAllowed": true
+    },
+    {
+      "name": "LIVE_TRADING=true with live mode: the process mode stays refused",
       "env": {
         "LIVE_TRADING": "true",
         "TRADING_MODE": "live"
       },
       "ok": false,
       "reasons": [
-        "live_trading_not_false",
         "trading_mode_not_permitted"
-      ]
+      ],
+      "liveAllowed": false
     },
     {
       "name": "TRADING_MODE=live alone",
@@ -62,17 +75,19 @@
       "ok": false,
       "reasons": [
         "trading_mode_not_permitted"
-      ]
+      ],
+      "liveAllowed": false
     },
     {
-      "name": "uppercase TRUE",
+      "name": "uppercase TRUE is ambiguous",
       "env": {
         "LIVE_TRADING": "TRUE"
       },
       "ok": false,
       "reasons": [
-        "live_trading_not_false"
-      ]
+        "live_trading_malformed"
+      ],
+      "liveAllowed": false
     },
     {
       "name": "numeric 1",
@@ -81,8 +96,9 @@
       },
       "ok": false,
       "reasons": [
-        "live_trading_not_false"
-      ]
+        "live_trading_malformed"
+      ],
+      "liveAllowed": false
     },
     {
       "name": "yes",
@@ -91,8 +107,22 @@
       },
       "ok": false,
       "reasons": [
-        "live_trading_not_false"
-      ]
+        "live_trading_malformed"
+      ],
+      "liveAllowed": false
+    },
+    {
+      "name": "yes with live mode",
+      "env": {
+        "LIVE_TRADING": "yes",
+        "TRADING_MODE": "live"
+      },
+      "ok": false,
+      "reasons": [
+        "live_trading_malformed",
+        "trading_mode_not_permitted"
+      ],
+      "liveAllowed": false
     },
     {
       "name": "empty string is ambiguous",
@@ -101,8 +131,9 @@
       },
       "ok": false,
       "reasons": [
-        "live_trading_not_false"
-      ]
+        "live_trading_malformed"
+      ],
+      "liveAllowed": false
     },
     {
       "name": "padded false is ambiguous",
@@ -111,8 +142,20 @@
       },
       "ok": false,
       "reasons": [
-        "live_trading_not_false"
-      ]
+        "live_trading_malformed"
+      ],
+      "liveAllowed": false
+    },
+    {
+      "name": "padded true is ambiguous",
+      "env": {
+        "LIVE_TRADING": "true "
+      },
+      "ok": false,
+      "reasons": [
+        "live_trading_malformed"
+      ],
+      "liveAllowed": false
     },
     {
       "name": "uppercase FALSE is ambiguous",
@@ -121,8 +164,9 @@
       },
       "ok": false,
       "reasons": [
-        "live_trading_not_false"
-      ]
+        "live_trading_malformed"
+      ],
+      "liveAllowed": false
     },
     {
       "name": "unrecognised trading mode",
@@ -132,7 +176,8 @@
       "ok": false,
       "reasons": [
         "trading_mode_not_permitted"
-      ]
+      ],
+      "liveAllowed": false
     },
     {
       "name": "empty trading mode",
@@ -142,7 +187,8 @@
       "ok": false,
       "reasons": [
         "trading_mode_not_permitted"
-      ]
+      ],
+      "liveAllowed": false
     }
   ],
   "failureContract": {
@@ -151,7 +197,7 @@
     "stream": "stderr",
     "lines": 1,
     "unavailableReason": "guard_unavailable",
-    "note": "One JSON line with reason codes only, never a value. guard_unavailable = the shared guard could not be loaded; the process refuses to run."
+    "note": "One JSON line with reason codes only, never a value. guard_unavailable = the shared guard could not be loaded; the process refuses to run. A well-formed LIVE_TRADING=true is NOT a failure: it is the live master switch (owner decision 5 Dec 2026); liveAllowed reports it."
   },
   "implementations": [
     "packages/config/src/liveGuard.ts",

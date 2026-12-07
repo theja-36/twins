@@ -1,0 +1,145 @@
+/*
+ * TWINS motion (7 Dec 2026, owner request: premium, minimal, professional motion and animated line art ADDED to the existing interface; nothing is redesigned).
+ * This file only adds: (1) the line-art system used by src/design/art.tsx, (2) where an illustration may sit without moving anything, (3) hover, press and
+ * state micro-interactions on existing classes, (4) small "it worked" feedback. It never changes a size, a padding, a font or a resting colour: every resting
+ * state here equals the one in components.css / shell.css / trading.css / admin.css / console.css, so the interface is pixel-identical once motion has settled.
+ * Rules it keeps:
+ *  - tokens only (--art-*, --m-*, --lift in tokens.css); blue draws, green and red only through data-tone, which a screen sets from a real state;
+ *  - transform, opacity and stroke-dashoffset only (plus the fill-opacity of a drawn shape and one border colour); no SMIL, no inline style (CSP), no animated width / height / top / left;
+ *  - the drawn, final state is the BASE style and every animation runs FROM hidden (fill-mode backwards), so with `prefers-reduced-motion: reduce`
+ *    (base.css turns animations and transitions off) every illustration is complete and every control is in its final state;
+ *  - at most one gentle loop per illustration, and only while data-live says something real is happening; everything else plays once on entrance (under 2 s,
+ *    so the browser suite's "finite animations have finished" wait still settles);
+ *  - no transform is ever put on a container that may hold a dialog (a transformed ancestor would re-anchor position: fixed): lifts are for leaf links and
+ *    buttons only. Tables, rows, figures, prices, P&L and badges get no motion at all.
+ * Timings: micro-interactions 170 ms, buttons 170 ms, cards 240 ms, tabs 220 ms, line drawing 800-1400 ms, illustration entrance 640 ms, pulses 2.4-3.2 s.
+ */
+
+/* ── 1. line art ──────────────────────────────────────────────────────────── */
+.art { display: block; flex: none; overflow: visible; fill: none; stroke: var(--art-line); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; user-select: none; animation: art-in 640ms var(--m-out) backwards; }
+.art .k0 { stroke: var(--art-mute); }
+.art .k2 { stroke: var(--art-soft); }
+.art .kf { fill: var(--art-fill); }
+.art .kd { fill: var(--art-line); stroke: none; }
+.art .kt { stroke: var(--art-line); }
+.art .ktd { fill: var(--art-line); stroke: none; }
+.art .koff, .art[data-tone="off"] .ktd { fill: none; stroke: var(--art-mute); stroke-width: 1; }
+.art[data-tone="ok"] .kt { stroke: var(--art-up); }
+.art[data-tone="ok"] .ktd { fill: var(--art-up); }
+.art[data-tone="bad"] .kt { stroke: var(--art-down); }
+.art[data-tone="bad"] .ktd { fill: var(--art-down); }
+
+/* how a part enters (once). pathLength="1" on the element makes "1" its whole length; the 2-long gap and the 1.06 start keep a round cap from showing as a dot before the stroke begins */
+.art .a-draw { stroke-dasharray: 1 2; animation: art-draw 1100ms var(--m-ease) backwards; }
+.art .a-fade { animation: art-fade 520ms ease-out backwards; }
+.art .a-pop { transform-box: fill-box; transform-origin: center; animation: art-pop 420ms var(--m-out) backwards; }
+.art .a-grow { transform-box: fill-box; transform-origin: 50% 100%; animation: art-grow 620ms var(--m-out) backwards; }
+.art .d-s { animation-duration: 800ms; }
+.art .d-l { animation-duration: 1400ms; }
+.art .t1 { animation-delay: 90ms; } .art .t2 { animation-delay: 180ms; } .art .t3 { animation-delay: 270ms; } .art .t4 { animation-delay: 360ms; }
+.art .t5 { animation-delay: 450ms; } .art .t6 { animation-delay: 540ms; } .art .t7 { animation-delay: 630ms; } .art .t8 { animation-delay: 720ms; }
+.art .t9 { animation-delay: 810ms; } .art .t10 { animation-delay: 900ms; } .art .t11 { animation-delay: 990ms; } .art .t12 { animation-delay: 1080ms; }
+@keyframes art-in { from { opacity: 0; transform: translateY(3px); } }
+@keyframes art-draw { from { stroke-dashoffset: 1.06; fill-opacity: 0; } } /* a filled part (a shield, a candle body) fades its fill in as its outline draws */
+@keyframes art-fade { from { opacity: 0; } }
+@keyframes art-pop { from { opacity: 0; transform: scale(0.4); } }
+@keyframes art-grow { from { opacity: 0; transform: scaleY(0.2); } }
+
+/* the parts that may loop, and only while the illustration is data-live. At rest: the ring is invisible, the waves and the link are simply drawn */
+.art .l-ring { fill: none; stroke: var(--art-line); stroke-width: 1; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.art[data-tone="ok"] .l-ring.kt { stroke: var(--art-up); }
+.art[data-live] .l-ring { animation: art-ring 2400ms ease-out 1500ms infinite; }
+.art[data-art="trading-chart"][data-live] .l-ring { animation-duration: 3200ms; }
+.art[data-art="signal"][data-live] .l-ring { animation-delay: 2160ms; } /* the dot on the card answers after the third wave: one pulse travelling from the beacon to the card */
+.art .l-flow { stroke: var(--art-line); stroke-dasharray: 0.08 0.17; }
+.art[data-live] .l-flow { animation: art-fade 400ms ease-out 1100ms backwards, art-flow 2600ms linear infinite; }
+.art[data-live] .l-wave { animation: art-draw 1100ms var(--m-ease) backwards, art-wave 2400ms ease-in-out infinite; }
+.art[data-live] .l-wave.w1 { animation-delay: 360ms, 1500ms; }
+.art[data-live] .l-wave.w2 { animation-delay: 450ms, 1720ms; }
+.art[data-live] .l-wave.w3 { animation-delay: 540ms, 1940ms; }
+@keyframes art-ring { 0% { opacity: 0.6; transform: scale(1); } 70%, 100% { opacity: 0; transform: scale(2.8); } }
+@keyframes art-flow { to { stroke-dashoffset: -0.5; } }
+@keyframes art-wave { 0%, 55%, 100% { opacity: 1; } 28% { opacity: 0.28; } }
+
+/* ── 2. where an illustration sits (nothing here changes a box that already exists) ── */
+/* (a) in the free right-hand part of a text block. The slot is laid over the host; its first, invisible flex item keeps --art-keep of the width for the words, and when
+       words + illustration do not fit, the illustration wraps to a second line that the slot clips away. So it shows only where there is room, and never under text.
+       --art-keep is the widest the host's words can be, measured with the interface font: a header's sub line is capped at 76ch (80ch for a report) and the dashboard's
+       longest line is 503 px. A host whose words have no such cap must not carry a slot. */
+.art-host { position: relative; }
+.art-slot { position: absolute; inset: 0; z-index: 0; display: flex; flex-wrap: wrap; align-content: flex-start; overflow: hidden; pointer-events: none; }
+.art-slot::before { content: ""; flex: 1 0 var(--art-keep, 640px); height: 100%; }
+.art-slot > .art { align-self: center; width: var(--art-w, 120px); height: auto; max-width: none; max-height: 100%; }
+.art-slot[data-fit="head"] { inset: -6px 0 -4px; --art-keep: calc(76ch + 28px); }
+.cs-head-main > .art-slot[data-fit="head"] { inset: -4px 0; --art-keep: calc(80ch + 28px); }
+.art-slot[data-fit="hero"] { --art-keep: 540px; --art-w: 150px; }
+@media (max-width: 760px) { .art-slot { display: none; } }
+/* (b) in an empty state's own icon place: the illustration is centred on the existing 40 px disc and may be wider than it; the title and text below keep their exact position */
+.state-icon { position: relative; }
+.state-icon > svg.art { position: absolute; left: 50%; top: 50%; width: 96px; height: auto; max-width: none; margin: -22.4px 0 0 -48px; }
+/* (c) in the corner of a loading placeholder that its two short bars leave free */
+.skeleton { position: relative; }
+.skeleton > svg.art { position: absolute; right: 16px; bottom: 13px; width: 52px; height: 22px; }
+@media print { .art-slot, .skeleton > .art { display: none; } }
+
+/* ── 3. micro-interactions on what already exists ─────────────────────────── */
+/* buttons, chips and the top-bar controls: a smooth background / border / colour change */
+.btn, .icon-btn, .chip, .top-entry, .mode-chip, .user-btn, .pop-item, .drawer-item, .cs-chip, .run-chip, .cs-back, .back {
+  transition: background-color var(--m-fast) var(--m-ease), border-color var(--m-fast) var(--m-ease), color var(--m-fast) var(--m-ease), box-shadow var(--m-fast) var(--m-ease), filter var(--m-fast) var(--m-ease), transform 120ms var(--m-ease);
+}
+.secret button { transition: background-color var(--m-fast) var(--m-ease), color var(--m-fast) var(--m-ease); }
+.input, .select, .textarea { transition: border-color var(--m-fast) var(--m-ease), box-shadow var(--m-fast) var(--m-ease); }
+.btn > svg, .icon-btn > svg, .top-entry > svg, .cs-back > svg, .back > svg, .pop-item > svg, .drawer-item > svg, .hub-ic > svg, .flow-ic > svg, .step > svg, .sys-open a > svg, .top-link > .chev, .user-btn > .chev { transition: transform var(--m-fast) var(--m-ease); }
+/* an open menu turns its chevron (a state, not a hover) */
+.top-link[aria-expanded="true"] > .chev, .user-btn[aria-expanded="true"] > .chev { transform: rotate(180deg); }
+
+/* cards: the hairline answers the pointer. A card that IS a link or a button also lifts by one pixel with a very soft shadow; a card that only holds content never moves */
+.card, .cs-report, .sys-group { transition: border-color var(--m-card) var(--m-ease), box-shadow var(--m-card) var(--m-ease); }
+a.card, button.card, a.kpi, .hub-card, a.step, button.sig, a.flow-node {
+  transition: border-color var(--m-card) var(--m-ease), background-color var(--m-card) var(--m-ease), box-shadow var(--m-card) var(--m-ease), transform var(--m-card) var(--m-ease);
+}
+a.cs-fig, .cs-flow-node, .top-link, .seg [role="tab"], .cs-tabs a, .cs-tech summary, .sys-tech summary { transition: color var(--m-fast) var(--m-ease), background-color var(--m-fast) var(--m-ease); }
+
+/* navigation and tabs: the 2 px indicator grows from the centre. It is drawn by ::after exactly over the element's own bottom border, which takes over when the
+   growth ends (tab-line), so the settled state is the existing one. Hovering another tab previews its indicator in the neutral hairline colour. */
+.top-link, .seg [role="tab"], .cs-tabs a { position: relative; }
+.top-link::after, .seg [role="tab"]::after, .cs-tabs a::after { content: ""; position: absolute; left: 0; right: 0; bottom: -2px; height: 2px; background: var(--line-2); transform: scaleX(0); transition: transform var(--m-tab) var(--m-out); pointer-events: none; }
+.top-link[aria-current="page"], .top-link[data-current], .seg [role="tab"][aria-selected="true"], .cs-tabs a[aria-current="page"] { animation: tab-line var(--m-tab) steps(1, end) backwards; }
+.top-link[aria-current="page"]::after, .top-link[data-current]::after, .seg [role="tab"][aria-selected="true"]::after, .cs-tabs a[aria-current="page"]::after { background: var(--accent); transform: scaleX(1); animation: tab-grow var(--m-tab) var(--m-out) backwards; }
+@keyframes tab-line { from { border-bottom-color: transparent; } }
+@keyframes tab-grow { from { transform: scaleX(0.15); opacity: 0; } }
+
+@media (hover: hover) {
+  .card:hover, .cs-report:hover, .sys-group:hover { border-color: var(--line-2); }
+  a.card:hover, button.card:hover, a.kpi:hover, .hub-card:hover, a.step:hover, button.sig:hover, a.flow-node:hover { box-shadow: var(--lift); }
+  /* a lifted link keeps its focus ring while the pointer is on it */
+  a.card:hover:focus-visible, button.card:hover:focus-visible, a.kpi:hover:focus-visible, .hub-card:hover:focus-visible, a.step:hover:focus-visible, button.sig:hover:focus-visible, a.flow-node:hover:focus-visible { box-shadow: var(--focus), var(--lift); }
+  .top-link:hover::after, .seg [role="tab"]:hover::after, .cs-tabs a:hover::after { transform: scaleX(1); }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  a.card:hover, button.card:hover, a.kpi:hover, .hub-card:hover, a.step:hover, button.sig:hover, a.flow-node:hover { transform: translateY(-1px); }
+  /* icons: an arrow leans the way it points, refresh turns, add opens, a bell tips, the rest grow a hair */
+  .btn:hover:not(:disabled) > .lucide-arrow-right, .sys-open a:hover > .lucide-chevron-right, .icon-btn:hover:not(:disabled) > .lucide-chevron-right { transform: translateX(2px); }
+  .cs-back:hover > svg, .back:hover > svg, .icon-btn:hover:not(:disabled) > .lucide-chevron-left { transform: translateX(-2px); }
+  .btn:hover:not(:disabled) > .lucide-refresh-cw { transform: rotate(72deg); }
+  .btn:hover:not(:disabled) > .lucide-plus { transform: rotate(90deg); }
+  .btn:hover:not(:disabled) > .lucide-external-link { transform: translate(1px, -1px); }
+  .top-entry:hover > svg { transform: rotate(-10deg); }
+  .icon-btn:hover:not(:disabled) > svg:not(.lucide-chevron-left):not(.lucide-chevron-right), .pop-item:hover > svg, .drawer-item:hover > svg, .step:hover > svg { transform: scale(1.08); }
+  .hub-card:hover .hub-ic > svg, .flow-node:hover .flow-ic > svg { transform: scale(1.1); }
+}
+/* press feedback, for the pointer and for touch (where there is no hover): one pixel down, never a change of size */
+@media (prefers-reduced-motion: no-preference) {
+  .btn:active:not(:disabled), .icon-btn:active:not(:disabled), .chip:active, .mode-chip:active, .top-entry:active { transform: translateY(1px); }
+  a.card:active, button.card:active, a.kpi:active, .hub-card:active, a.step:active, button.sig:active, a.flow-node:active { transform: translateY(0); }
+}
+@media (hover: none) {
+  a.card:active, button.card:active, a.kpi:active, .hub-card:active, a.step:active, button.sig:active, a.flow-node:active, a.cs-fig:active, .cs-flow-node:active, .drawer-item:active, .pop-item:active { background-color: var(--hover); border-color: var(--line-2); }
+  .top-link:active, .seg [role="tab"]:active, .cs-tabs a:active { color: var(--accent-ink); }
+}
+
+/* ── 4. small feedback: a success tick draws itself once where it appears (a saved change, a copied value, a finished step). Warnings and errors are never animated ── */
+.notice[data-tone="ok"] > .lucide-check path, .btn > .lucide-check path, .live-step-n > .lucide-check path, .step[data-done] > .lucide-circle-check path, .pw-rules li[data-ok] > .lucide-check path, .auth-points > li > .lucide-circle-check path { stroke-dasharray: 32 40; animation: mark-draw 460ms var(--m-out) 120ms backwards; }
+.auth-points > li:nth-child(2) > .lucide-circle-check path { animation-delay: 260ms; }
+.auth-points > li:nth-child(3) > .lucide-circle-check path { animation-delay: 400ms; }
+@keyframes mark-draw { from { stroke-dashoffset: 34; } }

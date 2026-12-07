@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { schema, type Db } from "@twins/database";
-import { deriveFeatures } from "@twins/historical";
+import { deriveFeatures, type SignalIntelligence } from "@twins/historical";
 import { getRevisionStates, originOf } from "@twins/ingestion";
 import { getRiskDecision, intelligenceOf, refuseUnlessSafe, RiskDecisionError, type RiskDecisionRecord } from "@twins/risk";
 import type { AgentEngineConfig, ResearchAssessment } from "./config";
@@ -43,17 +43,25 @@ export async function buildDecisionInputs(db: Db, d: RiskDecisionRecord): Promis
       id: d.id, version: d.decisionVersion, status: d.status, instrumentType: d.instrumentType, market: d.market, symbol: d.symbol, side: d.side, entryPrice: num(d.entryPrice), stopLoss: num(d.stopLoss), stopLossBasis: d.stopLossBasis,
       targets, expiry: d.expiry, strike: num(d.strike), optionType: d.optionType, createdAt: d.createdAt.toISOString(),
     },
-    source_intelligence: i ? {
-      status: i.status, reasonCode: i.reasonCode, sourceRegistered: i.sourceIdentity.registered, trust: { tier: i.trust.tier, asOf: i.trust.asOf, scorecardRunId: i.trust.scorecardRunId },
-      confidence: { score: i.confidence.score, tier: i.confidence.tier, evidenceQuality: i.confidence.evidenceQuality, sampleSize: i.confidence.sampleSize, primaryPatternKey: i.confidence.primaryPatternKey },
-      dataSufficiency: i.dataSufficiency, asOf: i.asOf,
-    } : null,
+    source_intelligence: i ? agentSourceIntelligence(i) : null,
     stop_loss_validation: stop ? { id: stop.id, result: stop.result, reasonCode: stop.reasonCode, levelBasis: stop.levelBasis, riskPct: num(stop.riskPct), ruleVersion: stop.ruleVersion } : null,
     signal_context: await buildSignalContext(db, d),
     signal_features: deriveFeatures({ market: d.market, instrumentType: d.instrumentType, underlying: d.symbol, optionType: d.optionType, side: d.side, entry: d.entryPrice === null ? null : { type: "at", price: Number(d.entryPrice) }, stopLoss: num(d.stopLoss), targets, expiryDate: d.expiry, timestamp: asOf }),
   };
 }
 
+
+/**
+ * The allow-listed, text-free source-intelligence summary the agents read (`source_intelligence`): identifiers, tiers and numbers of a `source-intelligence-v1` result. ONE mapping for both research paths
+ * (a stored risk decision, and a Telegram candidate's research: research/telegramContext.ts), so Signal Integrity and the Independent Challenger judge the same fields whichever path produced them.
+ */
+export function agentSourceIntelligence(i: Pick<SignalIntelligence, "status" | "reasonCode" | "sourceIdentity" | "trust" | "confidence" | "dataSufficiency" | "asOf">): Record<string, unknown> {
+  return {
+    status: i.status, reasonCode: i.reasonCode, sourceRegistered: i.sourceIdentity.registered, trust: { tier: i.trust.tier, asOf: i.trust.asOf, scorecardRunId: i.trust.scorecardRunId },
+    confidence: { score: i.confidence.score, tier: i.confidence.tier, evidenceQuality: i.confidence.evidenceQuality, sampleSize: i.confidence.sampleSize, primaryPatternKey: i.confidence.primaryPatternKey },
+    dataSufficiency: i.dataSufficiency, asOf: i.asOf,
+  };
+}
 
 export interface SignalContext {
   subject: "signal" | "options_claim";

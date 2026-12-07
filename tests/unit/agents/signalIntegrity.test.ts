@@ -112,6 +112,13 @@ describe("Signal Integrity Agent: revisions and source intelligence", () => {
     expect(r.verdict).toBe(verdict);
     expect(codesOf(r)).toContain(code);
   });
+  it("the REVISION_STATE_UNKNOWN summary says why: no stored message, or a linked message whose revision state was not supplied (a Telegram candidate's research input); same code and verdict", async () => {
+    const summary = (r: Awaited<ReturnType<typeof run>>) => r.findings.find((f) => f.code === "REVISION_STATE_UNKNOWN")?.summary;
+    const unlinked = await run(inputs({ sc: { messageLinked: false }, rev: { known: false, state: "unknown" } })), linked = await run(inputs({ sc: { messageLinked: true }, rev: { known: false, state: "unknown" } }));
+    expect(summary(unlinked)).toBe("The signal is not linked to a stored message, so its revision state cannot be checked.");
+    expect(summary(linked)).toBe("The signal is linked to a stored message, but its revision state was not supplied, so it cannot be checked.");
+    expect([unlinked.verdict, linked.verdict]).toEqual(["CAUTION", "CAUTION"]);
+  });
   it("conflicting revisions that are not the current one are ADVERSE; the ambiguous-revision severity is configurable", async () => {
     expect(codesOf(await run(inputs({ rev: { levelsChanged: true, state: "unknown", known: true, otherVersions: 1 } })))).toContain("CONFLICTING_REVISIONS");
     const r = await run(inputs({ rev: { state: "ambiguous", otherVersions: 1 } }), rules({ signal: { ambiguousRevision: "ADVERSE" } }));

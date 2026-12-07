@@ -36,6 +36,23 @@ def egress_is_restricted(connect=socket.create_connection, target=EGRESS_CANARY,
     return False
 
 
+# TG-18 (Phase C): with a SOCKS5 proxy configured (ADR-030: the client sits on an INTERNAL network and only the egress proxy reaches Telegram), a DIRECT
+# connection to a Telegram data centre must be impossible too; otherwise TDLib could bypass the proxy. An address inside Telegram's published 149.154.160.0/20.
+TELEGRAM_DIRECT_CANARY = ("149.154.167.50", 443)
+
+
+def egress_check_for(cfg, connect=socket.create_connection, timeout=EGRESS_PROBE_TIMEOUT):
+    """The start-up egress self-test for this configuration (fail closed). Always: a public non-Telegram host is unreachable. When a SOCKS5 proxy is
+    configured: Telegram itself is unreachable directly as well, so the proxy is the ONLY way out. Each probe is egress_is_restricted (a completed
+    connection, a refusal or any unexpected error counts as UNRESTRICTED)."""
+    targets = [EGRESS_CANARY] + ([TELEGRAM_DIRECT_CANARY] if getattr(cfg, "socks5", None) else [])
+
+    def check():
+        return all(egress_is_restricted(connect=connect, target=t, timeout=timeout) for t in targets)
+    check.targets = tuple(targets)
+    return check
+
+
 class Backoff(object):
     """1, 2, 4 ... capped at 300 s (5 minutes), with up to 25% jitter. `reset()` after a success."""
 

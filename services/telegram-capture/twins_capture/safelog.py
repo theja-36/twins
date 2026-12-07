@@ -12,6 +12,7 @@ ALLOWED_FIELDS = {
     "reason": "str", "state": "str", "kind": "str", "error_code": "int", "count": "int", "attempt": "int", "delay_s": "int",
     "chat_id": "int", "message_id": "int", "status": "int", "blocked_until": "int", "queue": "int", "dropped": "int",
     "version": "str", "tdlib_state": "str", "method": "str", "exit": "int", "rule": "str",
+    "tdlib_error": "str",  # TDLib's own error identifier (e.g. PHONE_CODE_INVALID); upper-case tokens only, see tdlib.tdlib_error_token
     # history pilot report: counts, ids and times only
     "total": "int", "with_text": "int", "no_text": "int", "edited": "int", "oldest_id": "int", "newest_id": "int", "oldest_ts": "int",
     "newest_ts": "int", "from_ts": "int", "pages": "int", "accepted": "int", "duplicates": "int", "ignored": "int", "batches": "int",

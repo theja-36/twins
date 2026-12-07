@@ -1,4 +1,4 @@
-import type { UserCaptureChat, UserCaptureEntity, UserCaptureMedia, UserCaptureMessage, UserCaptureMethod } from "@twins/adapter-telegram";
+import type { UserCaptureChat, UserCaptureEntity, UserCaptureForward, UserCaptureMedia, UserCaptureMessage, UserCaptureMethod } from "@twins/adapter-telegram";
 
 /**
  * Strict validation of the internal capture payload. Hand-written on purpose: unknown fields are REJECTED (Fastify's default
@@ -114,12 +114,26 @@ function validateMedia(v: unknown, path: string, p: Problems): UserCaptureMedia 
   return media;
 }
 
+const FORWARD_KINDS = ["channel", "user", "hidden_user", "chat"] as const;
+/** ADR-030: where a forwarded message came from (kind, and for a channel its chat and message id); never a person's name. */
+function validateForward(v: unknown, path: string, nowSeconds: number, p: Problems): UserCaptureForward | undefined {
+  if (!isRecord(v)) { p.add(path, "must be an object"); return undefined; }
+  onlyKeys(v, ["kind", "chatId", "messageId", "date"], path, p);
+  const kind = v["kind"];
+  if (typeof kind !== "string" || !(FORWARD_KINDS as readonly string[]).includes(kind)) { p.add(`${path}.kind`, "must be channel, user, hidden_user or chat"); return undefined; }
+  const out: UserCaptureForward = { kind: kind as UserCaptureForward["kind"] };
+  if (v["chatId"] !== undefined) { if (!isInt(v["chatId"])) p.add(`${path}.chatId`, "must be an integer"); else out.chatId = v["chatId"]; }
+  if (v["messageId"] !== undefined) { if (!isInt(v["messageId"]) || v["messageId"] <= 0) p.add(`${path}.messageId`, "must be a positive integer"); else out.messageId = v["messageId"]; }
+  if (v["date"] !== undefined) { const d = v["date"]; if (!isInt(d) || d < MIN_PLAUSIBLE_UNIX || d > nowSeconds + MAX_FUTURE_SKEW_SECONDS) p.add(`${path}.date`, "must be a plausible unix time in seconds"); else out.date = d; }
+  return out;
+}
+
 function validateMessage(v: unknown, path: string, nowSeconds: number, p: Problems): UserCaptureMessage | undefined {
   if (!isRecord(v)) {
     p.add(path, "must be an object");
     return undefined;
   }
-  onlyKeys(v, ["id", "date", "editDate", "text", "entities", "media", "views", "forwards", "authorSignature", "hasProtectedContent"], path, p);
+  onlyKeys(v, ["id", "date", "editDate", "text", "entities", "media", "views", "forwards", "authorSignature", "hasProtectedContent", "forward", "replyTo"], path, p);
   if (!isInt(v["id"]) || v["id"] <= 0) p.add(`${path}.id`, "must be a positive integer");
   const date = v["date"];
   if (!isInt(date) || date < MIN_PLAUSIBLE_UNIX || date > nowSeconds + MAX_FUTURE_SKEW_SECONDS) p.add(`${path}.date`, "must be a plausible unix time in seconds");
@@ -157,6 +171,22 @@ function validateMessage(v: unknown, path: string, nowSeconds: number, p: Proble
   if (v["hasProtectedContent"] !== undefined) {
     if (typeof v["hasProtectedContent"] !== "boolean") p.add(`${path}.hasProtectedContent`, "must be a boolean");
     else message.hasProtectedContent = v["hasProtectedContent"];
+  }
+  if (v["forward"] !== undefined) {
+    const forward = validateForward(v["forward"], `${path}.forward`, nowSeconds, p);
+    if (forward !== undefined) message.forward = forward;
+  }
+  // TG-06 (step 19): the server id of the message this one replies to, in the same chat (the capture client never sends another chat's)
+  if (v["replyTo"] !== undefined) {
+    const r = v["replyTo"];
+    if (!isRecord(r)) p.add(`${path}.replyTo`, "must be an object");
+    else {
+      onlyKeys(r, ["messageId"], `${path}.replyTo`, p);
+      const id = r["messageId"];
+      if (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0) p.add(`${path}.replyTo.messageId`, "must be a positive integer");
+      else if (typeof v["id"] === "number" && id >= v["id"]) p.add(`${path}.replyTo.messageId`, "must be an earlier message");
+      else message.replyTo = { messageId: id };
+    }
   }
   return message;
 }

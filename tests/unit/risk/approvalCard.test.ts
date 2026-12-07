@@ -120,7 +120,14 @@ describe("architecture: approval code creates nothing executable", () => {
     const bot = read("infrastructure/staging/approval-bot-role.sql"), app = read("infrastructure/staging/app-role.sql");
     expect(bot).toMatch(/GRANT SELECT ON risk_approval_cards TO/);
     expect(bot).not.toMatch(/risk_decisions|risk_approvals\b.*TO|GRANT (INSERT|UPDATE)[^;]*risk_approval/i);
-    expect(app).toMatch(/read_only text\[\] := ARRAY\[[^\]]*'risk_approvals'/);
-    expect(app).toMatch(/insert_only text\[\] := ARRAY\['risk_approval_cards'\]/);
+    // R2 closure D-R2-1: the runtime role (trader and admin sessions) holds neither table nor the approval door; the PLATFORM role (the service-key routes) reads approvals, inserts cards and calls the door
+    expect(app).toMatch(/none_for_runtime text\[\] := ARRAY\[[^\]]*'risk_approvals', 'risk_approval_cards'/);
+    expect(app).toMatch(/REVOKE EXECUTE ON FUNCTION [^;]*twins_record_risk_approval\(uuid, uuid, text, text, jsonb, text, timestamptz\) FROM :"app_role";/);
+    const platform = read("infrastructure/staging/platform-role.sql");
+    expect(platform).toMatch(/GRANT SELECT ON risk_decisions, risk_decisions_effective, risk_approvals, risk_approval_cards,/);
+    expect(platform).toMatch(/GRANT INSERT ON risk_approval_cards TO :"platform_role";/);
+    expect(platform).toMatch(/GRANT EXECUTE ON FUNCTION twins_record_risk_approval\(uuid, uuid, text, text, jsonb, text, timestamptz\)/);
+    expect(platform).not.toMatch(/GRANT (INSERT|UPDATE|DELETE)[^;]*\brisk_approvals\b/i);
+    expect(platform).not.toMatch(/GRANT (UPDATE|DELETE)[^;]*risk_approval_cards/i);
   });
 });

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Phase C (IN-04 / AR-03): launchd SUPERVISION TEMPLATE for the TWINS worker (services/worker). NOT INSTALLED by anything automatic: `up` never installs it.
+  Installed ONLY when the owner runs:  bash tools/local-persistent/twins-local.sh supervise-install --yes   (without --yes it prints what it would do and changes nothing)
+  The launcher renders the @TOKENS@ below and writes ~/Library/LaunchAgents/@LABEL@.plist (mode 0644), then `launchctl bootstrap gui/<uid>`.
+  It runs `twins-local.sh serve worker` in the FOREGROUND: the same clean environment, Keychain secrets and pinned backend as `up` (the service's own output goes to @LOGS@/worker.log,
+  the wrapper's to @LOGS@/launchd-worker.log). KeepAlive/SuccessfulExit=false: launchd restarts the service when it CRASHES (non-zero exit or a signal), never after a clean stop
+  (`down` sends SIGTERM and the service exits 0). ThrottleInterval 30 s: at most one restart every 30 seconds, so a service that cannot start does not spin.
+  RunAtLoad is @RUNATLOAD@: false by default (supervision restarts crashes; starting is still `up`); `supervise-install --yes --at-login` sets it true, so the service also starts when the owner logs in.
+  Remove: bash tools/local-persistent/twins-local.sh supervise-uninstall
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>@LABEL@</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>@ROOT@/tools/local-persistent/twins-local.sh</string>
+    <string>serve</string>
+    <string>worker</string>
+  </array>
+  <key>WorkingDirectory</key><string>@ROOT@</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>TWINS_LOCAL_INSTANCE</key><string>@INSTANCE@</string>
+  </dict>
+  <key>KeepAlive</key>
+  <dict><key>SuccessfulExit</key><false/></dict>
+  <key>RunAtLoad</key><@RUNATLOAD@/>
+  <key>ThrottleInterval</key><integer>30</integer>
+  <key>ExitTimeOut</key><integer>40</integer>
+  <key>ProcessType</key><string>Standard</string>
+  <key>StandardOutPath</key><string>@LOGS@/launchd-worker.log</string>
+  <key>StandardErrorPath</key><string>@LOGS@/launchd-worker.log</string>
+</dict>
+</plist>

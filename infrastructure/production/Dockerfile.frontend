@@ -1,0 +1,23 @@
+# TWINS web app (Next.js 15 standalone + its BFF) for the production compose (infrastructure/production/docker-compose.production.yml). Phase C; NOT built or run by this task.
+# Build from the REPOSITORY ROOT (the app imports packages/api-contracts, outside frontend/):
+#   docker build -f infrastructure/production/Dockerfile.frontend -t twins-frontend:<tag> .
+# Same digest-pinned Node 22 base as the API image (infrastructure/staging/Dockerfile). The build stage needs npm registry access; the runtime stage has no npm, no source and no dev
+# dependencies: only the traced standalone server (`output: "standalone"`), its static assets and public/.
+FROM node:22-bookworm-slim@sha256:c3de60bf2f9dd0ac6370e6117950ff62d6e339527e7472301c9c78a017978392 AS build
+ENV NEXT_TELEMETRY_DISABLED=1 NPM_CONFIG_UPDATE_NOTIFIER=false NPM_CONFIG_FUND=false NPM_CONFIG_AUDIT=false
+WORKDIR /repo
+COPY packages/api-contracts ./packages/api-contracts
+COPY frontend/package.json frontend/package-lock.json ./frontend/
+RUN cd frontend && npm ci
+COPY frontend ./frontend
+RUN cd frontend && npm run build && npm run prepare:standalone
+
+FROM node:22-bookworm-slim@sha256:c3de60bf2f9dd0ac6370e6117950ff62d6e339527e7472301c9c78a017978392
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
+WORKDIR /app
+COPY --from=build /repo/frontend/.next/standalone/ ./
+RUN chown -R root:root /app && chmod -R a-w /app
+USER node
+EXPOSE 3000
+# The runtime configuration (TWINS_API_BASE_URL, TWINS_PUBLIC_ORIGIN, TWINS_COOKIE_MODE=host) comes from compose; host mode (secure cookies, HSTS) is the default.
+CMD ["node", "frontend/server.js"]

@@ -9,6 +9,7 @@ import {
   findRedeliverableOutboxRows,
   findStuckOutboxRows,
   OUTBOX_JOB_ID,
+  OUTBOX_JOB_RETENTION,
   OUTBOX_QUEUE_JOB_NAME,
   PgIntakeOutbox,
   readOutboxRow,
@@ -161,6 +162,7 @@ export async function reconcileOutbox(db: Db, options: ReconcilerOptions): Promi
         jobId: OUTBOX_JOB_ID(row.id, row.attemptCount, row.replayCount),
         attempts: 3,
         backoff: { type: "exponential", delay: 1000 },
+        ...OUTBOX_JOB_RETENTION, // Phase C (BE-15): bounded finished-job retention, the same as the API's producer
       });
       await new PgIntakeOutbox(db).markEnqueued(row.id);
       summary.enqueued += 1;
@@ -179,15 +181,19 @@ export async function reconcileOutbox(db: Db, options: ReconcilerOptions): Promi
 }
 
 /** Runs reconcileOutbox on an interval until stopped. A failing pass is logged and the next one still runs. */
-export function startOutboxReconciler(db: Db, options: ReconcilerOptions & { intervalMs?: number }): { stop: () => void } {
+export function startOutboxReconciler(db: Db, options: ReconcilerOptions & { intervalMs?: number; tick?: <T>(name: string, intervalMs: number, fn: () => Promise<T>) => Promise<T | undefined> }): { stop: () => void } {
   let running = false;
+  const intervalMs = options.intervalMs ?? 10_000;
+  // R3: the optional tick wrapper only COUNTS the pass (ticks, failures, last success) for the process heartbeat; the pass itself is unchanged
+  const tick = options.tick ?? (<T>(_n: string, _i: number, fn: () => Promise<T>) => fn());
   const timer = setInterval(() => {
     if (running) return;
     running = true;
-    reconcileOutbox(db, options)
-      .catch((error: unknown) => options.logger.error("outbox.reconcile_failed", describeErrorSafely(error)))
+    void tick("outbox_reconciler", intervalMs, () => reconcileOutbox(db, options)
+      .catch((error: unknown) => { options.logger.error("outbox.reconcile_failed", describeErrorSafely(error)); throw error; }))
+      .catch(() => undefined)
       .finally(() => { running = false; });
-  }, options.intervalMs ?? 10_000);
+  }, intervalMs);
   timer.unref();
   return { stop: () => clearInterval(timer) };
 }

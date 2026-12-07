@@ -27,7 +27,15 @@ export interface RunContext {
   fredApiKey?: string; watch?: readonly WatchEntry[];
   holidays?: { csv: string; market: string; from: string; to: string };
   constituents?: ConstituentsInput | readonly ConstituentsInput[];
+  /**
+   * How `snapshotDir` is laid out (default `kite-snapshot`, unchanged): `kite-snapshot` = the Kite exporter's generation directory (`.snapshot-generation.json` + `ohlc.json` + `last-price.json`);
+   * `owner-feed` = the owner market feed's volume (`owner-feed.ohlc.json` + `owner-feed.last-price.json`, each replaced atomically by the API's feed refresh; 15-minute bars).
+   */
+  snapshotLayout?: SnapshotLayout;
 }
+export type SnapshotLayout = "kite-snapshot" | "owner-feed";
+export const SNAPSHOT_LAYOUTS: readonly SnapshotLayout[] = ["kite-snapshot", "owner-feed"];
+export const OWNER_FEED_FILES = { ohlc: "owner-feed.ohlc.json", last: "owner-feed.last-price.json" } as const;
 const GDELT = "https://api.gdeltproject.org/api/v2/doc/doc";
 const pad = (n: number) => String(n).padStart(2, "0");
 const gdeltTime = (d: Date) => `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}`;
@@ -51,12 +59,17 @@ const transportOf = (fetcher: Fetcher): GdeltTransport => async ({ query, since,
   return { status: 200, bodyText: body.trim() === "{}" ? '{"articles":[]}' : body };
 };
 
-function readSnapshots(dir: string): { ohlc: unknown; last: unknown } | "snapshot_incomplete" {
+/** The OHLC + last-price snapshot pair, or `snapshot_incomplete` (a missing file, a generation still being built, unparsable JSON or a wrong format). Freshness is judged later, per index. */
+export function readSnapshots(dir: string, layout: SnapshotLayout = "kite-snapshot"): { ohlc: unknown; last: unknown } | "snapshot_incomplete" {
   try {
-    const gen = JSON.parse(readFileSync(join(dir, ".snapshot-generation.json"), "utf8")) as { status?: unknown };
-    if (gen.status !== "complete") return "snapshot_incomplete";
-    const ohlc = JSON.parse(readFileSync(join(dir, "ohlc.json"), "utf8")) as { format?: unknown }, last = JSON.parse(readFileSync(join(dir, "last-price.json"), "utf8")) as { format?: unknown };
-    return ohlc.format === "twins-ohlc-v1" && last.format === "twins-last-price-v1" ? { ohlc, last } : "snapshot_incomplete";
+    let ohlcFile = "ohlc.json", lastFile = "last-price.json";
+    if (layout === "owner-feed") { ohlcFile = OWNER_FEED_FILES.ohlc; lastFile = OWNER_FEED_FILES.last; } // no generation marker: each file is replaced atomically on its own
+    else {
+      const gen = JSON.parse(readFileSync(join(dir, ".snapshot-generation.json"), "utf8")) as { status?: unknown };
+      if (gen.status !== "complete") return "snapshot_incomplete";
+    }
+    const ohlc = JSON.parse(readFileSync(join(dir, ohlcFile), "utf8")) as { format?: unknown }, last = JSON.parse(readFileSync(join(dir, lastFile), "utf8")) as { format?: unknown };
+    return ohlc?.format === "twins-ohlc-v1" && last?.format === "twins-last-price-v1" ? { ohlc, last } : "snapshot_incomplete";
   } catch { return "snapshot_incomplete"; }
 }
 const readExistingEvents = (dir: string): unknown[] => { try { const p = join(dir, FILES.calendar); return existsSync(p) ? ((JSON.parse(readFileSync(p, "utf8")) as { events?: unknown[] }).events ?? []) : []; } catch { return []; } };
@@ -77,13 +90,13 @@ export async function runProvider(name: ProviderName, ctx: RunContext, shared: {
       }
       case "calendar": { if (!fred) return skip("key_missing"); const b = await buildEconomicCalendar({ fred, now: ctx.now }); shared.events = (b.document["events"] as unknown[]) ?? []; return publish(b.document, parseEconomicCalendar, b.events); }
       case "macro": {
-        const snap = readSnapshots(ctx.snapshotDir);
+        const snap = readSnapshots(ctx.snapshotDir, ctx.snapshotLayout);
         if (snap === "snapshot_incomplete") return skip(snap);
         const b = await buildMacro({ ohlc: snap.ohlc, last: snap.last, fred, releases: shared.events ?? readExistingEvents(ctx.providersDir), now: ctx.now });
         return b === null ? skip("no_fresh_index") : publish(b.document, parseMacroContext, b.indices);
       }
       case "market-quotes": {
-        const snap = readSnapshots(ctx.snapshotDir);
+        const snap = readSnapshots(ctx.snapshotDir, ctx.snapshotLayout);
         if (snap === "snapshot_incomplete") return skip(snap);
         const b = buildMarketQuotes(snap.ohlc, snap.last, ctx.now());
         return b === null ? skip("no_fresh_index") : publish(b.document, parseQuotesFile, b.quotes);

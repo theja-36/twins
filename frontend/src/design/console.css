@@ -1,0 +1,169 @@
+/*
+ * ADMIN report pages (T2 rebuild, 5 Dec 2026): a calm back-office report style. White report pages, a plain title with one purpose line, a tab strip per area,
+ * a summary band of big figures over small labels, a filter bar above dense report tables, status chips. Everything is scoped under .cs (the admin page root,
+ * src/screens/admin/console.tsx) so nothing leaks into the trader screens. Tokens only: every text/background pair is an AA pair from tokens.css, in both themes.
+ * No external assets, no artwork: original TWINS styling.
+ */
+
+/* ── page frame ───────────────────────────────────────────────────────────── */
+.cs { display: flex; flex-direction: column; gap: var(--s5); min-width: 0; }
+.cs a.strong { color: var(--accent-ink); }
+.cs-back { display: inline-flex; align-items: center; gap: 4px; width: fit-content; font-size: var(--fs-13); color: var(--ink-3); text-decoration: none; }
+.cs-back:hover { color: var(--accent-ink); text-decoration: none; }
+.cs-back:focus-visible { outline: none; box-shadow: var(--focus); border-radius: 4px; }
+.cs-back svg { width: 14px; height: 14px; }
+.cs-top { display: flex; flex-direction: column; gap: var(--s3); padding-bottom: var(--s4); border-bottom: 1px solid var(--line); }
+.cs-top[data-tabs] { padding-bottom: 0; gap: var(--s2); }
+.cs-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s3) var(--s4); flex-wrap: wrap; }
+.cs-head-main { flex: 1 1 320px; min-width: 0; }
+.cs-eyebrow { margin-bottom: 4px; font-size: var(--fs-12); color: var(--ink-3); }
+.cs-title { margin: 0; display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; font-size: var(--fs-22); font-weight: 500; letter-spacing: -0.01em; line-height: 1.25; color: var(--ink); }
+.cs-purpose { margin: 6px 0 0; max-width: 80ch; font-size: var(--fs-13); line-height: 1.5; color: var(--ink-3); }
+.cs-head-side { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+
+/* ── area tab strip ───────────────────────────────────────────────────────── */
+.cs-tabs ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0 var(--s5); }
+.cs-tabs a { display: inline-flex; align-items: center; gap: 6px; padding: 10px 0 9px; margin-bottom: -1px; border-bottom: 2px solid transparent; font-size: var(--fs-13); color: var(--ink-2); text-decoration: none; white-space: nowrap; }
+.cs-tabs a:hover { color: var(--accent-ink); text-decoration: none; }
+.cs-tabs a:focus-visible { outline: none; box-shadow: var(--focus); border-radius: 4px; }
+.cs-tabs a[aria-current="page"] { color: var(--accent-ink); border-bottom-color: var(--accent); font-weight: 600; }
+.cs-n { min-width: 18px; height: 18px; padding: 0 6px; display: inline-grid; place-items: center; border-radius: var(--r-full); background: var(--muted); color: var(--ink-2); font-size: var(--fs-11); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* ── summary band (key figures) ──────────────────────────────────────────── */
+.cs-sum { display: flex; flex-wrap: wrap; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); }
+.cs-sum-item { flex: 1 1 168px; min-width: 0; display: flex; margin: -1px 0 0 -1px; border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+.cs-fig { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 14px 18px 16px; color: inherit; text-decoration: none; }
+a.cs-fig { cursor: pointer; transition: background var(--t) var(--ease); }
+a.cs-fig:hover { background: var(--hover); text-decoration: none; }
+a.cs-fig:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
+.cs-fig-label { display: flex; align-items: center; gap: 6px; font-size: var(--fs-12); color: var(--ink-3); }
+.cs-fig-label::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--line-2); }
+.cs-fig[data-tone="ok"] .cs-fig-label::before { background: var(--up); }
+.cs-fig[data-tone="warn"] .cs-fig-label::before { background: var(--warn); }
+.cs-fig[data-tone="bad"] .cs-fig-label::before { background: var(--down); }
+.cs-fig[data-tone="info"] .cs-fig-label::before { background: var(--accent); }
+.cs-fig-value { font-size: 24px; font-weight: 400; letter-spacing: -0.01em; line-height: 1.2; font-variant-numeric: tabular-nums; color: var(--ink); overflow-wrap: anywhere; }
+.cs-fig[data-tone="bad"] .cs-fig-value { color: var(--down); }
+.cs-fig-value[data-missing] { color: var(--ink-3); }
+.cs-fig-sub { font-size: var(--fs-12); line-height: 1.4; color: var(--ink-3); }
+
+/* ── status strip ────────────────────────────────────────────────────────── */
+.cs-status { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); flex-wrap: wrap; padding: 12px 16px; border: 1px solid var(--line); border-left: 3px solid var(--line-2); border-radius: var(--r-sm); background: var(--surface); }
+.cs-status[data-tone="ok"] { border-left-color: var(--up); }
+.cs-status[data-tone="warn"] { border-left-color: var(--warn); }
+.cs-status[data-tone="bad"] { border-left-color: var(--down); }
+.cs-status[data-tone="info"] { border-left-color: var(--accent); }
+.cs-status-text { min-width: 0; display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-15); font-weight: 500; }
+.cs-status-text p { margin: 0; }
+.cs-status-text .cs-status-sub { font-size: var(--fs-12); font-weight: 400; color: var(--ink-3); }
+.cs-status-aside { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+
+/* ── filter bar ──────────────────────────────────────────────────────────── */
+.cs-filter { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-2); }
+.cs-filter-main { min-width: 0; display: flex; align-items: center; gap: var(--s2) var(--s4); flex-wrap: wrap; }
+.cs-filter-meta { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; font-size: var(--fs-12); color: var(--ink-3); }
+.cs-rows { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ── report blocks and the shared primitives inside a report page ───────── */
+.cs-report { min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; }
+.cs-report-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s3); flex-wrap: wrap; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.cs-report-head h2 { margin: 0; font-size: var(--fs-15); font-weight: 600; }
+.cs-report-head p { margin: 2px 0 0; font-size: var(--fs-12); color: var(--ink-3); max-width: 80ch; }
+.cs-report-aside { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; font-size: var(--fs-12); color: var(--ink-3); }
+.cs-report-aside a { font-weight: 600; white-space: nowrap; }
+.cs-report-body { min-width: 0; }
+.cs-report-body > .cs-pad { padding: 12px 16px; }
+.cs .card { border-radius: var(--r-sm); box-shadow: none; }
+.cs .card-head h2 { font-size: var(--fs-15); font-weight: 600; }
+.cs .table { font-size: var(--fs-13); }
+.cs .table th { height: 36px; font-weight: 500; background: var(--surface-2); }
+.cs .table td { height: 42px; }
+.cs .section-head h2 { font-size: var(--fs-16); font-weight: 600; }
+
+/* ── job tally chips ─────────────────────────────────────────────────────── */
+.cs-tally { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.cs-chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: var(--r-full); border: 1px solid var(--line); background: var(--surface); font-size: var(--fs-12); font-weight: 400; color: var(--ink-2); white-space: nowrap; text-decoration: none; }
+a.cs-chip:hover { background: var(--hover); border-color: var(--line-2); text-decoration: none; }
+a.cs-chip:focus-visible { outline: none; box-shadow: var(--focus); }
+.cs-chip b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.cs-chip[data-run="failing"] { border-color: var(--down-line); background: var(--down-soft); }
+.cs-chip[data-run="attention"] { border-color: var(--warn-line); background: var(--warn-soft); }
+
+/* ── signal flow (a report row of steps) ─────────────────────────────────── */
+.cs-flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.cs-flow > li { min-width: 0; display: flex; border-left: 1px solid var(--line); }
+.cs-flow > li:first-child { border-left: 0; }
+.cs-flow-node { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; color: inherit; text-decoration: none; position: relative; }
+.cs-flow-node:hover { background: var(--hover); text-decoration: none; }
+.cs-flow-node:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
+.cs-flow-step { font-size: var(--fs-11); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.cs-flow-title { display: flex; align-items: center; gap: 6px; font-size: var(--fs-13); font-weight: 600; }
+.cs-flow-fig { font-size: var(--fs-22); font-weight: 400; font-variant-numeric: tabular-nums; }
+.cs-flow-sub { font-size: var(--fs-12); line-height: 1.35; color: var(--ink-3); }
+.cs-flow-node[data-run="failing"] { box-shadow: inset 0 3px 0 var(--down); }
+.cs-flow-node[data-run="attention"] { box-shadow: inset 0 3px 0 var(--warn); }
+@media (max-width: 1100px) { .cs-flow { grid-template-columns: repeat(3, minmax(0, 1fr)); } .cs-flow > li:nth-child(3n + 1) { border-left: 0; } .cs-flow > li:nth-child(n + 4) { border-top: 1px solid var(--line); } }
+@media (max-width: 640px) { .cs-flow { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cs-flow > li { border-left: 1px solid var(--line); border-top: 1px solid var(--line); } .cs-flow > li:nth-child(2n + 1) { border-left: 0; } .cs-flow > li:nth-child(-n + 2) { border-top: 0; } }
+
+/* ── report tables written by hand (job list, review queue) ──────────────── */
+.cs-tbl { width: 100%; border-collapse: collapse; font-size: var(--fs-13); }
+.cs-tbl th { padding: 9px 14px; text-align: left; font-size: var(--fs-12); font-weight: 500; color: var(--ink-3); background: var(--surface-2); border-bottom: 1px solid var(--line); white-space: nowrap; }
+.cs-tbl td { padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.cs-tbl th[data-num], .cs-tbl td[data-num] { text-align: right; font-variant-numeric: tabular-nums; }
+.cs-tbl tbody tr:last-child td { border-bottom: 0; }
+.cs-tbl tbody tr:hover td { background: var(--surface-2); }
+.cs-tbl tr[data-run="failing"] td:first-child { box-shadow: inset 3px 0 0 var(--down); }
+.cs-tbl tr[data-run="attention"] td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
+.cs-tbl .nowrap { white-space: nowrap; }
+.cs-job-name { font-weight: 600; }
+.cs-job-what { margin: 2px 0 0; font-size: var(--fs-12); color: var(--ink-3); }
+.cs-job-detail { margin: 4px 0 0; color: var(--ink); }
+.cs-tbl tr[data-run="off"] .cs-job-detail, .cs-tbl tr[data-run="unknown"] .cs-job-detail { color: var(--ink-3); }
+.cs-tech { margin-top: 6px; font-size: var(--fs-12); }
+.cs-tech summary { width: fit-content; cursor: pointer; color: var(--accent-ink); font-weight: 600; }
+.cs-tech summary:focus-visible { outline: none; box-shadow: var(--focus); border-radius: 4px; }
+.cs-tech dl { margin: 6px 0 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; padding: 8px 10px; border-radius: 6px; background: var(--muted); }
+.cs-tech dl > div { display: contents; }
+.cs-tech dt { color: var(--ink-3); }
+.cs-tech dd { margin: 0; font-family: var(--mono); overflow-wrap: anywhere; }
+.cs-acts { display: flex; align-items: center; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+.cs-review { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.cs-levels { display: flex; flex-direction: column; gap: 2px; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  .cs-tbl thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .cs-tbl, .cs-tbl tbody, .cs-tbl tr, .cs-tbl td { display: block; width: auto; }
+  .cs-tbl tr { padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .cs-tbl tbody tr:last-child { border-bottom: 0; }
+  .cs-tbl td { padding: 4px 14px; border-bottom: 0; text-align: left; }
+  .cs-tbl td[data-num] { text-align: left; }
+  .cs-tbl td[data-label]::before { content: attr(data-label) ": "; color: var(--ink-3); font-size: var(--fs-12); }
+  .cs-tbl tr[data-run="failing"] td:first-child, .cs-tbl tr[data-run="attention"] td:first-child { box-shadow: none; }
+  .cs-tbl tr[data-run="failing"] { box-shadow: inset 3px 0 0 var(--down); }
+  .cs-tbl tr[data-run="attention"] { box-shadow: inset 3px 0 0 var(--warn); }
+  .cs-acts { justify-content: flex-start; }
+}
+
+/* ── safety switches (a two-column report) ───────────────────────────────── */
+.cs-switches { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cs-switches > li { min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.cs-switches > li:nth-child(2n) { border-left: 1px solid var(--line); }
+.cs-switches > li:nth-last-child(-n + 2) { border-bottom: 0; }
+.cs-switches .cs-sw-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
+.cs-switches .cs-sw-name { font-weight: 600; font-size: var(--fs-13); }
+.cs-switches p { margin: 0; font-size: var(--fs-12); color: var(--ink-3); }
+@media (max-width: 640px) { .cs-switches { grid-template-columns: 1fr; } .cs-switches > li:nth-child(2n) { border-left: 0; } .cs-switches > li:nth-last-child(2) { border-bottom: 1px solid var(--line); } }
+
+/* ── "needs you" list and two-up report grid ─────────────────────────────── */
+.cs-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); align-items: start; }
+@media (max-width: 900px) { .cs-two { grid-template-columns: 1fr; } }
+.cs-needs { list-style: none; margin: 0; padding: 0; }
+.cs-needs > li { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s3); padding: 10px 16px; border-bottom: 1px solid var(--line); min-width: 0; }
+.cs-needs > li:last-child { border-bottom: 0; }
+.cs-needs .cs-need-main { min-width: 0; flex: 1; }
+.cs-needs .cs-need-title { font-size: var(--fs-13); font-weight: 600; }
+.cs-needs .cs-need-sub { margin-top: 2px; font-size: var(--fs-12); color: var(--ink-3); }
+.cs-needs .cs-need-aside { flex: none; display: flex; align-items: center; gap: var(--s2); }
+
+/* ── page notes ──────────────────────────────────────────────────────────── */
+.cs-note { margin: 0; font-size: var(--fs-12); color: var(--ink-3); }
+.cs-pager { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }

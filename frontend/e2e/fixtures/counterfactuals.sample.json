@@ -1,0 +1,125 @@
+{
+ "_note": "Captured from the REAL route GET /counterfactuals by tests/integration/auth/counterfactualsApi.test.ts (R5_CAPTURE=1): two traders' own responses. Synthetic fixture bars, labelled fixture-ohlc. HYPOTHETICAL results of decisions not taken.",
+ "traderA": {
+  "kind": "HYPOTHETICAL",
+  "version": "counterfactual-plan-v1",
+  "summary": {
+   "total": 1,
+   "byStatus": {
+    "TARGET_1": 1
+   },
+   "concluded": 1,
+   "notEntered": 0,
+   "notMeasurable": 0,
+   "meanRGross": 2,
+   "targetShare": 1,
+   "enoughToRead": false
+  },
+  "counterfactuals": [
+   {
+    "id": "f1ef51f9-306d-40ab-83cf-6e8aca45d95e",
+    "decisionId": "23ade58a-dc0d-4740-a6c5-b39b64a1c1d4",
+    "evaluatedAt": "2026-11-28T06:52:15.959Z",
+    "plan": {
+     "underlying": "TD303A746",
+     "exchange": "NSE",
+     "side": "BUY",
+     "setup": "BREAKOUT",
+     "entryLow": 100,
+     "entryHigh": 100,
+     "stopLoss": 98,
+     "targets": [
+      104,
+      108,
+      112
+     ],
+     "decidedAt": "2026-11-28T06:52:15.780Z"
+    },
+    "status": "TARGET_1",
+    "reason": null,
+    "entry": {
+     "at": "2026-11-28T06:52:16.000Z",
+     "price": 100
+    },
+    "exit": {
+     "at": "2026-11-28T07:07:16.000Z",
+     "price": 104,
+     "reason": "TARGET_1"
+    },
+    "rGross": 2,
+    "barsHeld": 2,
+    "ambiguous": false,
+    "intervalSeconds": 900,
+    "horizonBars": 20,
+    "decisionState": "REJECTED",
+    "source": "fixture-ohlc"
+   }
+  ],
+  "notes": [
+   "Hypothetical: what each plan WOULD have done had you taken it, on the bars that followed. It is not your performance and is never added to it.",
+   "R is gross, in units of the plan's risk from the would-be fill to its stop: before costs, slippage and sizing. Partial bookings are not modelled; the first target closes the whole plan.",
+   "With fewer than 20 concluded plans the figures are shown, not read as evidence."
+  ]
+ },
+ "traderB": {
+  "kind": "HYPOTHETICAL",
+  "version": "counterfactual-plan-v1",
+  "summary": {
+   "total": 1,
+   "byStatus": {
+    "STOPPED": 1
+   },
+   "concluded": 1,
+   "notEntered": 0,
+   "notMeasurable": 0,
+   "meanRGross": -1,
+   "targetShare": 0,
+   "enoughToRead": false
+  },
+  "counterfactuals": [
+   {
+    "id": "f5458c98-1993-456c-8a61-af29bcfcee24",
+    "decisionId": "fa320a41-7c52-42b3-a144-422f958b6a80",
+    "evaluatedAt": "2026-11-28T06:52:15.961Z",
+    "plan": {
+     "underlying": "T34B19E43",
+     "exchange": "NSE",
+     "side": "BUY",
+     "setup": "BREAKOUT",
+     "entryLow": 100,
+     "entryHigh": 100,
+     "stopLoss": 98,
+     "targets": [
+      104,
+      108,
+      112
+     ],
+     "decidedAt": "2026-11-28T06:52:15.822Z"
+    },
+    "status": "STOPPED",
+    "reason": null,
+    "entry": {
+     "at": "2026-11-28T06:52:16.000Z",
+     "price": 100
+    },
+    "exit": {
+     "at": "2026-11-28T07:07:16.000Z",
+     "price": 98,
+     "reason": "STOP"
+    },
+    "rGross": -1,
+    "barsHeld": 2,
+    "ambiguous": false,
+    "intervalSeconds": 900,
+    "horizonBars": 20,
+    "decisionState": "REJECTED",
+    "source": "fixture-ohlc"
+   }
+  ],
+  "notes": [
+   "Hypothetical: what each plan WOULD have done had you taken it, on the bars that followed. It is not your performance and is never added to it.",
+   "R is gross, in units of the plan's risk from the would-be fill to its stop: before costs, slippage and sizing. Partial bookings are not modelled; the first target closes the whole plan.",
+   "With fewer than 20 concluded plans the figures are shown, not read as evidence."
+  ]
+ }
+}

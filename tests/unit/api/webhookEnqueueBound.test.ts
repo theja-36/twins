@@ -93,7 +93,7 @@ describe("Redis never becomes ready (real client + BullMQ queue against a closed
       for (const leak of ["127.0.0.1", "redis://", "connect ECONN"]) expect(logs).not.toContain(leak); // logs: no host/URL/message text
       const redisErrors = ctx.records.filter((x) => x.event === "api.redis.error");
       expect(redisErrors.length).toBeGreaterThanOrEqual(1); // diagnostics are recorded (rate-limited), as codes only
-      const allowed = new Set(["ts", "level", "event", "service", "errorCode", "errorName", "suppressedSinceLast"]);
+      const allowed = new Set(["ts", "level", "event", "service", "errorCode", "errorName", "suppressedSinceLast", "queue"]); // "queue": the fixed name of the queue whose connection failed (step 45 error listeners), never a host or message
       for (const r of redisErrors) expect(Object.keys(r).every((k) => allowed.has(k))).toBe(true);
       expect(ctx.records.filter((r) => r.event === "outbox.enqueue_failed_but_durable")).toHaveLength(3);
       expect(events(ctx.records)).not.toContain("outbox.enqueued");

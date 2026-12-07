@@ -6,7 +6,7 @@
     "module": "ESNext",
     "moduleResolution": "Bundler"
   },
-  "references": [
+  "references": [{ "path": "../../packages/brokers" }, { "path": "../../packages/webintel" }, 
     { "path": "../../packages/risk" },
     { "path": "../../packages/alerting" },
     { "path": "../../packages/stop-loss" },

@@ -69,3 +69,27 @@ Reason codes: `sized_within_risk_budget`, `sized_capital_limited`, `capital_inva
 * Capital is a configured number, not read from a broker (no broker integration). Affordability uses full notional (cash basis); futures margin is not modelled.
 * The recorder treats a verified options contract from a *test fixture* like any verified contract (the fixture flag is not inspected); production has no such master.
 * Existing historical decisions are not retroactively sized.
+
+## 10. Real terms and fees the administrator must enter (status 19 November 2026)
+
+Since migration 0070 (applied to `localhost:3300` on 19 November), sizing reads instrument terms and fee schedules that an administrator enters on **Platform Datasets** (`/admin/datasets`). The table is empty on the instance, so every candidate is still "no instrument specification". A row without an official reference is stored and used, but sizing stays RESTRICTED. Nothing below has been entered, and no value is supplied by the product.
+
+The forms were checked end to end on a throwaway instance on 19 November (validation, save, "decides today", restricted marking, fee schedule listing).
+
+**What is needed for the first real candidates (NSE index derivatives, NIFTY and BANKNIFTY):**
+
+| Field | Per | Official source to read it from | What TWINS already knows (not a reference) |
+|---|---|---|---|
+| Lot size | underlying and instrument type (future, option) | the NSE F&O circular revising index market lots (search found `NSE/FAOP/70616`, 3 October 2025, effective from the December 2025 / January 2026 expiries) | Kite's instrument list of 19 November shows NIFTY 65 and BANKNIFTY 30 on every listed expiry. Provider-listed, so restricted until the circular is named |
+| Tick size | underlying and instrument type | NSE contract specifications for index futures and options | none |
+| Freeze quantity | underlying | the latest NSE circular on quantity freeze limits for indices (search found `NSE/FAOP/76693`, effective 5 October 2026, superseding earlier 2026 limits) | none |
+| Exchange transaction charge | segment (`NFO_OPT`, `NFO_FUT`) | the latest NSE circular on transaction charges (search found `NSE/FA/73061`, 27 February 2026, effective 1 March 2026) | none |
+| Securities transaction tax (sell side, and buy side if any) | segment | the Finance Act in force / CBDT notification | none |
+| Stamp duty (buy side) | segment | the Indian Stamp Act schedule as amended for exchange transactions | none |
+| Regulator (SEBI turnover) fee | segment | SEBI's fee regulation in force | none |
+| GST rate | segment | the GST rate on brokerage and exchange charges | none |
+| Brokerage | segment | **your own broker's** published rate card (for Kite, Zerodha's brokerage page) | none |
+
+**Not checked:** the circular numbers above came from a web search on 19 November; the NSE archive did not answer when fetched, so none of them was opened and **no value was read from them**. Open each document, enter the values exactly as printed, and put its number and date in "Official reference".
+
+Until these rows exist, sizing answers `SPEC_UNAVAILABLE`. With rows but no reference, it sizes and marks the result RESTRICTED. An index named without a contract is never sized (decision D22).

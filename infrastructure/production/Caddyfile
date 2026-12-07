@@ -1,0 +1,28 @@
+# Phase C (production compose): the ONE public entry point. TLS is terminated here; Caddy obtains and renews the certificate itself (ACME, Let's Encrypt) for the host name in
+# TWINS_HOSTNAME (production.env), and the ACME account e-mail is TWINS_ACME_EMAIL. Nothing else in the stack publishes a port.
+# Routing: EVERYTHING goes to the web app (Next.js + its BFF), which talks to the API on the private network. The API itself is NOT routed publicly: the browser only ever sees the BFF.
+# The Telegram webhook (POST /webhooks/telegram on the API) is deliberately NOT routed; enabling it is a separate owner decision (uncomment the block below and set its secret).
+{
+	email {$TWINS_ACME_EMAIL}
+	# admin API off: nothing may reconfigure the proxy at runtime
+	admin off
+}
+
+{$TWINS_HOSTNAME} {
+	encode zstd gzip
+	# security headers the app does not set itself (it sets CSP, HSTS in host mode and the rest; see frontend/next.config.mjs and src/middleware.ts)
+	header -Server
+	# Liveness of the edge itself, for an external uptime monitor (reveals nothing).
+	respond /edge-health 200
+	# @telegram path /webhooks/telegram
+	# reverse_proxy @telegram api:4000
+	reverse_proxy frontend:3000 {
+		header_up X-Forwarded-Proto https
+		health_uri /login
+		health_interval 30s
+	}
+	log {
+		output stdout
+		format json
+	}
+}

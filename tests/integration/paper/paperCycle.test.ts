@@ -56,7 +56,7 @@ describe("paper cycle", () => {
   });
   it("refuses to run with LIVE_TRADING on, outside paper mode, or with the kill switch set", async () => {
     const p = prices("X", () => NOW);
-    await expect(runPaperCycle(db(), { config: cfg(), prices: p, env: { LIVE_TRADING: "true" } })).rejects.toThrow();
+    await expect(runPaperCycle(db(), { config: cfg(), prices: p, env: { LIVE_TRADING: "TRUE" } })).rejects.toThrow(); // malformed (the well-formed master switch "true" leaves paper running: owner decision 5 Dec 2026)
     await expect(runPaperCycle(db(), { config: cfg(), prices: p, env: { TRADING_MODE: "live" } })).rejects.toThrow();
     state.set({ KILL_SWITCH_ACTIVE: true });
     await expect(runPaperCycle(db(), { config: cfg(), prices: p, env })).rejects.toThrow();

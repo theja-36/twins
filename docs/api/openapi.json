@@ -46,6 +46,29 @@
         }
       }
     },
+    "/health/ready": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Readiness (no auth, no detail): database, Redis and migrations at this code's head",
+        "responses": {
+          "200": {
+            "description": "{ status: \"ready\" }",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "{ status: \"not_ready\" } (which check failed is logged, never returned)"
+          }
+        }
+      }
+    },
     "/health/status": {
       "get": {
         "tags": [

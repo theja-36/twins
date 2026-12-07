@@ -4,6 +4,7 @@
  */
 import { randomLetters } from "../../support/randomLetters";
 import { requireTestDatabaseUrl } from "../targetConfig";
+import { platformTestDb, releasePlatformTestDb } from "../support/rolePools";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterAll, describe, expect, it } from "vitest";
@@ -35,6 +36,7 @@ marketDataProviders.register(YAHOO_PROVIDER_NAME, offlineMarket);
 
 const db = createDb(requireTestDatabaseUrl());
 afterAll(async () => {
+  await releasePlatformTestDb();
   await (db as unknown as { $client: { end: () => Promise<void> } }).$client.end();
 });
 
@@ -58,13 +60,14 @@ function job(channel: string, externalId: string, rawText: string) {
     },
   } as never;
 }
-async function run(rawText: string, opts: { channel?: string; id?: string; master?: ReturnType<typeof fixtureMaster> } = {}) {
+async function run(rawText: string, opts: { channel?: string; id?: string; master?: ReturnType<typeof fixtureMaster>; marketRefresh?: "off" | "yahoo" } = {}) {
   const channel = opts.channel ?? `chan-${randomUUID()}`;
   const id = opts.id ?? String(Math.floor(Math.random() * 1e9));
   const records: LogRecord[] = [];
   const outcome = await processTelegramJob(job(channel, id, rawText), "oc-test", db, {
     logger: createStructuredLogger((r) => records.push(r)),
     ...(opts.master ? { optionsMaster: opts.master } : {}),
+    ...(opts.marketRefresh ? { marketRefresh: opts.marketRefresh } : {}),
   });
   const [source] = await db.select().from(schema.telegramSources).where(eq(schema.telegramSources.channelIdentifier, channel));
   const [message] = source ? await db.select().from(schema.telegramMessages).where(and(eq(schema.telegramMessages.telegramSourceId, source.id), eq(schema.telegramMessages.externalMessageId, id))) : [];
@@ -130,11 +133,23 @@ describe("accidental external market-data requests are blocked before transport"
     marketDataProviders.register(YAHOO_PROVIDER_NAME, new YahooFinanceAdapter());
     try {
       const before = networkGuardStats().blocked.length;
-      const r = await run(`BUY GUARD${randomLetters(5)} @ 100 SL 95 TGT 110`);
+      const r = await run(`BUY GUARD${randomLetters(5)} @ 100 SL 95 TGT 110`, { marketRefresh: "yahoo" }); // the refresh is OFF by default (26 Nov 2026): opt in to prove the guard
       expect(r.outcome.outcome).toMatch(/validation_created|validation_already_existed/); // local processing completed
       const refused = networkGuardStats().blocked.slice(before);
       expect(refused.length).toBeGreaterThanOrEqual(1);
       expect(refused.every((a) => a.host.endsWith("finance.yahoo.com") && a.via === "fetch")).toBe(true);
+    } finally {
+      marketDataProviders.register(YAHOO_PROVIDER_NAME, offlineMarket);
+    }
+  }, 30_000);
+  it("with the refresh OFF (the default since 26 Nov 2026), no market-data request is even attempted, and the job still completes", async () => {
+    marketDataProviders.register(YAHOO_PROVIDER_NAME, new YahooFinanceAdapter());
+    try {
+      const before = networkGuardStats().blocked.length;
+      const r = await run(`BUY QUIET${randomLetters(5)} @ 100 SL 95 TGT 110`);
+      expect(r.outcome.outcome).toMatch(/validation_created|validation_already_existed/);
+      expect(networkGuardStats().blocked.slice(before)).toEqual([]);
+      expect(r.records.map((x) => x.event)).toContain("worker.market_context.refresh_disabled");
     } finally {
       marketDataProviders.register(YAHOO_PROVIDER_NAME, offlineMarket);
     }
@@ -183,7 +198,7 @@ describe("database guarantees", () => {
 
 describe("GET /options-claims/:messageId", () => {
   const app = async () =>
-    buildApp({ apiKey: API_KEY, telegramWebhookSecret: WEBHOOK_SECRET, telegramQueue: { add: async () => ({ id: "unused" }) } as never, db, logger: false, structuredLogger: createStructuredLogger(() => undefined) });
+    buildApp({ apiKey: API_KEY, telegramWebhookSecret: WEBHOOK_SECRET, telegramQueue: { add: async () => ({ id: "unused" }) } as never, db, platformDb: await platformTestDb(), logger: false, structuredLogger: createStructuredLogger(() => undefined) });
   const auth = { authorization: `Bearer ${API_KEY}` };
 
   it("requires the bearer token (401 without/with a wrong token) before touching the database", async () => {
@@ -236,7 +251,7 @@ describe("GET /options-claims/:messageId", () => {
 
 describe("read-only viewer against the real API route (loopback only)", () => {
   it("shows the stored result end to end; 401 without the token", async () => {
-    const api = await buildApp({ apiKey: API_KEY, telegramWebhookSecret: WEBHOOK_SECRET, telegramQueue: { add: async () => ({ id: "unused" }) } as never, db, logger: false, structuredLogger: createStructuredLogger(() => undefined) });
+    const api = await buildApp({ apiKey: API_KEY, telegramWebhookSecret: WEBHOOK_SECRET, telegramQueue: { add: async () => ({ id: "unused" }) } as never, db, platformDb: await platformTestDb(), logger: false, structuredLogger: createStructuredLogger(() => undefined) });
     await api.listen({ port: 0, host: "127.0.0.1" });
     const apiPort = (api.server.address() as { port: number }).port;
     const viewer = createViewerServer({ apiBase: `http://127.0.0.1:${apiPort}`, port: 0, log: () => undefined });

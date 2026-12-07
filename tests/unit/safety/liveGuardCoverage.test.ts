@@ -29,7 +29,7 @@ function composeEntries(): Record<string, string> {
 const entries = composeEntries();
 
 /** Runnable entry points that are not compose services. Each must enforce the guard too. */
-const EXTRA_ENTRIES = ["tools/t1-feasibility/t1_check.py", "apps/web/src/server.ts", "scripts/options-preview.ts", "scripts/options-import-dhan.ts", "scripts/options-demo.ts"];
+const EXTRA_ENTRIES = ["tools/t1-feasibility/t1_check.py", "apps/web/src/server.ts", "scripts/options-preview.ts", "scripts/options-import-dhan.ts", "scripts/options-import-kite.ts", "scripts/options-demo.ts"];
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
 const isPython = (p: string) => p.endsWith(".py");
 
@@ -119,6 +119,7 @@ const STARTS: Array<{ name: string; cmd: string; args: string[]; control?: { env
   { name: "options viewer", cmd: "node", args: ["--import", "tsx", join(ROOT, "apps/web/src/server.ts")] },
   { name: "options-preview", cmd: "node", args: ["--import", "tsx", "scripts/options-preview.ts"] },
   { name: "options-import-dhan", cmd: "node", args: ["--import", "tsx", "scripts/options-import-dhan.ts"] },
+  { name: "options-import-kite", cmd: "node", args: ["--import", "tsx", "scripts/options-import-kite.ts"] },
   { name: "options-demo", cmd: "node", args: ["--import", "tsx", "scripts/options-demo.ts"] },
   { name: "safety-control", cmd: "node", args: ["--import", "tsx", join(ROOT, "scripts/ops/safety-control.ts"), "status"], control: { notStatus: 81 } },
   { name: "audit-verify", cmd: "node", args: ["--import", "tsx", join(ROOT, "scripts/ops/verify-audit-chain.ts")], control: { notStatus: 81 } },
@@ -134,13 +135,13 @@ const start = (s: (typeof STARTS)[number], env: Record<string, string>) =>
 
 describe("LIVE_TRADING guard coverage: every process refuses to start in live configuration", () => {
   for (const s of STARTS) {
-    it(`${s.name}: LIVE_TRADING=true -> exit 81, one content-free line, nothing else`, () => {
-      const r = start(s, { LIVE_TRADING: "true", TRADING_MODE: "live" });
+    it(`${s.name}: a malformed live configuration -> exit 81, one content-free line, nothing else`, () => {
+      const r = start(s, { LIVE_TRADING: "yes", TRADING_MODE: "live" });
       expect(r.status).toBe(81);
       expect(r.stdout).toBe("");
       const lines = r.stderr.trim().split("\n");
       expect(lines).toHaveLength(1);
-      expect(JSON.parse(must(lines[0]))).toMatchObject({ event: "live_guard.refused", reasons: ["live_trading_not_false", "trading_mode_not_permitted"] });
+      expect(JSON.parse(must(lines[0]))).toMatchObject({ event: "live_guard.refused", reasons: ["live_trading_malformed", "trading_mode_not_permitted"] });
     }, 60_000);
 
     it(`${s.name}: an ambiguous value (LIVE_TRADING=TRUE) is refused too`, () => {

@@ -20,6 +20,7 @@ import { buildApp } from "../../support/apiWithTestPolicy";
 import { memoryOutbox } from "../../support/memoryOutbox";
 import { validIntelligence } from "../../support/intelligenceFixtures";
 import { requireTestDatabaseUrl } from "../targetConfig";
+import { platformTestDb, releasePlatformTestDb } from "../support/rolePools";
 import { must } from "../runtime/harness";
 import { healthy, OPEN_NOW, syntheticProvider } from "./gates";
 
@@ -40,7 +41,7 @@ beforeAll(() => {
   configureRuntimeState({ source, ttlMs: 0, failureTtlMs: 0 });
 });
 afterEach(() => { source.set({ INTAKE_ENABLED: true, KILL_SWITCH_ACTIVE: false }); source.failWith(null); });
-afterAll(async () => { await handle?.close(); await pool.end(); });
+afterAll(async () => { await releasePlatformTestDb(); await handle?.close(); await pool.end(); });
 
 const openLimits = () => loadPortfolioConfig({ TWINS_PORTFOLIO_MAX_TOTAL_RISK_PCT: "100", TWINS_PORTFOLIO_MAX_MARKET_RISK_PCT: "100", TWINS_PORTFOLIO_MAX_GROUP_RISK_PCT: "100", TWINS_PORTFOLIO_MAX_UNDERLYING_RISK_PCT: "100", TWINS_PORTFOLIO_MAX_EXPIRY_RISK_PCT: "100", TWINS_PORTFOLIO_MAX_ACTIVE: "9999", TWINS_PORTFOLIO_MAX_ACTIVE_PER_GROUP: "9999", TWINS_PORTFOLIO_MAX_ACTIVE_PER_UNDERLYING: "9999", TWINS_PORTFOLIO_MAX_ACTIVE_PER_EXPIRY: "9999", TWINS_PORTFOLIO_CORRELATION_GROUPS: "NONE" });
 const pfOpts = { config: openLimits(), capital: CAPITAL };
@@ -341,7 +342,7 @@ describe("approvals are immutable and tamper-evident", () => {
 });
 
 describe("the service / API path (operator identity, bearer token)", () => {
-  const app = async () => buildApp({ apiKey: API_KEY, telegramWebhookSecret: "itest-webhook-secret-0123456789", intakeOutbox: memoryOutbox(), telegramQueue: { add: async () => ({ id: "x" }) }, db: db() });
+  const app = async () => buildApp({ apiKey: API_KEY, telegramWebhookSecret: "itest-webhook-secret-0123456789", intakeOutbox: memoryOutbox(), telegramQueue: { add: async () => ({ id: "x" }) }, db: db(), platformDb: await platformTestDb() }); // R2 closure D-R2-1: the service-key routes run as the REAL platform role
   const auth = { authorization: `Bearer ${API_KEY}` };
   it("recordRiskApproval records, reports duplicates and refusals, and validates its input", async () => {
     const id = await approvedOne();
@@ -410,9 +411,10 @@ describe("the service / API path (operator identity, bearer token)", () => {
 });
 
 describe("restricted roles (the real role scripts, applied in a transaction that is rolled back)", () => {
-  const BOT = "twins_bot", APP = "twins_app";
+  const BOT = "twins_bot", APP = "twins_app", PLATFORM = "twins_platform";
   const botSql = readFileSync("infrastructure/staging/approval-bot-role.sql", "utf8").replaceAll(':"bot_role"', `"${BOT}"`);
   const appSql = readFileSync("infrastructure/staging/app-role.sql", "utf8").replaceAll(':"app_role"', `"${APP}"`).replaceAll(":'app_role'", `'${APP}'`);
+  const platformSql = readFileSync("infrastructure/staging/platform-role.sql", "utf8").replaceAll(':"platform_role"', `"${PLATFORM}"`).replaceAll(":'platform_role'", `'${PLATFORM}'`);
   const client = new pg.Client({ connectionString: DATABASE_URL });
   let sp = 0, decisionId = "", cardId = "";
   async function as<T>(role: string, fn: () => Promise<T>): Promise<T> {
@@ -425,14 +427,16 @@ describe("restricted roles (the real role scripts, applied in a transaction that
     decisionId = await approvedOne();
     cardId = (await createApprovalCard(db(), decisionId)).cardId;
     await client.connect();
-    for (const r of [BOT, APP]) if ((await client.query("select 1 from pg_roles where rolname = $1", [r])).rowCount) throw new Error(`a role named ${r} already exists in this cluster; refusing to run`);
+    for (const r of [BOT, APP, PLATFORM]) if ((await client.query("select 1 from pg_roles where rolname = $1", [r])).rowCount) throw new Error(`a role named ${r} already exists in this cluster; refusing to run`);
     await client.query("begin");
     await client.query(`create role ${BOT} login`);
     await client.query(`create role ${APP} login`);
+    await client.query(`create role ${PLATFORM} login`);
     await client.query(botSql);
     // app-role.sql contains DO blocks and psql variables; run it statement by statement as the existing role tests do
     const doBlock = must(/DO \$\$[\s\S]*?\$\$;/.exec(appSql))[0];
     for (const st of [...appSql.replace(doBlock, "").split(/;\s*\n/), doBlock.replace(/;$/, "")].map((x) => x.split("\n").filter((l) => !l.trim().startsWith("--")).join("\n").trim()).filter(Boolean)) await client.query(st);
+    await client.query(platformSql); // R2 closure D-R2-1 (one multi-statement simple query)
   });
   afterAll(async () => { await client.query("rollback").catch(() => undefined); await client.end().catch(() => undefined); });
 
@@ -458,15 +462,20 @@ describe("restricted roles (the real role scripts, applied in a transaction that
     expect(out).toEqual({ marked: true, tapped: "recorded" });
     expect(await code(BOT, "select count(*) from risk_approvals")).toBe("42501");
   });
-  it("the runtime role can create cards and call the approval function, but can neither INSERT approvals nor change a card", async () => {
-    expect(await code(APP, "select count(*) from risk_approvals")).toBe("ok");
-    expect(await code(APP, "insert into risk_approvals (id, risk_decision_id, decision_version, action, actor, actor_context, decision_snapshot, evidence_references) values (gen_random_uuid(), $1, 4, 'REJECT', 'operator:x', '{}', '{\"x\":1}', '{}')", [decisionId])).toBe("42501");
-    expect(await code(APP, "update risk_approvals set reason = 'x'")).toBe("42501");
-    expect(await code(APP, "update risk_approval_cards set state = 'expired'")).toBe("42501");
-    expect(await code(APP, "delete from risk_approval_cards")).toBe("42501");
-    expect(await code(APP, "select twins_risk_card_mark_sent(gen_random_uuid(), 1::bigint, 'x')")).toBe("42501"); // the bot's doors are not the runtime role's
-    expect(await code(APP, "select twins_risk_card_expire_due()")).toBe("42501");
-    expect(await code(APP, "select twins_record_risk_approval(gen_random_uuid(), null, 'REJECT', 'operator:x', '{}'::jsonb, 'r', null)")).toBe("ok");
+  it("R2 closure D-R2-1: the PLATFORM role (the service-key routes) reads approvals and cards, creates cards and calls the approval function, but can neither INSERT approvals nor change a card", async () => {
+    expect(await code(PLATFORM, "select count(*) from risk_approvals")).toBe("ok");
+    expect(await code(PLATFORM, "select count(*) from risk_approval_cards")).toBe("ok");
+    expect(await code(PLATFORM, "insert into risk_approvals (id, risk_decision_id, decision_version, action, actor, actor_context, decision_snapshot, evidence_references) values (gen_random_uuid(), $1, 4, 'REJECT', 'operator:x', '{}', '{\"x\":1}', '{}')", [decisionId])).toBe("42501");
+    expect(await code(PLATFORM, "update risk_approvals set reason = 'x'")).toBe("42501");
+    expect(await code(PLATFORM, "update risk_approval_cards set state = 'expired'")).toBe("42501");
+    expect(await code(PLATFORM, "delete from risk_approval_cards")).toBe("42501");
+    expect(await code(PLATFORM, "select twins_risk_card_mark_sent(gen_random_uuid(), 1::bigint, 'x')")).toBe("42501"); // the bot's doors are not the platform role's
+    expect(await code(PLATFORM, "select twins_risk_card_expire_due()")).toBe("42501");
+    expect(await code(PLATFORM, "select twins_record_risk_approval(gen_random_uuid(), null, 'REJECT', 'operator:x', '{}'::jsonb, 'r', null)")).toBe("ok");
+  });
+  it("R2 closure D-R2-1: the ordinary RUNTIME role (trader and admin sessions) reaches no part of the operator book and cannot call the approval function", async () => {
+    for (const sql of ["select count(*) from risk_approvals", "select count(*) from risk_approval_cards", "select count(*) from risk_decisions", "select count(*) from risk_decisions_effective", "select count(*) from paper_trades", "select count(*) from loss_events", "select count(*) from circuit_breaker_events", "select count(*) from agent_runs",
+      "insert into risk_approval_cards (id) values (gen_random_uuid())", "select twins_record_risk_approval(gen_random_uuid(), null, 'REJECT', 'operator:x', '{}'::jsonb, 'r', null)", "select twins_risk_card_expire_due()"]) expect(await code(APP, sql), sql).toBe("42501");
   });
   it("nobody else can call the approval functions (no PUBLIC execute)", async () => {
     expect((await client.query("select has_function_privilege('public', 'twins_record_risk_approval(uuid,uuid,text,text,jsonb,text,timestamptz)', 'EXECUTE') as e")).rows[0]?.e).toBe(false);

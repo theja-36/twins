@@ -1,0 +1,19 @@
+--- infrastructure/vps-hostinger/Caddyfile.twins-site.proposed
++++ infrastructure/vps-hostinger/kits/caddy-client-ip/Caddyfile.twins-site.client-ip.proposed
+@@ -1,4 +1,4 @@
+-# PROPOSED, NOT APPLIED: ONE additive site block for the EXISTING hos-caddy (hermes-os, network_mode host, /opt/hermes-os/caddy/Caddyfile).
++# PROPOSED, NOT APPLIED (kit caddy-client-ip, gaps SA-01/SA-19): ONE additive site block for the EXISTING hos-caddy (hermes-os, network_mode host, /opt/hermes-os/caddy/Caddyfile).
+ # Applying it is an OWNER-APPROVED step (docs/twins/VPS_DEPLOYMENT_RUNBOOK.md, "Caddy site block"): append this block (with TWINS_HOSTNAME replaced by the real name, whose DNS A/AAAA
+ # record already points at the VPS), validate, then RELOAD (not restart) hos-caddy. Nothing else in the hermes-os Caddyfile changes; the existing site srv1789481.hstgr.cloud is untouched.
+ #   cp -p /opt/hermes-os/caddy/Caddyfile /opt/hermes-os/caddy/Caddyfile.before-twins-$(date -u +%Y%m%dT%H%M%SZ)
+@@ -15,6 +15,10 @@
+ 	header -Server
+ 	reverse_proxy 127.0.0.1:3180 {
+ 		header_up X-Forwarded-Proto https
++		# SA-01: the visitor's address, as Caddy resolved it ({client_ip}: the TCP peer, or CF-Connecting-IP when the peer is a trusted Cloudflare edge; see the
++		# global `servers` options in CADDY_CLIENT_IP_CHANGE.md). header_up REPLACES any X-Twins-Client-Ip a visitor sends, so it cannot be spoofed through Caddy.
++		# twins-web reads it with TWINS_TRUST_PROXY_HEADER=x-twins-client-ip (frontend/src/bff/throttle.ts clientKey: one throttle bucket per address).
++		header_up X-Twins-Client-Ip {client_ip}
+ 		health_uri /login
+ 		health_interval 30s
+ 		# the web app answers 307 to Host 127.0.0.1:3180 (loopback origin redirect); check with the public host name

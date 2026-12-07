@@ -23,10 +23,19 @@
       "path": "../../packages/risk"
     },
     {
+      "path": "../../packages/opportunity"
+    },
+    {
       "path": "../../packages/alerting"
     },
     {
+      "path": "../../packages/audit-chain"
+    },
+    {
       "path": "../../packages/shared"
+    },
+    {
+      "path": "../../packages/dataquality"
     }
   ],
   "include": [

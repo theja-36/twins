@@ -1,0 +1,2011 @@
+{
+ "_note": "R3 Operations Centre fixtures. 'real' = the REAL API output (buildApp, real roles, real sessions, synthetic data) captured by tests/integration/api-contracts/r3OpsShapes.test.ts with R3_CAPTURE and parsed by the strict relay schemas; arrays trimmed. 'variants' = TEST-ONLY edits of that output for states the capture did not contain (healthy, failed, no scheduler heartbeat, empty worklist, degraded worker; step 45: the two overview variants carry the host-disk tile, which 'real.overview' was captured before). 'real.capture' (Phase 9 step 22) keeps only the contract test's own seeded channel.",
+ "real": {
+  "overview": {
+   "asOf": "2026-11-15T00:46:45.440Z",
+   "overall": "FAILED",
+   "tiles": {
+    "api": {
+     "state": "HEALTHY",
+     "requests": 2,
+     "errorRate": 0,
+     "p95Ms": 211.76374999999985
+    },
+    "database": {
+     "state": "HEALTHY"
+    },
+    "redis": {
+     "state": "HEALTHY"
+    },
+    "workers": {
+     "state": "FAILED"
+    },
+    "queues": {
+     "state": "UNAVAILABLE"
+    },
+    "scheduler": {
+     "state": "HEALTHY"
+    },
+    "budgets": {
+     "state": "DEGRADED",
+     "uncertain": 26
+    },
+    "alerts": {
+     "state": "DEGRADED",
+     "open": 1,
+     "critical": 0
+    },
+    "backups": {
+     "state": "HEALTHY"
+    },
+    "canary": {
+     "state": "FAILED"
+    }
+   }
+  },
+  "api": {
+   "asOf": "2026-11-15T00:46:45.443Z",
+   "uptimeSeconds": 0,
+   "since": "2026-11-15T00:46:45.149Z",
+   "requests": 3,
+   "statusClasses": {
+    "2xx": 3
+   },
+   "errorRate": 0,
+   "latencyMs": {
+    "samples": 3,
+    "p50": 25.429540999999972,
+    "p95": 211.76374999999985,
+    "p99": 211.76374999999985,
+    "max": 211.76374999999985
+   },
+   "authFailures": {
+    "unauthenticated": 0,
+    "forbidden": 0
+   },
+   "rateLimitRejections": 0,
+   "rateLimitDegraded": 0,
+   "routes": [
+    {
+     "route": "/auth/login",
+     "total": 1,
+     "byClass": {
+      "2xx": 1
+     },
+     "methods": [
+      "POST"
+     ],
+     "errorRate": 0,
+     "latencyMs": {
+      "samples": 1,
+      "p50": 211.76374999999985,
+      "p95": 211.76374999999985,
+      "p99": 211.76374999999985,
+      "max": 211.76374999999985
+     }
+    },
+    {
+     "route": "/admin/operations/reservations/reconcile",
+     "total": 1,
+     "byClass": {
+      "2xx": 1
+     },
+     "methods": [
+      "POST"
+     ],
+     "errorRate": 0,
+     "latencyMs": {
+      "samples": 1,
+      "p50": 24.50970899999993,
+      "p95": 24.50970899999993,
+      "p99": 24.50970899999993,
+      "max": 24.50970899999993
+     }
+    },
+    {
+     "route": "/admin/operations/overview",
+     "total": 1,
+     "byClass": {
+      "2xx": 1
+     },
+     "methods": [
+      "GET"
+     ],
+     "errorRate": 0,
+     "latencyMs": {
+      "samples": 1,
+      "p50": 25.429540999999972,
+      "p95": 25.429540999999972,
+      "p99": 25.429540999999972,
+      "max": 25.429540999999972
+     }
+    }
+   ],
+   "note": "Counted in THIS API process since it started; latency quantiles cover the newest 512 requests per route inside the last 5 minutes. Routes are templates: no URL, query or body is recorded."
+  },
+  "database": {
+   "asOf": "2026-11-15T00:46:45.451Z",
+   "pools": [
+    {
+     "pool": "runtime",
+     "ping": {
+      "state": "HEALTHY",
+      "data": 0.4
+     },
+     "connections": {
+      "total": 4,
+      "idle": 4,
+      "waiting": 0,
+      "max": 4
+     },
+     "exhausted": false,
+     "acquireMs": {
+      "samples": 12,
+      "p50": 0.015249999999923602,
+      "p95": 5.594542000000274,
+      "p99": 5.594542000000274,
+      "max": 5.594542000000274
+     },
+     "queryMs": {
+      "samples": 5,
+      "p50": 2.7362499999999272,
+      "p95": 5.89166699999987,
+      "p99": 5.89166699999987,
+      "max": 5.89166699999987
+     },
+     "slowQueries": 0,
+     "queryErrors": [],
+     "acquireErrors": [],
+     "roleUsage": {
+      "state": "HEALTHY",
+      "data": {
+       "role": "r3c_app_d812cc",
+       "sessions": 0,
+       "active": 0,
+       "idle_in_tx": 0,
+       "lock_waits": 0,
+       "oldest_tx_s": 0
+      }
+     },
+     "state": "HEALTHY"
+    },
+    {
+     "pool": "auth",
+     "ping": {
+      "state": "HEALTHY",
+      "data": 0.4
+     },
+     "connections": {
+      "total": 1,
+      "idle": 1,
+      "waiting": 0,
+      "max": 4
+     },
+     "exhausted": false,
+     "acquireMs": {
+      "samples": 19,
+      "p50": 0.007999999999810825,
+      "p95": 8.748209000000088,
+      "p99": 8.748209000000088,
+      "max": 8.748209000000088
+     },
+     "queryMs": {
+      "samples": 0,
+      "p50": null,
+      "p95": null,
+      "p99": null,
+      "max": null
+     },
+     "slowQueries": 0,
+     "queryErrors": [],
+     "acquireErrors": [],
+     "roleUsage": {
+      "state": "HEALTHY",
+      "data": {
+       "role": "r3c_auth_d812cc",
+       "sessions": 0,
+       "active": 0,
+       "idle_in_tx": 0,
+       "lock_waits": 0,
+       "oldest_tx_s": 0
+      }
+     },
+     "state": "HEALTHY"
+    },
+    {
+     "pool": "platform",
+     "ping": {
+      "state": "HEALTHY",
+      "data": 0.3
+     },
+     "connections": {
+      "total": 1,
+      "idle": 1,
+      "waiting": 0,
+      "max": 2
+     },
+     "exhausted": false,
+     "acquireMs": {
+      "samples": 4,
+      "p50": 0.007333000000016909,
+      "p95": 3.498291999999765,
+      "p99": 3.498291999999765,
+      "max": 3.498291999999765
+     },
+     "queryMs": {
+      "samples": 0,
+      "p50": null,
+      "p95": null,
+      "p99": null,
+      "max": null
+     },
+     "slowQueries": 0,
+     "queryErrors": [],
+     "acquireErrors": [],
+     "roleUsage": {
+      "state": "HEALTHY",
+      "data": {
+       "role": "r3c_plat_d812cc",
+       "sessions": 0,
+       "active": 0,
+       "idle_in_tx": 0,
+       "lock_waits": 0,
+       "oldest_tx_s": 0
+      }
+     },
+     "state": "HEALTHY"
+    }
+   ],
+   "database": {
+    "state": "HEALTHY",
+    "data": {
+     "deadlocks": "0",
+     "conflicts": "0",
+     "temp_files": "0",
+     "backends": 8,
+     "rollbacks": "72",
+     "stats_reset": null
+    }
+   },
+   "slowQueryThresholdMs": 500,
+   "note": "Pool figures are THIS API process's pools; deadlocks are the database-wide cumulative counter since its statistics reset. No SQL text is recorded."
+  },
+  "redis": {
+   "asOf": "2026-11-15T00:46:45.454Z",
+   "clients": [
+    {
+     "client": "queue",
+     "configured": false,
+     "state": "UNKNOWN"
+    },
+    {
+     "client": "rate_limit",
+     "configured": false,
+     "state": "UNKNOWN"
+    }
+   ],
+   "memory": {
+    "state": "UNKNOWN",
+    "data": null,
+    "reason": "NOT_CONFIGURED"
+   },
+   "rateLimiter": {
+    "degradedActivations": 0
+   },
+   "note": "INFO memory is reported only where the Redis user may run INFO; otherwise UNAVAILABLE. Connectivity is not health of the queues: see Queues & workers."
+  },
+  "workers": {
+   "asOf": "2026-11-15T00:46:45.456Z",
+   "processes": [
+    {
+     "component": "worker",
+     "instanceId": "w-d812cc",
+     "dbRole": "r3c_sys_d812cc",
+     "pid": 11,
+     "version": "r3-test",
+     "startedAt": "2026-11-15T00:46:45.062Z",
+     "lastBeatAt": "2026-11-15T00:46:45.071Z",
+     "beatAgeSeconds": 0,
+     "beats": 1,
+     "state": "RUNNING",
+     "verdict": {
+      "state": "HEALTHY",
+      "reasons": []
+     },
+     "details": {
+      "queues": [
+       {
+        "name": "signal_queue",
+        "concurrency": 2,
+        "active": 0,
+        "completed": 5,
+        "failed": 1,
+        "retried": 2,
+        "stalled": 0,
+        "lastStartedAt": "2026-11-15T00:46:45.062Z",
+        "lastCompletedAt": "2026-11-15T00:46:45.062Z",
+        "lastFailedAt": null,
+        "lastFailureCode": null,
+        "maxDurationMs": 120,
+        "lockDurationMs": 60000
+       }
+      ],
+      "loops": [
+       {
+        "name": "management",
+        "intervalMs": 15000,
+        "ticks": 9,
+        "failures": 0,
+        "lastTickAt": "2026-11-15T00:46:45.062Z",
+        "lastOkAt": "2026-11-15T00:46:45.062Z",
+        "lastFailureCode": null,
+        "running": false
+       }
+      ],
+      "eventLoopMaxBlockMs": 12,
+      "notes": []
+     }
+    },
+    {
+     "component": "scheduler",
+     "instanceId": "s-d812cc",
+     "dbRole": "r3c_sys_d812cc",
+     "pid": 12,
+     "version": null,
+     "startedAt": "2026-11-14T23:46:45.074Z",
+     "lastBeatAt": "2026-11-15T00:46:45.073Z",
+     "beatAgeSeconds": 0,
+     "beats": 1,
+     "state": "RUNNING",
+     "verdict": {
+      "state": "HEALTHY",
+      "reasons": []
+     },
+     "details": {
+      "queues": [],
+      "loops": [],
+      "eventLoopMaxBlockMs": null,
+      "notes": []
+     }
+    },
+    {
+     "component": "r3ghostbc746d",
+     "instanceId": "g1",
+     "dbRole": "twins_ci",
+     "pid": 1,
+     "version": null,
+     "startedAt": "2026-11-15T00:30:46.051Z",
+     "lastBeatAt": "2026-11-14T23:30:46.059Z",
+     "beatAgeSeconds": 4559,
+     "beats": 1,
+     "state": "RUNNING",
+     "verdict": {
+      "state": "FAILED",
+      "reasons": [
+       "HEARTBEAT_MISSING"
+      ]
+     },
+     "details": {
+      "queues": [],
+      "loops": [],
+      "eventLoopMaxBlockMs": null,
+      "notes": []
+     }
+    }
+   ],
+   "queues": [
+    {
+     "name": "signal_queue",
+     "available": false,
+     "oldestWaitingAgeSeconds": null,
+     "verdict": {
+      "state": "UNAVAILABLE",
+      "reasons": [
+       "REDIS_UNREADABLE"
+      ]
+     }
+    },
+    {
+     "name": "market_queue",
+     "available": false,
+     "oldestWaitingAgeSeconds": null,
+     "verdict": {
+      "state": "UNAVAILABLE",
+      "reasons": [
+       "REDIS_UNREADABLE"
+      ]
+     }
+    },
+    {
+     "name": "opportunity_queue",
+     "available": false,
+     "oldestWaitingAgeSeconds": null,
+     "verdict": {
+      "state": "UNAVAILABLE",
+      "reasons": [
+       "REDIS_UNREADABLE"
+      ]
+     }
+    }
+   ],
+   "workerState": "FAILED",
+   "note": "Health is judged from each process's own heartbeat and job progress, never from a process existing, Redis answering or a queue being reachable."
+  },
+  "scheduler": {
+   "asOf": "2026-11-15T00:46:45.463Z",
+   "scheduler": {
+    "instanceId": "s-d812cc",
+    "dbRole": "r3c_sys_d812cc",
+    "startedAt": "2026-11-14T23:46:45.074Z",
+    "lastBeatAt": "2026-11-15T00:46:45.073Z",
+    "verdict": {
+     "state": "HEALTHY",
+     "reasons": []
+    },
+    "timezone": "UTC"
+   },
+   "schedules": [
+    {
+     "id": "r3c_sched_d812cc",
+     "policy": "RECONCILE",
+     "enabled": true,
+     "detectable": true,
+     "detectError": null,
+     "cron": "* * * * *",
+     "timezone": "UTC",
+     "lastRun": {
+      "id": "5d30d13e-099e-4af8-ac08-1ac5209621f9",
+      "scheduleId": "r3c_sched_d812cc",
+      "slot": "2026-11-15T00:44:00.000Z",
+      "instanceId": "s-d812cc",
+      "dbRole": "r3c_sys_d812cc",
+      "outcome": "RAN",
+      "catchUp": false,
+      "startedAt": "2026-11-15T00:46:45.074Z",
+      "finishedAt": "2026-11-15T00:46:45.075Z",
+      "durationMs": 40,
+      "errorCode": null
+     },
+     "lastSuccessAt": "2026-11-15T00:46:45.075Z",
+     "nextExpectedAt": "2026-11-15T00:47:00.000Z",
+     "previousExpectedAt": "2026-11-15T00:46:00.000Z",
+     "expectedInWindow": 1,
+     "unaccountedMissed": [],
+     "recordedMissed": 1,
+     "openMissed": 0,
+     "failedInWindow": 0,
+     "runningTooLong": [],
+     "state": "HEALTHY",
+     "effect": "operations",
+     "sessionAware": false,
+     "catchUpWindowMs": 86400000
+    }
+   ],
+   "exchangeHolidaysConfigured": false,
+   "history": [
+    {
+     "id": "882073f0-b2d1-41e7-b6d3-b73ba6b241d8",
+     "scheduleId": "r3_run_once_2d01d3",
+     "slot": "2026-11-16T04:30:00.000Z",
+     "instanceId": "sched-RUN_ONCE",
+     "dbRole": "r3s_sys_2d01d3",
+     "outcome": "RAN",
+     "catchUp": true,
+     "startedAt": "2026-11-15T00:30:32.322Z",
+     "finishedAt": "2026-11-15T00:30:32.323Z",
+     "durationMs": 0,
+     "errorCode": null
+    },
+    {
+     "id": "afab36fa-6ddb-4165-950b-d1d37717c37c",
+     "scheduleId": "r3_run_once_9cc4ac",
+     "slot": "2026-11-16T04:30:00.000Z",
+     "instanceId": "sched-RUN_ONCE",
+     "dbRole": "r3s_sys_9cc4ac",
+     "outcome": "RAN",
+     "catchUp": true,
+     "startedAt": "2026-11-15T00:30:37.596Z",
+     "finishedAt": "2026-11-15T00:30:37.597Z",
+     "durationMs": 0,
+     "errorCode": null
+    },
+    {
+     "id": "5e95eb57-6e72-4165-bae0-4c9755cb9dbe",
+     "scheduleId": "r3_manual_review_bf475e",
+     "slot": "2026-11-16T04:30:00.000Z",
+     "instanceId": "sched-MANUAL_REVIEW",
+     "dbRole": "r3s_sys_bf475e",
+     "outcome": "MISSED",
+     "catchUp": false,
+     "startedAt": "2026-11-15T00:30:26.869Z",
+     "finishedAt": "2026-11-15T00:30:26.869Z",
+     "durationMs": 0,
+     "errorCode": "NEEDS_MANUAL_REVIEW"
+    },
+    {
+     "id": "cf4f60db-a7d1-4451-b78a-a126bd58e6c2",
+     "scheduleId": "r3_reconcile_bf475e",
+     "slot": "2026-11-16T04:30:00.000Z",
+     "instanceId": "sched-RECONCILE",
+     "dbRole": "r3s_sys_bf475e",
+     "outcome": "RAN",
+     "catchUp": true,
+     "startedAt": "2026-11-15T00:30:26.848Z",
+     "finishedAt": "2026-11-15T00:30:26.848Z",
+     "durationMs": 0,
+     "errorCode": null
+    },
+    {
+     "id": "1be77fbe-aae0-43b9-988c-e5c351a073ba",
+     "scheduleId": "r3_run_once_bf475e",
+     "slot": "2026-11-16T04:30:00.000Z",
+     "instanceId": "sched-RUN_ONCE",
+     "dbRole": "r3s_sys_bf475e",
+     "outcome": "RAN",
+     "catchUp": true,
+     "startedAt": "2026-11-15T00:30:26.855Z",
+     "finishedAt": "2026-11-15T00:30:26.855Z",
+     "durationMs": 0,
+     "errorCode": null
+    },
+    {
+     "id": "0e680233-f4e9-4439-ae0d-ab36c79f6b7f",
+     "scheduleId": "r3_skip_bf475e",
+     "slot": "2026-11-16T04:30:00.000Z",
+     "instanceId": "sched-SKIP",
+     "dbRole": "r3s_sys_bf475e",
+     "outcome": "MISSED",
+     "catchUp": false,
+     "startedAt": "2026-11-15T00:30:26.865Z",
+     "finishedAt": "2026-11-15T00:30:26.865Z",
+     "durationMs": 0,
+     "errorCode": "NOT_RUN"
+    },
+    {
+     "id": "c719bbd2-3683-40ab-8874-1e4a8d25a030",
+     "scheduleId": "r3_run_once_bc746d",
+     "slot": "2026-11-16T04:30:00.000Z",
+     "instanceId": "sched-RUN_ONCE",
+     "dbRole": "r3s_sys_bc746d",
+     "outcome": "MISSED",
+     "catchUp": false,
+     "startedAt": "2026-11-15T00:30:45.968Z",
+     "finishedAt": "2026-11-15T00:30:45.968Z",
+     "durationMs": 0,
+     "errorCode": "NOT_RUN"
+    },
+    {
+     "id": "6fcc912f-5a91-48b4-a79a-38705da3e00f",
+     "scheduleId": "r3_reconcile_bc746d",
+     "slot": "2026-11-16T04:30:00.000Z",
+     "instanceId": "sched-RECONCILE",
+     "dbRole": "r3s_sys_bc746d",
+     "outcome": "RAN",
+     "catchUp": true,
+     "startedAt": "2026-11-15T00:30:45.960Z",
+     "finishedAt": "2026-11-15T00:30:45.960Z",
+     "durationMs": 0,
+     "errorCode": null
+    },
+    {
+     "id": "e1ee8587-800f-4ff0-9aa9-43c97d92295c",
+     "scheduleId": "r3_manual_review_bc746d",
+     "slot": "2026-11-16T04:30:00.000Z",
+     "instanceId": "sched-MANUAL_REVIEW",
+     "dbRole": "r3s_sys_bc746d",
+     "outcome": "MISSED",
+     "catchUp": false,
+     "startedAt": "2026-11-15T00:30:45.983Z",
+     "finishedAt": "2026-11-15T00:30:45.983Z",
+     "durationMs": 0,
+     "errorCode": "NEEDS_MANUAL_REVIEW"
+    },
+    {
+     "id": "550b845e-c647-4329-9cc6-2c160b9b9618",
+     "scheduleId": "r3_skip_bc746d",
+     "slot": "2026-11-16T04:30:00.000Z",
+     "instanceId": "sched-SKIP",
+     "dbRole": "r3s_sys_bc746d",
+     "outcome": "MISSED",
+     "catchUp": false,
+     "startedAt": "2026-11-15T00:30:45.976Z",
+     "finishedAt": "2026-11-15T00:30:45.976Z",
+     "durationMs": 0,
+     "errorCode": "NOT_RUN"
+    },
+    {
+     "id": "f5efa1f6-c8f3-4d15-918d-12913be90155",
+     "scheduleId": "r3_run_once_2d01d3",
+     "slot": "2026-11-16T04:25:00.000Z",
+     "instanceId": "sched-RUN_ONCE",
+     "dbRole": "r3s_sys_2d01d3",
+     "outcome": "MISSED",
+     "catchUp": false,
+     "startedAt": "2026-11-15T00:30:32.320Z",
+     "finishedAt": "2026-11-15T00:30:32.320Z",
+     "durationMs": 0,
+     "errorCode": "CAUGHT_UP_BY_LATER_RUN"
+    },
+    {
+     "id": "3756c9b4-4ab5-4304-bfd4-aac1b8240b2e",
+     "scheduleId": "r3_run_once_bc746d",
+     "slot": "2026-11-16T04:25:00.000Z",
+     "instanceId": "sched-RUN_ONCE",
+     "dbRole": "r3s_sys_bc746d",
+     "outcome": "MISSED",
+     "catchUp": false,
+     "startedAt": "2026-11-15T00:30:45.968Z",
+     "finishedAt": "2026-11-15T00:30:45.968Z",
+     "durationMs": 0,
+     "errorCode": "NOT_RUN"
+    }
+   ],
+   "note": "Schedules are the ones the running scheduler published; expected slots come from their cron definitions (session-aware ones skip weekends and the configured exchange holidays)."
+  },
+  "providers": {
+   "asOf": "2026-11-15T00:46:45.472Z",
+   "integrations": {
+    "state": "HEALTHY",
+    "data": [
+     {
+      "providerId": "apify",
+      "adminState": "DISABLED",
+      "authState": "NONE",
+      "connectivityState": "UNKNOWN",
+      "ingestionState": "NONE",
+      "instances": 13,
+      "lastTestOk": 0,
+      "lastTestFailed": 0,
+      "newestTestAt": null
+     }
+    ]
+   },
+   "providerOutcomes": {
+    "state": "HEALTHY",
+    "timeouts": []
+   },
+   "note": "Authentication (auth_state) and ingestion (ingestion_state) are separate states, counted per provider; no instance, user or configuration is shown. Outcomes are this UTC month's."
+  },
+  "budgets": {
+   "asOf": "2026-11-15T00:46:45.479Z",
+   "ai": {
+    "state": "HEALTHY",
+    "data": {
+     "userDayUsd": 0,
+     "userMonthUsd": 0,
+     "platformDayUsd": 2.4,
+     "platformMonthUsd": 5.02,
+     "platformActualMonthUsd": 0.08,
+     "platformEstimatedMonthUsd": 0,
+     "platformUncertainMonthUsd": 0.9,
+     "platformReservedMonthUsd": 3.6
+    }
+   },
+   "news": {
+    "state": "HEALTHY",
+    "data": {
+     "actualUsd": 1.48,
+     "reservedUsd": 21
+    }
+   },
+   "uncertainSummary": {
+    "state": "HEALTHY",
+    "data": [
+     {
+      "kind": "AI",
+      "category": "AI_UNCERTAIN_COST",
+      "n": 3,
+      "totalUsd": 0.9,
+      "oldestAt": "2026-11-14T23:45:56.064Z"
+     },
+     {
+      "kind": "AI",
+      "category": "AI_UNSETTLED",
+      "n": 10,
+      "totalUsd": 3,
+      "oldestAt": "2026-11-14T23:19:17.261Z"
+     },
+     {
+      "kind": "NEWS",
+      "category": "NEWS_RUN_UNSETTLED",
+      "n": 6,
+      "totalUsd": 10,
+      "oldestAt": "2026-11-14T21:19:17.270Z"
+     },
+     {
+      "kind": "NEWS",
+      "category": "NEWS_START_UNCERTAIN",
+      "n": 7,
+      "totalUsd": 11,
+      "oldestAt": "2026-11-14T21:19:17.269Z"
+     },
+     {
+      "kind": "AI",
+      "category": "AI_RECONCILED",
+      "n": 10,
+      "totalUsd": 0.44,
+      "oldestAt": "2026-11-14T22:19:17.260Z"
+     }
+    ]
+   },
+   "classes": {
+    "ACTUAL": "reported by the provider in the call",
+    "ESTIMATED": "reported tokens x a verified price (never shown as actual)",
+    "UNCERTAIN": "a call that may have been billed; kept at its worst case",
+    "RECONCILED": "an administrator's provider-evidenced amount that replaced an uncertain one"
+   }
+  },
+  "reservations": {
+   "asOf": "2026-11-15T00:46:45.484Z",
+   "items": [
+    {
+     "kind": "NEWS",
+     "runId": "aad4b499-10e1-4304-8d78-c8065a722877",
+     "ownerRef": "437722b15c05",
+     "category": "NEWS_START_UNCERTAIN",
+     "createdAt": "2026-11-14T21:19:17.269Z",
+     "reservationState": "RESERVED",
+     "reservedUsd": 2,
+     "uncertainUsd": null,
+     "actualUsd": null,
+     "estimatedUsd": null,
+     "runStatus": "RUNNING",
+     "task": null,
+     "provider": null,
+     "model": null,
+     "sourceId": "apify",
+     "actorId": null,
+     "externalRunRecorded": false,
+     "externalRunId": null,
+     "costCapUsd": 2,
+     "attempts": [],
+     "escalations": 0
+    },
+    {
+     "kind": "NEWS",
+     "runId": "810078de-cbf5-4f22-a307-11958e4fd558",
+     "ownerRef": "437722b15c05",
+     "category": "NEWS_RUN_UNSETTLED",
+     "createdAt": "2026-11-14T21:19:17.270Z",
+     "reservationState": "RESERVED",
+     "reservedUsd": 2,
+     "uncertainUsd": null,
+     "actualUsd": null,
+     "estimatedUsd": null,
+     "runStatus": "RUNNING",
+     "task": null,
+     "provider": null,
+     "model": null,
+     "sourceId": "apify",
+     "actorId": null,
+     "externalRunRecorded": true,
+     "externalRunId": "apifyRun6f7ed990",
+     "costCapUsd": 2,
+     "attempts": [],
+     "escalations": 0
+    },
+    {
+     "kind": "AI",
+     "runId": "69e23c02-2cd5-404f-ba22-288021f57f51",
+     "ownerRef": "e2a29f15d1a6",
+     "category": "AI_UNSETTLED",
+     "createdAt": "2026-11-14T23:19:17.261Z",
+     "reservationState": "RESERVED",
+     "reservedUsd": 0.3,
+     "uncertainUsd": 0,
+     "actualUsd": null,
+     "estimatedUsd": null,
+     "runStatus": "RUNNING",
+     "task": "SENTIMENT",
+     "provider": null,
+     "model": null,
+     "sourceId": null,
+     "actorId": null,
+     "externalRunRecorded": null,
+     "externalRunId": null,
+     "costCapUsd": null,
+     "attempts": [],
+     "escalations": 0
+    },
+    {
+     "kind": "AI",
+     "runId": "6f9503b6-674b-4255-baf4-f940da9374a2",
+     "ownerRef": "91c982c00c79",
+     "category": "AI_UNCERTAIN_COST",
+     "createdAt": "2026-11-14T23:45:56.064Z",
+     "reservationState": "SETTLED",
+     "reservedUsd": 0.3,
+     "uncertainUsd": 0.3,
+     "actualUsd": null,
+     "estimatedUsd": null,
+     "runStatus": "UNCERTAIN",
+     "task": "SENTIMENT",
+     "provider": "openai",
+     "model": "gpt-test",
+     "sourceId": null,
+     "actorId": null,
+     "externalRunRecorded": null,
+     "externalRunId": null,
+     "costCapUsd": null,
+     "attempts": [
+      {
+       "provider": "openai",
+       "model": "gpt-test",
+       "outcome": "UNCERTAIN",
+       "code": "TIMEOUT",
+       "ms": 30000
+      }
+     ],
+     "escalations": 0
+    }
+   ],
+   "note": "Owners are pseudonyms (12 hex); no prompt, input, output or message is shown. Uncertain items stay counted at their worst case until reconciled."
+  },
+  "reconciliations": {
+   "asOf": "2026-11-15T00:46:45.487Z",
+   "items": [
+    {
+     "id": "112bd2e2-2580-4d80-a873-383bdc958ee3",
+     "kind": "NEWS",
+     "runId": "bd81f52f-6da3-48f5-a733-5a04a846df5f",
+     "ownerRef": "b89b5b601885",
+     "category": "NEWS_START_UNCERTAIN",
+     "decision": "ESCALATE",
+     "evidenceKind": "NONE",
+     "evidenceRef": "none",
+     "reason": "waiting for the provider's usage export",
+     "amountUsd": null,
+     "before": {
+      "state": "RESERVED",
+      "actualUsd": null,
+      "runStatus": "RUNNING",
+      "reservedUsd": 1,
+      "externalRunRecorded": false
+     },
+     "after": {
+      "state": "RESERVED",
+      "actualUsd": null,
+      "runStatus": "RUNNING",
+      "reservedUsd": 1,
+      "externalRunRecorded": false
+     },
+     "adminId": "a4e310c7-28ca-4dc4-b199-5e0c67928242",
+     "createdAt": "2026-11-15T00:46:45.397Z"
+    },
+    {
+     "id": "75e85b68-24d6-4ac1-9a42-a467a2d2b94a",
+     "kind": "NEWS",
+     "runId": "584019d6-57d0-4b96-ac22-a3fc85dadbc1",
+     "ownerRef": "6137f0327e25",
+     "category": "NEWS_RUN_UNSETTLED",
+     "decision": "SETTLE_ACTUAL",
+     "evidenceKind": "PROVIDER_RUN_USAGE",
+     "evidenceRef": "apify:run:usage",
+     "reason": "provider console checked by the operator",
+     "amountUsd": 0.37,
+     "before": {
+      "state": "RESERVED",
+      "actualUsd": null,
+      "runStatus": "RUNNING",
+      "reservedUsd": 2,
+      "externalRunRecorded": true
+     },
+     "after": {
+      "state": "SETTLED",
+      "actualUsd": 0.37,
+      "runStatus": "RUNNING",
+      "reservedUsd": 2,
+      "externalRunRecorded": true
+     },
+     "adminId": "acbd4ac2-8f18-4707-b699-fe8a1d07a258",
+     "createdAt": "2026-11-15T00:46:43.237Z"
+    },
+    {
+     "id": "969fc424-646c-4f0e-8fb8-ef91542473b9",
+     "kind": "NEWS",
+     "runId": "9c93b078-6f3c-47d0-9baa-434e945fd48f",
+     "ownerRef": "6137f0327e25",
+     "category": "NEWS_START_UNCERTAIN",
+     "decision": "RELEASE_NOT_STARTED",
+     "evidenceKind": "PROVIDER_CONFIRMED_NOT_STARTED",
+     "evidenceRef": "apify:console:no-run",
+     "reason": "provider console checked by the operator",
+     "amountUsd": null,
+     "before": {
+      "state": "RESERVED",
+      "actualUsd": null,
+      "runStatus": "RUNNING",
+      "reservedUsd": 2,
+      "externalRunRecorded": false
+     },
+     "after": {
+      "state": "RELEASED",
+      "actualUsd": null,
+      "runStatus": "RUNNING",
+      "reservedUsd": 2,
+      "externalRunRecorded": false
+     },
+     "adminId": "acbd4ac2-8f18-4707-b699-fe8a1d07a258",
+     "createdAt": "2026-11-15T00:46:43.236Z"
+    },
+    {
+     "id": "ce95ba14-1556-48ae-a386-db95ebdd0181",
+     "kind": "NEWS",
+     "runId": "9c93b078-6f3c-47d0-9baa-434e945fd48f",
+     "ownerRef": "6137f0327e25",
+     "category": "NEWS_START_UNCERTAIN",
+     "decision": "ESCALATE",
+     "evidenceKind": "NONE",
+     "evidenceRef": "none",
+     "reason": "provider console checked by the operator",
+     "amountUsd": null,
+     "before": {
+      "state": "RESERVED",
+      "actualUsd": null,
+      "runStatus": "RUNNING",
+      "reservedUsd": 2,
+      "externalRunRecorded": false
+     },
+     "after": {
+      "state": "RESERVED",
+      "actualUsd": null,
+      "runStatus": "RUNNING",
+      "reservedUsd": 2,
+      "externalRunRecorded": false
+     },
+     "adminId": "acbd4ac2-8f18-4707-b699-fe8a1d07a258",
+     "createdAt": "2026-11-15T00:46:43.234Z"
+    }
+   ]
+  },
+  "alerts": {
+   "asOf": "2026-11-15T00:46:45.490Z",
+   "alerts": [
+    {
+     "id": "238d2507-75ba-4a46-9cd5-e86c74ad6795",
+     "ruleId": "ops.schedule.missed",
+     "subject": "contract-d812cc",
+     "severity": "WARNING",
+     "state": "OPEN",
+     "firstSeenAt": "2026-11-15T00:46:45.077Z",
+     "lastSeenAt": "2026-11-15T00:46:45.077Z",
+     "resolvedAt": null,
+     "occurrences": 1,
+     "summary": "Schedule r3c contract missed a slot.",
+     "deliveryState": "NOT_CONFIGURED",
+     "deliveryAttempts": 0,
+     "lastDeliveryAt": null,
+     "deliveredAt": null
+    },
+    {
+     "id": "a43439ae-0603-4fac-9c8c-5f20146c9fa0",
+     "ruleId": "ops.schedule.missed",
+     "subject": "r3-04962b",
+     "severity": "CRITICAL",
+     "state": "RESOLVED",
+     "firstSeenAt": "2026-11-15T00:46:43.193Z",
+     "lastSeenAt": "2026-11-15T00:46:43.197Z",
+     "resolvedAt": "2026-11-15T00:46:43.200Z",
+     "occurrences": 4,
+     "summary": "Schedule missed a slot.",
+     "deliveryState": "PENDING",
+     "deliveryAttempts": 0,
+     "lastDeliveryAt": null,
+     "deliveredAt": null
+    },
+    {
+     "id": "2ab0aba2-af8c-40e4-81be-403e5f7fe280",
+     "ruleId": "ops.schedule.missed",
+     "subject": "contract-3948ea",
+     "severity": "WARNING",
+     "state": "RESOLVED",
+     "firstSeenAt": "2026-11-15T00:46:14.026Z",
+     "lastSeenAt": "2026-11-15T00:46:14.026Z",
+     "resolvedAt": "2026-11-15T00:46:43.196Z",
+     "occurrences": 1,
+     "summary": "Schedule ops_alert_evaluation missed a slot.",
+     "deliveryState": "NOT_CONFIGURED",
+     "deliveryAttempts": 0,
+     "lastDeliveryAt": null,
+     "deliveredAt": null
+    },
+    {
+     "id": "268833fd-0313-4a52-999f-b42bbc1e51ca",
+     "ruleId": "ops.schedule.missed",
+     "subject": "contract-036bc6",
+     "severity": "WARNING",
+     "state": "RESOLVED",
+     "firstSeenAt": "2026-11-15T00:45:56.096Z",
+     "lastSeenAt": "2026-11-15T00:45:56.096Z",
+     "resolvedAt": "2026-11-15T00:46:43.196Z",
+     "occurrences": 1,
+     "summary": "Schedule ops_alert_evaluation missed a slot.",
+     "deliveryState": "NOT_CONFIGURED",
+     "deliveryAttempts": 0,
+     "lastDeliveryAt": null,
+     "deliveredAt": null
+    },
+    {
+     "id": "58c1c117-f8de-45a8-873e-73d211c45022",
+     "ruleId": "ops.backup.status_unavailable",
+     "subject": "backup",
+     "severity": "WARNING",
+     "state": "RESOLVED",
+     "firstSeenAt": "2026-11-15T00:30:26.915Z",
+     "lastSeenAt": "2026-11-15T00:30:46.082Z",
+     "resolvedAt": "2026-11-15T00:46:43.196Z",
+     "occurrences": 12,
+     "summary": "The backup status is not exported to this host.",
+     "deliveryState": "NOT_REQUIRED",
+     "deliveryAttempts": 0,
+     "lastDeliveryAt": null,
+     "deliveredAt": null
+    },
+    {
+     "id": "3bae6aae-49a1-4afb-97ea-aeeb6cd76cce",
+     "ruleId": "ops.budget.uncertain",
+     "subject": "NEWS/NEWS_START_UNCERTAIN",
+     "severity": "WARNING",
+     "state": "RESOLVED",
+     "firstSeenAt": "2026-11-15T00:30:26.913Z",
+     "lastSeenAt": "2026-11-15T00:30:46.080Z",
+     "resolvedAt": "2026-11-15T00:46:43.196Z",
+     "occurrences": 12,
+     "summary": "Provider spend is uncertain and kept at its worst case until reconciled.",
+     "deliveryState": "FAILED",
+     "deliveryAttempts": 1,
+     "lastDeliveryAt": "2026-11-15T00:30:26.922Z",
+     "deliveredAt": null
+    }
+   ],
+   "rules": [
+    {
+     "id": "ops.component.heartbeat_missing",
+     "severity": "CRITICAL",
+     "trigger": "an expected process (worker, scheduler, runner) has no fresh heartbeat",
+     "threshold": "no beat for 8 intervals (default 2 min), or never recorded",
+     "cooldownMs": 900000,
+     "resolution": "a fresh heartbeat",
+     "external": true
+    },
+    {
+     "id": "ops.component.degraded",
+     "severity": "WARNING",
+     "trigger": "a process reports a stalled or failing loop, stalled jobs, or failing jobs",
+     "threshold": "any such reason in the heartbeat",
+     "cooldownMs": 1800000,
+     "resolution": "the reason disappears",
+     "external": true
+    },
+    {
+     "id": "ops.queue.not_progressing",
+     "severity": "WARNING",
+     "trigger": "work waits in a queue that nobody is consuming or completing",
+     "threshold": "oldest waiting job > 10 min with no consumer progress for 10 min, or no consumer",
+     "cooldownMs": 1800000,
+     "resolution": "the queue moves again or empties",
+     "external": true
+    },
+    {
+     "id": "ops.schedule.missed",
+     "severity": "WARNING",
+     "trigger": "an expected schedule slot has no record, or a recorded MISSED slot is not yet followed by a successful run",
+     "threshold": "any, after the schedule's grace period",
+     "cooldownMs": 3600000,
+     "resolution": "a successful run after the missed slot",
+     "external": true
+    },
+    {
+     "id": "ops.schedule.manual_review",
+     "severity": "CRITICAL",
+     "trigger": "a MANUAL_REVIEW schedule missed a slot (never run late automatically)",
+     "threshold": "any",
+     "cooldownMs": 3600000,
+     "resolution": "an operator runs or waives it",
+     "external": true
+    },
+    {
+     "id": "ops.schedule.failed",
+     "severity": "WARNING",
+     "trigger": "the newest run of a schedule FAILED, or a run is still RUNNING past 30 min",
+     "threshold": "newest run",
+     "cooldownMs": 3600000,
+     "resolution": "a later successful run",
+     "external": true
+    },
+    {
+     "id": "ops.budget.uncertain",
+     "severity": "WARNING",
+     "trigger": "an AI or Apify reservation is uncertain (may have been billed, unknown amount) and kept at its worst case",
+     "threshold": "any open item",
+     "cooldownMs": 21600000,
+     "resolution": "an administrator reconciles it with evidence",
+     "external": true
+    },
+    {
+     "id": "ops.budget.uncertain_aged",
+     "severity": "CRITICAL",
+     "trigger": "an uncertain reservation has waited for reconciliation for more than 24 h",
+     "threshold": "oldest open item > 24 h",
+     "cooldownMs": 43200000,
+     "resolution": "reconciled",
+     "external": true
+    },
+    {
+     "id": "ops.backup.stale",
+     "severity": "CRITICAL",
+     "trigger": "the last successful backup is older than its window, or the last attempt failed",
+     "threshold": "> 26 h since the last successful backup, or ok=false",
+     "cooldownMs": 21600000,
+     "resolution": "a successful backup",
+     "external": true
+    },
+    {
+     "id": "ops.backup.status_unavailable",
+     "severity": "WARNING",
+     "trigger": "the backup status is not exported to this host",
+     "threshold": "status file missing or unreadable",
+     "cooldownMs": 86400000,
+     "resolution": "the status file appears",
+     "external": false
+    },
+    {
+     "id": "ops.redis.unreachable",
+     "severity": "CRITICAL",
+     "trigger": "the scheduler cannot ping Redis (queues cannot be fed)",
+     "threshold": "ping fails at evaluation",
+     "cooldownMs": 900000,
+     "resolution": "ping succeeds",
+     "external": true
+    },
+    {
+     "id": "ops.canary.failed",
+     "severity": "CRITICAL",
+     "trigger": "the end-to-end canary's newest run FAILED, or was REFUSED (its database is not an isolated canary database)",
+     "threshold": "the newest result",
+     "cooldownMs": 21600000,
+     "resolution": "a passing run",
+     "external": true
+    },
+    {
+     "id": "ops.canary.stale",
+     "severity": "WARNING",
+     "trigger": "the end-to-end canary ran before but has no result for more than 26 h, or its result cannot be read",
+     "threshold": "> 26 h since the newest result",
+     "cooldownMs": 86400000,
+     "resolution": "a new result",
+     "external": true
+    },
+    {
+     "id": "ops.data.feed_stale",
+     "severity": "WARNING",
+     "trigger": "a market-data feed file is not FRESH by its freshness rule (freshness-policy-v1: in session by age, out of session by the last close)",
+     "threshold": "the rule for its kind, e.g. 15-minute bars 30 min in session",
+     "cooldownMs": 3600000,
+     "resolution": "the feed is fresh again",
+     "external": true
+    }
+   ]
+  },
+  "backups": {
+   "asOf": "2026-11-15T00:46:45.492Z",
+   "statusDirConfigured": true,
+   "local": {
+    "status": "OK",
+    "at": "2026-11-15T00:16:45.000Z",
+    "ageSeconds": 1800,
+    "detail": "ok"
+   },
+   "localVerify": {
+    "status": "OK",
+    "at": "2026-11-15T00:16:45.000Z",
+    "ageSeconds": 1800,
+    "detail": "ok",
+    "checked": 2,
+    "problems": 0
+   },
+   "encryption": "ENCRYPTED_AND_DECRYPT_VERIFIED",
+   "offhost": {
+    "status": "OK",
+    "at": "2026-11-15T00:16:45.000Z",
+    "ageSeconds": 1800,
+    "step": "done",
+    "bytes": 2048,
+    "provider": "dir",
+    "verification": {
+     "status": "OK",
+     "at": "2026-11-15T00:16:45.000Z",
+     "ageSeconds": 1800,
+     "step": "done",
+     "checked": 1,
+     "problemCount": 0
+    },
+    "state": "VERIFIED_OFFHOST"
+   },
+   "restoreDrill": {
+    "status": "FAILED",
+    "at": "2026-11-15T00:16:45.000Z",
+    "ageSeconds": 1800,
+    "step": "restore",
+    "failure": "RESTORE_FAILED",
+    "state": "FAILED"
+   },
+   "auditVerification": {
+    "status": "OK",
+    "at": "2026-11-15T00:16:45.000Z",
+    "ageSeconds": 1800
+   },
+   "note": "Only files the host exports are read. Off-host success is claimed only with a passing off-host verification; disaster-recovery readiness only from a passing cross-host restore drill (a scratch restore on the same host is not DR evidence)."
+  },
+  "audit": {
+   "asOf": "2026-11-15T00:46:45.494Z",
+   "events": [
+    {
+     "id": "68543f34-5ba4-4564-b1ef-69045025ca96",
+     "at": "2026-11-15T00:46:45.397Z",
+     "eventType": "budget.reconciliation_requested",
+     "entityType": "news_budget_reservation",
+     "entityId": "bd81f52f-6da3-48f5-a733-5a04a846df5f",
+     "actorType": "user",
+     "actorId": "a4e310c7-28ca-4dc4-b199-5e0c67928242",
+     "metadata": {
+      "result": "RECORDED",
+      "decision": "ESCALATE",
+      "hasAmount": false,
+      "evidenceKind": "NONE"
+     }
+    },
+    {
+     "id": "770be5d0-43cf-40df-b759-a7b18ced5b0a",
+     "at": "2026-11-15T00:46:43.245Z",
+     "eventType": "budget.reconciliation_requested",
+     "entityType": "news_budget_reservation",
+     "entityId": "eba57c89-573b-4fb1-8da8-96ae76b73b83",
+     "actorType": "user",
+     "actorId": "acbd4ac2-8f18-4707-b699-fe8a1d07a258",
+     "metadata": {
+      "result": "REFUSED:AMOUNT_ABOVE_RESERVATION",
+      "decision": "SETTLE_ACTUAL",
+      "hasAmount": true,
+      "evidenceKind": "PROVIDER_RUN_USAGE"
+     }
+    },
+    {
+     "id": "392db28c-5a71-45fd-9f9c-a03dbeda3cee",
+     "at": "2026-11-15T00:46:14.357Z",
+     "eventType": "budget.reconciliation_requested",
+     "entityType": "news_budget_reservation",
+     "entityId": "fbb4e839-280e-4216-a890-a7c1337ed809",
+     "actorType": "user",
+     "actorId": "45a478d9-1f28-46d8-921b-ec9b7d6f2d6f",
+     "metadata": {
+      "result": "RECORDED",
+      "decision": "ESCALATE",
+      "hasAmount": false,
+      "evidenceKind": "NONE"
+     }
+    },
+    {
+     "id": "b00b6675-ca02-4aea-a404-aef6d16eb09a",
+     "at": "2026-11-15T00:45:56.429Z",
+     "eventType": "budget.reconciliation_requested",
+     "entityType": "news_budget_reservation",
+     "entityId": "e2a38c30-8382-4140-acad-f32373d84a58",
+     "actorType": "user",
+     "actorId": "dff05737-761e-436f-b01d-6a3e74a87dd7",
+     "metadata": {
+      "result": "RECORDED",
+      "decision": "ESCALATE",
+      "hasAmount": false,
+      "evidenceKind": "NONE"
+     }
+    },
+    {
+     "id": "c5262984-a79a-492e-9f81-f11758b59242",
+     "at": "2026-11-15T00:37:35.602Z",
+     "eventType": "budget.reconciliation_requested",
+     "entityType": "news_budget_reservation",
+     "entityId": "3addc5a1-a878-435f-b38e-6c7142bcb5f3",
+     "actorType": "user",
+     "actorId": "d359fac4-3c65-45dd-9160-ea955928f9c4",
+     "metadata": {
+      "result": "REFUSED:PROVIDER_RUN_EXISTS",
+      "decision": "RELEASE_NOT_STARTED",
+      "hasAmount": false,
+      "evidenceKind": "PROVIDER_CONFIRMED_NOT_STARTED"
+     }
+    },
+    {
+     "id": "08fe2cb5-7974-475e-990d-635c3e70dbac",
+     "at": "2026-11-15T00:37:35.590Z",
+     "eventType": "budget.reconciliation_requested",
+     "entityType": "ai_budget_reservation",
+     "entityId": "439fbe7a-809a-4d3f-a7d2-616fb9ba026b",
+     "actorType": "user",
+     "actorId": "d359fac4-3c65-45dd-9160-ea955928f9c4",
+     "metadata": {
+      "result": "DUPLICATE",
+      "decision": "SETTLE_ACTUAL",
+      "hasAmount": true,
+      "evidenceKind": "PROVIDER_USAGE_REPORT"
+     }
+    },
+    {
+     "id": "3238499e-a90f-4b27-afd3-38edb602fb1e",
+     "at": "2026-11-15T00:37:35.585Z",
+     "eventType": "budget.reconciliation_requested",
+     "entityType": "ai_budget_reservation",
+     "entityId": "439fbe7a-809a-4d3f-a7d2-616fb9ba026b",
+     "actorType": "user",
+     "actorId": "d359fac4-3c65-45dd-9160-ea955928f9c4",
+     "metadata": {
+      "result": "RECORDED",
+      "decision": "SETTLE_ACTUAL",
+      "hasAmount": true,
+      "evidenceKind": "PROVIDER_USAGE_REPORT"
+     }
+    },
+    {
+     "id": "5c2b993b-fc1c-4b0c-b4db-f9fa6619ba0b",
+     "at": "2026-11-15T00:37:35.580Z",
+     "eventType": "budget.reconciliation_requested",
+     "entityType": "ai_budget_reservation",
+     "entityId": "439fbe7a-809a-4d3f-a7d2-616fb9ba026b",
+     "actorType": "user",
+     "actorId": "d359fac4-3c65-45dd-9160-ea955928f9c4",
+     "metadata": {
+      "result": "REFUSED:AMOUNT_ABOVE_RESERVATION",
+      "decision": "SETTLE_ACTUAL",
+      "hasAmount": true,
+      "evidenceKind": "PROVIDER_USAGE_REPORT"
+     }
+    }
+   ]
+  },
+  "reconcile": {
+   "result": "RECORDED"
+  },
+  "canary": {
+   "asOf": "2026-11-27T16:14:43.561Z",
+   "state": "FAILED",
+   "opsState": "FAILED",
+   "startedAt": "2026-11-27T16:04:35.775Z",
+   "finishedAt": "2026-11-27T16:04:42.275Z",
+   "ageSeconds": 601,
+   "maxAgeHours": 26,
+   "durationMs": 6500,
+   "database": {
+    "name": "twins_canary",
+    "migrations": 93
+   },
+   "dataSource": "SYNTHETIC",
+   "failure": {
+    "stage": "paper_execution",
+    "message": "execution refused: price_stale"
+   },
+   "stages": [
+    {
+     "name": "isolation",
+     "status": "PASSED",
+     "ms": 100,
+     "detail": "stage isolation passed"
+    },
+    {
+     "name": "migrations",
+     "status": "PASSED",
+     "ms": 101,
+     "detail": "stage migrations passed"
+    },
+    {
+     "name": "accounts",
+     "status": "PASSED",
+     "ms": 102,
+     "detail": "stage accounts passed"
+    },
+    {
+     "name": "scan",
+     "status": "PASSED",
+     "ms": 103,
+     "detail": "stage scan passed"
+    },
+    {
+     "name": "research",
+     "status": "PASSED",
+     "ms": 104,
+     "detail": "stage research passed"
+    },
+    {
+     "name": "admin_approval",
+     "status": "PASSED",
+     "ms": 105,
+     "detail": "stage admin_approval passed"
+    },
+    {
+     "name": "distribution_evaluation",
+     "status": "PASSED",
+     "ms": 106,
+     "detail": "stage distribution_evaluation passed"
+    },
+    {
+     "name": "decision",
+     "status": "PASSED",
+     "ms": 107,
+     "detail": "stage decision passed"
+    },
+    {
+     "name": "fixture_guard",
+     "status": "PASSED",
+     "ms": 108,
+     "detail": "stage fixture_guard passed"
+    },
+    {
+     "name": "trader_approval",
+     "status": "PASSED",
+     "ms": 109,
+     "detail": "stage trader_approval passed"
+    },
+    {
+     "name": "paper_execution",
+     "status": "FAILED",
+     "ms": 110,
+     "detail": "execution refused: price_stale"
+    },
+    {
+     "name": "position_management",
+     "status": "SKIPPED",
+     "ms": 0,
+     "detail": "not reached"
+    },
+    {
+     "name": "outcome",
+     "status": "SKIPPED",
+     "ms": 0,
+     "detail": "not reached"
+    }
+   ],
+   "caveats": [
+    "Synthetic data only, on an isolated database."
+   ],
+   "commit": null,
+   "history": [
+    {
+     "outcome": "FAILED",
+     "startedAt": "2026-11-27T16:04:35.775Z",
+     "durationMs": 6500,
+     "failedStage": "paper_execution"
+    }
+   ],
+   "note": "A synthetic run of the whole pipeline (scanner to a closed paper trade's outcome) on an ISOLATED database: no market, provider, broker or network. It proves the stages still connect; it says nothing about markets."
+  },
+  "capture": {
+   "asOf": "2026-11-28T02:19:04.785Z",
+   "policyVersion": "telegram-capture-coverage-v1",
+   "window": {
+    "from": "2026-11-21T02:19:04.779Z",
+    "to": "2026-11-28T02:19:04.779Z",
+    "days": 7
+   },
+   "policy": {
+    "delayBudgetSeconds": 300,
+    "gapAlertMinIds": 20
+   },
+   "channels": [
+    {
+     "sourceId": "1fe4acbb-2faf-4632-b620-6c4eeeb585bf",
+     "channel": "tg_chat_r3c_d144f2",
+     "policyVersion": "telegram-capture-coverage-v1",
+     "window": {
+      "from": "2026-11-21T02:19:04.779Z",
+      "to": "2026-11-28T02:19:04.779Z"
+     },
+     "state": "GAPS_AND_DELAYED",
+     "spans": [
+      {
+       "method": "api_live",
+       "messages": 11,
+       "firstAt": "2026-11-28T01:19:04.328Z",
+       "lastAt": "2026-11-28T02:19:02.339Z",
+       "lowestId": 7000,
+       "highestId": 7034,
+       "firstSeenEdited": 0,
+       "blindSpots": [
+        "only while the capture client is connected",
+        "a deletion is seen only while connected",
+        "messages without text and service messages are not stored"
+       ]
+      }
+     ],
+     "sequence": {
+      "stored": 10,
+      "lowestId": 7000,
+      "highestId": 7034,
+      "missing": 25,
+      "deletedObserved": 0,
+      "unexplained": 25,
+      "gapCount": 1,
+      "alertGaps": 1,
+      "gaps": [
+       {
+        "afterId": 7005,
+        "beforeId": 7031,
+        "missing": 25,
+        "deletedObserved": 0,
+        "unexplained": 25,
+        "afterAt": "2026-11-28T01:39:04.334Z",
+        "beforeAt": "2026-11-28T01:43:04.334Z"
+       }
+      ]
+     },
+     "delay": {
+      "measured": 10,
+      "p50Seconds": 1,
+      "p95Seconds": 900,
+      "maxSeconds": 900,
+      "overBudget": 1,
+      "clockAhead": 0,
+      "queueP95Seconds": 0.3,
+      "budgetSeconds": 300,
+      "worst": [
+       {
+        "id": 7032,
+        "at": "2026-11-28T01:47:04.335Z",
+        "delaySeconds": 900
+       }
+      ]
+     },
+     "truncated": false,
+     "notes": [
+      "Ids before the first and after the last stored message of the window cannot be checked.",
+      "An id not stored is not a missed message by itself: messages without text and service messages are not stored. A run of 20 or more unexplained ids raises a warning."
+     ],
+     "messageTypes": {
+      "version": "telegram-message-type-v1",
+      "counted": 11,
+      "limit": 500,
+      "byType": {
+       "NEW_SIGNAL": 1,
+       "REVISION": 1,
+       "CANCEL": 1,
+       "EXIT_UPDATE": 0,
+       "TARGET_UPDATE": 0,
+       "PERFORMANCE_CLAIM": 0,
+       "COMMENTARY": 7,
+       "UNCLASSIFIED": 1
+      },
+      "review": [
+       {
+        "externalId": "7001",
+        "at": "2026-11-28T01:23:04.331Z",
+        "reason": "PARSE_AMBIGUOUS",
+        "relation": null,
+        "excerpt": "FIXTURE message"
+       }
+      ]
+     }
+    }
+   ],
+   "note": "From the stored messages only. An id that is not stored is shown as not stored, never as no message. The warnings cover the last 24 hours once the scheduler runs."
+  }
+ },
+ "variants": {
+  "overviewHealthy": {
+   "asOf": "2026-11-15T00:46:45.440Z",
+   "overall": "HEALTHY",
+   "tiles": {
+    "api": {
+     "state": "HEALTHY",
+     "requests": 2,
+     "errorRate": 0,
+     "p95Ms": 211.76374999999985
+    },
+    "database": {
+     "state": "HEALTHY"
+    },
+    "redis": {
+     "state": "HEALTHY"
+    },
+    "workers": {
+     "state": "HEALTHY"
+    },
+    "queues": {
+     "state": "HEALTHY"
+    },
+    "scheduler": {
+     "state": "HEALTHY"
+    },
+    "budgets": {
+     "state": "HEALTHY",
+     "uncertain": 0
+    },
+    "alerts": {
+     "state": "HEALTHY",
+     "open": 0,
+     "critical": 0
+    },
+    "backups": {
+     "state": "HEALTHY"
+    },
+    "canary": {
+     "state": "HEALTHY"
+    },
+    "host": {
+     "state": "HEALTHY",
+     "level": "OK",
+     "freeBytes": 107374182400,
+     "totalBytes": 244813135872,
+     "freePercent": 43.9,
+     "policyVersion": "host-disk-policy-v1"
+    }
+   }
+  },
+  "overviewFailed": {
+   "asOf": "2026-11-15T00:46:45.440Z",
+   "overall": "FAILED",
+   "tiles": {
+    "api": {
+     "state": "HEALTHY",
+     "requests": 2,
+     "errorRate": 0,
+     "p95Ms": 211.76374999999985
+    },
+    "database": {
+     "state": "HEALTHY"
+    },
+    "redis": {
+     "state": "HEALTHY"
+    },
+    "workers": {
+     "state": "FAILED"
+    },
+    "queues": {
+     "state": "UNAVAILABLE"
+    },
+    "scheduler": {
+     "state": "UNKNOWN"
+    },
+    "budgets": {
+     "state": "DEGRADED",
+     "uncertain": 26
+    },
+    "alerts": {
+     "state": "DEGRADED",
+     "open": 1,
+     "critical": 0
+    },
+    "backups": {
+     "state": "HEALTHY"
+    },
+    "canary": {
+     "state": "FAILED"
+    },
+    "host": {
+     "state": "FAILED",
+     "level": "CRITICAL",
+     "freeBytes": 3650722202,
+     "totalBytes": 244813135872,
+     "freePercent": 1.5,
+     "policyVersion": "host-disk-policy-v1"
+    }
+   }
+  },
+  "schedulerNoHeartbeat": {
+   "asOf": "2026-11-15T00:46:45.463Z",
+   "scheduler": null,
+   "schedules": [],
+   "exchangeHolidaysConfigured": false,
+   "history": [],
+   "note": "No scheduler heartbeat has been recorded: the schedules cannot be evaluated (UNKNOWN), not assumed healthy."
+  },
+  "reservationsEmpty": {
+   "asOf": "2026-11-15T00:46:45.484Z",
+   "items": [],
+   "note": "Owners are pseudonyms (12 hex); no prompt, input, output or message is shown. Uncertain items stay counted at their worst case until reconciled."
+  },
+  "workersDegraded": {
+   "asOf": "2026-11-15T00:46:45.456Z",
+   "processes": [
+    {
+     "component": "worker",
+     "instanceId": "w-d812cc",
+     "dbRole": "r3c_sys_d812cc",
+     "pid": 11,
+     "version": "r3-test",
+     "startedAt": "2026-11-15T00:46:45.062Z",
+     "lastBeatAt": "2026-11-15T00:46:45.071Z",
+     "beatAgeSeconds": 40,
+     "beats": 1,
+     "state": "RUNNING",
+     "verdict": {
+      "state": "DEGRADED",
+      "reasons": [
+       "LOOP_STALLED:management"
+      ]
+     },
+     "details": {
+      "queues": [
+       {
+        "name": "signal_queue",
+        "concurrency": 2,
+        "active": 0,
+        "completed": 5,
+        "failed": 1,
+        "retried": 2,
+        "stalled": 0,
+        "lastStartedAt": "2026-11-15T00:46:45.062Z",
+        "lastCompletedAt": "2026-11-15T00:46:45.062Z",
+        "lastFailedAt": null,
+        "lastFailureCode": null,
+        "maxDurationMs": 120,
+        "lockDurationMs": 60000
+       }
+      ],
+      "loops": [
+       {
+        "name": "management",
+        "intervalMs": 15000,
+        "ticks": 9,
+        "failures": 0,
+        "lastTickAt": "2026-11-15T00:46:45.062Z",
+        "lastOkAt": "2026-11-15T00:46:45.062Z",
+        "lastFailureCode": null,
+        "running": false
+       }
+      ],
+      "eventLoopMaxBlockMs": 12,
+      "notes": []
+     }
+    },
+    {
+     "component": "scheduler",
+     "instanceId": "s-d812cc",
+     "dbRole": "r3c_sys_d812cc",
+     "pid": 12,
+     "version": null,
+     "startedAt": "2026-11-14T23:46:45.074Z",
+     "lastBeatAt": "2026-11-15T00:46:45.073Z",
+     "beatAgeSeconds": 0,
+     "beats": 1,
+     "state": "RUNNING",
+     "verdict": {
+      "state": "HEALTHY",
+      "reasons": []
+     },
+     "details": {
+      "queues": [],
+      "loops": [],
+      "eventLoopMaxBlockMs": null,
+      "notes": []
+     }
+    },
+    {
+     "component": "r3ghostbc746d",
+     "instanceId": "g1",
+     "dbRole": "twins_ci",
+     "pid": 1,
+     "version": null,
+     "startedAt": "2026-11-15T00:30:46.051Z",
+     "lastBeatAt": "2026-11-14T23:30:46.059Z",
+     "beatAgeSeconds": 4559,
+     "beats": 1,
+     "state": "RUNNING",
+     "verdict": {
+      "state": "FAILED",
+      "reasons": [
+       "HEARTBEAT_MISSING"
+      ]
+     },
+     "details": {
+      "queues": [],
+      "loops": [],
+      "eventLoopMaxBlockMs": null,
+      "notes": []
+     }
+    }
+   ],
+   "queues": [
+    {
+     "name": "signal_queue",
+     "available": false,
+     "oldestWaitingAgeSeconds": null,
+     "verdict": {
+      "state": "UNAVAILABLE",
+      "reasons": [
+       "REDIS_UNREADABLE"
+      ]
+     }
+    },
+    {
+     "name": "market_queue",
+     "available": false,
+     "oldestWaitingAgeSeconds": null,
+     "verdict": {
+      "state": "UNAVAILABLE",
+      "reasons": [
+       "REDIS_UNREADABLE"
+      ]
+     }
+    },
+    {
+     "name": "opportunity_queue",
+     "available": false,
+     "oldestWaitingAgeSeconds": null,
+     "verdict": {
+      "state": "UNAVAILABLE",
+      "reasons": [
+       "REDIS_UNREADABLE"
+      ]
+     }
+    }
+   ],
+   "workerState": "DEGRADED",
+   "note": "Health is judged from each process's own heartbeat and job progress, never from a process existing, Redis answering or a queue being reachable."
+  },
+  "workersWithPrevious": {
+   "asOf": "2026-11-15T00:46:45.456Z",
+   "processes": [
+    {
+     "component": "worker",
+     "instanceId": "w-d812cc",
+     "dbRole": "r3c_sys_d812cc",
+     "pid": 11,
+     "version": "r3-test",
+     "startedAt": "2026-11-15T00:46:45.062Z",
+     "lastBeatAt": "2026-11-15T00:46:45.071Z",
+     "beatAgeSeconds": 0,
+     "beats": 1,
+     "state": "RUNNING",
+     "verdict": {
+      "state": "HEALTHY",
+      "reasons": []
+     },
+     "details": {
+      "queues": [
+       {
+        "name": "signal_queue",
+        "concurrency": 2,
+        "active": 0,
+        "completed": 5,
+        "failed": 1,
+        "retried": 2,
+        "stalled": 0,
+        "lastStartedAt": "2026-11-15T00:46:45.062Z",
+        "lastCompletedAt": "2026-11-15T00:46:45.062Z",
+        "lastFailedAt": null,
+        "lastFailureCode": null,
+        "maxDurationMs": 120,
+        "lockDurationMs": 60000
+       }
+      ],
+      "loops": [
+       {
+        "name": "management",
+        "intervalMs": 15000,
+        "ticks": 9,
+        "failures": 0,
+        "lastTickAt": "2026-11-15T00:46:45.062Z",
+        "lastOkAt": "2026-11-15T00:46:45.062Z",
+        "lastFailureCode": null,
+        "running": false
+       }
+      ],
+      "eventLoopMaxBlockMs": 12,
+      "notes": []
+     }
+    },
+    {
+     "component": "scheduler",
+     "instanceId": "s-d812cc",
+     "dbRole": "r3c_sys_d812cc",
+     "pid": 12,
+     "version": null,
+     "startedAt": "2026-11-14T23:46:45.074Z",
+     "lastBeatAt": "2026-11-15T00:46:45.073Z",
+     "beatAgeSeconds": 0,
+     "beats": 1,
+     "state": "RUNNING",
+     "verdict": {
+      "state": "HEALTHY",
+      "reasons": []
+     },
+     "details": {
+      "queues": [],
+      "loops": [],
+      "eventLoopMaxBlockMs": null,
+      "notes": []
+     }
+    },
+    {
+     "component": "r3ghostbc746d",
+     "instanceId": "g1",
+     "dbRole": "twins_ci",
+     "pid": 1,
+     "version": null,
+     "startedAt": "2026-11-15T00:30:46.051Z",
+     "lastBeatAt": "2026-11-14T23:30:46.059Z",
+     "beatAgeSeconds": 4559,
+     "beats": 1,
+     "state": "RUNNING",
+     "verdict": {
+      "state": "FAILED",
+      "reasons": [
+       "HEARTBEAT_MISSING"
+      ]
+     },
+     "details": {
+      "queues": [],
+      "loops": [],
+      "eventLoopMaxBlockMs": null,
+      "notes": []
+     }
+    }
+   ],
+   "queues": [
+    {
+     "name": "signal_queue",
+     "available": false,
+     "oldestWaitingAgeSeconds": null,
+     "verdict": {
+      "state": "UNAVAILABLE",
+      "reasons": [
+       "REDIS_UNREADABLE"
+      ]
+     }
+    },
+    {
+     "name": "market_queue",
+     "available": false,
+     "oldestWaitingAgeSeconds": null,
+     "verdict": {
+      "state": "UNAVAILABLE",
+      "reasons": [
+       "REDIS_UNREADABLE"
+      ]
+     }
+    },
+    {
+     "name": "opportunity_queue",
+     "available": false,
+     "oldestWaitingAgeSeconds": null,
+     "verdict": {
+      "state": "UNAVAILABLE",
+      "reasons": [
+       "REDIS_UNREADABLE"
+      ]
+     }
+    }
+   ],
+   "workerState": "FAILED",
+   "note": "Health is judged from each process's own heartbeat and job progress, never from a process existing, Redis answering or a queue being reachable.",
+   "previous": {
+    "count": 46,
+    "recent": [
+     {
+      "component": "api",
+      "instanceId": "api:host:5723:4998",
+      "pid": 5723,
+      "startedAt": "2026-11-26T08:50:02.414Z",
+      "lastBeatAt": "2026-11-26T15:49:19.588Z",
+      "endedAs": "NO_FINAL_BEAT"
+     },
+     {
+      "component": "worker",
+      "instanceId": "worker:host:59802:59e1",
+      "pid": 59802,
+      "startedAt": "2026-11-26T00:38:53.003Z",
+      "lastBeatAt": "2026-11-26T15:49:27.530Z",
+      "endedAs": "STOPPED"
+     },
+     {
+      "component": "worker",
+      "instanceId": "worker:host:17480:abf1",
+      "pid": 17480,
+      "startedAt": "2026-11-21T22:48:17.004Z",
+      "lastBeatAt": "2026-11-22T21:19:54.497Z",
+      "endedAs": "NO_FINAL_BEAT"
+     }
+    ],
+    "note": "Earlier instances that a later start replaced. STOPPED ended cleanly; NO_FINAL_BEAT ended without its last heartbeat (a crash, a kill or a reboot). They are not counted in the health."
+   }
+  }
+ }
+}

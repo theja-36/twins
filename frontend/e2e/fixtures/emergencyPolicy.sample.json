@@ -1,0 +1,133 @@
+{
+ "_note": "Captured from the REAL routes /admin/emergency-policy by tests/integration/trading/emergencyPolicy.test.ts (R5_CAPTURE=1). TEST data on a throwaway database: synthetic administrators, no real policy.",
+ "missing": {
+  "version": "emergency-position-policy-v1",
+  "status": "POLICY_MISSING",
+  "modes": [
+   {
+    "mode": "KILL_SWITCH",
+    "action": null
+   },
+   {
+    "mode": "DAILY_LOSS_HALT",
+    "action": null
+   },
+   {
+    "mode": "DRAWDOWN_HALT",
+    "action": null
+   }
+  ],
+  "current": null,
+  "history": [],
+  "modeMeaning": {
+   "KILL_SWITCH": "The platform kill switch is on (every new entry is already refused).",
+   "DAILY_LOSS_HALT": "A trader's own daily-loss halt is in force (their new entries are already refused).",
+   "DRAWDOWN_HALT": "A trader's own drawdown halt is in force (their new entries are already refused)."
+  },
+  "actionMeaning": {
+   "LEAVE_PROTECTION": "Open positions keep their own stop, targets and time exits, exactly as before.",
+   "TIGHTEN_TO_BREAKEVEN": "A position in profit has its stop moved to its entry (validated by the stop-loss rule); one not in profit is left as it is.",
+   "CLOSE_ALL": "Every open position is closed at the next fresh price (paper)."
+  },
+  "killSwitchActive": true,
+  "notes": [
+   "With no policy, an emergency changes nothing: it is reported as POLICY_MISSING and alerted, and every position keeps its own protection.",
+   "When several modes are in force, the most protective configured action applies.",
+   "Paper positions only. A policy never widens a stop, adds quantity or opens anything."
+  ]
+ },
+ "configured": {
+  "version": "emergency-position-policy-v1",
+  "status": "CONFIGURED",
+  "modes": [
+   {
+    "mode": "KILL_SWITCH",
+    "action": "CLOSE_ALL"
+   },
+   {
+    "mode": "DAILY_LOSS_HALT",
+    "action": "LEAVE_PROTECTION"
+   },
+   {
+    "mode": "DRAWDOWN_HALT",
+    "action": "TIGHTEN_TO_BREAKEVEN"
+   }
+  ],
+  "current": {
+   "version": 3,
+   "actions": {
+    "KILL_SWITCH": "CLOSE_ALL",
+    "DAILY_LOSS_HALT": "LEAVE_PROTECTION",
+    "DRAWDOWN_HALT": "TIGHTEN_TO_BREAKEVEN"
+   },
+   "approvedAt": "2026-11-28T12:02:37.750Z",
+   "approvedByMe": true,
+   "note": "close everything on the kill switch"
+  },
+  "history": [
+   {
+    "version": 3,
+    "actions": {
+     "KILL_SWITCH": "CLOSE_ALL",
+     "DAILY_LOSS_HALT": "LEAVE_PROTECTION",
+     "DRAWDOWN_HALT": "TIGHTEN_TO_BREAKEVEN"
+    },
+    "approvedAt": "2026-11-28T12:02:37.750Z",
+    "approvedByMe": true,
+    "note": "close everything on the kill switch"
+   },
+   {
+    "version": 2,
+    "actions": {
+     "KILL_SWITCH": "LEAVE_PROTECTION",
+     "DAILY_LOSS_HALT": "LEAVE_PROTECTION",
+     "DRAWDOWN_HALT": "CLOSE_ALL"
+    },
+    "approvedAt": "2026-11-28T12:02:37.525Z",
+    "approvedByMe": true,
+    "note": "test policy LEAVE_PROTECTION/LEAVE_PROTECTION/CLOSE_ALL"
+   },
+   {
+    "version": 1,
+    "actions": {
+     "KILL_SWITCH": "CLOSE_ALL",
+     "DAILY_LOSS_HALT": "LEAVE_PROTECTION",
+     "DRAWDOWN_HALT": "TIGHTEN_TO_BREAKEVEN"
+    },
+    "approvedAt": "2026-11-28T12:02:37.169Z",
+    "approvedByMe": true,
+    "note": "test policy CLOSE_ALL/LEAVE_PROTECTION/TIGHTEN_TO_BREAKEVEN"
+   }
+  ],
+  "modeMeaning": {
+   "KILL_SWITCH": "The platform kill switch is on (every new entry is already refused).",
+   "DAILY_LOSS_HALT": "A trader's own daily-loss halt is in force (their new entries are already refused).",
+   "DRAWDOWN_HALT": "A trader's own drawdown halt is in force (their new entries are already refused)."
+  },
+  "actionMeaning": {
+   "LEAVE_PROTECTION": "Open positions keep their own stop, targets and time exits, exactly as before.",
+   "TIGHTEN_TO_BREAKEVEN": "A position in profit has its stop moved to its entry (validated by the stop-loss rule); one not in profit is left as it is.",
+   "CLOSE_ALL": "Every open position is closed at the next fresh price (paper)."
+  },
+  "killSwitchActive": false,
+  "notes": [
+   "With no policy, an emergency changes nothing: it is reported as POLICY_MISSING and alerted, and every position keeps its own protection.",
+   "When several modes are in force, the most protective configured action applies.",
+   "Paper positions only. A policy never widens a stop, adds quantity or opens anything."
+  ]
+ },
+ "approved": {
+  "policy": {
+   "version": 3,
+   "actions": {
+    "KILL_SWITCH": "CLOSE_ALL",
+    "DAILY_LOSS_HALT": "LEAVE_PROTECTION",
+    "DRAWDOWN_HALT": "TIGHTEN_TO_BREAKEVEN"
+   },
+   "approvedAt": "2026-11-28T12:02:37.750Z",
+   "approvedByMe": true,
+   "note": "close everything on the kill switch"
+  },
+  "policyVersion": "emergency-position-policy-v1"
+ }
+}

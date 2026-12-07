@@ -72,7 +72,7 @@ export DATABASE_URL=postgresql://twins:twins_dev_password@localhost:15432/twins_
 Common commands (run from `packages/database`):
 
 ```
-npm run db:generate   # generate a migration from schema changes
+# migrations are hand-written SQL in packages/database/drizzle (drizzle-kit generate/push are refused: the schema does not model the database)
 npm run db:migrate    # apply pending migrations
 npm run db:studio     # inspect the database visually
 ```
