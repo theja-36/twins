@@ -85,13 +85,14 @@ describe("worker stored-ingestion configuration: OFF by default, strict", () => 
     }
     expect(loadMarketIngestionConfig({ TWINS_MARKET_STORE_OWNER_FEED_BARS: "on", TWINS_AGENT_OHLC_PROVIDER: "reload:/s/feed/owner-feed.ohlc.json" }).ownerFeedBars).toEqual({ file: "/s/feed/owner-feed.ohlc.json" });
   });
-  it("Upstox requests only VERIFIED canonical keys: none today, so switching it on requests nothing", () => {
-    expect(verifiedUpstoxKeys()).toEqual({});
-    const c = loadMarketIngestionConfig({ TWINS_MARKET_INGEST_UPSTOX: "on", TWINS_UPSTOX_TOKEN_FILE: "/s/upstox-token" });
+  it("Upstox requests only VERIFIED canonical keys: with none verified, switching it on requests nothing; today NIFTY 50 and NIFTY BANK are confirmed (7 Dec 2026), SENSEX is not", () => {
+    const none = CANONICAL_INDICES.map((i) => ({ ...i, providers: { ...i.providers, ...(i.providers.upstox ? { upstox: { ...i.providers.upstox, verified: false } } : {}) } }));
+    expect(verifiedUpstoxKeys(none)).toEqual({});
+    const c = loadMarketIngestionConfig({ TWINS_MARKET_INGEST_UPSTOX: "on", TWINS_UPSTOX_TOKEN_FILE: "/s/upstox-token" }, none);
     expect(c.upstox?.keys).toEqual({});
     expect(marketIngestionTargets(c)).toEqual([]);
-    const confirmed = CANONICAL_INDICES.map((i) => (i.id === "NSE:NIFTY 50" ? { ...i, providers: { ...i.providers, upstox: { ...i.providers.upstox!, verified: true } } } : i));
-    expect(verifiedUpstoxKeys(confirmed)).toEqual({ "NSE:NIFTY": "NSE_INDEX|Nifty 50" });
+    expect(verifiedUpstoxKeys()).toEqual({ "NSE:NIFTY": "NSE_INDEX|Nifty 50", "NSE:BANKNIFTY": "NSE_INDEX|Nifty Bank" });
+    expect(Object.values(verifiedUpstoxKeys())).not.toContain("BSE_INDEX|SENSEX");
   });
   it("the token file must be a private regular file", () => {
     expect(readPrivateToken("/nonexistent/upstox-token")).toBeNull();

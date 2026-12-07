@@ -1,7 +1,8 @@
 "use client";
 /**
  * ADMIN · Connections (paths /integrations, /integrations?view=all, /providers, /admin/data-sources, /admin/news-approvals, /quant/data). Rebuilt on the owner's feedback (5 Dec 2026):
- *  - /integrations: ONE page with one card per thing the owner connects (Kite, Telegram, the AI provider, e-mail, news and RSS sources; ConnectCards.tsx), each with a status chip,
+ *  - /integrations: ONE page with one card per thing the owner connects (the market-data source choice, then Kite, Upstox, Dhan, Telegram, the AI provider, e-mail, news and RSS sources;
+ *    ConnectCards.tsx), each with a status chip,
  *    its purpose in one line, its last activity and one button that starts the real connect flow. Below them, a short list of the deeper pages.
  *  - /integrations?view=all: every connection on the owner's account with its key, test, on/off, history and "Add a connection" (the shared Integration Hub panel), plus what needs
  *    attention and every account's connections by provider.
@@ -29,6 +30,7 @@ import { useDataCentre, useOptionCoverage, usePlatformData } from "@/api/quantIn
 import { useQuantDatasets } from "@/api/quantHooks";
 import { formatIst, formatQty } from "@/lib/format";
 import { Badge, Button, Card, Dialog, Empty, Freshness, KeyValue, Notice, Region, Sheet, Table, TextField, type Tone } from "@/design/ui";
+import { DataFlowArt } from "@/design/art";
 import { ConsolePage, Fig, Report, Summary } from "./console";
 import { IntegrationsPanel } from "../shared/Integrations";
 import { attemptKey, mayOpen, words } from "../shared/parts";
@@ -44,7 +46,7 @@ const DEEPER: Array<{ href: string; path: string; label: string; what: string }>
   { href: "/quant/data", path: "/quant/data", label: "Research data", what: "Historical bars, instruments, fees, shared datasets and options coverage used by research." },
 ];
 const TITLE: Record<string, [string, string]> = {
-  "/integrations": ["Connections", "The five things TWINS connects to. Each card says whether it works, what it is for, when it last did something, and the one thing to do next."],
+  "/integrations": ["Connections", "What TWINS connects to. Each card says whether it works, what it is for, when it last did something, and the one thing to do next."],
   all: ["All connections and keys", "Every connection on your account: its key (write-only), test, on/off switch and history. Add a connection here."],
   "/providers": ["Market-data feeds", "Each market-data source: what it supplies, whether it is reachable, how fresh its data is and what it cannot do."],
   "/admin/data-sources": ["Incoming data", "Where TWINS's information comes in (Telegram, news feeds, websites): whether it is arriving, and what to do when it is not."],
@@ -165,7 +167,7 @@ function AllAccounts() {
     <Card title="Every account's connections" id="all-accounts" fold flush aside={q.data ? <Freshness at={q.data.asOf} staleAfterSec={600} /> : undefined}>
       <div className="card-body"><Purpose>All connections on the platform, grouped by provider and state, from recorded tests and data. Nothing here contacts a provider.</Purpose></div>
       <Region q={q} what="the platform connections">{(d) => !d.integrations.data ? <Empty title="Not reported">{OPS_TEXT[d.integrations.state] ?? words(d.integrations.state)}{d.integrations.reason ? `: ${words(d.integrations.reason)}` : ""}.</Empty> : (
-        <Table caption="Connections across every account, by provider and state" rows={d.integrations.data} rowKey={(r) => `${r.providerId}-${r.adminState}-${r.authState}-${r.connectivityState}-${r.ingestionState}`} empty={<Empty title="No account has a connection yet">Connections appear here once anyone adds one in the hub.</Empty>} columns={[
+        <Table caption="Connections across every account, by provider and state" rows={d.integrations.data} rowKey={(r) => `${r.providerId}-${r.adminState}-${r.authState}-${r.connectivityState}-${r.ingestionState}`} empty={<Empty title="No account has a connection yet" icon={<DataFlowArt tone="off" />}>Connections appear here once anyone adds one in the hub.</Empty>} columns={[
           { key: "p", header: "Provider", render: (r) => <span className="strong">{words(r.providerId)}</span>, sort: (r) => r.providerId },
           { key: "n", header: "Connections", num: true, render: (r) => String(r.instances), sort: (r) => r.instances },
           { key: "a", header: "Sign-in", render: (r) => <Dim map={AUTH} v={r.authState} /> },
@@ -323,7 +325,7 @@ function DataSources() {
     </Card>
     <Card title="Feed and news sources" id="feeds" flush aside={news.data ? <span className="faint small">This month: {usd(news.data.usage.monthActualUsd)} spent · {usd(news.data.usage.monthReservedUsd)} reserved</span> : undefined}>
       <div className="card-body"><Purpose>Each RSS, news or Apify connection: whether it is collecting, when it last collected, and the next step the server suggests. &quot;Collect now&quot; appears only on a collecting source.</Purpose></div>
-      <Region q={news} what="the news sources" isEmpty={() => rows.length === 0} empty={<Empty title="No feed or news connection yet">Feeds you add in Connections (an RSS feed, a news service or an Apify actor) appear here with their state.</Empty>}>{() => (
+      <Region q={news} what="the news sources" isEmpty={() => rows.length === 0} empty={<Empty title="No feed or news connection yet" icon={<DataFlowArt tone="off" />}>Feeds you add in Connections (an RSS feed, a news service or an Apify actor) appear here with their state.</Empty>}>{() => (
         <Table caption="Feed and news connections with their lifecycle" rows={rows} rowKey={(r) => r.id} columns={[
           { key: "n", header: "Connection", render: (r) => <span><span className="strong">{r.name}</span><br /><span className="faint xsmall">{r.source.name}{r.source.paid ? " · paid" : ""}</span></span>, sort: (r) => r.name },
           { key: "s", header: "State", render: (r) => (r.lifecycle ? <Badge tone={LIFE[r.lifecycle.state] ?? "off"}>{LIFE_TEXT[r.lifecycle.state] ?? words(r.lifecycle.state)}</Badge> : <span className="faint">Unknown</span>), sort: (r) => r.lifecycle?.state ?? null },
@@ -336,7 +338,7 @@ function DataSources() {
     </Card>
     <Card title="Websites" id="websites" flush aside={web.data ? <span className="faint small">{web.data.queue.processing} crawling · {web.data.queue.deadLetters} dead-lettered</span> : undefined}>
       <div className="card-body"><Purpose>Websites TWINS may read. A site is crawled only when its terms are approved, its extraction rules are approved and nothing has put it on hold.</Purpose></div>
-      <Region q={web} what="the website sources" isEmpty={(d) => d.sources.length === 0} empty={<Empty title="No website source yet">A website added in Connections appears here; it needs approved terms and rules (under Approvals) before it can be crawled.</Empty>}>{(d) => (<>
+      <Region q={web} what="the website sources" isEmpty={(d) => d.sources.length === 0} empty={<Empty title="No website source yet" icon={<DataFlowArt tone="off" />}>A website added in Connections appears here; it needs approved terms and rules (under Approvals) before it can be crawled.</Empty>}>{(d) => (<>
         {!d.engine.httpAvailable && <Notice tone="warn" title="Crawling is not available on this server.">The crawl engine reports no HTTP fetcher.</Notice>}
         <Table caption="Website sources" rows={d.sources} rowKey={(s) => s.id} columns={[
           { key: "n", header: "Website", render: (s) => <span><span className="strong">{s.name}</span><br /><span className="faint xsmall">{s.startUrl ?? "No address"}</span></span>, sort: (s) => s.name },

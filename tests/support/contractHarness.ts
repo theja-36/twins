@@ -97,6 +97,9 @@ export async function build(b: Behaviour = {}) {
   (svc as Record<string, unknown>)["feedRefreshStarting"] = async () => undefined; (svc as Record<string, unknown>)["feedRefreshFinished"] = async () => undefined;
   // Option data (D15): the fake connection's one read fails at the provider, so a refresh answers 200 with status PROVIDER_ERROR and nothing written.
   (svc as Record<string, unknown>)["optionFeedSource"] = async () => ({ provider: "kite", read: async () => ({ ok: false, errorCode: "NETWORK", stage: "INSTRUMENTS", latencyMs: 0 }) });
+  // 0116: the market-data source choice (fixed shapes; the real rules are proven in tests/integration/integrations/marketDataSource.test.ts)
+  (svc as Record<string, unknown>)["marketDataSource"] = async (u: string) => { seen.push(u); return { source: "KITE", chosenAt: null, actor: null }; };
+  (svc as Record<string, unknown>)["chooseMarketDataSource"] = async (u: string, source: unknown) => { seen.push(u); return { source, chosenAt: NOW.toISOString(), actor: `user:${u.slice(0, 8)}` }; };
   (svc as Record<string, unknown>)["optionRefreshStarting"] = async () => undefined; (svc as Record<string, unknown>)["optionRefreshFinished"] = async () => undefined;
   // My broker account (26 Nov 2026): the fake connection's account read answers "not read" (no provider call in this harness); the real rules are in tests/integration/integrations/brokerAccountIsolation.test.ts
   (svc as Record<string, unknown>)["brokerAccount"] = async () => ({ account: null, errorCode: "AUTH_FAILED", latencyMs: 0 });

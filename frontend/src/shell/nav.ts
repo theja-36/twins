@@ -13,13 +13,14 @@ export interface DestGroup { label: string | null; items: Destination[] }
 /**
  * The trader's top bar: five places, in the order a trader thinks (6 Dec 2026, owner feedback "the trader screens are not good either"): Dashboard, Signals, Positions, Results,
  * Account. Live orders folded into Positions (its "Live" section, /live) and Brokers into Account (its "Broker & live" section, /brokers); both addresses keep working.
+ * 7 Dec 2026: "Data connections" (/integrations) left the trader's Account. Market data and the hub are the administrator's; a trader's own broker is "Broker & live".
  */
 const TRADER: DestGroup[] = [{ label: null, items: [
   { id: "today", label: "Dashboard", path: "/", icon: "today", paths: ["/"], hint: "What needs you now, today's figures, what is open" },
   { id: "signals", label: "Signals", path: "/signals", icon: "signals", paths: ["/signals", "/approvals", "/decisions"], hint: "Decide on signals, see their history" },
   { id: "trades", label: "Positions", path: "/paper", icon: "trades", paths: ["/paper", "/portfolio", "/live"], hint: "Paper positions and orders, paper funds, live at your broker" },
   { id: "results", label: "Results", path: "/performance", icon: "results", paths: ["/performance", "/what-if", "/insights", "/learn"], hint: "Profit and loss by day, what if, learning" },
-  { id: "account", label: "Account", path: "/capital-risk", icon: "account", paths: ["/capital-risk", "/brokers", "/settings", "/account", "/alerts", "/integrations"], hint: "Capital and risk, broker and live trading, alerts, sign-in" },
+  { id: "account", label: "Account", path: "/capital-risk", icon: "account", paths: ["/capital-risk", "/brokers", "/settings", "/account", "/alerts"], hint: "Capital and risk, broker and live trading, alerts, sign-in" },
 ] }];
 /**
  * The administrator's menu (owner feedback 5 Dec 2026, docs/final-audit/ADMIN_SCREEN_AUDIT.md): SIX places an owner running a signal desk uses every day. Every deeper tool (rules and

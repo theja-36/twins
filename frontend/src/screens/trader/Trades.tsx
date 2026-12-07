@@ -16,6 +16,7 @@ import type { PaperOrderT, PaperPositionT } from "@/api/controlTypes";
 import { tradeError, useCancelOrder, useExitPosition, useMoveStop } from "@/api/tradeHooks";
 import { formatIst, formatMoney, formatPrice, formatQty } from "@/lib/format";
 import { Badge, Button, Card, Dialog, Empty, KeyValue, Notice, PageHeader, Region, SegPanel, SelectField, SideTag, Summary, SummaryRow, Table, TextArea, TextField } from "@/design/ui";
+import { PortfolioArt } from "@/design/art";
 import { Pnl, SectionNav, attemptKey, mayOpenDetail, pnlTone, words } from "../shared/parts";
 import { LivePanel } from "./LiveOrders";
 
@@ -39,7 +40,7 @@ function Book({ user }: { user: PublicUser }) {
     <>
       <Card title={`Open positions${open.data ? ` (${open.data.positions.length})` : ""}`} flush aside={marks?.oldestMarkAt ? <span className="faint">Prices as of {formatIst(marks.oldestMarkAt)} or later</span> : undefined}>
         {partial && marks && <p className="card-note">{marks.unmarked} of {marks.positions} position{marks.positions === 1 ? " has" : "s have"} no fresh price yet, so {marks.unmarked === 1 ? "its" : "their"} P&amp;L is left out of the total. Nothing is guessed.</p>}
-        <Region q={open} what="your open positions" isEmpty={(d) => d.positions.length === 0} empty={<Empty title="No open paper position">An approved signal becomes a position when you place its paper order.</Empty>}>{(d) => (
+        <Region q={open} what="your open positions" isEmpty={(d) => d.positions.length === 0} empty={<Empty title="No open paper position" icon={<PortfolioArt />}>An approved signal becomes a position when you place its paper order.</Empty>}>{(d) => (
           <Table caption="Open paper positions" rows={d.positions} rowKey={(p) => p.id} preview={null} columns={[
             { key: "i", header: "Instrument", render: (p) => <span className="row"><span>{p.instrument}</span><SideTag side={p.side} />{p.mark?.source === "FIXTURE" && <Badge tone="warn">Test data</Badge>}</span>, sort: (p) => p.instrument },
             { key: "q", header: "Qty.", num: true, render: (p) => <span>{formatQty(p.quantity)}{p.quantity !== p.initialQuantity ? <span className="faint xsmall"> of {formatQty(p.initialQuantity)}</span> : null}</span> },
@@ -119,7 +120,7 @@ function Portfolio() {
   return (
     <>
       {sel.accounts.length > 1 && sel.account && <p className="faint small">Account: <b>{sel.account.name}</b></p>}
-      <Region q={pf} what="your portfolio" isEmpty={(d) => !d.facts} empty={<Card><Empty title={sel.account ? "Capital not set yet" : "No paper account yet"} action={<Link className="btn" data-size="sm" href="/capital-risk">Set up</Link>} /></Card>}>{() => f && (<>
+      <Region q={pf} what="your portfolio" isEmpty={(d) => !d.facts} empty={<Card><Empty title={sel.account ? "Capital not set yet" : "No paper account yet"} icon={<PortfolioArt />} action={<Link className="btn" data-size="sm" href="/capital-risk">Set up</Link>} /></Card>}>{() => f && (<>
         <SummaryRow label="Your paper account">
           <Summary title="Capital" value={f.availableCapital ? formatMoney(f.availableCapital) : null} valueLabel="Available" missing="Not set" side={[["Total capital", f.totalCapital ? formatMoney(f.totalCapital) : "Not set"], ["Allocated to open trades", formatMoney(f.allocatedNotional)], ["Not allocated", f.unallocatedCapital ? formatMoney(f.unallocatedCapital) : "Not set"]]} />
           <Summary title="Profit and loss" value={formatMoney(f.realizedPnl)} tone={pnlTone(f.realizedPnl)} valueLabel="Realised since the account opened" side={[["Unrealised now", o?.unrealizedPnl ? <Pnl v={o.unrealizedPnl} /> : o && o.positions > 0 ? "No fresh price" : "No open trade"], ["Open trades", String(f.openPositions)], ["Priced", o && o.positions > 0 ? `${o.marked} of ${o.positions}` : "No open trade"]]} />

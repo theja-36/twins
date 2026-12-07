@@ -1,14 +1,14 @@
 /**
  * Provider exporter CLI: fetches news, sentiment, macro, calendar and market data (see docs/twins/PROVIDERS.md) and publishes the files the research agents read.
  *   provider-exporter run [provider ...]     one pass (default: all); exit 0 even if a provider failed (the report says which)
- *   provider-exporter loop [--every-min N]   repeat every N minutes (default 60, minimum 30) until SIGTERM / SIGINT
- * Environment: TWINS_PROVIDERS_DIR (/var/lib/twins-providers), TWINS_AGENT_SNAPSHOT_DIR (/var/lib/twins-snapshots, read only), TWINS_FRED_API_KEY (optional; calendar and global macro are skipped
- * without it), TWINS_PROVIDERS_WATCH (JSON watch list), TWINS_HOLIDAYS_CSV + TWINS_HOLIDAYS_MARKET/FROM/TO, TWINS_CONSTITUENTS_CSV + TWINS_CONSTITUENTS_INDEX (comma-separated, same count, one file per index; optional TWINS_CONSTITUENTS_SOURCE labels the provenance).
+ *   provider-exporter loop [--every-min N] [provider ...]   repeat every N minutes (default 60, minimum 30) until SIGTERM / SIGINT; only the named providers (default: all)
+ * Environment: TWINS_PROVIDERS_DIR (/var/lib/twins-providers), TWINS_AGENT_SNAPSHOT_DIR (/var/lib/twins-snapshots, read only), TWINS_PROVIDERS_SNAPSHOT_LAYOUT (kite-snapshot (default) | owner-feed:
+ * the owner feed's owner-feed.ohlc.json + owner-feed.last-price.json), TWINS_FRED_API_KEY (optional; calendar and global macro are skipped without it), TWINS_PROVIDERS_WATCH (JSON watch list), TWINS_HOLIDAYS_CSV + TWINS_HOLIDAYS_MARKET/FROM/TO, TWINS_CONSTITUENTS_CSV + TWINS_CONSTITUENTS_INDEX (comma-separated, same count, one file per index; optional TWINS_CONSTITUENTS_SOURCE labels the provenance).
  * It reads no broker credential, makes requests only to the allow-listed provider hosts, and logs fixed codes and counts only.
  */
 import { readFileSync } from "node:fs";
 import { enforceLiveTradingGuard } from "@twins/config";
-import { ALL_PROVIDERS, runProviders, type ProviderName, type RunContext, type WatchEntry } from "../../packages/providers/src/index";
+import { ALL_PROVIDERS, parseExporterArgs, runProviders, SNAPSHOT_LAYOUTS, type ProviderName, type RunContext, type SnapshotLayout, type WatchEntry } from "../../packages/providers/src/index";
 
 enforceLiveTradingGuard("provider-exporter"); // first statement of every TWINS process: refuses to start unless live trading is locked
 
@@ -17,6 +17,8 @@ const env = process.env;
 
 function buildContext(): RunContext {
   const ctx: RunContext = { providersDir: env["TWINS_PROVIDERS_DIR"] || "/var/lib/twins-providers", snapshotDir: env["TWINS_AGENT_SNAPSHOT_DIR"] || "/var/lib/twins-snapshots", now: () => new Date() };
+  const layout = env["TWINS_PROVIDERS_SNAPSHOT_LAYOUT"];
+  if (layout) { if (!(SNAPSHOT_LAYOUTS as readonly string[]).includes(layout)) throw new Error("TWINS_PROVIDERS_SNAPSHOT_LAYOUT must be kite-snapshot or owner-feed"); ctx.snapshotLayout = layout as SnapshotLayout; }
   const key = env["TWINS_FRED_API_KEY"];
   if (key) ctx.fredApiKey = key;
   const watch = env["TWINS_PROVIDERS_WATCH"];
@@ -40,27 +42,18 @@ async function pass(names: readonly ProviderName[]): Promise<void> {
 }
 
 async function main(argv: string[]): Promise<number> {
-  const [cmd = "run", ...rest] = argv;
-  if (cmd === "run") {
-    const names = rest.length ? rest : [...ALL_PROVIDERS];
-    if (names.some((n) => !(ALL_PROVIDERS as readonly string[]).includes(n))) { log("usage", { providers: ALL_PROVIDERS }); return 2; }
-    await pass(names as ProviderName[]);
-    return 0;
+  const a = parseExporterArgs(argv);
+  if (a.cmd === "usage") { log("usage", { error: a.error, commands: ["run", "loop"], providers: ALL_PROVIDERS }); return 2; }
+  if (a.cmd === "run") { await pass(a.names); return 0; }
+  const { everyMin, names } = a;
+  let stop = false;
+  for (const s of ["SIGTERM", "SIGINT"] as const) process.on(s, () => { stop = true; });
+  log("loop.started", { everyMin, providers: names });
+  while (!stop) {
+    try { await pass(names); } catch { log("pass.failed", { reason: "unexpected" }); }
+    for (let waited = 0; waited < everyMin * 60 && !stop; waited += 1) await new Promise((r) => setTimeout(r, 1000));
   }
-  if (cmd === "loop") {
-    const i = rest.indexOf("--every-min");
-    const everyMin = i >= 0 ? Number(rest[i + 1]) : 60;
-    if (!Number.isFinite(everyMin) || everyMin < 30) { log("usage", { error: "--every-min must be at least 30 (the providers rate-limit hard)" }); return 2; }
-    let stop = false;
-    for (const s of ["SIGTERM", "SIGINT"] as const) process.on(s, () => { stop = true; });
-    while (!stop) {
-      try { await pass(ALL_PROVIDERS); } catch { log("pass.failed", { reason: "unexpected" }); }
-      for (let waited = 0; waited < everyMin * 60 && !stop; waited += 1) await new Promise((r) => setTimeout(r, 1000));
-    }
-    log("stopped");
-    return 0;
-  }
-  log("usage", { commands: ["run", "loop"] });
-  return 2;
+  log("stopped");
+  return 0;
 }
 void main(process.argv.slice(2)).then((code) => process.exit(code), () => { log("fatal"); process.exit(1); });

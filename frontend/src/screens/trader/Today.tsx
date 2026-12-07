@@ -18,6 +18,7 @@ import { useTelegramLink } from "@/api/telegramLinkHooks";
 import { useDailyPnl } from "@/api/dailyPnlHooks";
 import { formatMoney, formatPrice, formatQty, signOf } from "@/lib/format";
 import { Badge, Card, Kpi, Kpis, Loading, Region, Section, SideTag, Table, type Tone } from "@/design/ui";
+import { ArtSlot, TradingChartArt } from "@/design/art";
 import { WaitingCard } from "../shared/WaitingCard";
 import { PnlCalendar, istToday } from "../shared/PnlCalendar";
 import { Pnl, mayOpenDetail } from "../shared/parts";
@@ -48,7 +49,9 @@ export function TraderToday({ user }: { user: PublicUser; path: string }) {
   return (
     <div className="page">
       <section className="hero" aria-labelledby="today-title">
-        <div>
+        <div className="art-host">
+          {/* decoration only; its last point breathes only while something is live (a signal waits or a position is open); left out while the "Contains test data" badge lengthens the last line */}
+          {!fixture && <ArtSlot fit="hero"><TradingChartArt live={(n ?? 0) > 0 || (count ?? 0) > 0} /></ArtSlot>}
           <p className="hello">Hi, {first(user)}</p>
           <h1 id="today-title" className="headline">{greeting()}. {n === null ? (inbox.isError ? "Your signals could not be checked just now." : "Checking your signals…")
             : n > 0 ? <>{n} signal{n === 1 ? " is" : "s are"} waiting for your <em className="yes">yes</em> or <em className="no">no</em>.</>

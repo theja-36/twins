@@ -19,7 +19,7 @@ export const INGESTION_STATES = ["NONE", "RECEIVING", "DELAYED", "STALE"] as con
 export const QUALITY_STATES = ["UNKNOWN", "OK", "DEGRADED", "INVALID"] as const;
 export const ADMIN_STATES = ["ENABLED", "DISABLED"] as const;
 export interface IntegrationDimensions { configState: (typeof CONFIG_STATES)[number]; authState: (typeof AUTH_STATES)[number]; connectivityState: (typeof CONNECTIVITY_STATES)[number]; ingestionState: (typeof INGESTION_STATES)[number]; qualityState: (typeof QUALITY_STATES)[number]; adminState: (typeof ADMIN_STATES)[number] }
-export const EXPIRY_BASES = ["PROVIDER_REPORTED", "DOCUMENTED_DAILY_CUTOFF"] as const;
+export const EXPIRY_BASES = ["PROVIDER_REPORTED", "DOCUMENTED_DAILY_CUTOFF", /* 0116: a documented validity period counted from the day the person says the token was generated (Upstox Analytics Token: one year) or from the moment it was stored or renewed (Dhan access token: 24 hours) */ "DOCUMENTED_VALIDITY"] as const;
 export type ExpiryBasis = (typeof EXPIRY_BASES)[number];
 /** R4.1 (migration 0065): NON-SECRET credential metadata. `credentialFields` maps each stored secret field to its hint (the last four characters where the manifest allows it, otherwise ""). */
 export interface IntegrationInstanceRow extends IntegrationDimensions { id: string; providerId: string; name: string; scope: "USER"; config: Record<string, unknown>; disconnectedAt: string | null; lastTestAt: string | null; lastTestOk: boolean | null; lastErrorCode: string | null; createdAt: string; updatedAt: string;
@@ -134,4 +134,28 @@ export async function listIntegrationTestRuns(db: Pick<Db, "transaction">, userI
 export async function addIntegrationEvent(db: Pick<Db, "transaction">, userId: string, instanceId: string, e: IntegrationEventInput): Promise<void> { await withUser(db, userId, (tx) => addEventTx(tx, userId, instanceId, e)); }
 export async function listIntegrationEvents(db: Pick<Db, "transaction">, userId: string, instanceId: string, limit = 50): Promise<Array<{ at: string; kind: string; dimension: string | null; from: string | null; to: string | null; detail: Record<string, unknown>; actor: string }>> {
   return withUser(db, userId, async (tx) => rowsOf(await x(tx).execute(sql`select kind, dimension, from_state, to_state, detail, actor, created_at from integration_events where instance_id = ${instanceId}::uuid and user_id = ${userId}::uuid order by created_at desc, id limit ${limit}`)).map((r) => ({ at: iso(r["created_at"]) as string, kind: r["kind"] as string, dimension: (r["dimension"] ?? null) as string | null, from: (r["from_state"] ?? null) as string | null, to: (r["to_state"] ?? null) as string | null, detail: (r["detail"] ?? {}) as Record<string, unknown>, actor: r["actor"] as string })));
+}
+/**
+ * The newest event of each given kind for one of the caller's own connections (at most one row per kind). Used to say when a credential was last renewed by TWINS and whether the latest try
+ * failed, without paging through a busy connection's history. Never a credential: events carry codes and references only.
+ */
+export async function latestIntegrationEvents(db: Pick<Db, "transaction">, userId: string, instanceId: string, kinds: readonly string[]): Promise<Array<{ at: string; kind: string; detail: Record<string, unknown> }>> {
+  if (kinds.length === 0 || kinds.length > 8 || kinds.some((k) => !/^[A-Z_]{3,40}$/.test(k))) throw new Error("invalid event kinds");
+  return withUser(db, userId, async (tx) => rowsOf(await x(tx).execute(sql`select distinct on (kind) kind, detail, created_at from integration_events where instance_id = ${instanceId}::uuid and user_id = ${userId}::uuid and kind in (${sql.join(kinds.map((k) => sql`${k}`), sql`, `)}) order by kind, created_at desc, id desc`)).map((r) => ({ at: iso(r["created_at"]) as string, kind: r["kind"] as string, detail: (r["detail"] ?? {}) as Record<string, unknown> })));
+}
+
+/**
+ * 0116 (7 Dec 2026): the market feed owner's choice of read-only market-data source: KITE, UPSTOX (the Analytics Token) or DHAN (the Data API). Append-only; the newest row is the choice and
+ * NO row means KITE (the behaviour before 0116). Row-level security binds both calls to the authenticated user: nobody can read or set another person's choice.
+ */
+export const MARKET_DATA_SOURCES = ["KITE", "UPSTOX", "DHAN"] as const;
+export type MarketDataSource = (typeof MARKET_DATA_SOURCES)[number];
+export interface MarketDataSourceChoice { source: MarketDataSource; chosenAt: string | null; actor: string | null }
+const choiceOf = (r: Record<string, unknown> | undefined): MarketDataSourceChoice => (r && (r["source"] === "KITE" || r["source"] === "UPSTOX" || r["source"] === "DHAN") ? { source: r["source"], chosenAt: iso(r["created_at"]), actor: typeof r["actor"] === "string" ? r["actor"] : null } : { source: "KITE", chosenAt: null, actor: null });
+export async function getMarketDataSourceChoice(db: Pick<Db, "transaction">, userId: string): Promise<MarketDataSourceChoice> {
+  return withUser(db, userId, async (tx) => choiceOf(rowsOf(await x(tx).execute(sql`select source, actor, created_at from market_data_source_choices where user_id = ${userId}::uuid order by created_at desc, id desc limit 1`))[0]));
+}
+export async function recordMarketDataSourceChoice(db: Pick<Db, "transaction">, userId: string, source: MarketDataSource, actor: string): Promise<MarketDataSourceChoice> {
+  if (!MARKET_DATA_SOURCES.includes(source)) throw new Error("invalid market data source");
+  return withUser(db, userId, async (tx) => choiceOf(rowsOf(await x(tx).execute(sql`insert into market_data_source_choices (id, user_id, source, actor) values (gen_random_uuid(), ${userId}::uuid, ${source}, ${actor}) returning source, actor, created_at`))[0]));
 }

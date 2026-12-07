@@ -14,6 +14,7 @@ import type { LiveOrdersT, LivePositionsT, PreviewBodyT, PreviewT } from "@/api/
 import { formatIst, formatMoney } from "@/lib/format";
 import type { ApiError } from "@/state/dataState";
 import { Badge, Button, Card, Dialog, Empty, KeyValue, Kpi, Kpis, Loading, Notice, Region, SelectField, SideTag, Table, TextField, type Tone } from "@/design/ui";
+import { BrokerConnectionArt } from "@/design/art";
 import { words } from "../shared/parts";
 
 type Order = LiveOrdersT["orders"][number]; type Position = LivePositionsT["positions"][number];
@@ -81,7 +82,7 @@ export function LivePanel() {
   if (!connected && orders.isLoading) return <Loading label="Loading your live orders" />;
   // nothing to show: no broker signed in and no live order on record. One sentence and the way to set it up (a failed orders read is never taken for "none").
   if (!connected && orders.data && list.length === 0) return (
-    <Card><Empty title="Live trading is not set up" action={<Link className="btn" data-variant="primary" href="/brokers">Set up live trading</Link>}>You trade on Paper. Once you connect your own broker and sign in, your live positions, orders and funds appear here.</Empty></Card>
+    <Card><Empty title="Live trading is not set up" icon={<BrokerConnectionArt tone="off" />} action={<Link className="btn" data-variant="primary" href="/brokers">Set up live trading</Link>}>You trade on Paper. Once you connect your own broker and sign in, your live positions, orders and funds appear here.</Empty></Card>
   );
   const sorted = [...list].sort((a, b) => (OPEN.has(a.state) === OPEN.has(b.state) ? (a.createdAt < b.createdAt ? 1 : -1) : OPEN.has(a.state) ? -1 : 1));
   return (

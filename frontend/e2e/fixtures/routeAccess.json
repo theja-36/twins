@@ -112,7 +112,7 @@
    "ADMIN": true
   },
   "/integrations": {
-   "TRADER": true,
+   "TRADER": false,
    "ADMIN": true
   },
   "/alerts": {

@@ -35,6 +35,8 @@ import { loadExchangeCalendar, loadMarketFeedScope } from "@twins/shared";
 import { createKiteAdapter } from "./integrations/adapters/kite.js";
 import { createDhanAdapter } from "./integrations/adapters/dhan.js";
 import { createUpstoxAdapter } from "./integrations/adapters/upstox.js";
+import { createUpstoxAnalyticsAdapter } from "./integrations/adapters/upstoxAnalytics.js";
+import { createDhanDataAdapter } from "./integrations/adapters/dhanData.js";
 import { createApifyAdapter } from "./integrations/adapters/apify.js";
 import { createNewsFeedAdapter } from "./integrations/adapters/newsFeed.js";
 import { NewsSourceService } from "./news/sourceService.js";
@@ -42,7 +44,7 @@ import { loadFeedScheduleConfig, startFeedSchedule } from "./news/feedSchedule.j
 import { autoEnableAfterApproval, loadNewsAutoEnable, type AutoTestMemory } from "./news/autoEnable.js";
 import { loadOwnerFeedScheduleConfig, startOwnerFeedSchedule } from "./integrations/ownerFeedSchedule.js";
 import { runMarketFeedRefresh, runOptionDataRefresh } from "./integrations/ownerFeedRun.js";
-import { addIntegrationEvent, listCollectionRuns, listIntegrationEvents, listIntegrationInstances, runWithSchedulePrincipal, type SchedulePurpose } from "@twins/database";
+import { addIntegrationEvent, getMarketDataSourceChoice, listCollectionRuns, listIntegrationEvents, listIntegrationInstances, runWithSchedulePrincipal, type SchedulePurpose } from "@twins/database";
 import { createTelegramAdapter } from "./integrations/adapters/telegramBot.js";
 import { createFredAdapter } from "./integrations/adapters/fred.js";
 import { createWhatsAppAdapter } from "./integrations/adapters/whatsapp.js";
@@ -559,7 +561,7 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
   registerPaperRoutes(app, { db: platformDb, authorized: checkBearerToken }); // paper trading: bearer-protected, READ-ONLY (simulation; no order route exists)
   { // D49: OpenRouter is the ONLY AI gateway (direct OpenAI / Anthropic adapters retired). D50: TWINS owns the AI budget; no provider-side key limit is requested.
     // Stage 10.1: the Integration Control Plane (session-protected, owner-scoped, write-only credentials). Without a key ring (TWINS_SECRET_KEYS / TWINS_SECRET_ACTIVE_KEY) credentials cannot be stored: the API still starts and says so.
-    const catalogue = buildCatalogue(process.env, [createKiteAdapter(), createDhanAdapter(), createApifyAdapter(), createNewsFeedAdapter(), createTelegramAdapter(), createFredAdapter(), createAiAdapter("openrouter"), createUpstoxAdapter(), createWhatsAppAdapter(), createWebCrawlerAdapter(), createTelegramSignalsAdapter()]), cipher = new EnvelopeCipher(loadKeyRing(process.env));
+    const catalogue = buildCatalogue(process.env, [createKiteAdapter(), createDhanAdapter(), createApifyAdapter(), createNewsFeedAdapter(), createTelegramAdapter(), createFredAdapter(), createAiAdapter("openrouter"), createUpstoxAdapter(), createUpstoxAnalyticsAdapter() /* 0116: the Upstox Analytics Token, read-only market data valid one year */, createDhanDataAdapter() /* 0116: Dhan's Data API, read-only market data; a 24-hour token the schedule renews */, createWhatsAppAdapter(), createWebCrawlerAdapter(), createTelegramSignalsAdapter()]), cipher = new EnvelopeCipher(loadKeyRing(process.env));
     const newsService = new NewsSourceService({ db: db as never, cipher, webRulesApproved: async (u, id) => (await usableRuleVersion(db as never, u, id)) !== null }); // 0080: approved AND written for the website the connection points at now
     // Migration 0108 (gaps B-18, I-8, I-9): the two schedules below run OUTSIDE any request. Under the deployed roles the API role cannot bind a user without a session (F5), so they run on their
     // OWN pool (feedScheduleDb, feed-schedule-role.sql) and bind ONLY the owners the deployment allow-listed for them (runWithSchedulePrincipal). Before 0108 they used the API pool and every tick was
@@ -616,7 +618,8 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
         openToken: async (src) => { const env = await traderBotCredential(traderBotDb as never); if (!env || env.instanceId !== src.instanceId || env.userId !== src.userId || env.version !== src.version) throw new Error("token_unreadable"); return String(cipher.open(env.envelope, secretAad({ userId: src.userId, instanceId: src.instanceId, version: env.version, providerId: "telegram-signals" }))["bot_token"] ?? ""); } });
       app.addHook("onClose", async () => { await bot.stop(); });
     }
-    const ownerFeedCfg = { scope: marketFeed, dir: process.env["TWINS_OWNER_FEED_DIR"] || null };
+    // 0116: the refresh buttons follow the feed owner's chosen market-data source (Kite by default, Upstox or Dhan); read as the caller under row-level security
+    const ownerFeedCfg = { scope: marketFeed, dir: process.env["TWINS_OWNER_FEED_DIR"] || null, sourceChoice: async (u: string) => (await getMarketDataSourceChoice(db as never, u)).source };
     registerIntegrationRoutes(app, { auth: authService, catalogue, cipher, service: integrations, ownerFeed: ownerFeedCfg });
     { // The owner feed on schedule during market hours + the daily Kite sign-in reminder (./integrations/ownerFeedSchedule.ts); OFF unless TWINS_OWNER_FEED_SCHEDULE=on and a feed owner is set
       const schedCfg = loadOwnerFeedScheduleConfig(process.env);
@@ -626,11 +629,16 @@ export async function buildApp(options: ApiOptions = {}): Promise<FastifyInstanc
         // the schedule's own service over its own pool: the same catalogue, key ring and guards, bound only through the schedule allow-list; it never creates or reconnects a connection
         const scheduleIntegrations = sdb === db ? integrations : new IntegrationService({ db: sdb, catalogue, cipher, enableGuard: scheduleNews.enableGuard, afterConfigure: scheduleNews.afterConfigure, testGuard: createWebTestGuard(sdb), connectGuard: async () => "SCHEDULE_CANNOT_CONNECT" });
         const asOwnerFeed = <T>(fn: () => Promise<T>): Promise<T> => scheduleBound("OWNER_FEED", fn);
+        // 0116: the schedule reads the source choice over ITS OWN pool, inside the owner binding (the main pool cannot bind a user without a session)
+        const scheduleFeedCfg = { ...ownerFeedCfg, sourceChoice: async (u: string) => (await getMarketDataSourceChoice(sdb as never, u)).source };
         const stopOwnerFeed = startOwnerFeedSchedule(schedCfg, {
           owner: marketFeed.ownerUserId, calendar: loadExchangeCalendar(process.env), publicOrigin: process.env["TWINS_PUBLIC_ORIGIN"]?.startsWith("https://") ? process.env["TWINS_PUBLIC_ORIGIN"] : null,
           listInstances: (owner) => asOwnerFeed(() => listIntegrationInstances(sdb as never, owner)),
-          refreshPrices: (owner, id) => asOwnerFeed(() => runMarketFeedRefresh(scheduleIntegrations, ownerFeedCfg, owner, id)),
-          refreshOptions: (owner, id) => asOwnerFeed(() => runOptionDataRefresh(scheduleIntegrations, ownerFeedCfg, owner, id)),
+          refreshPrices: (owner, id) => asOwnerFeed(() => runMarketFeedRefresh(scheduleIntegrations, scheduleFeedCfg, owner, id)),
+          refreshOptions: (owner, id) => asOwnerFeed(() => runOptionDataRefresh(scheduleIntegrations, scheduleFeedCfg, owner, id)),
+          sourceChoice: async (owner) => (await asOwnerFeed(() => getMarketDataSourceChoice(sdb as never, owner))).source,
+          // 0116 (Dhan): the schedule renews the owner's 24-hour Dhan token through Dhan's own RenewToken call, as the feed owner, over its own pool; the answer carries no credential
+          renewCredential: async (owner, id) => { const r = await asOwnerFeed(() => scheduleIntegrations.renewCredential(owner, id)); return { ok: r.ok, errorCode: r.errorCode, expiresAt: r.expiresAt }; },
           verify: async (owner, id) => (await asOwnerFeed(() => scheduleIntegrations.test(owner, id))).result.ok,
           remind: (summary, reason) => alerter.alert({ event: "market_feed.signin_required", severity: "WARNING", code: "KITE_SIGNIN_REQUIRED", summary, details: { reason } }),
           // T4 (kite-session-v1): the evening "your session ends at 06:00 IST" notice, with the one-click sign-in link

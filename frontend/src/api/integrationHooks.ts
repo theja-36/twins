@@ -6,7 +6,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch, getSessionRoute } from "./client";
 import { ApiError } from "@/state/dataState";
-import type { BrokerAccountT, IntegrationCatalogue, IntegrationHistoryT, IntegrationInstanceT, IntegrationTestT, KiteSignInT, MarketDataCheckT, ReadinessRowT } from "./integrationTypes";
+import type { BrokerAccountT, IntegrationCatalogue, IntegrationHistoryT, IntegrationInstanceT, IntegrationTestT, KiteSignInT, MarketDataCheckT, MarketDataSourceT, ReadinessRowT } from "./integrationTypes";
 
 const Q = { staleTime: 10_000, retry: false, refetchOnWindowFocus: false } as const;
 export const useIntegrationCatalogue = () => useQuery({ queryKey: ["integration-catalogue"], queryFn: () => getSessionRoute<IntegrationCatalogue>("/integrations/catalogue"), ...Q });
@@ -19,6 +19,13 @@ export const useBrokerAccount = (id: string | null, asked: boolean) => useQuery(
 export const useProviderReadiness = () => useQuery({ queryKey: ["integration-readiness"], queryFn: () => getSessionRoute<{ providers: ReadinessRowT[] }>("/integrations/readiness"), ...Q });
 /** T4 (kite-session-v1): the caller's own Kite connection for the one-click sign-in page, its state and the 06:00 IST cutoff. Never cached across a sign-in. */
 export const useKiteSignIn = () => useQuery({ queryKey: ["kite-sign-in"], queryFn: () => getSessionRoute<KiteSignInT>("/integrations/kite/sign-in"), ...Q, staleTime: 0 });
+/** 0116: which read-only market-data source feeds TWINS (Kite, Upstox or Dhan) and whether the caller may change it. Never cached across a change. */
+export const useMarketDataSource = () => useQuery({ queryKey: ["market-data-source"], queryFn: () => getSessionRoute<MarketDataSourceT>("/integrations/market-data-source"), ...Q, staleTime: 0 });
+/** 0116: the market feed owner chooses the source. The server refuses anyone else, and refuses Upstox or Dhan until a working connection of that kind exists. */
+export const useChooseMarketDataSource = () => {
+  const qc = useQueryClient();
+  return useMutation<MarketDataSourceT, ApiError, { source: "KITE" | "UPSTOX" | "DHAN" }>({ mutationFn: (b) => apiFetch("/api/session/integrations/market-data-source", { method: "POST", body: b }), onSettled: () => { for (const k of ["market-data-source", "kite-sign-in"]) void qc.invalidateQueries({ queryKey: [k] }); } });
+};
 export const useMarketDataChecks = () => useQuery({ queryKey: ["market-data-checks"], queryFn: () => getSessionRoute<{ checks: MarketDataCheckT[] }>("/integrations/market-data/checks"), ...Q });
 export const useRunMarketDataCheck = () => {
   const qc = useQueryClient();
@@ -67,7 +74,13 @@ const REASON: Record<string, string> = {
   SOURCE_ACCESS_FEED_UNAVAILABLE: "Blocked: this source's feed does not exist (any more).",
   source_access_blocked: "This source cannot be approved or turned on: its reviewed access status blocks it.", permission_required: "", access_denied: "", blocked_by_robots: "", terms_prohibit: "", feed_unavailable: "", RULES_APPROVAL_REQUIRED: "Approve a version of this website's extraction rules first, under Advanced → Web intelligence.", licence_not_available: "No licence is available for this source, so it cannot be enabled.",
   unknown_key: "The stored credential was sealed with a key this server no longer has. Store the credential again.", not_found: "Not found, or not yours.",
-  not_market_data: "This connection cannot fetch market data. Choose a Kite or Upstox connection.",
+  not_market_data: "This connection cannot fetch market data. Choose a Kite, Upstox or Dhan connection.",
+  /* 0116: the market-data source choice and the Upstox Analytics Token */ upstox_not_ready: "Upstox can be chosen only once your Upstox Analytics Token is pasted, checked and switched on.", no_upstox_connection: "There is no Upstox connection yet: paste the Analytics Token first.",
+  not_enabled: "The Upstox connection is switched off.", token_missing: "The Upstox connection has no Analytics Token.", token_expired: "The Upstox Analytics Token has expired or was refused: generate a new one on Upstox.", token_not_yet_proven: "The token has not been checked yet: paste it again to check it.",
+  more_than_one_connection: "More than one Upstox connection is switched on: keep one.",
+  /* 0116: Dhan as the third choice */ dhan_not_ready: "Dhan can be chosen only once your Dhan access token is pasted, checked and switched on.", no_dhan_connection: "There is no Dhan connection yet: paste the Dhan token first.", dhan_not_enabled: "The Dhan connection is switched off.",
+  dhan_token_missing: "The Dhan connection has no access token.", dhan_token_expired: "The Dhan access token has expired or was refused: generate a new one on web.dhan.co and paste it.", dhan_token_not_yet_proven: "The Dhan token has not been checked yet: paste it again to check it.", dhan_more_than_one_connection: "More than one Dhan connection is switched on: keep one.", not_the_chosen_source: "This connection is not the chosen market-data source. Change the choice under Market data source first.",
+  market_data_source_unreadable: "The chosen market-data source could not be read. Nothing was refreshed.", no_feed_owner: "No market feed owner is configured on this server.", no_licensed_market_feed_for_this_account: "Only the market feed owner chooses the market-data source.",
   instrument_unverified: "This provider's key for the instrument has not been confirmed against the provider's instrument list yet, so it is not requested. Nothing was sent.",
   login_required: "Sign in with the provider first: the app secret is stored, but today's access token is not.", login_not_supported: "This provider has no sign-in from the hub.",
   login_config_missing: "Save the configuration this sign-in needs first (see the sign-in section).", login_secret_missing: "Store the app secret first; sign-in needs it on the server.",

@@ -13,6 +13,8 @@ import { integrationError, parseLoginCallback, useCreateIntegration, useIntegrat
 import type { IntegrationInstanceT } from "@/api/integrationTypes";
 import { formatIst } from "@/lib/format";
 import { Badge, Button, Card, Dialog, Empty, KeyValue, Notice, Region, SelectField, Stat, Stats, TextField, type Tone } from "@/design/ui";
+import { DataFlowArt } from "@/design/art";
+import { useHeaderArt } from "@/design/pageArt";
 import { attemptKey, words } from "./parts";
 
 const STATE: Record<string, { text: string; tone: Tone }> = {
@@ -26,6 +28,7 @@ const Err = ({ e }: { e: unknown }) => { if (!e) return null; const x = integrat
 export function IntegrationsPanel({ role }: { role: Role }) {
   const inst = useIntegrationInstances(), cat = useIntegrationCatalogue(), [adding, setAdding] = useState(false);
   const list = inst.data?.instances ?? [], good = list.filter((i) => GOOD.has(i.summary)).length, bad = list.filter((i) => BAD.has(i.summary)).length;
+  useHeaderArt({ tone: !inst.data ? undefined : bad > 0 ? "bad" : good > 0 ? "ok" : "off" }); // the header illustration follows the same counts as the figures below
   return (
     <>
       {cat.data && !cat.data.secretStore.configured && <Notice tone="warn" title="Secure credential storage is not configured on this server.">Connections that need a key or a sign-in cannot store one until an administrator sets it up.</Notice>}
@@ -36,7 +39,7 @@ export function IntegrationsPanel({ role }: { role: Role }) {
       </Stats>
       <section className="section" aria-label="Your connections list">
         <div className="section-head"><h2>Your connections</h2><div className="aside"><Button size="sm" variant="primary" onClick={() => setAdding(true)}><Plus aria-hidden />Add a connection</Button></div></div>
-        <Region q={inst} what="your connections" isEmpty={(d) => d.instances.length === 0} empty={<Card><Empty title="No connection yet" action={<Button size="sm" onClick={() => setAdding(true)}>Add a connection</Button>}>Connect a broker account (read-only), a market-data provider or a source.</Empty></Card>}>{(d) => (
+        <Region q={inst} what="your connections" isEmpty={(d) => d.instances.length === 0} empty={<Card><Empty title="No connection yet" icon={<DataFlowArt tone="off" />} action={<Button size="sm" onClick={() => setAdding(true)}>Add a connection</Button>}>Connect a broker account (read-only), a market-data provider or a source.</Empty></Card>}>{(d) => (
           <div className="grid grid-2">{d.instances.map((i) => <Connection key={i.id} i={i} role={role} />)}</div>
         )}</Region>
       </section>

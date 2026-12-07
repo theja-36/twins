@@ -15,6 +15,7 @@ import { useAdminDistributions } from "@/api/hooks";
 import { formatIst } from "@/lib/format";
 import { Badge, Chips, Freshness, Loading, Notice } from "@/design/ui";
 import { Fig, FilterBar, Report, Rows, StatusLine, Summary } from "./console";
+import { useHeaderArt } from "@/design/pageArt";
 import { GROUPS, RUN_LABEL, RUN_ORDER, RUN_TONE, ageSec, agoText, catalogue, tally, type Item, type Run } from "./systemCatalogue";
 
 /** The evidence for the catalogue, and the catalogue itself (re-worked whenever any read changes). */
@@ -42,6 +43,7 @@ type Filter = "all" | "problems" | "off" | "working";
 export function RunningPage({ initial }: { initial: string | null }) {
   const { items, loading, failed, asOf } = useCatalogue(), [f, setF] = useState<Filter>(initial === "problems" || initial === "off" || initial === "working" ? initial : "all");
   const t = tally(items), problems = t.failing + t.attention + t.unknown;
+  useHeaderArt({ tone: loading ? undefined : t.failing > 0 ? "bad" : problems > 0 ? undefined : "ok" }); // green and flowing only when nothing is failing, late or unreported
   const shown = (i: Item) => f === "all" || (f === "problems" ? i.run === "failing" || i.run === "attention" || i.run === "unknown" : i.run === f);
   const n = (k: Run): string | null => (loading ? null : String(t[k]));
   const groups = GROUPS.map((g) => ({ g, rows: items.filter((i) => i.group === g.id && shown(i)).sort((a, b) => RUN_ORDER[a.run] - RUN_ORDER[b.run]) })).filter((x) => x.rows.length > 0);

@@ -3,6 +3,8 @@ import { AgentUnavailableError } from "../contract";
 import { fileInstrumentReference, type InstrumentReference } from "./instrumentReference";
 import { fileOptionsChainProvider, fileOptionsQuoteProvider, fileQuoteProvider, type OptionsChainProvider, type OptionsQuoteProvider, type QuoteProvider } from "./quoteProviders";
 import { fileNewsProvider, type NewsProvider } from "./newsProviders";
+import { fileEconomicCalendar, type EconomicCalendarProvider } from "./calendarProviders";
+import { fileMacroProvider, type MacroContextProvider } from "./macroProvider";
 
 /**
  * RE-READING snapshot sources (`reload:<path>`) for the four files the owner feed's option refresh writes: the instrument reference, instrument quotes, option quotes and the option chain.
@@ -43,5 +45,31 @@ export function reloadingInstrumentReference(path: string): InstrumentReference 
   return {
     get name() { return nameOf(get); }, get asOf() { try { return get()?.asOf ?? null; } catch { return null; } },
     supportsMarket: async (m) => need().supportsMarket(m), underlyingKnown: async (m, u) => need().underlyingKnown(m, u), lookup: async (q) => need().lookup(q), listedExpiries: async (m, u, t) => need().listedExpiries(m, u, t),
+  };
+}
+/**
+ * FRED world data (owner decision 7 Dec 2026): the macro context and the economic calendar written by the provider exporter (`scripts/ops/provider-exporter.ts`, a separate container) while the
+ * worker runs. Same rules as above; a missing, invalid or stale file never stops the process and never passes:
+ *   - MACRO: no file yet = "no context for this market" (null), so the Macro / Global agent is UNAVAILABLE (MACRO_CONTEXT_NOT_AVAILABLE); a file that does not load throws on every call
+ *     (MACRO_PROVIDER_UNAVAILABLE); a stale file is judged by the agent from the snapshot's own `as_of` (MACRO_CONTEXT_TOO_OLD), exactly as for a `file:` source.
+ *   - ECONOMIC CALENDAR: no file yet or a file that does not load = the coverage cannot be known, so reading it refuses with CALENDAR_PROVIDER_UNAVAILABLE and the Market Calendar agent is
+ *     UNAVAILABLE; `events` throws too. A stale file is judged by the agent from its `as_of` and coverage, as for a `file:` source.
+ */
+export function reloadingMacroProvider(path: string): MacroContextProvider {
+  const get = reloading(path, fileMacroProvider);
+  return { get name() { return nameOf(get); }, context: async (q) => { const p = get(); return p ? p.context(q) : null; } };
+}
+export function reloadingEconomicCalendar(path: string): EconomicCalendarProvider {
+  const get = reloading(path, fileEconomicCalendar);
+  const need = (): EconomicCalendarProvider => {
+    let p: EconomicCalendarProvider | null;
+    try { p = get(); } catch { p = null; }
+    if (!p) throw new AgentUnavailableError("CALENDAR_PROVIDER_UNAVAILABLE", "no valid economic calendar snapshot has been written yet; scheduled events cannot be checked");
+    return p;
+  };
+  return {
+    get name() { return nameOf(get); }, get asOf() { try { return get()?.asOf ?? null; } catch { return null; } },
+    get coverage() { return need().coverage; },
+    events: async (q) => need().events(q),
   };
 }

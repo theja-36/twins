@@ -89,7 +89,7 @@ export interface UserOps extends InboxOps {
   insights(userId: string, o: { kind?: string; limit: number }): Promise<Awaited<ReturnType<typeof listInsights>>>;
   /** step 30 (OL-02): the HYPOTHETICAL results of the user's own decisions not taken (counterfactual_reviews), newest first. Never part of analytics or performance. */
   counterfactuals(userId: string, limit: number): Promise<Awaited<ReturnType<typeof listCounterfactuals>>>;
-  /** step 31 (RA-07): the PAST events of the configured economic calendar (TWINS_AGENT_ECONOMIC_CALENDAR=file:<path>, twins-economic-calendar-v1) and the daily bars of the reference instrument from a platform dataset. Nothing is fetched from any provider. */
+  /** step 31 (RA-07): the PAST events of the configured economic calendar (TWINS_AGENT_ECONOMIC_CALENDAR=file:<path> or reload:<path>, twins-economic-calendar-v1) and the daily bars of the reference instrument from a platform dataset. Nothing is fetched from any provider. */
   eventHistory(userId: string, instrument: string, now: Date): Promise<EventHistory>;
 }
 export interface EventHistory { calendar: { source: string; asOf: string | null; events: EventRecord[] } | { missing: "NO_EVENT_CALENDAR" | "EVENT_CALENDAR_UNREADABLE" }; prices: PlatformDailyBars | null }
@@ -226,8 +226,8 @@ export function buildUserOps(db: Db, env: NodeJS.ProcessEnv = process.env, clock
     eventHistory: async (u, instrument, at) => {
       const ref = env["TWINS_AGENT_ECONOMIC_CALENDAR"] ?? "";
       let calendar: EventHistory["calendar"] = { missing: "NO_EVENT_CALENDAR" };
-      if (ref.startsWith("file:")) {
-        try { const p = fileEconomicCalendar(ref.slice(5)); calendar = { source: p.name, asOf: p.asOf, events: (await p.events({ from: new Date(at.getTime() - 20 * 365 * 86_400_000).toISOString(), to: at.toISOString() })).map((e) => ({ id: e.id, name: e.name, at: e.at, impact: e.impact, category: e.category ?? null })) }; }
+      if (/^(file|reload):/.test(ref)) { // reload: = the provider exporter's file (FRED world data, 7 Dec 2026); it is read on every call either way, and a missing file is "unreadable"
+        try { const p = fileEconomicCalendar(ref.replace(/^(file|reload):/, "")); calendar = { source: p.name, asOf: p.asOf, events: (await p.events({ from: new Date(at.getTime() - 20 * 365 * 86_400_000).toISOString(), to: at.toISOString() })).map((e) => ({ id: e.id, name: e.name, at: e.at, impact: e.impact, category: e.category ?? null })) }; }
         catch { calendar = { missing: "EVENT_CALENDAR_UNREADABLE" }; } // never a guess: an unreadable calendar is said to be unreadable
       }
       return { calendar, prices: await platformDailyBars(db, u, instrument) };

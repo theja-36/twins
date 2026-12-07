@@ -9,6 +9,8 @@ import { AlertTriangle, ArrowDown, ArrowUp, Check, ChevronDown, ChevronsUpDown, 
 import { Children, isValidElement, useCallback, useEffect, useId, useMemo, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type KeyboardEvent, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import Link from "next/link";
 import { deriveState } from "@/state/dataState";
+import { LoadingArt } from "./art";
+import { HeaderArt } from "./pageArt";
 
 export const cx = (...xs: Array<string | false | null | undefined>): string => xs.filter(Boolean).join(" ");
 export type Tone = "ok" | "bad" | "warn" | "info" | "off";
@@ -28,13 +30,18 @@ export const Dot = ({ tone = "off" }: { tone?: Tone }) => <span className="dot" 
 export const SideTag = ({ side, children }: { side: "BUY" | "SELL"; children?: ReactNode }) => <span className="side-tag" data-side={side}>{children ?? side}</span>;
 
 /* ── page structure ───────────────────────────────────────────────────────── */
-export function PageHeader({ title, sub, eyebrow, actions, meta }: { title: ReactNode; sub?: ReactNode; eyebrow?: ReactNode; actions?: ReactNode; meta?: ReactNode }) {
+/**
+ * `art` is the header's illustration (decoration only, laid over the free right-hand part of the text column; it takes no space and shows only where there is room).
+ * Left out, the page's own illustration is looked up by its address (design/pageArt.tsx); pass an <ArtSlot> to show one that follows a real state, or null for none.
+ */
+export function PageHeader({ title, sub, eyebrow, actions, meta, art }: { title: ReactNode; sub?: ReactNode; eyebrow?: ReactNode; actions?: ReactNode; meta?: ReactNode; art?: ReactNode }) {
   return (
     <header className="page-head">
-      <div>
+      <div className="art-host">
         {eyebrow && <div className="eyebrow">{eyebrow}</div>}
         <h1 className="page-title">{title}</h1>
         {sub && <p className="page-sub">{sub}</p>}
+        {art === undefined ? <HeaderArt /> : art}
       </div>
       {meta}
       {actions && <div className="page-actions">{actions}</div>}
@@ -207,7 +214,8 @@ export function Notice({ tone = "info", title, children }: { tone?: Tone; title?
 export function Empty({ title, children, action, icon }: { title: string; children?: ReactNode; action?: ReactNode; icon?: ReactNode }) {
   return <div className="state" role="status"><span className="state-icon" aria-hidden>{icon ?? <Inbox />}</span><h3>{title}</h3>{children && <p>{children}</p>}{action}</div>;
 }
-export const Loading = ({ label = "Loading" }: { label?: string }) => <div className="skeleton" role="status" aria-label={label}><i /><i /><i /><i /></div>;
+/** A loading placeholder. The short trend line in its free corner is decoration (it draws once; the label is what is announced). */
+export const Loading = ({ label = "Loading" }: { label?: string }) => <div className="skeleton" role="status" aria-label={label}><i /><i /><i /><i /><LoadingArt /></div>;
 export function Freshness({ at, staleAfterSec = 900, badAfterSec = 86_400 }: { at: string | number | null | undefined; staleAfterSec?: number; badAfterSec?: number }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const i = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(i); }, []);

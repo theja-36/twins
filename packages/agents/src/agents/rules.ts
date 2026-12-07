@@ -14,7 +14,8 @@ import { AgentContractError } from "../contract";
  *   TWINS_AGENT_MISSING_LOT_SIZE               ADVERSE | BLOCKING (default BLOCKING: a derivative without a lot size / multiplier cannot be sized)
  *   TWINS_AGENT_REFERENCE_MAX_AGE_DAYS         1-365 (default 30; an older reference snapshot is a CAUTION)
  * Stage 5 / Task 3 (calendar + macro):
- *   TWINS_AGENT_HOLIDAY_CALENDAR / TWINS_AGENT_ECONOMIC_CALENDAR / TWINS_AGENT_MACRO_PROVIDER   none | file:<path> (default none -> the agent is UNAVAILABLE, never a pass)
+ *   TWINS_AGENT_HOLIDAY_CALENDAR / TWINS_AGENT_ECONOMIC_CALENDAR / TWINS_AGENT_MACRO_PROVIDER   none | file:<path> (default none -> the agent is UNAVAILABLE, never a pass);
+ *     the economic calendar and the macro provider also accept reload:<path> (the provider exporter's file, re-read whenever it is replaced; no file / an invalid file -> UNAVAILABLE)
  *   TWINS_AGENT_CALENDAR_SESSIONS              JSON {"NSE":{"utcOffsetMinutes":330,"open":"09:15","close":"15:30"}} (default: NSE, BSE, NFO, BFO 09:15-15:30 IST, Mon-Fri)
  *   TWINS_AGENT_CALENDAR_LOOKAHEAD_MINUTES     1-10080 (default 240: events further ahead are not reported)
  *   TWINS_AGENT_CRITICAL_BLACKOUT_BEFORE_MINUTES / _AFTER_MINUTES   0-1440 (default 60 / 30: a CRITICAL event in this window -> BLOCKING)
@@ -240,7 +241,8 @@ export function validateAgentRules(c: AgentRulesConfig): AgentRulesConfig {
   for (const [code, ss] of Object.entries(k.sessions)) {
     if (!/^[A-Z0-9]{2,20}$/.test(code) || !Number.isInteger(ss.utcOffsetMinutes) || ss.utcOffsetMinutes < -720 || ss.utcOffsetMinutes > 840 || hhmm(ss.open) >= hhmm(ss.close)) bad(`session ${code}`);
   }
-  for (const src of [k.holidaySource, k.economicSource, m.source]) if (!(src === "none" || /^file:.{1,400}$/.test(src))) bad("provider source");
+  if (!(k.holidaySource === "none" || /^file:.{1,400}$/.test(k.holidaySource))) bad("provider source");
+  for (const src of [k.economicSource, m.source]) if (!(src === "none" || /^(file|reload):.{1,400}$/.test(src))) bad("provider source"); // `reload:` re-reads the provider exporter's file (FRED world data, 7 Dec 2026)
   if (!(k.lookAheadMinutes >= 1 && k.lookAheadMinutes <= 10_080) || ![k.criticalBefore, k.criticalAfter, k.highBefore, k.highAfter].every((x) => Number.isInteger(x) && x >= 0 && x <= 1440)) bad("event windows");
   if (!(k.expiryApproachingDays >= 1 && k.expiryApproachingDays <= 30) || !(k.nearCloseMinutes >= 0 && k.nearCloseMinutes <= 120) || !(k.calendarMaxAgeDays >= 1 && k.calendarMaxAgeDays <= 365)) bad("calendar limits");
   const asc = (...x: number[]): boolean => x.every((v, i) => Number.isFinite(v) && v >= 0 && (i === 0 || v > (x[i - 1] as number)));

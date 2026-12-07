@@ -16,6 +16,8 @@ import { useCounterfactuals } from "@/api/counterfactualHooks";
 import type { Metrics } from "@/api/analyticsTypes";
 import { formatIst, formatMoney } from "@/lib/format";
 import { Badge, Card, Chips, Empty, Notice, PageHeader, Region, SegPanel, SideTag, Stat, Stats, Table } from "@/design/ui";
+import { DecisionArt, ProfitLossArt, TradingChartArt } from "@/design/art";
+import { useHeaderArt } from "@/design/pageArt";
 import { PnlCalendar } from "../shared/PnlCalendar";
 import { Pnl, SectionNav, pnlTone, words } from "../shared/parts";
 
@@ -37,6 +39,7 @@ export function ResultsScreen({ user, path }: { user: PublicUser; path: string }
 function Overview() {
   const sel = useSelectedAccount(), ov = useOverview(), out = useOutcomes({ limit: 100 }), [set, setSet] = useState<"all" | "validatedOnly" | "fixtureOnly">("all");
   const m: Metrics | undefined = ov.data?.data[set] ?? undefined;
+  useHeaderArt({ trend: m ? pnlTone(m.netPnl) ?? "flat" : undefined }); // the header's graph ends the way the "Net profit" figure below reads: up for a profit, down for a loss
   return (
     <>
       <Card title="Profit and loss by day" className="cal-card">{sel.query.data || sel.query.isError ? <PnlCalendar accountId={sel.accountId || undefined} /> : null}</Card>
@@ -53,10 +56,10 @@ function Overview() {
             <Stat label="Costs" value={formatMoney(m.costs)} sub="Fees and slippage" />
           </Stats>
           <p className="faint small">Reliability: {words(m.reliability)}. Paper only: no real-money result is shown.</p>
-        </>) : <Empty title="No closed paper trade yet" />}</Region>
+        </>) : <Empty title="No closed paper trade yet" icon={<ProfitLossArt />} />}</Region>
       </section>
       <Card title="Closed trades" flush>
-        <Region q={out} what="your outcomes" privateRoute isEmpty={(d) => d.data.length === 0} empty={<Empty title="No paper trade has closed yet">Each closed trade appears here with its recorded result.</Empty>}>{(d) => (
+        <Region q={out} what="your outcomes" privateRoute isEmpty={(d) => d.data.length === 0} empty={<Empty title="No paper trade has closed yet" icon={<TradingChartArt />}>Each closed trade appears here with its recorded result.</Empty>}>{(d) => (
           <Table caption="Closed paper trades with their recorded result" rows={d.data} rowKey={(r) => r.id} columns={[
             { key: "c", header: "Closed", render: (r) => (r.closedAt ? <span className="num">{formatIst(r.closedAt)}</span> : <span className="faint">Not recorded</span>), sort: (r) => r.closedAt },
             { key: "i", header: "Instrument", render: (r) => <span className="row"><span className="strong">{r.instrument}</span>{(r.side === "BUY" || r.side === "SELL") && <SideTag side={r.side} />}{r.dataSource === "FIXTURE" && <Badge tone="warn">Test</Badge>}</span> },
@@ -74,7 +77,7 @@ const CF: Record<string, string> = { TARGET_1: "Would have reached target 1", ST
 function WhatIf() {
   const q = useCounterfactuals();
   return (
-    <Region q={q} what="the what-if results" privateRoute isEmpty={(d) => d.counterfactuals.length === 0} empty={<Card><Empty title="Nothing to show yet">When a signal you did not take has enough price history after it, its hypothetical result appears here.</Empty></Card>}>{(d) => (<>
+    <Region q={q} what="the what-if results" privateRoute isEmpty={(d) => d.counterfactuals.length === 0} empty={<Card><Empty title="Nothing to show yet" icon={<ProfitLossArt />}>When a signal you did not take has enough price history after it, its hypothetical result appears here.</Empty></Card>}>{(d) => (<>
       <Notice tone="warn" title="Hypothetical.">This is not your performance and is never added to it. It replays each plan on the price bars that followed.</Notice>
       <Stats label="What if">
         <Stat label="Evaluated" value={String(d.summary.total)} sub={`${d.summary.concluded} reached a conclusion`} />
@@ -96,7 +99,7 @@ function WhatIf() {
 function Insights() {
   const q = useInsights({ limit: 100 });
   return (
-    <Region q={q} what="your insights" privateRoute isEmpty={(d) => d.data.length === 0} empty={<Card><Empty title="No insight yet">Insights appear once enough trades have closed to say something with evidence.</Empty></Card>}>{(d) => (
+    <Region q={q} what="your insights" privateRoute isEmpty={(d) => d.data.length === 0} empty={<Card><Empty title="No insight yet" icon={<DecisionArt />}>Insights appear once enough trades have closed to say something with evidence.</Empty></Card>}>{(d) => (
       <div className="stack">{d.data.map((i) => (
         <Card key={i.id} title={i.subject} aside={<Badge tone={i.severity === "HIGH" ? "bad" : i.severity === "MEDIUM" ? "warn" : "off"}>{words(i.reliability)}</Badge>}>
           <div className="stack"><p>{i.statement}</p><p className="faint small">{i.outcomeCount} outcomes{i.periodStart && i.periodEnd ? ` · ${formatIst(i.periodStart)} to ${formatIst(i.periodEnd)}` : ""}{i.recommendation ? " · worth reviewing" : ""}</p>

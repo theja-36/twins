@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { IntegrationBrokerAccountRelay, IntegrationCatalogueRelay, IntegrationHistoryRelay, IntegrationInstance, IntegrationReadinessRelay, IntegrationTestRelay, KiteSignInRelay, MarketDataCheck } from "@/bff/schemas.integrations";
+import type { IntegrationBrokerAccountRelay, IntegrationCatalogueRelay, IntegrationHistoryRelay, IntegrationInstance, IntegrationReadinessRelay, IntegrationTestRelay, KiteSignInRelay, MarketDataCheck, MarketDataSourceRelay } from "@/bff/schemas.integrations";
 
 export type IntegrationCatalogue = z.infer<typeof IntegrationCatalogueRelay>;
 export type IntegrationManifestT = IntegrationCatalogue["manifests"][number];
@@ -11,3 +11,5 @@ export type MarketDataCheckT = z.infer<typeof MarketDataCheck>;
 export type BrokerAccountT = z.infer<typeof IntegrationBrokerAccountRelay>;
 /** T4: the one-click Kite sign-in target (GET /integrations/kite/sign-in). */
 export type KiteSignInT = z.infer<typeof KiteSignInRelay>;
+/** 0116: which read-only market-data source feeds TWINS (GET /integrations/market-data-source). */
+export type MarketDataSourceT = z.infer<typeof MarketDataSourceRelay>;

@@ -73,7 +73,7 @@ describe("upgrade 0062 -> 0063 (real migrator, a populated scratch database)", (
     expect((await c.query("select count(*)::int n from ai_budget_reservations where reconciled_usd is not null")).rows[0].n).toBe(0);
     expect(await committed()).toEqual(preCommitted);
     const rec = (await c.query("select hash, created_at from drizzle.__drizzle_migrations order by created_at")).rows as Array<{ hash: string; created_at: string }>;
-    expect(rec).toHaveLength(116); /* 5 Dec 2026: + 0114 auto-release default 75, + 0115 signal history learning. T3 (5 Dec 2026): + 0109-0113 per-trader live trading.  migrated to the repository head: 0063, R4's 0064, R4.1's 0065, R5's 0066 and 0067 ... 0089 */ expect(describeMigrationMismatch(loadExpectedMigrations(), rec)).toBeNull();
+    expect(rec).toHaveLength(117); /* 7 Dec 2026: + 0116 Upstox analytics market-data source. 5 Dec 2026: + 0114 auto-release default 75, + 0115 signal history learning. T3 (5 Dec 2026): + 0109-0113 per-trader live trading.  migrated to the repository head: 0063, R4's 0064, R4.1's 0065, R5's 0066 and 0067 ... 0089 */ expect(describeMigrationMismatch(loadExpectedMigrations(), rec)).toBeNull();
   });
   it("the replaced guard still makes a settled reservation final; the new objects exist with their owners", async () => {
     for (const s of ["update ai_budget_reservations set actual_usd = 1 where run_id = $1", "update ai_budget_reservations set uncertain_usd = 0, reconciled_usd = 0 where run_id = $1"]) {

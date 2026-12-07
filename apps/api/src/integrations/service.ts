@@ -5,9 +5,10 @@ import { createHash, createHmac, randomBytes } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { PlatformError } from "@twins/types";
 import { CANONICAL_INDICES, canonicalIndex, reconcileObservations, type CanonicalObservation } from "@twins/shared";
-import { addIntegrationEvent, appendIntegrationCredential, consumeIntegrationLoginState, listMarketDataChecks, providerReadinessFacts, recordMarketDataCheck, type MarketCheckVerdict, type MarketDataCheckRow, createIntegrationInstance, getActiveIntegrationEnvelope, getIntegrationInstance, listIntegrationCredentialVersions, listIntegrationEvents, listIntegrationInstances, listIntegrationTestRuns, recordIntegrationTestRun, revokeIntegrationCredentials, updateIntegrationInstance, type Db, type IntegrationInstanceRow } from "@twins/database";
+import { pickDhanConnection, pickUpstoxConnection } from "./marketDataSource.js";
+import { getMarketDataSourceChoice, latestIntegrationEvents, recordMarketDataSourceChoice, type MarketDataSourceChoice, addIntegrationEvent, appendIntegrationCredential, consumeIntegrationLoginState, listMarketDataChecks, providerReadinessFacts, recordMarketDataCheck, type MarketCheckVerdict, type MarketDataCheckRow, createIntegrationInstance, getActiveIntegrationEnvelope, getIntegrationInstance, listIntegrationCredentialVersions, listIntegrationEvents, listIntegrationInstances, listIntegrationTestRuns, recordIntegrationTestRun, revokeIntegrationCredentials, updateIntegrationInstance, type Db, type IntegrationInstanceRow } from "@twins/database";
 import type { Catalogue } from "./catalogue.js";
-import { cleanEvidence, isAccountCapable, isCandleCapable, isLoginCapable, isMarketDataCapable, isOptionDataCapable, validateConfig, validateSecret, type BrokerAccountSnapshot, type ErrorCode, type MarketDataCapable, type ObserveResult, type ExchangeResult, type ProviderAdapter, type ProviderManifest, type TestResult } from "./contract.js";
+import { cleanEvidence, isAccountCapable, isCandleCapable, isLoginCapable, isMarketDataCapable, isOptionDataCapable, isRenewCapable, validateConfig, validateSecret, type BrokerAccountSnapshot, type ErrorCode, type MarketDataCapable, type ObserveResult, type ExchangeResult, type ProviderAdapter, type ProviderManifest, type RenewResult, type TestResult } from "./contract.js";
 import { credentialHints, expiryFor } from "./credentialMeta.js";
 import { FRESH_DIMENSIONS, canEnable, deriveSummary, onCredentialStored, onCredentialsRevoked, onDisconnected, onReconnected, onTestResult, provenanceFor } from "./lifecycle.js";
 import { EnvelopeCipher, SecretStoreError, redact, secretAad } from "./secretCipher.js";
@@ -28,7 +29,9 @@ export interface ServiceDeps { db: Db; catalogue: Catalogue; cipher: EnvelopeCip
 class Window { private readonly hits = new Map<string, number[]>(); constructor(private readonly max: number, private readonly windowMs: number, private readonly now: () => number) {} allow(key: string): boolean { const t = this.now(), l = (this.hits.get(key) ?? []).filter((x) => t - x < this.windowMs); if (l.length >= this.max) { this.hits.set(key, l); return false; } l.push(t); this.hits.set(key, l); return true; } }
 
 export interface InstanceView { id: string; providerId: string; providerName: string; name: string; scope: "USER"; hubSupport: ProviderManifest["hubSupport"]; testOnly: boolean; config: Record<string, unknown>; dimensions: { config: string; auth: string; connectivity: string; ingestion: string; quality: string; admin: string }; summary: string; provenance: string; disconnected: boolean; /** R4.1: `fields` are the stored secret fields with a hint (last four characters) only where the manifest allows it; `expiry.passed` is computed at read time. Never a credential value. */
-  credential: { state: "NONE" | "ACTIVE" | "REVOKED"; activeVersion: number | null; versions: number; storedAt: string | null; fields: Array<{ key: string; hint: string | null }>; expiry: { at: string; basis: string; passed: boolean } | null };
+  credential: { state: "NONE" | "ACTIVE" | "REVOKED"; activeVersion: number | null; versions: number; storedAt: string | null; fields: Array<{ key: string; hint: string | null }>; expiry: { at: string; basis: string; passed: boolean } | null;
+    /** Only for a provider whose credential TWINS renews by itself (Dhan): when it last did, and, while the latest try is a failure newer than both that and the stored credential, when and why it failed. null = the provider has no renewal. */
+    renewal: { lastAt: string | null; lastFailedAt: string | null; lastErrorCode: string | null } | null };
   /** R4.1: provider sign-in from the hub. null = the provider has none. `missing` lists what must be saved first ("config:<key>" / "secret:<key>"). */
   login: { codeParam: string; headless: boolean; ready: boolean; missing: string[]; tokenStored: boolean; steps: string[]; /** The address to save at the provider when this installation runs its own callback receiver; null = the hub's own return page. */ returnUrl: string | null } | null;
   /** R4.1: canonical instruments this connection could fetch, and whether its provider's key for each is CONFIRMED. null = not a market-data provider. */
@@ -38,6 +41,10 @@ const LOGIN_STATE_MS = 10 * 60_000;
 const dimsOf = (c: IntegrationInstanceRow) => ({ configState: c.configState, authState: c.authState, connectivityState: c.connectivityState, ingestionState: c.ingestionState, qualityState: c.qualityState, adminState: c.adminState });
 
 /** The engines' instrument key for each index the owner feed may read, and the canonical instrument it is. Nothing else can be requested through the feed. */
+/** The instrument registry (CANONICAL_INDICES) keys a provider by its broker: the Upstox Analytics Token connection reads the same Upstox instrument keys as the daily Upstox connection. */
+export const registryProvider = (providerId: string): string => (providerId === "upstox-analytics" ? "upstox" : providerId === "dhan-data" ? "dhan" : providerId);
+/** Who a renewal is recorded as: the schedule acts for the owner, but no person pressed anything. */
+const RENEW_ACTOR = "system:credential-renewal", RENEW_TIMEOUT_MS = 30_000;
 export const FEED_INSTRUMENTS: Readonly<Record<string, string>> = { "NSE:NIFTY": "NSE:NIFTY 50", "NSE:BANKNIFTY": "NSE:NIFTY BANK", "BSE:SENSEX": "BSE:SENSEX" };
 export class IntegrationService {
   private readonly now: () => Date; private readonly tests: Window; private readonly writes: Window;
@@ -51,7 +58,7 @@ export class IntegrationService {
     await this.d.db.execute(sql`insert into audit_events (id, event_type, entity_type, entity_id, actor_type, actor_id, metadata) values (gen_random_uuid(), ${eventType}, 'integration_instance', ${instanceId}::uuid, 'user', ${userId}, ${JSON.stringify(meta)}::jsonb)`);
   }
   private actor(userId: string): string { return `user:${userId.slice(0, 8)}`; }
-  private verified(providerId: string, canonicalId: string): boolean { return this.d.instrumentVerified ? this.d.instrumentVerified(providerId, canonicalId) : (canonicalIndex(canonicalId)?.providers as Record<string, { verified: boolean } | undefined> | undefined)?.[providerId]?.verified === true; }
+  private verified(providerId: string, canonicalId: string): boolean { return this.d.instrumentVerified ? this.d.instrumentVerified(providerId, canonicalId) : (canonicalIndex(canonicalId)?.providers as Record<string, { verified: boolean } | undefined> | undefined)?.[registryProvider(providerId)]?.verified === true; }
   /**
    * OAuth PKCE (S256) for a provider without an app secret (OpenRouter): the verifier is an HMAC of the single-use state under a key that exists only in this process's memory, so nothing secret is
    * stored and a stolen state alone cannot be exchanged. A restart between start and completion simply means starting again (the state is short-lived anyway).
@@ -75,18 +82,42 @@ export class IntegrationService {
     const m = this.d.catalogue.manifests.find((x) => x.id === i.providerId) ?? ({ name: i.providerId, hubSupport: "STATUS_ONLY", testOnly: false } as ProviderManifest);
     const dims = { configState: i.configState, authState: i.authState, connectivityState: i.connectivityState, ingestionState: i.ingestionState, qualityState: i.qualityState, adminState: i.adminState }, disc = i.disconnectedAt !== null, summary = deriveSummary(dims, disc);
     const versions = await listIntegrationCredentialVersions(this.d.db, userId, i.id), active = versions.find((v) => v.status === "ACTIVE") ?? null;
+    const renewing = this.d.catalogue.adapters.get(i.providerId), renewal = renewing && isRenewCapable(renewing) ? await this.renewalFacts(userId, i.id, active?.createdAt ?? null) : null;
     return { id: i.id, providerId: i.providerId, providerName: m.name, name: i.name, scope: "USER", hubSupport: m.hubSupport, testOnly: m.testOnly === true, config: i.config, dimensions: { config: i.configState, auth: i.authState, connectivity: i.connectivityState, ingestion: i.ingestionState, quality: i.qualityState, admin: i.adminState }, summary, provenance: provenanceFor(summary, dims, m), disconnected: disc,
       credential: { state: active ? "ACTIVE" : versions.length ? "REVOKED" : "NONE", activeVersion: active?.version ?? null, versions: versions.length, storedAt: active?.createdAt ?? null,
         fields: active ? Object.entries(i.credentialFields).map(([key, h]) => ({ key, hint: typeof h === "string" && h.length === 4 ? h : null })) : [],
-        expiry: active && i.credentialExpiresAt && i.credentialExpiryBasis ? { at: i.credentialExpiresAt, basis: i.credentialExpiryBasis, passed: Date.parse(i.credentialExpiresAt) <= this.now().getTime() } : null },
+        expiry: active && i.credentialExpiresAt && i.credentialExpiryBasis ? { at: i.credentialExpiresAt, basis: i.credentialExpiryBasis, passed: Date.parse(i.credentialExpiresAt) <= this.now().getTime() } : null, renewal },
       login: m.login && m.hubSupport === "FULL" ? { returnUrl: m.login.headless ? null : (this.d.loginCallback?.url ?? null), headless: m.login.headless === true, codeParam: m.login.codeParam, ready: !disc && this.loginNeeds(m, i).length === 0, missing: this.loginNeeds(m, i), tokenStored: Object.prototype.hasOwnProperty.call(i.credentialFields, m.login.produces), steps: [...m.login.steps] } : null,
-      marketData: this.d.catalogue.adapters.get(i.providerId) && isMarketDataCapable(this.d.catalogue.adapters.get(i.providerId) as ProviderAdapter) ? { instruments: CANONICAL_INDICES.filter((c) => (c.providers as Record<string, unknown>)[i.providerId] !== undefined).map((c) => ({ id: c.id, verified: this.verified(i.providerId, c.id) })) } : null,
+      marketData: this.d.catalogue.adapters.get(i.providerId) && isMarketDataCapable(this.d.catalogue.adapters.get(i.providerId) as ProviderAdapter) ? { instruments: CANONICAL_INDICES.filter((c) => (c.providers as Record<string, unknown>)[registryProvider(i.providerId)] !== undefined).map((c) => ({ id: c.id, verified: this.verified(i.providerId, c.id) })) } : null,
       lastTest: { at: i.lastTestAt, ok: i.lastTestOk, errorCode: i.lastErrorCode }, lastVerifiedAt: i.lastVerifiedAt, lastDataAt: i.lastDataAt, createdAt: i.createdAt, updatedAt: i.updatedAt };
+  }
+  /** When TWINS last renewed this connection's credential, and whether the latest try failed (a failure older than the last success, or than the credential now stored, is history, not a problem). */
+  private async renewalFacts(userId: string, id: string, storedAt: string | null): Promise<NonNullable<InstanceView["credential"]["renewal"]>> {
+    const ev = await latestIntegrationEvents(this.d.db, userId, id, ["CREDENTIAL_RENEWED", "CREDENTIAL_RENEW_FAILED"]), ok = ev.find((e) => e.kind === "CREDENTIAL_RENEWED") ?? null, bad = ev.find((e) => e.kind === "CREDENTIAL_RENEW_FAILED") ?? null;
+    const failing = bad !== null && (ok === null || bad.at > ok.at) && (storedAt === null || bad.at > storedAt), code = bad?.detail["errorCode"];
+    return { lastAt: ok?.at ?? null, lastFailedAt: failing ? (bad?.at ?? null) : null, lastErrorCode: failing && typeof code === "string" ? code.slice(0, 60) : null };
   }
   private async load(userId: string, id: string): Promise<IntegrationInstanceRow> { const i = await getIntegrationInstance(this.d.db, userId, id); if (!i) throw new PlatformError("NOT_FOUND", "not found"); return this.sweep(userId, i); }
 
   /** T4 (kite-session-v1): which of the caller's OWN Kite connections the one-click sign-in link signs in, and the session's 06:00 IST end. Nothing external is called; no credential. */
   async kiteSignIn(userId: string): Promise<KiteSignInTarget> { return kiteSignInTarget(await Promise.all((await listIntegrationInstances(this.d.db, userId)).map((i) => this.sweep(userId, i))), this.now()); }
+  /** 0116: the caller's OWN market-data source choice (KITE when none was ever made). Nothing external is called. */
+  async marketDataSource(userId: string): Promise<MarketDataSourceChoice> { return getMarketDataSourceChoice(this.d.db, userId); }
+  /**
+   * 0116: records the caller's market-data source choice. The ROUTE checks that the caller is the market feed owner first. UPSTOX is accepted only while the caller has exactly ONE switched-on,
+   * proven Upstox Analytics Token connection, and DHAN only while they have exactly ONE switched-on, proven Dhan connection (otherwise TWINS would be left without data); KITE (the default) is
+   * always accepted. The audit row is written BEFORE the choice; a repeat is a no-op.
+   */
+  async chooseMarketDataSource(userId: string, source: unknown): Promise<MarketDataSourceChoice> {
+    if (source !== "KITE" && source !== "UPSTOX" && source !== "DHAN") throw new PlatformError("VALIDATION", "choose KITE, UPSTOX or DHAN", ["invalid: source"]);
+    if (!this.writes.allow(`w:${userId}`)) throw new PlatformError("DEPENDENCY_UNAVAILABLE", "too many requests, try again shortly", ["rate_limited"]);
+    const before = await getMarketDataSourceChoice(this.d.db, userId);
+    if (before.source === source && before.chosenAt !== null) return before;
+    if (source === "UPSTOX") { const p = pickUpstoxConnection(await Promise.all((await listIntegrationInstances(this.d.db, userId)).map((i) => this.sweep(userId, i))), this.now()); if (!p.ok) throw new PlatformError("CONFLICT", "connect a working Upstox Analytics Token first", ["upstox_not_ready", p.reason.toLowerCase()]); }
+    if (source === "DHAN") { const p = pickDhanConnection(await Promise.all((await listIntegrationInstances(this.d.db, userId)).map((i) => this.sweep(userId, i))), this.now()); if (!p.ok) throw new PlatformError("CONFLICT", "connect a working Dhan access token first", ["dhan_not_ready", p.reason === "NO_DHAN_CONNECTION" ? "no_dhan_connection" : `dhan_${p.reason.toLowerCase()}`]); }
+    await this.d.db.execute(sql`insert into audit_events (id, event_type, entity_type, entity_id, actor_type, actor_id, metadata) values (gen_random_uuid(), 'MARKET_DATA_SOURCE_CHOSEN', 'market_data_source', ${userId}::uuid, 'user', ${userId}, ${JSON.stringify({ from: before.source, to: source })}::jsonb)`);
+    return recordMarketDataSourceChoice(this.d.db, userId, source, this.actor(userId));
+  }
   async list(userId: string): Promise<InstanceView[]> { return Promise.all((await listIntegrationInstances(this.d.db, userId)).map(async (i) => this.view(userId, await this.sweep(userId, i)))); }
   async get(userId: string, id: string): Promise<InstanceView> { return this.view(userId, await this.load(userId, id)); }
   async history(userId: string, id: string): Promise<{ events: Awaited<ReturnType<typeof listIntegrationEvents>>; tests: Awaited<ReturnType<typeof listIntegrationTestRuns>>; credentials: Awaited<ReturnType<typeof listIntegrationCredentialVersions>> }> {
@@ -127,9 +158,57 @@ export class IntegrationService {
     catch (e) { if (e instanceof SecretStoreError) throw new PlatformError("DEPENDENCY_UNAVAILABLE", "secure credential storage failed", [e.code.toLowerCase()]); throw e; }
     if (!res.ok) throw new PlatformError("NOT_FOUND", "not found");
     if (res.created) { const fields = credentialHints(m, s.secret); // R4.1: which fields are stored (+ last four where allowed) and the earliest plausible expiry; never the value
-      const u = await updateIntegrationInstance(this.d.db, userId, id, { dims: onCredentialStored(dimsOf(cur)), errorCode: null, credentialFields: fields, expiry: expiryFor(m, fields, this.now()), events: [{ kind: "AUTH_PENDING", dimension: "AUTH", from: cur.authState, to: "PENDING", detail: { version: res.version, reason: "credential_stored_not_yet_proven", evidence: res.secretRef }, actor: this.actor(userId) }] }); if (!u.ok) throw new PlatformError("NOT_FOUND", "not found"); }
+      const u = await updateIntegrationInstance(this.d.db, userId, id, { dims: onCredentialStored(dimsOf(cur)), errorCode: null, credentialFields: fields, expiry: expiryFor(m, fields, this.now(), undefined, cur.config), events: [{ kind: "AUTH_PENDING", dimension: "AUTH", from: cur.authState, to: "PENDING", detail: { version: res.version, reason: "credential_stored_not_yet_proven", evidence: res.secretRef }, actor: this.actor(userId) }] }); if (!u.ok) throw new PlatformError("NOT_FOUND", "not found"); }
     for (const k of Object.keys(s.secret)) s.secret[k] = "";
     return { instance: await this.get(userId, id), version: res.version, created: res.created };
+  }
+  /**
+   * TOKEN RENEWAL (Dhan, 0116): renews the active credential of one of the caller's OWN connections through the provider's own documented renewal call. Called by the owner-feed schedule,
+   * bound as the feed owner; nothing else calls it. Order: every local check first (a disconnected, expired or missing credential is refused before any external call); the audit row BEFORE the
+   * provider is contacted; then ONE renewal under a timeout, in which the adapter PROVES the new credential before reporting it. Only a proven credential is sealed and appended as a new
+   * version; on ANY failure nothing is stored and the old credential stays active. The connection is not switched off (the proof is part of the renewal). No secret reaches the audit row, the
+   * event, a log, an error or the answer.
+   */
+  async renewCredential(userId: string, id: string): Promise<{ ok: boolean; errorCode: string | null; stage: "RENEW" | "VERIFY" | "STORE" | null; expiresAt: string | null; version: number | null }> {
+    if (!this.tests.allow(`t:${userId}`)) throw new PlatformError("DEPENDENCY_UNAVAILABLE", "too many requests, try again shortly", ["rate_limited"]);
+    const cur = await this.load(userId, id), m = this.manifest(cur.providerId), adapter = this.adapterFor(m);
+    if (!isRenewCapable(adapter)) throw new PlatformError("CONFLICT", "this provider's credential cannot be renewed", ["renewal_not_supported"]);
+    if (cur.disconnectedAt !== null) throw new PlatformError("CONFLICT", "reconnect the integration first", ["disconnected"]);
+    if (cur.configState !== "CONFIGURED") throw new PlatformError("CONFLICT", "complete the configuration first", ["not_configured"]);
+    if (cur.authState === "REVOKED" || cur.authState === "NONE") throw new PlatformError("CONFLICT", "add a credential first", ["no_credential"]);
+    if (cur.authState === "EXPIRED" || (cur.credentialExpiresAt !== null && Date.parse(cur.credentialExpiresAt) <= this.now().getTime())) throw new PlatformError("CONFLICT", "an expired credential cannot be renewed: store a new one", ["credential_expired"]);
+    if (!this.d.cipher.configured) throw new PlatformError("DEPENDENCY_UNAVAILABLE", "secure credential storage is not configured on this server", ["secret_store_not_configured"]);
+    const env = await getActiveIntegrationEnvelope(this.d.db, userId, id); if (!env) throw new PlatformError("CONFLICT", "add a credential first", ["no_credential"]);
+    let secret: Record<string, string>;
+    try { secret = this.d.cipher.open(env.envelope, secretAad({ userId, instanceId: id, version: env.version, providerId: m.id })); } catch { throw new PlatformError("DEPENDENCY_UNAVAILABLE", "the stored credential could not be opened", ["credential_unreadable"]); }
+    const wipe = (o: Record<string, string>): void => { for (const k of Object.keys(o)) o[k] = ""; };
+    try { await this.audit(userId, "INTEGRATION_CREDENTIAL_RENEW", id, { providerId: m.id, stage: "started", fromVersion: env.version }); } catch (e) { wipe(secret); throw e; } // audited before the provider is contacted
+    const ac = new AbortController(), started = this.now().getTime(); let timer: ReturnType<typeof setTimeout> | undefined, r: RenewResult;
+    try { r = await Promise.race([adapter.renew({ config: cur.config as Record<string, string | number | boolean>, secret, now: this.now, signal: ac.signal }), new Promise<never>((_, rej) => { timer = setTimeout(() => { ac.abort(); rej(new Error("timeout")); }, RENEW_TIMEOUT_MS); })]); }
+    catch { r = { ok: false, errorCode: ac.signal.aborted ? "TIMEOUT" : "NETWORK", stage: "RENEW", latencyMs: this.now().getTime() - started }; }
+    finally { if (timer) clearTimeout(timer); }
+    const failed = async (errorCode: string, stage: "RENEW" | "VERIFY" | "STORE") => {
+      await addIntegrationEvent(this.d.db, userId, id, { kind: "CREDENTIAL_RENEW_FAILED", dimension: "AUTH", detail: { errorCode, stage, fromVersion: env.version, reason: `provider_renewal_failed_${errorCode.toLowerCase()}`.slice(0, 100), evidence: "audit:INTEGRATION_CREDENTIAL_RENEW" }, actor: RENEW_ACTOR });
+      await this.audit(userId, "INTEGRATION_CREDENTIAL_RENEW", id, { providerId: m.id, stage: "finished", ok: false, errorCode, at: stage });
+      return { ok: false, errorCode, stage, expiresAt: cur.credentialExpiresAt, version: null };
+    };
+    if (!r.ok) { wipe(secret); return failed(r.errorCode, r.stage); } // nothing is stored: the old credential stays active
+    const next: Record<string, string> = { ...secret, ...r.secret }, v = validateSecret(m, next);
+    wipe(secret);
+    if (!v.ok) { wipe(next); wipe(r.secret); return failed("BAD_RESPONSE", "RENEW"); }
+    let res, fields: Record<string, string>;
+    try { fields = credentialHints(m, next); res = await appendIntegrationCredential(this.d.db, userId, { instanceId: id, idempotencyKey: `renew.from-v${env.version}`, actor: RENEW_ACTOR, envelope: (version) => this.d.cipher.seal(next, secretAad({ userId, instanceId: id, version, providerId: m.id })) }); }
+    catch { return failed("NOT_STORED", "STORE"); } // the proven credential could not be sealed or written: said plainly; the old one is still the active one
+    finally { wipe(next); wipe(r.secret); }
+    if (!res.ok) throw new PlatformError("NOT_FOUND", "not found");
+    const at = this.now(), exp = expiryFor(m, fields, at, r.credentialExpiresAt ? { credentialExpiresAt: r.credentialExpiresAt } : undefined, cur.config);
+    if (res.created) { // a replay (the same stored version renewed twice at once) wrote nothing and changes nothing
+      const u = await updateIntegrationInstance(this.d.db, userId, id, { credentialFields: fields, verifiedAt: at, ...(exp ? { expiry: exp } : {}),
+        events: [{ kind: "CREDENTIAL_RENEWED", dimension: "AUTH", from: cur.authState, to: cur.authState, detail: { version: res.version, fromVersion: env.version, expiresAt: exp ? exp.at.toISOString() : null, basis: exp ? exp.basis : null, reason: "provider_renewed_the_credential_and_the_new_one_was_proven", evidence: res.secretRef }, actor: RENEW_ACTOR }] });
+      if (!u.ok) throw new PlatformError("NOT_FOUND", "not found");
+    }
+    await this.audit(userId, "INTEGRATION_CREDENTIAL_RENEW", id, { providerId: m.id, stage: "finished", ok: true, version: res.version, created: res.created });
+    return { ok: true, errorCode: null, stage: null, expiresAt: exp ? exp.at.toISOString() : null, version: res.version };
   }
   async revokeCredentials(userId: string, id: string): Promise<InstanceView> {
     const cur = await this.load(userId, id); await this.audit(userId, "INTEGRATION_CREDENTIAL_REVOKE", id, { providerId: cur.providerId });
@@ -163,7 +242,7 @@ export class IntegrationService {
     const runId = await recordIntegrationTestRun(this.d.db, userId, { instanceId: id, ok: result.ok, errorCode: result.errorCode, latencyMs: result.latencyMs });
     const evidence = cleanEvidence(result.evidence); // R4: only fixed, non-personal provider facts survive (contract.ts EVIDENCE_KEYS)
     // R4.1: every transition cites its reason and the test run that proved it; a passing authenticated test moves the proof times and re-derives the earliest plausible expiry
-    const proven = result.ok && result.authenticated, at = this.now(), exp = proven ? expiryFor(m, m.tokenExpiry ? { [m.tokenExpiry.field]: "" } : {}, at, result) : null, ref = { reason: result.ok ? (m.authMethod === "NONE" ? "provider_reached_no_credential_needed" : "provider_accepted_the_credential") : `provider_test_failed_${(result.errorCode ?? "error").toLowerCase()}`, evidence: `testrun:${runId}` };
+    const proven = result.ok && result.authenticated, at = this.now(), exp = proven ? expiryFor(m, m.tokenExpiry ? { [m.tokenExpiry.field]: "" } : m.tokenValidity && typeof cur.config[m.tokenValidity.generatedOnConfig] === "string" ? { [m.tokenValidity.field]: "" } : {}, at, result, cur.config) : null, ref = { reason: result.ok ? (m.authMethod === "NONE" ? "provider_reached_no_credential_needed" : "provider_accepted_the_credential") : `provider_test_failed_${(result.errorCode ?? "error").toLowerCase()}`, evidence: `testrun:${runId}` };
     const u = await updateIntegrationInstance(this.d.db, userId, id, { dims, test: { at, ok: result.ok, errorCode: result.errorCode }, ...(proven ? { verifiedAt: at } : {}), ...(result.ok && result.receivingData === true && m.dataProof !== "COLLECTION" ? { dataAt: at } : {}), ...(exp ? { expiry: exp } : {}),
       events: [{ kind: result.ok ? "TEST_PASSED" : "TEST_FAILED", dimension: "CONNECTIVITY", from: cur.connectivityState, to: dims.connectivityState, detail: { errorCode: result.errorCode, authenticated: result.authenticated, receivingData: result.receivingData, ...Object.fromEntries(Object.entries(evidence).map(([k, v]) => [`ev_${k}`, v])), ...ref }, actor: this.actor(userId) },
         ...(dims.authState !== cur.authState ? [{ kind: "AUTH_CHANGED", dimension: "AUTH" as const, from: cur.authState, to: dims.authState, detail: ref, actor: this.actor(userId) }] : [])] });

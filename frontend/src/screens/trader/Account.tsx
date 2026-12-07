@@ -1,12 +1,13 @@
 "use client";
 /**
- * TRADER · Account (paths /capital-risk, /brokers, /alerts, /integrations, /account, /settings), five sections of one place:
+ * TRADER · Account (paths /capital-risk, /brokers, /alerts, /account, /settings), four sections of one place:
  *  - /capital-risk (Capital & risk): halts in force, one line on whether trading is allowed, the trader's OWN capital and risk policy as short statements with "Edit" (the form opens in
  *    place; a first-time value opens straight as a form; saved as new versions, the server applies the platform ceilings and a later policy may only tighten), automatic paper trading
  *    (PAPER only, a strength threshold and a daily cap) and the stress test, both folded.
  *  - /brokers (Broker & live): the trader's own broker, the four steps to live trading and the Paper / Live choice (Brokers.tsx).
  *  - /alerts (Alerts): the Telegram link (how alerts reach the trader) and what needs attention (halts, waiting signals, recently closed trades), with a "seen" marker kept on the server.
- *  - /integrations (Data connections): the trader's own read-only connections (shared/Integrations.tsx).
+ *  (7 Dec 2026, owner: "why does a trader see Data connections?" Market data and the Integration Hub belong to the administrator. The section is gone; a trader who opens /integrations is
+ *  sent to /brokers by the page router, and this screen shows Broker & live for that path if it is ever reached. Existing trader connections keep working on the server.)
  *  - /account and /settings (Sign-in): sign-in facts (Trader ID, the administrator's Admin ID), other sessions, theme.
  * Every write is an existing route with strict bodies; amounts are plain decimal strings.
  */
@@ -25,19 +26,20 @@ import { useTheme } from "@/lib/useTheme";
 import { formatIst, formatMoney } from "@/lib/format";
 import { ApiError } from "@/state/dataState";
 import { Badge, Button, Card, CopyButton, Empty, KeyValue, Loading, Notice, PageHeader, Region, SegPanel, Switch, Table, TextField } from "@/design/ui";
-import { IntegrationsPanel } from "../shared/Integrations";
+import { PortfolioArt, SignalArt } from "@/design/art";
+import { useHeaderArt } from "@/design/pageArt";
 import { Pnl, SectionNav, words } from "../shared/parts";
 import { BrokerSection } from "./Brokers";
 
-const SECTIONS = [{ path: "/capital-risk", label: "Capital & risk" }, { path: "/brokers", label: "Broker & live" }, { path: "/alerts", label: "Alerts" }, { path: "/integrations", label: "Data connections" }, { path: "/account", label: "Sign-in" }];
-const SUB: Record<string, string> = { "/capital-risk": "Your paper capital and the limits every signal is sized within.", "/brokers": "Your own broker account and the choice between Paper and Live.", "/alerts": "What needs your attention, and how it reaches you.", "/integrations": "Your own read-only data connections.", "/account": "How you sign in, and your sessions." };
+const SECTIONS = [{ path: "/capital-risk", label: "Capital & risk" }, { path: "/brokers", label: "Broker & live" }, { path: "/alerts", label: "Alerts" }, { path: "/account", label: "Sign-in" }];
+const SUB: Record<string, string> = { "/capital-risk": "Your paper capital and the limits every signal is sized within.", "/brokers": "Your own broker account and the choice between Paper and Live.", "/alerts": "What needs your attention, and how it reaches you.", "/account": "How you sign in, and your sessions." };
 export function AccountScreen({ user, path }: { user: PublicUser; path: string }) {
-  const p = path === "/settings" ? "/account" : path;
+  const p = path === "/settings" ? "/account" : path === "/integrations" ? "/brokers" : path;
   return (
     <div className="page">
       <PageHeader title="Account" sub={SUB[p] ?? SUB["/capital-risk"]} />
       <SectionNav label="Account sections" role={user.role} current={p} items={SECTIONS} />
-      <SegPanel id={p}>{p === "/alerts" ? <Alerts /> : p === "/brokers" ? <BrokerSection /> : p === "/integrations" ? <IntegrationsPanel role={user.role} /> : p === "/account" ? <SignIn user={user} /> : <CapitalRisk />}</SegPanel>
+      <SegPanel id={p}>{p === "/alerts" ? <Alerts /> : p === "/brokers" ? <BrokerSection /> : p === "/account" ? <SignIn user={user} /> : <CapitalRisk />}</SegPanel>
     </div>
   );
 }
@@ -45,8 +47,9 @@ export function AccountScreen({ user, path }: { user: PublicUser; path: string }
 function CapitalRisk() {
   const sel = useSelectedAccount(), open = useOpenPaperAccount(), id = sel.accountId, pf = usePortfolio(id), cap = useCapitalProfile(id), pol = useRiskPolicy(id), ctl = useRiskControls();
   const eff = cap.data?.effective ?? null, policy = pol.data?.policy ?? null, halts = (ctl.data?.controls ?? []).filter((c) => c.kind !== "RESTRICTION"), facts = pf.data?.facts ?? null;
+  useHeaderArt({ tone: !ctl.data ? undefined : halts.length > 0 ? "bad" : "ok" }); // the shield in the page header: a green check while trading is allowed, a red cross while a halt is in force
   if (sel.query.data && sel.accounts.length === 0) return (
-    <Card><Empty title="No paper account yet" action={<Button variant="primary" disabled={open.isPending} onClick={() => open.mutate({})}>{open.isPending ? "Opening…" : "Open my paper account"}</Button>}>Your simulated trades are kept in it. Then set your capital.</Empty>{open.error && <p role="alert" className="error-text card-pad">{open.error.message}</p>}</Card>
+    <Card><Empty title="No paper account yet" icon={<PortfolioArt />} action={<Button variant="primary" disabled={open.isPending} onClick={() => open.mutate({})}>{open.isPending ? "Opening…" : "Open my paper account"}</Button>}>Your simulated trades are kept in it. Then set your capital.</Empty>{open.error && <p role="alert" className="error-text card-pad">{open.error.message}</p>}</Card>
   );
   const trading = ctl.data ? (halts.length ? <b className="down">halted</b> : <b className="up">allowed</b>) : ctl.isError ? "not readable just now" : "being checked";
   return (
@@ -193,7 +196,7 @@ function Alerts() {
     <Telegram />
     <Card title="Alerts" aside={fresh > 0 && items[0] ? <Button size="sm" disabled={mark.isPending} onClick={() => { const f = items[0]; if (f) mark.mutate({ seenThrough: f.at }); }}>Mark all as seen</Button> : undefined} flush>
       {failed && <p role="alert" className="error-text card-pad">Some alerts could not be read; the list may be incomplete.</p>}
-      {loading ? <Loading label="Loading your alerts" /> : items.length === 0 ? <Empty title="Nothing needs your attention">Halts, signals waiting for you and closed trades appear here.</Empty> :
+      {loading ? <Loading label="Loading your alerts" /> : items.length === 0 ? <Empty title="Nothing needs your attention" icon={<SignalArt />}>Halts, signals waiting for you and closed trades appear here.</Empty> :
         <ul className="list" aria-label="Alerts">{items.map((i) => (
           <li key={i.key}><div className="li-main"><div className="li-title row">{(!seen || i.at > seen) && <Badge tone="info">New</Badge>}{i.href ? <Link href={i.href}>{i.title}</Link> : i.title}</div><div className="li-sub">{i.sub}</div></div><div className="li-aside faint xsmall">{formatIst(i.at)}</div></li>
         ))}</ul>}

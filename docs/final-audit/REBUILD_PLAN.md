@@ -53,7 +53,7 @@ src/app/         layout.tsx; (auth) pages; (app)/layout.tsx (session gate + shel
 | Signals | TRADER | `/signals`, `/approvals`, `/decisions`, `/decisions/[id]` | built |
 | Trades | TRADER | `/paper`, `/portfolio` | built |
 | Results | TRADER | `/performance`, `/what-if`, `/insights`, `/learn` | built |
-| Account | TRADER | `/capital-risk`, `/settings`, `/account`, `/alerts`, `/integrations` | built |
+| Account | TRADER | `/capital-risk`, `/brokers`, `/settings`, `/account`, `/alerts` (7 Dec 2026: `/integrations` is the administrator's; a trader who opens it is sent to `/brokers`) | built |
 | Dashboard | ADMIN | `/admin/operations`, `/admin/system`, `/admin/observability`, `/admin/alerts`, `/alerts` | built |
 | Review | ADMIN | `/opportunities`, `/opportunities/[id]` | built |
 | Traders | ADMIN | `/admin/traders`, `/admin/users` | built |

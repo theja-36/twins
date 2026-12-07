@@ -484,8 +484,8 @@ async function gatherShadowInputs(db: Db | undefined, decisionId: string): Promi
   let hoursToHighImpactEvent: number | null = null;
   try {
     const ref = process.env["TWINS_AGENT_ECONOMIC_CALENDAR"] ?? "";
-    if (ref.startsWith("file:")) {
-      const doc = JSON.parse(readFileSync(ref.slice(5), "utf8")) as { events?: Array<{ at?: string; impact?: string }> };
+    if (/^(file|reload):/.test(ref)) { // reload: = the provider exporter's file (FRED world data); read fresh on every call either way
+      const doc = JSON.parse(readFileSync(ref.replace(/^(file|reload):/, ""), "utf8")) as { events?: Array<{ at?: string; impact?: string }> };
       const now = Date.now();
       const hours = (doc.events ?? []).filter((e) => typeof e.at === "string" && HIGH_IMPACT.has(String(e.impact)) && Date.parse(e.at) >= now).map((e) => (Date.parse(e.at as string) - now) / 3_600_000);
       hoursToHighImpactEvent = hours.length ? Math.min(...hours) : null;

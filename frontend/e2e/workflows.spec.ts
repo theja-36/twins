@@ -375,6 +375,45 @@ test.describe("administrator workflows", () => {
     await expect(ai.getByText("Connected", { exact: true })).toBeVisible();
   });
 
+  test("Connections: any ONE of three market-data sources; Dhan is pasted (Client ID and token in one dialog), checked, switched on and then chosen", async ({ page }) => {
+    await page.goto("/integrations");
+    const source = page.getByTestId("conn-source"), choices = source.getByRole("group", { name: "Market data source" }), dhan = page.getByTestId("conn-dhan");
+    for (const label of ["Kite (sign in every morning)", "Upstox (one token, valid 1 year)", "Dhan (token renewed by TWINS each day; needs Dhan's Data API plan)"]) await expect(choices.getByRole("button", { name: label, exact: true })).toBeVisible();
+    await expect(source).not.toContainText("₹"); // no prices on the card: they change
+    await expect(dhan).toContainText("Not connected"); await expect(dhan).toContainText("No: Kite is chosen");
+
+    // Dhan cannot be chosen before a working Dhan connection exists (TWINS would be left without data)
+    await choices.getByRole("button", { name: /^Dhan / }).click();
+    const early = page.getByRole("dialog", { name: "Use Dhan for market data?" });
+    await early.getByRole("button", { name: "Use Dhan" }).click();
+    await expect(early.getByRole("alert")).toContainText("Dhan can be chosen only once your Dhan access token is pasted, checked and switched on.");
+    await early.getByRole("button", { name: "Cancel" }).click();
+
+    await dhan.getByRole("button", { name: "Paste Dhan token" }).click();
+    const paste = page.getByRole("dialog", { name: "Paste the Dhan token" });
+    await expect(paste).toContainText("never asks for your Dhan password, PIN or TOTP");
+    await paste.getByLabel("Dhan Client ID").fill("1000000001");
+    await paste.getByLabel("Access token", { exact: true }).fill("valid-dhan-token-0123456789abcdef");
+    await paste.getByRole("button", { name: "Save and check the token" }).click();
+    const works = page.getByRole("dialog", { name: "The Dhan token works" });
+    await expect(works).toContainText("TWINS renews it by itself"); await expect(works).toContainText("choose Dhan under Market data source");
+    await works.getByRole("button", { name: "Close" }).click();
+    await expect(dhan.getByText("Connected", { exact: true })).toBeVisible();
+    await expect(dhan.getByTestId("conn-dhan-expires")).toBeVisible(); await expect(dhan).toContainText("Not yet: the token was pasted");
+    await expect(dhan.getByTestId("conn-dhan-indices")).toHaveCount(0); // NIFTY, BANKNIFTY and SENSEX are all confirmed for Dhan: no index is left unread
+    await expect(dhan.getByTestId("conn-dhan-lots")).toHaveText("With Dhan chosen, option lot sizes still come from the last Kite or Upstox refresh."); // the known gap, said plainly
+    await expect(dhan.getByRole("button", { name: "Paste a new token" })).toBeVisible();
+
+    await choices.getByRole("button", { name: /^Dhan / }).click();
+    const use = page.getByRole("dialog", { name: "Use Dhan for market data?" });
+    await expect(use).toContainText("No daily Kite sign-in reminder is sent"); await expect(use).toContainText("lot sizes: those still come from the last Kite or Upstox refresh"); await expect(use).not.toContainText("not read until");
+    await use.getByRole("button", { name: "Use Dhan" }).click();
+    await expect(use).toHaveCount(0);
+    await expect(source.getByText("Dhan", { exact: true })).toBeVisible(); await expect(dhan).toContainText("Feeding TWINS"); await expect(dhan).not.toContainText("No: Kite is chosen");
+    await expect(page.getByTestId("conn-kite-not-chosen")).toContainText("Dhan is feeding TWINS now");
+    await expect(page.getByTestId("conn-upstox")).toContainText("No: Dhan is chosen");
+  });
+
   test("Connections: the Kite card's button goes to Zerodha's own sign-in page", async ({ page }) => {
     await page.route("https://kite.zerodha.com/**", (r) => r.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>Kite (intercepted)</title><p>intercepted</p>" }));
     await page.goto("/integrations");
@@ -406,6 +445,17 @@ test.describe("each role stays in its own area", () => {
     await expect(page.getByRole("heading", { name: "Not available to you", level: 1 })).toBeVisible();
     await nav(page).getByRole("link", { name: "Dashboard" }).click();
     await expect(page).toHaveURL(/\/$/); await expect(page.getByText("Hi, Alex")).toBeVisible();
+  });
+
+  test("a trader has no Data connections: the section is gone and /integrations leads to their own Broker & live", async ({ page }) => {
+    await signIn(page, TRADER);
+    await page.goto("/capital-risk");
+    const sections = page.getByRole("tablist", { name: "Account sections" });
+    await expect(sections.getByRole("tab")).toHaveText(["Capital & risk", "Broker & live", "Alerts", "Sign-in"]); // 7 Dec 2026: market data and the hub are the administrator's
+    for (const to of ["/integrations", "/integrations?view=all", "/integrations/kite/sign-in"]) {
+      await page.goto(to);
+      await expect(page).toHaveURL(/\/brokers$/); await expect(page.getByRole("tab", { name: "Broker & live" })).toHaveAttribute("aria-selected", "true");
+    }
   });
 
   test("an administrator is refused a trader page and clicks back to Home (the Dashboard)", async ({ page }) => {

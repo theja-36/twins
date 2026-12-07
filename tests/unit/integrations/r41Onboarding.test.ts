@@ -170,13 +170,13 @@ describe("nothing about a sign-in is logged", () => {
 
 describe("Upstox index instruments stay OFF until the keys are confirmed", () => {
   const TOKEN = `synthetic.${"b".repeat(40)}.token`;
-  it("by default no index quote is requested: observe is NOT_SUPPORTED with no request, and the connection test proves authentication only", async () => {
+  it("an unconfirmed key (SENSEX, 7 Dec 2026) is never requested: observe is NOT_SUPPORTED with no request; the confirmed NIFTY 50 key is quoted by the connection test", async () => {
     const { f, calls } = recorder((c) => (c.url.includes("/user/profile") ? jr({ status: "success", data: { is_active: true, email: "syn@example.test" } }) : jr({ status: "success", data: {} })));
     const a = createUpstoxAdapter({ fetch: f });
-    expect(await a.observe(ctx({ label: "up" }, { access_token: TOKEN }), "NSE:NIFTY 50")).toMatchObject({ ok: false, errorCode: "NOT_SUPPORTED" }); expect(calls).toHaveLength(0);
+    expect(await a.observe(ctx({ label: "up" }, { access_token: TOKEN }), "BSE:SENSEX")).toMatchObject({ ok: false, errorCode: "NOT_SUPPORTED" }); expect(calls).toHaveLength(0);
     const t = await a.test(ctx({ label: "up" }, { access_token: TOKEN }));
-    expect(t).toMatchObject({ ok: true, authenticated: true, receivingData: null, evidence: { accountActive: true, quoteTimestamp: "NOT_REQUESTED" } });
-    expect(calls.map((c) => new URL(c.url).pathname)).toEqual(["/v2/user/profile"]); // ONE request: the profile; no market-quote call
+    expect(t).toMatchObject({ ok: true, authenticated: true, receivingData: null, evidence: { accountActive: true, quoteTimestamp: "ABSENT" } });
+    expect(calls.map((c) => new URL(c.url).pathname)).toEqual(["/v2/user/profile", "/v2/market-quote/quotes"]); // the profile, then ONE quote for the confirmed NIFTY 50 key
   });
 });
 

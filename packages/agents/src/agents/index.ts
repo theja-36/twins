@@ -1,4 +1,4 @@
-import { reloadingInstrumentReference, reloadingNewsProvider, reloadingOptionsChainProvider, reloadingOptionsQuoteProvider, reloadingQuoteProvider } from "./reloadingProviders";
+import { reloadingEconomicCalendar, reloadingInstrumentReference, reloadingMacroProvider, reloadingNewsProvider, reloadingOptionsChainProvider, reloadingOptionsQuoteProvider, reloadingQuoteProvider } from "./reloadingProviders";
 import { AgentRegistry } from "../registry";
 import { fileInstrumentReference, type HistoricalInstrumentReference, type InstrumentReference } from "./instrumentReference";
 import { instrumentVerificationAgent } from "./instrumentVerification";
@@ -96,10 +96,18 @@ const fileSource = (source: string, what: string): string | null => {
   if (source.startsWith("file:")) return source.slice(5);
   throw new Error(`unsupported ${what} source`);
 };
-/** Resolves the calendar and macro provider settings (`none` | `file:<path>`). A bad file THROWS (start-up fails closed). */
+/**
+ * Resolves the calendar and macro provider settings (`none` | `file:<path>`; the economic calendar and the macro context also `reload:<path>`). A bad `file:` THROWS (start-up fails closed);
+ * a `reload:` file need not exist yet and is read again whenever the provider exporter replaces it (a missing / invalid one makes its agent UNAVAILABLE, never a pass).
+ */
 export function resolveCalendarMacroProviders(rules: AgentRulesConfig): { holidayCalendar: HolidayCalendarProvider | null; economicCalendar: EconomicCalendarProvider | null; macroProvider: MacroContextProvider | null } {
-  const h = fileSource(rules.calendar.holidaySource, "holiday calendar"), e = fileSource(rules.calendar.economicSource, "economic calendar"), m = fileSource(rules.macro.source, "macro provider");
-  return { holidayCalendar: h === null ? null : fileHolidayCalendar(h), economicCalendar: e === null ? null : fileEconomicCalendar(e), macroProvider: m === null ? null : fileMacroProvider(m) };
+  const reload = (s: string): string | null => (s.startsWith("reload:") ? s.slice(7) : null), re = reload(rules.calendar.economicSource), rm = reload(rules.macro.source);
+  const h = fileSource(rules.calendar.holidaySource, "holiday calendar"), e = re === null ? fileSource(rules.calendar.economicSource, "economic calendar") : null, m = rm === null ? fileSource(rules.macro.source, "macro provider") : null;
+  return {
+    holidayCalendar: h === null ? null : fileHolidayCalendar(h),
+    economicCalendar: re !== null ? reloadingEconomicCalendar(re) : e === null ? null : fileEconomicCalendar(e),
+    macroProvider: rm !== null ? reloadingMacroProvider(rm) : m === null ? null : fileMacroProvider(m),
+  };
 }
 /** Resolves the news / sentiment / constituent / market-data provider settings (`none` | `file:<path>`). A bad file THROWS (start-up fails closed). */
 export function resolveNewsConstituentProviders(rules: AgentRulesConfig): { newsProvider: NewsProvider | null; sentimentProvider: SentimentProvider | null; constituentProvider: ConstituentProvider | null; marketDataProvider: MarketDataProvider | null } {

@@ -30,6 +30,7 @@ import { ApiError } from "@/state/dataState";
 import { formatIst, formatPrice } from "@/lib/format";
 import { Badge, Button, Card, Chips, Dialog, Empty, Freshness, KeyValue, Notice, Region, SelectField, SideTag, Switch, Table, TextArea, TextField, type Tone } from "@/design/ui";
 import { AreaTabs, ConsolePage, Fig, FilterBar, Report, Rows, StatusLine, Summary } from "./console";
+import { DecisionArt, SignalArt } from "@/design/art";
 import { Distribution } from "./Rules";
 import { SOURCE, mayOpenDetail, words } from "../shared/parts";
 
@@ -172,7 +173,7 @@ function Desk({ user, again }: { user: PublicUser; again: ReactNode }) {
         {noQueue ? <div className="cs-pad"><Notice title="Not yours to see.">Market data is licensed to another administrator, so only that administrator sees what was sent.</Notice></div> :
           <Region q={rq} what="what was sent">{() => sent && <Table caption="Signals sent automatically" rows={sent} rowKey={(r) => `${r.candidateId}-${r.releasedAt}`} preview={null}
             onOpen={detail ? (r) => router.push(`/opportunities/${r.candidateId}`) : undefined}
-            empty={<Empty title="Nothing has been sent automatically yet">{rule && !rule.enabled ? "Automatic release is off, so every signal waits below for a release by hand." : `A signal is sent by itself once it scores ${threshold} or more after research.`}</Empty>} columns={[
+            empty={<Empty title="Nothing has been sent automatically yet" icon={<SignalArt />}>{rule && !rule.enabled ? "Automatic release is off, so every signal waits below for a release by hand." : `A signal is sent by itself once it scores ${threshold} or more after research.`}</Empty>} columns={[
               { key: "u", header: "Instrument", render: (r) => <span className="row"><span className="strong">{r.candidate?.underlying ?? "—"}</span>{r.candidate && <SideTag side={r.candidate.side} />}{r.candidate?.dataSource === "FIXTURE" && <Badge tone="warn">Test data</Badge>}</span> },
               { key: "s", header: "Score", render: (r) => <span className="small">{r.successScore.label}</span>, sort: (r) => r.successScore.value },
               { key: "t", header: "Released", render: (r) => <span className="num">{formatIst(r.releasedAt)}</span>, sort: (r) => r.releasedAt },
@@ -185,7 +186,7 @@ function Desk({ user, again }: { user: PublicUser; again: ReactNode }) {
         {noQueue ? <div className="cs-pad"><Notice title="The review queue is not yours.">Market data is licensed to another administrator, so only that administrator reviews candidates. Nothing waits for you here.</Notice></div> :
           <Region q={rq} what="the review queue">{(d) => (<>
             {d.mode === "off" ? <div className="cs-pad"><Notice tone="warn" title="The review gate is off.">{d.note}</Notice></div> : <p className="cs-pad faint small">{d.note}</p>}
-            {d.pending.length === 0 ? <Empty title="Nothing is held back" action={<div className="row"><Link className="btn" data-size="sm" href="/opportunities?s=scan">Scan now</Link><Link className="btn" data-size="sm" href="/opportunities?s=ideas">Submit an idea</Link></div>}>{`Trade ideas that score below ${threshold} after research, or that another check holds, appear here; stronger ones go to traders by themselves.`}</Empty> :
+            {d.pending.length === 0 ? <Empty title="Nothing is held back" icon={<DecisionArt />} action={<div className="row"><Link className="btn" data-size="sm" href="/opportunities?s=scan">Scan now</Link><Link className="btn" data-size="sm" href="/opportunities?s=ideas">Submit an idea</Link></div>}>{`Trade ideas that score below ${threshold} after research, or that another check holds, appear here; stronger ones go to traders by themselves.`}</Empty> :
               <div className="table-wrap" role="region" tabIndex={0} aria-label="Candidates held back">
                 <table className="cs-tbl">
                   <caption className="sr-only">Candidates held back, with their levels, why each was held and a release action on each row</caption>

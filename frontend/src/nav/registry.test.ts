@@ -38,7 +38,8 @@ describe("screen registry", () => {
     expect(a.find((g) => g.workspace === "PLATFORM")!.items.map((s) => s.title)).toEqual(expect.arrayContaining(["Integration Hub", "Data Providers"]));
   });
   it("hidden screens keep their routes and gates but are not in the trader's rail (reached from Settings, Signals or a link)", () => {
-    for (const path of ["/capital-risk", "/account", "/alerts", "/approvals", "/decisions", "/integrations", "/what-if", "/brokers", "/live"]) { const s = findScreen(path)!; expect(s.hidden, path).toBe(true); expect(canView("TRADER", s), path).toBe(true); expect(navFor("TRADER").flatMap((g) => g.items).some((x) => x.path === path), path).toBe(false); }
+    { const hub = findScreen("/integrations")!; expect(hub.hidden).toBe(true); expect(canView("TRADER", hub)).toBe(false); expect(canView("ADMIN", hub)).toBe(true); } // 7 Dec 2026: market data and the Integration Hub are the administrator's; a trader's own broker is /brokers
+    for (const path of ["/capital-risk", "/account", "/alerts", "/approvals", "/decisions", "/what-if", "/brokers", "/live"]) { const s = findScreen(path)!; expect(s.hidden, path).toBe(true); expect(canView("TRADER", s), path).toBe(true); expect(navFor("TRADER").flatMap((g) => g.items).some((x) => x.path === path), path).toBe(false); }
   });
   it("mobile bottom navigation: five items for a TRADER, four for an ADMIN, none leading to a screen the role cannot view", () => {
     const t = mobileNavFor("TRADER"), a = mobileNavFor("ADMIN"); expect(t.map((m) => m.label)).toEqual(["Home", "Signals", "Trading", "Portfolio", "Results"]); expect(a.map((m) => m.label)).toEqual(["Platform", "Intelligence", "Quant", "Traders"]);

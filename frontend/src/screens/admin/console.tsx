@@ -13,20 +13,26 @@ import { ArrowLeft } from "lucide-react";
 import { useId, type ReactNode } from "react";
 import type { Role } from "@twins/api-contracts";
 import { cx, type Tone } from "@/design/ui";
+import { HeaderArt } from "@/design/pageArt";
 import { mayOpen } from "../shared/parts";
 
 /** The page root: every admin report page and detail page sits in it. */
 export const ConsoleRoot = ({ children, path }: { children: ReactNode; path?: string }) => <div className="page cs" data-path={path}>{children}</div>;
 export const BackLink = ({ href, label }: { href: string; label: string }) => <Link className="cs-back" href={href}><ArrowLeft aria-hidden />{label}</Link>;
 
-/** The title block of a report: an optional small line above, the title, the purpose line, then status (meta) and actions on the right. */
-export function ReportHead({ title, purpose, eyebrow, meta, actions }: { title: ReactNode; purpose?: ReactNode; eyebrow?: ReactNode; meta?: ReactNode; actions?: ReactNode }) {
+/**
+ * The title block of a report: an optional small line above, the title, the purpose line, then status (meta) and actions on the right. `art` is the header's illustration
+ * (decoration only, laid over the free right-hand part of the text column; it takes no space). Left out, the page's own illustration is looked up by its address
+ * (design/pageArt.tsx); null shows none.
+ */
+export function ReportHead({ title, purpose, eyebrow, meta, actions, art }: { title: ReactNode; purpose?: ReactNode; eyebrow?: ReactNode; meta?: ReactNode; actions?: ReactNode; art?: ReactNode }) {
   return (
     <header className="cs-head">
-      <div className="cs-head-main">
+      <div className="cs-head-main art-host">
         {eyebrow && <div className="cs-eyebrow">{eyebrow}</div>}
         <h1 className="cs-title">{title}</h1>
         {purpose && <p className="cs-purpose">{purpose}</p>}
+        {art === undefined ? <HeaderArt /> : art}
       </div>
       {(meta || actions) && <div className="cs-head-side">{meta}{actions}</div>}
     </header>

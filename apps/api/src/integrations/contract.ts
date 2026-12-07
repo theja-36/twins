@@ -38,6 +38,13 @@ export interface ProviderManifest {
   licensingNote: string;
   /** R4.1: the provider DOCUMENTS that the named secret field stops working every day at this IST time ("HH:MM"). Used only to record the earliest plausible expiry; never to extend trust. */
   tokenExpiry?: { field: string; dailyCutoffIst: string; source: string };
+  /** The provider DOCUMENTS that the named secret field is valid for `days` days from the day it was generated (Upstox Analytics Token: one year). The day is the non-secret configuration field
+   *  `generatedOnConfig` (YYYY-MM-DD, as the person states it); without it, the day the credential was stored. The recorded expiry is the START (IST) of the anniversary day: the earliest plausible end. */
+  tokenValidity?: { field: string; days: number; generatedOnConfig: string; source: string };
+  /** The provider DOCUMENTS that the named secret field is valid for `hours` hours from the moment it is ISSUED (Dhan access token: 24 hours). Recorded only when the credential is stored or
+   *  renewed and the provider reported no time of its own; a later passing test never extends it. A pasted token may have been generated earlier, so this is an upper bound until the provider
+   *  reports the real time or TWINS renews the token (then it is exact). */
+  tokenLifetime?: { field: string; hours: number; source: string };
   /** R4.1: the provider has an official browser sign-in that issues `produces` (a secret field). `requires` are the configuration and secret fields that must exist before sign-in can start; `codeParam` is the query parameter the provider sends back. */
   login?: { codeParam: "request_token" | "code"; requires: { config: readonly string[]; secret: readonly string[] }; produces: string; steps: readonly string[]; /** OAuth PKCE (S256): no app secret; the server derives the verifier from the single-use state. */ pkce?: true; /** the provider shows the code for the person to paste back (no callback receiver involved). */ headless?: true };
 }
@@ -132,6 +139,15 @@ export const isMarketDataCapable = (a: ProviderAdapter): a is ProviderAdapter & 
 export type ExchangeResult = { ok: true; secret: Record<string, string>; latencyMs: number } | { ok: false; errorCode: ErrorCode; latencyMs: number };
 export interface LoginCapable { loginUrl(config: Readonly<Record<string, string | number | boolean>>, state: string, codeChallenge?: string): string | null; exchange(ctx: TestContext, code: string, codeVerifier?: string): Promise<ExchangeResult> }
 export const isLoginCapable = (a: ProviderAdapter): a is ProviderAdapter & LoginCapable => typeof (a as Partial<LoginCapable>).loginUrl === "function" && typeof (a as Partial<LoginCapable>).exchange === "function";
+
+/**
+ * An adapter whose provider DOCUMENTS a call that renews a still-valid credential (Dhan: GET /v2/RenewToken, "another 24 hours of validity"). `renew` makes that call with the stored credential
+ * and then PROVES the new credential with one read-only call before reporting success: `secret` holds ONLY the secret fields to replace. Any other answer (malformed, another account's, or a
+ * new credential the provider then refuses) is a failure and nothing is to be stored: the old credential stays. It never logs, echoes or persists anything, and never signs in.
+ */
+export type RenewResult = { ok: true; secret: Record<string, string>; /** When the PROVIDER states the renewed credential stops working (ISO-8601 UTC); absent = it stated none. */ credentialExpiresAt?: string; latencyMs: number } | { ok: false; errorCode: ErrorCode; /** Where it stopped: the renewal call itself, or the proof of the new credential. */ stage: "RENEW" | "VERIFY"; latencyMs: number };
+export interface RenewCapable { renew(ctx: TestContext): Promise<RenewResult> }
+export const isRenewCapable = (a: ProviderAdapter): a is ProviderAdapter & RenewCapable => typeof (a as Partial<RenewCapable>).renew === "function";
 
 // optional capability interfaces (implemented only by adapters that support them)
 export interface OAuthCapable { authorizeUrl(state: string, redirectUri: string): string; exchangeCode(code: string, verifier: string, redirectUri: string): Promise<{ ok: boolean }> }

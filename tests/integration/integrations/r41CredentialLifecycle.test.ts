@@ -183,7 +183,7 @@ describe("expiry: a token past its documented cutoff is no longer treated as aut
 });
 
 describe("Upstox (OAuth 2.0) and Dhan", () => {
-  it("Upstox: sign-in needs the client id, the redirect address and the app secret; the token gets the 03:30 IST expiry; index instruments stay OFF (no quote requested, verification refused before any call)", async () => {
+  it("Upstox: sign-in needs the client id, the redirect address and the app secret; the token gets the 03:30 IST expiry; an UNCONFIRMED index key (SENSEX; NIFTY 50 and NIFTY BANK were confirmed on 7 Dec 2026) stays OFF (verification refused before any call)", async () => {
     clock.t = T0;
     await as("a", async () => {
       inst["up"] = (await svc.create(U.a as string, { providerId: "upstox", name: "upstox", config: { label: "up" } })).instance.id;
@@ -195,14 +195,14 @@ describe("Upstox (OAuth 2.0) and Dhan", () => {
       const s = await svc.loginStart(U.a as string, inst["up"] as string), u = new URL(s.url);
       expect(`${u.origin}${u.pathname}`).toBe("https://api.upstox.com/v2/login/authorization/dialog"); expect(Object.fromEntries(u.searchParams)).toEqual({ response_type: "code", client_id: "abcd1234-ef56", redirect_uri: "https://twins.example.com/integrations", state: s.state });
       const r = await svc.loginComplete(U.a as string, inst["up"] as string, { code: UP_CODE, state: s.state });
-      expect(r).toMatchObject({ result: { ok: true, version: 2 }, instance: { credential: { expiry: { at: "2026-11-16T22:00:00.000Z", basis: "DOCUMENTED_DAILY_CUTOFF" } }, marketData: { instruments: [{ id: "NSE:NIFTY 50", verified: false }, { id: "NSE:NIFTY BANK", verified: false }, { id: "BSE:SENSEX", verified: false }] } } });
+      expect(r).toMatchObject({ result: { ok: true, version: 2 }, instance: { credential: { expiry: { at: "2026-11-16T22:00:00.000Z", basis: "DOCUMENTED_DAILY_CUTOFF" } }, marketData: { instruments: [{ id: "NSE:NIFTY 50", verified: true }, { id: "NSE:NIFTY BANK", verified: true }, { id: "BSE:SENSEX", verified: false }] } } });
       expect([...r.instance.credential.fields].sort((x, y) => x.key.localeCompare(y.key))).toEqual([{ key: "access_token", hint: "MNOP" }, { key: "client_secret", hint: null }]); // a short secret gets no hint
       const before = P.upRead, t = await svc.test(U.a as string, inst["up"] as string);
-      expect(t.result).toMatchObject({ ok: true, authenticated: true, receivingData: null, evidence: { accountActive: true, quoteTimestamp: "NOT_REQUESTED" } }); expect(P.upRead).toBe(before + 1); // the profile only
+      expect(t.result).toMatchObject({ ok: true, authenticated: true, receivingData: null, evidence: { accountActive: true, quoteTimestamp: "ABSENT" } }); expect(P.upRead).toBe(before + 2); // the profile, then ONE quote for the confirmed NIFTY 50 key (this fake answers it with no entry)
       expect(t.instance).toMatchObject({ summary: "DISABLED", dimensions: { auth: "AUTHENTICATED", connectivity: "CONNECTED", ingestion: "NONE" }, lastDataAt: null, provenance: "UNAVAILABLE" });
       const calls = total();
-      expect(await reasons(svc.checkMarketData(U.a as string, { instrument: "NSE:NIFTY 50", instanceIds: [inst["up"]] }))).toEqual(["instrument_unverified"]);
-      expect(await reasons(svc.checkMarketData(U.a as string, { instrument: "NSE:NIFTY 50", instanceIds: [inst["kite"], inst["up"]] }))).toEqual(["instrument_unverified"]);
+      expect(await reasons(svc.checkMarketData(U.a as string, { instrument: "BSE:SENSEX", instanceIds: [inst["up"]] }))).toEqual(["instrument_unverified"]);
+      expect(await reasons(svc.checkMarketData(U.a as string, { instrument: "BSE:SENSEX", instanceIds: [inst["kite"], inst["up"]] }))).toEqual(["instrument_unverified"]);
       expect(total()).toBe(calls);
       expect((await svc.get(U.a as string, inst["kite"] as string)).marketData).toEqual({ instruments: [{ id: "NSE:NIFTY 50", verified: true }, { id: "NSE:NIFTY BANK", verified: true }, { id: "BSE:SENSEX", verified: true }] });
     });

@@ -21,6 +21,7 @@ import { ApiError } from "@/state/dataState";
 import { formatIst, formatMoney, formatPrice, formatQty } from "@/lib/format";
 import { Badge, Button, Card, Chips, CopyButton, Dialog, Dot, Empty, KeyValue, Notice, Region, SearchBox, SelectField, Switch, Table, TextArea, TextField, type Tone } from "@/design/ui";
 import { AreaTabs, BackLink, ConsolePage, ConsoleRoot, Fig, FilterBar, ReportHead, Rows, Summary } from "./console";
+import { PortfolioArt } from "@/design/art";
 import { words } from "../shared/parts";
 import { APPROVED_VIA, INVITE_STATUS, REQUEST_STATUS, activityText } from "./traderText";
 
@@ -318,7 +319,7 @@ function TraderBody({ t }: { t: Trader }) {
     : !t.policy ? <Link className="btn" data-size="sm" href="#trader-policy">Set limits<ArrowRight aria-hidden /></Link> : null;
   return (
     <>
-      <ReportHead eyebrow="Trader" title={name} purpose={<>{t.email} · one of your traders. Everything about their access, their signals and their limits is on this page.</>} meta={<div className="row"><ActiveBadge on={t.isActive} /><CodeBadge t={t} /></div>}
+      <ReportHead art={null} eyebrow="Trader" title={name} purpose={<>{t.email} · one of your traders. Everything about their access, their signals and their limits is on this page.</>} meta={<div className="row"><ActiveBadge on={t.isActive} /><CodeBadge t={t} /></div>}
         actions={<><Button variant="primary" onClick={() => setAct("code")}><KeyRound aria-hidden />New Access Code</Button><Button onClick={() => setAct("rename")}>Rename</Button></>} />
       <Summary label={`${name} at a glance`}>
         <Fig href="#trader-access" label="Account" value={t.isActive ? "Active" : "Suspended"} sub={t.isActive ? "may sign in" : "cannot sign in until reactivated"} tone={t.isActive ? "ok" : "warn"} />
@@ -436,7 +437,7 @@ function Portfolio({ id }: { id: string }) {
             { key: "o", header: "Open trades", num: true, render: (a) => a.openPositions }, { key: "c", header: "Closed trades", num: true, render: (a) => a.closedPositions }, { key: "r", header: "Open orders", num: true, render: (a) => a.openOrders },
             { key: "l", header: "Last activity", render: (a) => (a.lastActivityAt ? formatIst(a.lastActivityAt) : <span className="faint">None yet</span>), sort: (a) => a.lastActivityAt ?? "" },
           ]} />
-          <Table caption="Open paper positions" rows={d.openPositions} rowKey={(p) => `${p.accountId}-${p.symbol ?? ""}-${p.openedAt}`} empty={<Empty title="No open position">Trades the trader opens on paper are listed here until they close them.</Empty>} columns={[
+          <Table caption="Open paper positions" rows={d.openPositions} rowKey={(p) => `${p.accountId}-${p.symbol ?? ""}-${p.openedAt}`} empty={<Empty title="No open position" icon={<PortfolioArt />}>Trades the trader opens on paper are listed here until they close them.</Empty>} columns={[
             { key: "s", header: "Instrument", render: (p) => <span className="strong">{p.symbol ?? "—"}</span> }, { key: "e", header: "Exchange", render: (p) => p.exchange ?? "—" },
             { key: "q", header: "Quantity", num: true, render: (p) => formatQty(p.quantity) }, { key: "a", header: "Average price", num: true, render: (p) => formatPrice(p.averagePrice) },
             { key: "o", header: "Opened", render: (p) => formatIst(p.openedAt), sort: (p) => p.openedAt },
@@ -580,7 +581,7 @@ function GroupBody({ g }: { g: TraderGroupT }) {
   const mine = tr.data ? g.members.flatMap((m) => { const t = byId.get(m); return t ? [t] : []; }) : null;
   return (
     <>
-      <ReportHead eyebrow="Trader group" title={g.name} purpose={<>{g.description ? `${g.description}. ` : ""}A group lets you give all its members the same permissions and limits in one save.</>} meta={<Badge tone="info">{g.members.length} member{g.members.length === 1 ? "" : "s"}</Badge>} />
+      <ReportHead art={null} eyebrow="Trader group" title={g.name} purpose={<>{g.description ? `${g.description}. ` : ""}A group lets you give all its members the same permissions and limits in one save.</>} meta={<Badge tone="info">{g.members.length} member{g.members.length === 1 ? "" : "s"}</Badge>} />
       <Summary label={`${g.name} at a glance`}>
         <Fig href="#group-members" label="Members" value={String(g.members.length)} sub={g.members.length ? "traders in this group" : "add traders to use the group"} tone={g.members.length ? "info" : "warn"} />
         <Fig href="#group-members" label="Suspended members" value={mine === null ? null : String(mine.filter((t) => !t.isActive).length)} sub="cannot sign in until reactivated" missing={why(tr)} tone={mine && mine.some((t) => !t.isActive) ? "warn" : "ok"} />

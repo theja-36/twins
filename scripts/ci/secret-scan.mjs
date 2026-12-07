@@ -35,6 +35,7 @@ export const ALLOWED_VALUES = new Map([
   ["TWINS_KITE_API_KEY", "name of the environment variable that holds the Kite API key (the NAME is not a credential; the scanner's key=value pattern matches it by shape)"],
   ["TWINS_KITE_API_SECRET", "name of the environment variable that holds the Kite API secret (a name, not a value)"],
   ["TWINS_KITE_ACCESS_TOKEN", "name of the environment variable that holds the Kite access token (a name, not a value)"],
+  ["TWINS_SMTP_PASSWORD", "name of the environment variable that holds the SMTP password (apps/api/src/mail/config.ts maps setting names to variable NAMES; a name, not a value)"],
   ["123456789:AAFakeTokenForTestsOnly_abcdefghijklmnopqrstu", "synthetic Telegram-shaped token for the approval-bot tests (does not authenticate anywhere)"],
 ]);
 

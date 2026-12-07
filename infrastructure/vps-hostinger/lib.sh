@@ -19,7 +19,7 @@ kv() { [ -f "$1" ] || return 0; sed -n "s/^$2=//p" "$1" | tail -1 | sed -e 's/^"
 SECRETS_REQUIRED=(redis_password redis_url pg_owner_password pg_app_password pg_auth_password pg_platform_password pg_system_password pg_trader_bot_password pg_feed_schedule_password
   db_url_owner db_url_app db_url_auth db_url_platform db_url_system db_url_trader_bot db_url_feed_schedule api_key webhook_secret vault_keys vault_active_key alert_relay_token)
 SECRETS_OPTIONAL=(alert_email_to capture_ingest_token tg_api_id tg_api_hash tg_session_key smtp_host smtp_port smtp_user smtp_password mail_from smtp_security mail_from_name mail_access_code_in_email
-  alert_webhook_url alert_webhook_secret alert_telegram_bot_token alert_telegram_chat_id offhost_s3_access_key_id offhost_s3_secret_access_key)
+  alert_webhook_url alert_webhook_secret alert_telegram_bot_token alert_telegram_chat_id offhost_s3_access_key_id offhost_s3_secret_access_key fred_api_key)
 secret_uid() { case "$1" in redis_password) echo 999;; postgres_init_password) echo 70;; *) echo 1000;; esac; }
 
 # Loads and validates twins.env into shell variables (no eval). Sets MODE, IMAGE_TAG, DB_HOST, PG_MAJOR, PG_CLIENT_IMAGE, WEB_PORT, COMPOSE_DIR.
@@ -60,23 +60,24 @@ alert_hook() {   # best-effort host-side alert (infrastructure/staging/twins-ale
 
 # ── the owner's switches -> generated env files (the launcher's pipeline_env / feed_env / web_crawl_env / ledger_agent_env / mail_env, value for value) ──────────────
 UUID_RE='^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-FEED=/var/lib/twins/feed; LEDGER=/var/lib/twins/news-ledger
+FEED=/var/lib/twins/feed; LEDGER=/var/lib/twins/news-ledger; PROVIDERS=/var/lib/twins-providers
 load_switches() {
   [ -f "$SWITCHES_FILE" ] || die "$SWITCHES_FILE is missing (switches.env.example; copy the Mac's current values)"
   local name line
   while IFS= read -r line || [ -n "$line" ]; do
     case "$line" in ''|'#'*) continue;; esac
     name="${line%%=*}"
-    case "$name" in FEED_OWNER|FEED_COHOLDERS|PIPELINE|SCHEDULER|WEB_CRAWL|LEDGER_EXPORT|CAPTURE|TRADER_BOT|NEWS_FEED_SCHEDULE|NEWS_FEED_SCHEDULE_OWNERS|OWNER_FEED_SCHEDULE|OPPORTUNITY_SCANNER) ;; *) die "$SWITCHES_FILE: '$name' is not a switch";; esac
+    case "$name" in FEED_OWNER|FEED_COHOLDERS|PIPELINE|SCHEDULER|WEB_CRAWL|LEDGER_EXPORT|CAPTURE|TRADER_BOT|NEWS_FEED_SCHEDULE|NEWS_FEED_SCHEDULE_OWNERS|OWNER_FEED_SCHEDULE|OPPORTUNITY_SCANNER|MACRO_AGENT_DATA) ;; *) die "$SWITCHES_FILE: '$name' is not a switch";; esac
   done <"$SWITCHES_FILE"
   SW_FEED_OWNER="$(kv "$SWITCHES_FILE" FEED_OWNER)"; SW_COHOLDERS="$(kv "$SWITCHES_FILE" FEED_COHOLDERS)"
   SW_PIPELINE="$(kv "$SWITCHES_FILE" PIPELINE)"; SW_SCHEDULER="$(kv "$SWITCHES_FILE" SCHEDULER)"; SW_WEB_CRAWL="$(kv "$SWITCHES_FILE" WEB_CRAWL)"
-  SW_LEDGER="$(kv "$SWITCHES_FILE" LEDGER_EXPORT)"; SW_CAPTURE="$(kv "$SWITCHES_FILE" CAPTURE)"; SW_TRADER_BOT="$(kv "$SWITCHES_FILE" TRADER_BOT)"; SW_NEWS="$(kv "$SWITCHES_FILE" NEWS_FEED_SCHEDULE)"; SW_NEWS_OWNERS="$(kv "$SWITCHES_FILE" NEWS_FEED_SCHEDULE_OWNERS)"; SW_OWNER_FEED="$(kv "$SWITCHES_FILE" OWNER_FEED_SCHEDULE)"; SW_OPP="$(kv "$SWITCHES_FILE" OPPORTUNITY_SCANNER)"
+  SW_LEDGER="$(kv "$SWITCHES_FILE" LEDGER_EXPORT)"; SW_CAPTURE="$(kv "$SWITCHES_FILE" CAPTURE)"; SW_TRADER_BOT="$(kv "$SWITCHES_FILE" TRADER_BOT)"; SW_NEWS="$(kv "$SWITCHES_FILE" NEWS_FEED_SCHEDULE)"; SW_NEWS_OWNERS="$(kv "$SWITCHES_FILE" NEWS_FEED_SCHEDULE_OWNERS)"; SW_OWNER_FEED="$(kv "$SWITCHES_FILE" OWNER_FEED_SCHEDULE)"; SW_OPP="$(kv "$SWITCHES_FILE" OPPORTUNITY_SCANNER)"; SW_MACRO_DATA="$(kv "$SWITCHES_FILE" MACRO_AGENT_DATA)"
   SW_OPP="${SW_OPP:-on}"   # 5 Dec 2026: default ON (provider-free; idle without FEED_OWNER or fresh bars)
+  SW_MACRO_DATA="${SW_MACRO_DATA:-off}"   # 7 Dec 2026: FRED world data -> the Macro / Global agent. off until the owner switches it on (it makes that agent REQUIRED, see switches.env.example)
   SW_PIPELINE="${SW_PIPELINE:-off}"; SW_SCHEDULER="${SW_SCHEDULER:-off}"; SW_WEB_CRAWL="${SW_WEB_CRAWL:-off}"; SW_LEDGER="${SW_LEDGER:-off}"; SW_CAPTURE="${SW_CAPTURE:-off}"; SW_TRADER_BOT="${SW_TRADER_BOT:-off}"; SW_NEWS="${SW_NEWS:-off}"; SW_OWNER_FEED="${SW_OWNER_FEED:-off}"
   [ -z "$SW_FEED_OWNER" ] || [[ "$SW_FEED_OWNER" =~ $UUID_RE ]] || die "FEED_OWNER is not a user id (fail closed, as the launcher)"
   local id; for id in ${SW_COHOLDERS//,/ }; do [[ "$id" =~ $UUID_RE ]] || die "FEED_COHOLDERS must be user ids separated by commas"; done
-  local v; for v in "$SW_PIPELINE" "$SW_SCHEDULER" "$SW_WEB_CRAWL" "$SW_CAPTURE" "$SW_TRADER_BOT" "$SW_NEWS" "$SW_OWNER_FEED" "$SW_OPP"; do case "$v" in on|off) ;; *) die "PIPELINE, SCHEDULER, WEB_CRAWL, CAPTURE, TRADER_BOT, NEWS_FEED_SCHEDULE, OWNER_FEED_SCHEDULE and OPPORTUNITY_SCANNER must be on or off";; esac; done
+  local v; for v in "$SW_PIPELINE" "$SW_SCHEDULER" "$SW_WEB_CRAWL" "$SW_CAPTURE" "$SW_TRADER_BOT" "$SW_NEWS" "$SW_OWNER_FEED" "$SW_OPP" "$SW_MACRO_DATA"; do case "$v" in on|off) ;; *) die "PIPELINE, SCHEDULER, WEB_CRAWL, CAPTURE, TRADER_BOT, NEWS_FEED_SCHEDULE, OWNER_FEED_SCHEDULE, OPPORTUNITY_SCANNER and MACRO_AGENT_DATA must be on or off";; esac; done
   # OPPORTUNITY_SCANNER=on without FEED_OWNER is allowed since 5 Dec 2026 (default on): the scanner then stays idle (scheduler.env below enqueues nothing without a feed owner)
   case "$SW_LEDGER" in off|export|agent) ;; *) die "LEDGER_EXPORT must be off, export or agent";; esac
   # RSS feed schedule (apps/api/src/news/feedSchedule.ts): the owners whose news-feed connections are collected, 1-10 user ids; required when on
@@ -123,6 +124,8 @@ TWINS_QUANT_OPPORTUNITY_GATE=annotate"
     # The owner feed during market hours + the daily Kite sign-in reminder (apps/api/src/integrations/ownerFeedSchedule.ts)
     [ "$SW_OWNER_FEED" != on ] || echo "TWINS_OWNER_FEED_SCHEDULE=on"
     if [ "$SW_NEWS" = on ]; then echo "TWINS_NEWS_FEED_SCHEDULE=on"; echo "TWINS_NEWS_FEED_SCHEDULE_OWNERS=$SW_NEWS_OWNERS"; fi
+    # FRED world data (the providers service): the economic calendar behind the event history (read on every request; no file yet = "unreadable", never a guess)
+    echo "TWINS_AGENT_ECONOMIC_CALENDAR=reload:$PROVIDERS/economic-calendar.json"
     if [ -s "$SECRETS_DIR/smtp_host" ]; then echo "TWINS_MAIL_TRANSPORT=smtp"
     else echo "TWINS_MAIL_TRANSPORT=outbox"; echo "TWINS_MAIL_OUTBOX_DIR=/var/lib/twins/outbox"; echo "TWINS_MAIL_FROM=no-reply@twins.invalid"; fi
   } >"$tmp/api.env"
@@ -143,6 +146,11 @@ TWINS_QUANT_OPPORTUNITY_GATE=annotate"
     [ "$SW_WEB_CRAWL" != on ] || echo "TWINS_WEB_CRAWL_ENABLED=true"
     [ "$SW_LEDGER" != agent ] || echo "TWINS_AGENT_NEWS_PROVIDER=reload:$LEDGER/news.json"
     [ "$agents" != true ] || { echo "TWINS_AGENT_ENGINE_ENABLED=true"; echo "TWINS_AGENT_UNSOURCED_ADVISORY=true"; }
+    # FRED world data (the providers service, re-read when replaced). The economic calendar alone changes no verdict here (the Market Calendar agent still has no holiday calendar on the
+    # VPS, so it stays UNAVAILABLE and advisory); it feeds the reduce-only SHADOW only. The macro context is wired ONLY with MACRO_AGENT_DATA=on: a configured macro source makes the
+    # Macro / Global agent REQUIRED under D18 (no longer advisory), so a missing or stale file (no Kite sign-in, a weekend) then leaves research INCOMPLETE. The owner's decision.
+    echo "TWINS_AGENT_ECONOMIC_CALENDAR=reload:$PROVIDERS/economic-calendar.json"
+    [ "$SW_MACRO_DATA" != on ] || echo "TWINS_AGENT_MACRO_PROVIDER=reload:$PROVIDERS/macro-context.json"
     echo "TWINS_CODE_COMMIT=$IMAGE_TAG"
   } >"$tmp/worker.env"
   chmod 600 "$tmp"/*.env
@@ -182,7 +190,7 @@ profile_services() { case "$1" in scheduler) echo scheduler;; ledger-export) ech
 start_services() {
   active_profiles
   local p args=(); for p in "${PROFILES[@]}"; do args+=(--profile "$p"); done
-  local svc=(redis alert-relay api worker web); [ "$MODE" != dedicated ] || svc=(postgres "${svc[@]}")
+  local svc=(redis alert-relay api worker web providers); [ "$MODE" != dedicated ] || svc=(postgres "${svc[@]}")   # providers: FRED world data files only (no switch: it changes no verdict by itself)
   for p in "${PROFILES[@]}"; do read -r -a extra <<<"$(profile_services "$p")"; svc+=("${extra[@]}"); done
   dc "${args[@]}" up -d --no-build "${svc[@]}"
   for p in "${OFF_PROFILES[@]}"; do read -r -a extra <<<"$(profile_services "$p")"; dc --profile "$p" rm -sf "${extra[@]}" >/dev/null 2>&1 || true; done

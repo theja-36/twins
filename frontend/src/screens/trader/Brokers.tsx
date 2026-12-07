@@ -17,6 +17,7 @@ import type { BrokersT, ConnectionT } from "@/api/brokerTypes";
 import { formatIst, formatMoney } from "@/lib/format";
 import type { ApiError } from "@/state/dataState";
 import { Badge, Button, Card, Dialog, KeyValue, Notice, Region, SecretField, SelectField, Switch, Table, TextField, type Tone } from "@/design/ui";
+import { useHeaderArt } from "@/design/pageArt";
 
 const PENDING_KEY = "twins.broker.signin.pending";
 const CONDITION_LABEL: Record<string, string> = { MASTER_SWITCH: "Live trading switched on for this server", TRADER_SELECTED: "You selected Live", BROKER_VERIFIED: "Your broker is connected and verified", SESSION_VALID: "Your broker session is valid today",
@@ -176,6 +177,8 @@ function BrokerLive({ d }: { d: BrokersT }) {
     { title: "Switch to Live", state: live ? "Live in effect" : chose ? "Selected, not in effect" : "You are on Paper" },
   ];
   const why = d.activation.unmet.filter((u) => u !== "TRADER_SELECTED").map((u) => UNMET_WORDS[u] ?? u);
+  // the header illustration's link is the real one: green only with a verified session today, red when a connection failed or its sign-in expired, a gap when nothing is linked
+  useHeaderArt({ tone: signed ? "ok" : d.connections.some((c) => c.status === "EXPIRED" || c.status === "ERROR") ? "bad" : "off" });
   return (
     <>
       <SignInReturn />

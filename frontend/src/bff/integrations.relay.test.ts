@@ -51,3 +51,31 @@ describe("integration response schemas cannot carry a secret", () => {
     expect(IntegrationInstance.safeParse({ ...inst, summary: "LIVE_VERIFIED" }).success).toBe(false); expect(IntegrationInstance.safeParse({ ...inst, provenance: "FIXTURE" }).success).toBe(false); expect(IntegrationInstance.safeParse({ ...inst, scope: "PLATFORM" }).success).toBe(false);
   });
 });
+
+describe("0116: the market-data source choice through the relay", () => {
+  const view = { version: "market-data-source-v1", source: "UPSTOX", chosenAt: "2026-12-07T05:00:00.000Z", feedOwner: true, upstoxValidityDays: 365, dhanValidityHours: 24 };
+  it("the feed owner's choice: ONLY { source } is sent upstream, the answer is strict (extras stripped)", async () => {
+    const { res, f } = await run("/integrations/market-data-source", { source: "UPSTOX" }, () => ({ status: 200, body: { ...view, analytics_token: "leak-0123456789abcdefghij", ownerUserId: ID } }));
+    expect(res.status).toBe(200); const text = await res.text(); expect(text).not.toContain("leak-"); expect(text).not.toContain(ID); expect(JSON.parse(text)).toEqual(view);
+    expect(f.seen[0]!.url).toBe("http://api.invalid:3000/integrations/market-data-source"); expect(JSON.parse(f.seen[0]!.body ?? "{}")).toEqual({ source: "UPSTOX" });
+  });
+  const LEAK = ["leak", "0123456789abcdefghij"].join("-"); // synthetic: stands in for a token an upstream must never be able to pass through
+  it("DHAN is the third choice: sent upstream as { source: \"DHAN\" } and read back strictly", async () => {
+    const { res, f } = await run("/integrations/market-data-source", { source: "DHAN" }, () => ({ status: 200, body: { ...view, source: "DHAN", access_token: LEAK } }));
+    expect(res.status).toBe(200); const text = await res.text(); expect(text).not.toContain("leak-"); expect(JSON.parse(text)).toEqual({ ...view, source: "DHAN" });
+    expect(JSON.parse(f.seen[0]!.body ?? "{}")).toEqual({ source: "DHAN" });
+  });
+  it("anything but KITE, UPSTOX or DHAN, an extra field, or a user is refused with no backend call", async () => {
+    for (const body of [{}, { source: "BOTH" }, { source: "upstox" }, { source: "dhan" }, { source: "FYERS" }, { source: "KITE", userId: ID }, { source: "KITE", token: "x" }, { source: "DHAN", access_token: "x" }, "not json"]) {
+      const r = await run("/integrations/market-data-source", body, () => ({ status: 200, body: view })); expect(r.res.status, JSON.stringify(body)).toBe(422); expect(r.f.seen).toHaveLength(0);
+    }
+  });
+  it("the read schema accepts only the three sources and whole validity figures; an Upstox expiry basis and a Dhan renewal record pass through the instance schema, and nothing else does", () => {
+    const s = INTEGRATION_RELAY_SCHEMAS["integrations.marketDataSource"];
+    expect(s.parse({ ...view, extra: 1 })).toEqual(view); expect(s.parse({ ...view, source: "DHAN" }).source).toBe("DHAN"); expect(() => s.parse({ ...view, source: "FYERS" })).toThrow(); expect(() => s.parse({ ...view, upstoxValidityDays: 0.5 })).toThrow(); expect(() => s.parse({ ...view, dhanValidityHours: 0 })).toThrow();
+    const renewal = { lastAt: "2026-12-07T04:00:00.000Z", lastFailedAt: null, lastErrorCode: null };
+    expect(IntegrationInstance.parse({ ...inst, credential: { ...inst.credential, renewal: { ...renewal, accessToken: LEAK } } }).credential.renewal).toEqual(renewal); // times and a code only: a token could not ride along
+    expect(IntegrationInstance.parse({ ...inst, credential: { ...inst.credential, renewal: null } }).credential.renewal).toBeNull(); expect(IntegrationInstance.parse(inst).credential.renewal).toBeUndefined(); // an older server: no claim
+    expect(IntegrationInstance.parse({ ...inst, credential: { ...inst.credential, expiry: { at: "2027-11-19T18:30:00.000Z", basis: "DOCUMENTED_VALIDITY", passed: false } } }).credential.expiry?.basis).toBe("DOCUMENTED_VALIDITY");
+  });
+});

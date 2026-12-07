@@ -2,7 +2,16 @@
 /**
  * ADMIN · Connections, the five cards (owner feedback 5 Dec 2026: "making connections is not done properly"). One card per thing the owner connects, each in the same shape:
  * a status chip, what it is for in one line, its last activity, and ONE primary button that starts the real flow through the existing hooks and routes:
+ *  - Market data source (0116, 7 Dec 2026): GET /integrations/market-data-source; the feed owner picks ONE source, Kite (a sign-in every morning), Upstox (one Analytics Token, valid one
+ *    year) or Dhan (a 24-hour token that TWINS renews by itself; needs Dhan's Data API plan), confirmed in a dialog (POST /integrations/market-data-source; the server audits it and refuses
+ *    Upstox or Dhan until a working connection of that kind exists).
  *  - Kite (market data, read-only): GET /integrations/kite/sign-in; "Sign in on Zerodha" POSTs the server-named login start and sends the browser to Zerodha's own page.
+ *  - Upstox (market data, read-only, 0116): "Paste Analytics Token" creates the connection when there is none (with the day the token was generated), stores the token (write-only, a fresh
+ *    idempotency key per attempt), tests it with ONE read-only quote, and turns it on when the test passes. The card shows the expiry date and warns 30 days before it.
+ *  - Dhan (market data, read-only, 0116): "Paste Dhan token" takes the Client ID and the access token in one dialog, creates the connection when there is none, stores the token (write-only),
+ *    tests it with ONE read-only call (Dhan's profile) and turns it on when the test passes. The card shows until when the token is valid, when TWINS last renewed it, and says "Paste a new
+ *    token" when it has expired or the renewal keeps failing. It also says plainly that lot sizes still come from the last Kite or Upstox refresh (Dhan's option chain publishes none), and
+ *    it would name any index whose Dhan ID the server reports as not confirmed (none today: NIFTY, BANKNIFTY and SENSEX are confirmed).
  *  - Telegram: GET /integrations/telegram/channels (the capture account's state, the channels followed, the newest message); "Add a channel" POSTs the channel (useTelegramAdd).
  *  - AI provider (OpenRouter): GET /admin/ai/overview; "Connect OpenRouter" creates the connection, stores the key (write-only, with an idempotency key), tests it, then turns it on
  *    only when the owner presses "Turn on" in a dialog that says it may cost money. Only the platform owner may (the server refuses anyone else; the card says so).
@@ -14,13 +23,14 @@ import Link from "next/link";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/api/client";
-import { integrationError, useCreateIntegration, useIntegrationAction, useIntegrationCatalogue, useIntegrationInstances, useKiteSignIn, useLoginStart } from "@/api/integrationHooks";
+import { integrationError, useChooseMarketDataSource, useCreateIntegration, useIntegrationAction, useIntegrationCatalogue, useIntegrationInstances, useKiteSignIn, useLoginStart, useMarketDataSource } from "@/api/integrationHooks";
+import type { IntegrationInstanceT } from "@/api/integrationTypes";
 import { useTelegramAdd, useTelegramChannels } from "@/api/telegramChannelHooks";
 import { useAiOverview } from "@/api/aiHooks";
 import { newsError, useAdminNewsApprovals, useDecideNewsApproval, useNewsSources, type AdminNewsApprovalT } from "@/api/newsHooks";
 import { ApiError } from "@/state/dataState";
 import { formatIst } from "@/lib/format";
-import { Badge, Button, Card, Dialog, KeyValue, Notice, SelectField, TextArea, TextField, type Tone } from "@/design/ui";
+import { Badge, Button, Card, Chips, Dialog, KeyValue, Notice, SecretField, SelectField, TextArea, TextField, type Tone } from "@/design/ui";
 import { attemptKey, words } from "../shared/parts";
 import { KITE_STATE, istDate, startId } from "./KiteSignIn";
 
@@ -77,22 +87,216 @@ export function DecideApproval({ a, d, onClose }: { a: AdminNewsApprovalT; d: "A
   );
 }
 
-/** The five cards, in the order the owner meets them each morning. */
+/** Which market-data source feeds TWINS, then the cards, in the order the owner meets them each morning. */
 export function ConnectionCards() {
   return (
-    <div className="grid grid-2" role="list" aria-label="What TWINS connects to">
+    <div className="stack">
+      <SourceChoice />
+      <div className="grid grid-2" role="list" aria-label="What TWINS connects to">
       <div role="listitem"><KiteCard /></div>
+      <div role="listitem"><UpstoxCard /></div>
+      <div role="listitem"><DhanCard /></div>
       <div role="listitem"><TelegramCard /></div>
       <div role="listitem"><AiCard /></div>
       <div role="listitem"><EmailCard /></div>
       <div role="listitem"><NewsCard /></div>
+      </div>
     </div>
+  );
+}
+
+/* ── which source feeds TWINS (0116) ─────────────────────────────────────── */
+type Src = "KITE" | "UPSTOX" | "DHAN";
+const SOURCE_NAME: Record<Src, string> = { KITE: "Kite", UPSTOX: "Upstox", DHAN: "Dhan" };
+const SOURCE_LABEL: Record<Src, string> = { KITE: "Kite (sign in every morning)", UPSTOX: "Upstox (one token, valid 1 year)", DHAN: "Dhan (token renewed by TWINS each day; needs Dhan's Data API plan)" };
+const SOURCES: Src[] = ["KITE", "UPSTOX", "DHAN"];
+/** The indices a connection may read, as the server lists them: the confirmed ones and the ones whose provider ID is not confirmed yet (those are never requested). */
+const indexNames = (i: IntegrationInstanceT | null, verified: boolean): string => (i?.marketData?.instruments ?? []).filter((x) => x.verified === verified).map((x) => x.id.split(":")[1] ?? x.id).join(", ");
+function SourceChoice() {
+  const q = useMarketDataSource(), choose = useChooseMarketDataSource(), inst = useIntegrationInstances(), d = q.data, [ask, setAsk] = useState<Src | null>(null);
+  const chip = d ? { text: SOURCE_NAME[d.source], tone: "ok" as Tone } : unread(q);
+  const go = () => { if (ask) choose.mutate({ source: ask }, { onSuccess: () => setAsk(null) }); };
+  const dhan = inst.data?.instances.find((i) => i.providerId === DHAN_ID && !i.disconnected) ?? null, notYet = indexNames(dhan, false);
+  return (
+    <ConnCard id="source" title="Market data source" chip={chip} purpose="Where TWINS reads index prices and option data. One source feeds TWINS at a time; TWINS only reads data from each and never places an order."
+      facts={[["Feeding TWINS", d ? SOURCE_LABEL[d.source] : chip.text], ["Chosen", d ? (d.chosenAt ? formatIst(d.chosenAt) : "Never changed (Kite is the default)") : chip.text]]}>
+      {d && d.feedOwner && <Chips<Src> label="Market data source" value={d.source} onChange={(v) => { if (v !== d.source) { choose.reset(); setAsk(v); } }} items={SOURCES.map((id) => ({ id, label: SOURCE_LABEL[id] }))} />}
+      {d && !d.feedOwner && <p className="small">Only the market feed owner chooses the source.</p>}
+      {ask && <Confirm title={`Use ${SOURCE_NAME[ask]} for market data?`} label={`Use ${SOURCE_NAME[ask]}`} busy={choose.isPending} error={choose.error} as={integrationError} onClose={() => setAsk(null)} onConfirm={go}>
+        {ask === "UPSTOX"
+          ? <p>TWINS will refresh prices and option data from your Upstox connection. No daily Kite sign-in reminder is sent. Kite stays connected, and you can switch back at any time.</p>
+          : ask === "DHAN" ? <>
+            <p>TWINS will refresh prices and option data from your Dhan connection, and renews the Dhan token by itself while it is still valid. No daily Kite sign-in reminder is sent. You can switch back at any time.</p>
+            <p className="small">Dhan&apos;s Data API plan must be active on your Dhan account.{notYet ? ` From Dhan, TWINS reads ${indexNames(dhan, true) || "no index"} today; ${notYet} ${notYet.includes(",") ? "are" : "is"} not read until the Dhan ID is confirmed.` : ""} Dhan&apos;s option data carries no lot sizes: those still come from the last Kite or Upstox refresh.</p>
+          </>
+          : <p>TWINS will refresh prices and option data from Kite again. Kite needs a sign-in on Zerodha every trading morning; TWINS reminds you.</p>}
+      </Confirm>}
+    </ConnCard>
+  );
+}
+
+/* ── Upstox (Analytics Token, 0116) ──────────────────────────────────────── */
+const UPSTOX_ID = "upstox-analytics", DAY_MS = 86_400_000;
+/** Today's date in India, YYYY-MM-DD. */
+const istToday = (): string => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+const plusYear = (ymd: string): string => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd); return m ? `${Number(m[1]) + 1}-${m[2]}-${m[3]}` : ymd; };
+/** Whole days until an ISO time (0 on the last day). */
+const daysLeft = (iso: string): number => Number.parseInt(String((Date.parse(iso) - Date.now()) / DAY_MS), 10);
+const TOKEN_SHAPE = /^[A-Za-z0-9._-]{20,2048}$/;
+function upstoxChip(up: IntegrationInstanceT | null, left: number | null): { text: string; tone: Tone } {
+  if (!up) return { text: "Not connected", tone: "off" };
+  if (up.credential.state !== "ACTIVE") return { text: "Token missing", tone: "warn" };
+  if (up.credential.expiry?.passed || up.summary === "EXPIRED") return { text: "Token expired", tone: "bad" };
+  if (up.dimensions.auth === "PENDING") return { text: "Not yet checked", tone: "info" };
+  if (up.dimensions.admin !== "ENABLED") return { text: "Switched off", tone: "off" };
+  if (left !== null && left <= 30) return { text: `Expires in ${left} days`, tone: "warn" };
+  return { text: "Connected", tone: "ok" };
+}
+function UpstoxCard() {
+  const inst = useIntegrationInstances(), src = useMarketDataSource(), [open, setOpen] = useState(false);
+  const up = inst.data?.instances.find((i) => i.providerId === UPSTOX_ID && !i.disconnected) ?? null, exp = up?.credential.expiry ?? null, left = exp && !exp.passed ? daysLeft(exp.at) : null;
+  const chip = inst.data ? upstoxChip(up, left) : unread(inst), soon = left !== null && left <= 30;
+  return (
+    <ConnCard id="upstox" title="Upstox (market data)" chip={chip} purpose="Read-only prices and option data with one Analytics Token, valid for one year. No daily sign-in, and it cannot place orders."
+      facts={[
+        ["Token expires on", exp ? <span key="x" data-testid="conn-upstox-expires" className={exp.passed || soon ? "down" : undefined}>{istDate(exp.at)}{exp.passed ? " (expired)" : soon ? ` (in ${left} days)` : ""}</span> : inst.data ? (up ? "Not recorded" : "No token yet") : chip.text],
+        ["Last market data", inst.data ? (up?.lastDataAt ? formatIst(up.lastDataAt) : "None yet") : chip.text],
+        ["Feeding TWINS", src.data ? (src.data.source === "UPSTOX" ? "Yes" : `No: ${SOURCE_NAME[src.data.source]} is chosen`) : unread(src).text],
+      ]}
+      actions={<>
+        <Button variant={chip.tone === "ok" ? "default" : "primary"} onClick={() => setOpen(true)}>{up?.credential.state === "ACTIVE" ? "Paste a new token" : "Paste Analytics Token"}</Button>
+        <Link className="small" href="/integrations?view=all">All connections and keys</Link>
+      </>}>
+      <p className="small">Open Upstox Developer Apps → Analytics tab → Generate token → paste here.</p>
+      {soon && exp && <Notice tone="warn" title="The token expires soon.">Generate a new one on Upstox before {istDate(exp.at)} and paste it here.</Notice>}
+      {open && <PasteUpstoxToken existing={up} upstoxChosen={src.data?.source === "UPSTOX"} onClose={() => setOpen(false)} />}
+    </ConnCard>
+  );
+}
+
+/** Create the connection when there is none, store the token (write-only), test it with ONE read-only quote, then switch it on. Each step is the Integration Hub's own route. */
+function PasteUpstoxToken({ existing, upstoxChosen, onClose }: { existing: IntegrationInstanceT | null; upstoxChosen: boolean; onClose: () => void }) {
+  const create = useCreateIntegration(), act = useIntegrationAction(), qc = useQueryClient();
+  const stated = existing?.config["token_generated_on"], label = existing?.config["label"];
+  const [token, setToken] = useState(""), [day, setDay] = useState<string>(typeof stated === "string" ? stated : istToday()), [busy, setBusy] = useState(false), [err, setErr] = useState<unknown>(null);
+  const [done, setDone] = useState<null | { ok: boolean; code: string | null; at: string | null }>(null);
+  const today = istToday(), dayOk = /^\d{4}-\d{2}-\d{2}$/.test(day) && day <= today, ready = TOKEN_SHAPE.test(token.trim()) && dayOk;
+  const save = async (e: FormEvent) => {
+    e.preventDefault(); if (!ready) return;
+    const secret = token.trim(); setToken(""); setBusy(true); setErr(null);
+    try {
+      const config = { label: typeof label === "string" ? label : "TWINS market data", token_generated_on: day };
+      let id = existing?.id ?? null;
+      if (!id) id = (await create.mutateAsync({ providerId: UPSTOX_ID, name: "Upstox market data", config })).instance.id;
+      else if (stated !== day) await act.mutateAsync({ id, action: "config", body: { config } });
+      await act.mutateAsync({ id, action: "credentials", body: { secret: { analytics_token: secret }, idempotencyKey: attemptKey() } });
+      const t = await act.mutateAsync({ id, action: "test" });
+      if (t.result?.ok) { const on = await act.mutateAsync({ id, action: "enable" }); setDone({ ok: true, code: null, at: on.instance.credential.expiry?.at ?? null }); }
+      else setDone({ ok: false, code: t.result?.errorCode ?? null, at: null });
+    } catch (x) { setErr(x); } finally { setBusy(false); void qc.invalidateQueries({ queryKey: ["market-data-source"] }); }
+  };
+  if (done?.ok) return (
+    <Dialog open title="The Upstox token works" onClose={onClose} actions={<Button onClick={onClose}>Close</Button>}>
+      <p role="status" className="up">Upstox answered with a market quote. The connection is on.</p>
+      {done.at && <p>The token is valid until {istDate(done.at)}. TWINS warns you 30 and 7 days before.</p>}
+      {!upstoxChosen && <p>To feed TWINS from Upstox, choose Upstox under Market data source.</p>}
+    </Dialog>
+  );
+  return (
+    <Dialog open title="Paste the Upstox Analytics Token" onClose={onClose} actions={<><Button onClick={onClose}>Cancel</Button><Button type="submit" form="upstox-paste" variant="primary" disabled={busy || !ready}>{busy ? "Checking…" : "Save and check the token"}</Button></>}>
+      <form id="upstox-paste" className="stack" onSubmit={(e) => void save(e)} aria-label="Upstox Analytics Token">
+        <p className="small muted">Open Upstox Developer Apps → Analytics tab → Generate token → copy it, and paste it below. It is sent once to the server and stored encrypted; TWINS never shows it again. The check reads one NIFTY 50 quote; nothing is ordered.</p>
+        <SecretField id="upstox-token" label="Analytics Token" toggleLabel="Show the token" autoComplete="off" mono value={token} onChange={(e) => setToken(e.target.value.trim())} />
+        <TextField id="upstox-day" label="Token generated on" type="date" max={today} value={day} onChange={(e) => setDay(e.target.value)} hint={dayOk ? `It expires one year later, on ${plusYear(day)}.` : "Choose the day you generated it (today or earlier)."} />
+        {done && !done.ok && <p role="alert" className="error-text"><b>Upstox did not accept the token.</b> {done.code ? words(done.code) : "It was refused"}. Copy the whole token from the Analytics tab and try again.</p>}
+        <Refusal e={err} as={integrationError} />
+      </form>
+    </Dialog>
+  );
+}
+
+/* ── Dhan (Data API, 0116) ───────────────────────────────────────────────── */
+const DHAN_ID = "dhan-data", DHAN_CLIENT = /^[0-9]{4,20}$/;
+/** What the Dhan card says first. An expired token cannot be renewed, and a renewal that keeps failing will let the token expire: both need a newly pasted token. */
+function dhanChip(dh: IntegrationInstanceT | null): { text: string; tone: Tone } {
+  if (!dh) return { text: "Not connected", tone: "off" };
+  if (dh.credential.state !== "ACTIVE") return { text: "Token missing", tone: "warn" };
+  if (dh.credential.expiry?.passed || dh.summary === "EXPIRED") return { text: "Token expired", tone: "bad" };
+  if (dh.dimensions.auth === "PENDING") return { text: "Not yet checked", tone: "info" };
+  if (dh.dimensions.admin !== "ENABLED") return { text: "Switched off", tone: "off" };
+  if (dh.credential.renewal?.lastFailedAt) return { text: "Renewal failing", tone: "warn" };
+  return { text: "Connected", tone: "ok" };
+}
+function DhanCard() {
+  const inst = useIntegrationInstances(), src = useMarketDataSource(), [open, setOpen] = useState(false);
+  const dh = inst.data?.instances.find((i) => i.providerId === DHAN_ID && !i.disconnected) ?? null, exp = dh?.credential.expiry ?? null, ren = dh?.credential.renewal ?? null;
+  const chip = inst.data ? dhanChip(dh) : unread(inst), expired = !!dh && (!!exp?.passed || dh.summary === "EXPIRED"), stored = dh?.credential.state === "ACTIVE", notYet = indexNames(dh, false);
+  return (
+    <ConnCard id="dhan" title="Dhan (market data)" chip={chip} purpose="Read-only prices and option data through Dhan's Data API. The token lasts 24 hours; TWINS renews it by itself. TWINS only reads data with it and never places an order."
+      facts={[
+        ["Token valid until", exp ? <span key="x" data-testid="conn-dhan-expires" className={exp.passed ? "down" : undefined}>{formatIst(exp.at)}{exp.passed ? " (expired)" : ""}</span> : inst.data ? (dh ? "Not recorded" : "No token yet") : chip.text],
+        ["Last renewal", inst.data ? (ren?.lastAt ? <span key="r" data-testid="conn-dhan-renewed">{formatIst(ren.lastAt)}</span> : stored ? "Not yet: the token was pasted" : "None yet") : chip.text],
+        ["Last market data", inst.data ? (dh?.lastDataAt ? formatIst(dh.lastDataAt) : "None yet") : chip.text],
+        ["Feeding TWINS", src.data ? (src.data.source === "DHAN" ? "Yes" : `No: ${SOURCE_NAME[src.data.source]} is chosen`) : unread(src).text],
+      ]}
+      actions={<>
+        <Button variant={chip.tone === "ok" ? "default" : "primary"} onClick={() => setOpen(true)}>{stored ? "Paste a new token" : "Paste Dhan token"}</Button>
+        <Link className="small" href="/integrations?view=all">All connections and keys</Link>
+      </>}>
+      <p className="small">Open web.dhan.co → Profile → Trading &amp; Data APIs → Generate Access Token → paste it here with your Client ID. Needs Dhan&apos;s Data API plan.</p>
+      <p className="small" data-testid="conn-dhan-lots">With Dhan chosen, option lot sizes still come from the last Kite or Upstox refresh.</p>
+      {dh && notYet && <p className="small" data-testid="conn-dhan-indices">From Dhan, TWINS reads {indexNames(dh, true) || "no index"} today. Not yet: {notYet} (the Dhan ID is not confirmed).</p>}
+      {expired && <Notice tone="bad" title="Paste a new token.">The Dhan token has expired, and an expired token cannot be renewed. Generate a new one on web.dhan.co and paste it here.</Notice>}
+      {!expired && ren?.lastFailedAt && <Notice tone="warn" title="Paste a new token to be safe.">TWINS could not renew the token at {formatIst(ren.lastFailedAt)}{ren.lastErrorCode ? ` (${words(ren.lastErrorCode)})` : ""}. It keeps trying{exp ? `; the token stops working at ${formatIst(exp.at)}` : ""}.</Notice>}
+      {open && <PasteDhanToken existing={dh} dhanChosen={src.data?.source === "DHAN"} onClose={() => setOpen(false)} />}
+    </ConnCard>
+  );
+}
+
+/** Create the connection when there is none, store the token (write-only), test it with ONE read-only call (Dhan's profile), then switch it on. Each step is the Integration Hub's own route. */
+function PasteDhanToken({ existing, dhanChosen, onClose }: { existing: IntegrationInstanceT | null; dhanChosen: boolean; onClose: () => void }) {
+  const create = useCreateIntegration(), act = useIntegrationAction(), qc = useQueryClient(), saved = existing?.config["client_id"];
+  const [client, setClient] = useState<string>(typeof saved === "string" ? saved : ""), [token, setToken] = useState(""), [busy, setBusy] = useState(false), [err, setErr] = useState<unknown>(null);
+  const [done, setDone] = useState<null | { ok: boolean; code: string | null; at: string | null; plan: string | null }>(null);
+  const clientOk = DHAN_CLIENT.test(client), ready = TOKEN_SHAPE.test(token.trim()) && clientOk;
+  const save = async (e: FormEvent) => {
+    e.preventDefault(); if (!ready) return;
+    const secret = token.trim(); setToken(""); setBusy(true); setErr(null);
+    try {
+      const config = { client_id: client };
+      let id = existing?.id ?? null;
+      if (!id) id = (await create.mutateAsync({ providerId: DHAN_ID, name: "Dhan market data", config })).instance.id;
+      else if (saved !== client) await act.mutateAsync({ id, action: "config", body: { config } });
+      await act.mutateAsync({ id, action: "credentials", body: { secret: { access_token: secret }, idempotencyKey: attemptKey() } });
+      const t = await act.mutateAsync({ id, action: "test" }), plan = t.result?.evidence?.["dataPlan"];
+      if (t.result?.ok) { const on = await act.mutateAsync({ id, action: "enable" }); setDone({ ok: true, code: null, at: on.instance.credential.expiry?.at ?? null, plan: typeof plan === "string" ? plan : null }); }
+      else setDone({ ok: false, code: t.result?.errorCode ?? null, at: null, plan: null });
+    } catch (x) { setErr(x); } finally { setBusy(false); void qc.invalidateQueries({ queryKey: ["market-data-source"] }); }
+  };
+  if (done?.ok) return (
+    <Dialog open title="The Dhan token works" onClose={onClose} actions={<Button onClick={onClose}>Close</Button>}>
+      <p role="status" className="up">Dhan accepted the token. The connection is on.</p>
+      {done.at && <p>The token is valid until {formatIst(done.at)}. TWINS renews it by itself before then, once Dhan is the chosen source.</p>}
+      {done.plan === "INACTIVE" && <Notice tone="warn" title="The Data API plan is not active.">Dhan reports no active Data API plan on this account. No market data arrives until it is active.</Notice>}
+      {!dhanChosen && <p>To feed TWINS from Dhan, choose Dhan under Market data source.</p>}
+    </Dialog>
+  );
+  return (
+    <Dialog open title="Paste the Dhan token" onClose={onClose} actions={<><Button onClick={onClose}>Cancel</Button><Button type="submit" form="dhan-paste" variant="primary" disabled={busy || !ready}>{busy ? "Checking…" : "Save and check the token"}</Button></>}>
+      <form id="dhan-paste" className="stack" onSubmit={(e) => void save(e)} aria-label="Dhan token">
+        <p className="small muted">Open web.dhan.co → Profile → Trading &amp; Data APIs → Generate Access Token, and copy the token and your Client ID. The token is sent once to the server and stored encrypted; TWINS never shows it again, and never asks for your Dhan password, PIN or TOTP. The check reads your Dhan profile; nothing is ordered.</p>
+        <TextField id="dhan-client" label="Dhan Client ID" autoComplete="off" inputMode="numeric" value={client} onChange={(e) => setClient(e.target.value.trim())} hint={client === "" || clientOk ? "The number shown next to the token on web.dhan.co." : "Digits only, as Dhan shows it."} />
+        <SecretField id="dhan-token" label="Access token" toggleLabel="Show the token" autoComplete="off" mono value={token} onChange={(e) => setToken(e.target.value.trim())} />
+        {done && !done.ok && <p role="alert" className="error-text"><b>Dhan did not accept the token.</b> {done.code ? words(done.code) : "It was refused"}. Check the Client ID, copy the whole token and try again.</p>}
+        <Refusal e={err} as={integrationError} />
+      </form>
+    </Dialog>
   );
 }
 
 /* ── Kite ────────────────────────────────────────────────────────────────── */
 function KiteCard() {
-  const q = useKiteSignIn(), inst = useIntegrationInstances(), start = useLoginStart(), d = q.data;
+  const q = useKiteSignIn(), inst = useIntegrationInstances(), start = useLoginStart(), src = useMarketDataSource(), d = q.data;
   const kite = inst.data?.instances.find((i) => i.providerId === "kite") ?? null, id = d ? startId(d.loginStartPath) : null;
   const chip = d ? { text: KITE_STATE[d.state][0], tone: KITE_STATE[d.state][1] } : unread(q);
   const go = () => { if (id) start.mutate({ id }, { onSuccess: (r) => window.location.assign(r.url) }); };
@@ -109,6 +313,7 @@ function KiteCard() {
         <Link className="small" href="/integrations/kite/sign-in">Sign-in page</Link>
       </>}>
       {d && <p className="small">{KITE_STATE[d.state][2]}</p>}
+      {src.data && src.data.source !== "KITE" && <p className="small" data-testid="conn-kite-not-chosen">{SOURCE_NAME[src.data.source]} is feeding TWINS now, so a Kite sign-in is optional.</p>}
       {start.error && <Notice tone="bad" title="The sign-in did not start">{start.error.message}{start.error.reasons.length ? ` (${start.error.reasons.join(", ")})` : ""}</Notice>}
     </ConnCard>
   );

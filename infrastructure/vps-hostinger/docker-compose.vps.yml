@@ -81,8 +81,8 @@ services:
     profiles: ["init"]
     user: "0:0"
     cap_add: ["CHOWN", "FOWNER"]
-    entrypoint: ["/bin/sh", "-c", "for d in /v/feed /v/news-ledger /v/outbox; do chown 1000:1000 \"$$d\" && chmod 0700 \"$$d\"; done; echo volumes-ready"]
-    volumes: ["twins_feed:/v/feed", "twins_news_ledger:/v/news-ledger", "twins_outbox:/v/outbox"]
+    entrypoint: ["/bin/sh", "-c", "for d in /v/feed /v/news-ledger /v/outbox /v/providers; do chown 1000:1000 \"$$d\" && chmod 0700 \"$$d\"; done; echo volumes-ready"]
+    volumes: ["twins_feed:/v/feed", "twins_news_ledger:/v/news-ledger", "twins_outbox:/v/outbox", "twins_providers:/v/providers"]
     network_mode: none
     mem_limit: 64m
     cpus: 0.25
@@ -221,6 +221,7 @@ services:
       - ${TWINS_STATE_DIR:-/opt/twins/state}/monitor:/monitor:ro     # status files (backup, audit verification, canary, alert relay) for Operations, read-only
       - twins_feed:/var/lib/twins/feed                               # the owner feed: the hub's "Refresh my market feed" writes here (TWINS_OWNER_FEED_DIR)
       - twins_outbox:/var/lib/twins/outbox                           # mail outbox when no SMTP is configured (APP_ENV=staging only)
+      - twins_providers:/var/lib/twins-providers:ro                  # FRED world data (the providers service): the economic calendar for the event history (TWINS_AGENT_ECONOMIC_CALENDAR)
     depends_on:
       redis: { condition: service_healthy }
     # api_egress: the API makes the platform's outbound calls on the Mac too (trader Telegram bot loop, SMTP, the hub's broker feed refresh, provider checks).
@@ -249,6 +250,7 @@ services:
       - *heartbeat
       - twins_feed:/var/lib/twins/feed:ro
       - twins_news_ledger:/var/lib/twins/news-ledger:ro
+      - twins_providers:/var/lib/twins-providers:ro   # FRED world data (the providers service): macro context + economic calendar, read as reload:<path> (lib.sh render_env)
     depends_on:
       redis: { condition: service_healthy }
       api: { condition: service_healthy }   # the API's readiness = migrations at head
@@ -304,6 +306,35 @@ services:
     networks: [db]
     healthcheck: { test: ["CMD-SHELL", "grep -qs ledger-news-export /proc/[0-9]*/cmdline"], interval: 60s, timeout: 5s, retries: 3, start_period: 30s }
     mem_limit: 256m
+    cpus: 0.25
+
+  # FRED world data (owner decision 7 Dec 2026: "Yes, add FRED"). The provider exporter (scripts/ops/provider-exporter.ts), hourly, ONLY `calendar` and `macro`:
+  #   calendar  US economic release dates from FRED (+ the fixed FOMC list) -> economic-calendar.json   (skipped as key_missing without the fred_api_key secret file)
+  #   macro     the owner feed's NIFTY / BANKNIFTY / SENSEX level, previous close, open and daily closes (twins_feed, read-only) + S&P 500, NASDAQ, DOW, NIKKEI 225 and USD/INR
+  #             from FRED -> macro-context.json   (without a key: the Indian indices only; with a stale owner feed, e.g. no Kite sign-in that morning: nothing is written)
+  # No database, no Redis, no broker credential, no other container: its OWN egress network and nothing else; the fetcher itself allow-lists api.stlouisfed.org. Writes only twins_providers.
+  # The worker and the API read the files read-only (reload:<path>, re-read when replaced; a missing / invalid / stale file makes the agent UNAVAILABLE, never a pass). The worker reads
+  # the MACRO file only with switches.env MACRO_AGENT_DATA=on (default off: it makes the Macro / Global agent required under D18). Runbook section 8.
+  providers:
+    <<: [*hardening, *app-image]
+    container_name: twins-providers
+    user: "1000:1000"
+    entrypoint: ["/bin/sh", "/opt/twins/entry.sh", "TWINS_FRED_API_KEY?=fred_api_key", "--"]
+    command: ["node", "--import", "tsx", "/app/scripts/ops/provider-exporter.ts", "loop", "--every-min", "60", "calendar", "macro"]
+    environment:
+      <<: *app-env
+      TWINS_PROVIDERS_DIR: /var/lib/twins-providers
+      TWINS_AGENT_SNAPSHOT_DIR: /var/lib/twins/feed
+      TWINS_PROVIDERS_SNAPSHOT_LAYOUT: owner-feed
+    secrets: [fred_api_key]
+    volumes:
+      - *entry
+      - twins_feed:/var/lib/twins/feed:ro
+      - twins_providers:/var/lib/twins-providers
+    networks: [providers_egress]
+    healthcheck: { test: ["CMD-SHELL", "grep -qs provider-exporter /proc/[0-9]*/cmdline"], interval: 60s, timeout: 5s, retries: 3, start_period: 30s }
+    stop_grace_period: 20s
+    mem_limit: 256m   # node + tsx loading the agents' parsers; the same as ledger-export
     cpus: 0.25
 
   web:
@@ -422,6 +453,7 @@ networks:
   alert_egress: { name: twins_alert_egress }                  # the alert relay's outbound only
   api_egress: { name: twins_api_egress }                      # the API's outbound (as on the Mac); the API still publishes nothing
   backup_egress: { name: twins_backup_egress }                # the off-host upload only
+  providers_egress: { name: twins_providers_egress }          # the providers service's outbound only (FRED); it is on no other network
   capture_internal: { name: twins_capture_internal, internal: true }   # capture client <-> egress proxy, nothing else
   capture_api: { name: twins_capture_api, internal: true }     # egress proxy <-> API (internal ingest endpoints)
   capture_egress: { name: twins_capture_egress }               # the egress proxy's outbound (it enforces the Telegram allowlist itself)
@@ -432,6 +464,7 @@ volumes:
   twins_feed: { name: twins_feed }
   twins_news_ledger: { name: twins_news_ledger }
   twins_outbox: { name: twins_outbox }
+  twins_providers: { name: twins_providers }     # FRED world data files (macro-context.json, economic-calendar.json); written by the providers service only
   twins_tg_session: { name: twins_tg_session }   # the encrypted TDLib session: never copied, printed or backed up
   twins_tg_state: { name: twins_tg_state }
 
@@ -478,3 +511,4 @@ secrets:
   alert_telegram_chat_id: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/alert_telegram_chat_id" }
   offhost_s3_access_key_id: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/offhost_s3_access_key_id" }
   offhost_s3_secret_access_key: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/offhost_s3_secret_access_key" }
+  fred_api_key: { file: "${TWINS_SECRETS_DIR:-/opt/twins/secrets}/fred_api_key" }   # optional (EMPTY = not configured): FRED world data, set-secret.sh fred_api_key

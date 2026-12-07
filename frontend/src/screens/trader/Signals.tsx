@@ -18,6 +18,8 @@ import type { TraderSignalT } from "@/api/traderTypes";
 import type { InboxItemT } from "@/api/inboxTypes";
 import { formatIst } from "@/lib/format";
 import { Badge, Button, Card, Chips, Empty, KeyValue, PageHeader, Region, SearchBox, SegPanel, Sheet, SideTag, Table, type Tone } from "@/design/ui";
+import { DecisionArt, SignalArt } from "@/design/art";
+import { useHeaderArt } from "@/design/pageArt";
 import { WaitingCard, timeLeft } from "../shared/WaitingCard";
 import { SOURCE, SectionNav, StateBadge, WORKFLOW, mayOpen, mayOpenDetail, words } from "../shared/parts";
 
@@ -47,6 +49,7 @@ function SignalList({ user }: { user: PublicUser }) {
   const needle = text.trim().toLowerCase(), shown = list.filter((s) => inView(view, s) && (!needle || `${label(s)} ${s.setup ?? ""} ${SOURCE[s.source] ?? s.source}`.toLowerCase().includes(needle)));
   const count = (v: View): number | null => (q.data ? list.filter((s) => inView(v, s)).length : null), fixture = list.some((s) => s.dataSource === "FIXTURE"), sel = list.find((s) => s.candidateId === open) ?? null;
   const p = pol.data?.policy ?? null, receiving = !p ? "everything your administrator sends" : !p.signalsEnabled ? "nothing: your administrator has paused your signals" : [p.sources ? p.sources.map((x) => (x === "TELEGRAM" ? "Telegram" : "scanner")).join(" and ") : "every source", p.underlyings ? p.underlyings.join(", ") : "every instrument"].join(" · ");
+  useHeaderArt({ live: waiting.length > 0 }); // the header's waves pulse only while a signal really waits for a yes or no
   const openCard = (s: TraderSignalT) => { if (s.decision && detail) router.push(`/decisions/${s.decision.id}`); else setOpen(s.candidateId); };
   return (
     <>
@@ -64,7 +67,7 @@ function SignalList({ user }: { user: PublicUser }) {
           <Chips label="Show signals" value={view} onChange={(v) => { setView(v); setOpen(null); }} items={([{ id: "all", label: "All" }, { id: "waiting", label: "Waiting" }, { id: "evaluating", label: "Being evaluated" }, { id: "approved", label: "Approved" }, { id: "rejected", label: "Rejected" }, { id: "ended", label: "Expired or replaced" }] as Array<{ id: View; label: string }>).map((c) => ({ ...c, count: count(c.id) })).filter((c) => c.id === "all" || c.id === view || c.count !== 0)} />
           <SearchBox label="Search signals" value={text} onChange={(e) => setText(e.target.value)} />
         </div>
-        <Region q={q} what="your signals" isEmpty={(d) => d.signals.length === 0} empty={<Card><Empty title="No signals yet" action={mayOpen(user.role, "/settings") ? <Link className="btn" data-size="sm" href="/settings">Check my settings</Link> : undefined}>They appear here when your administrator sends one.</Empty></Card>}>{() => (
+        <Region q={q} what="your signals" isEmpty={(d) => d.signals.length === 0} empty={<Card><Empty title="No signals yet" icon={<SignalArt />} action={mayOpen(user.role, "/settings") ? <Link className="btn" data-size="sm" href="/settings">Check my settings</Link> : undefined}>They appear here when your administrator sends one.</Empty></Card>}>{() => (
           shown.length === 0 ? <p className="faint" role="status">No signal in this view. Choose another filter or clear the search.</p> :
           <ul className="sig-grid" aria-label="Signals sent to you">{shown.map((s) => { const w = s.decision?.workflowState; return (
             <li key={s.candidateId}>
@@ -116,7 +119,7 @@ function History({ user }: { user: PublicUser }) {
     <>
       <Chips label="Show decisions" value={state} onChange={setState} items={[{ id: "", label: "All" }, { id: "PENDING", label: "Waiting" }, { id: "APPROVED", label: "Approved" }, { id: "REJECTED", label: "Rejected" }, { id: "EXPIRED", label: "Expired" }]} />
       <Card flush>
-        <Region q={q} what="your decisions" isEmpty={(d) => d.decisions.length === 0} empty={<Empty title="No decision yet">Decisions appear here as your signals are evaluated.</Empty>}>{(d) => (
+        <Region q={q} what="your decisions" isEmpty={(d) => d.decisions.length === 0} empty={<Empty title="No decision yet" icon={<DecisionArt />}>Decisions appear here as your signals are evaluated.</Empty>}>{(d) => (
           <Table caption="Your decisions" rows={d.decisions} rowKey={(x) => x.id} onOpen={detail ? (x) => router.push(`/decisions/${x.id}`) : undefined} columns={[
             { key: "h", header: "Decision", render: (x) => <span className="strong">{x.explanation.headline}</span> },
             { key: "o", header: "Verdict", render: (x) => words(x.outcome) },

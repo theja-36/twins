@@ -238,3 +238,32 @@ systemctl daemon-reload && systemctl enable --now twins-backup.timer twins-audit
 **RSS news (`NEWS_FEED_SCHEDULE=on`, `NEWS_FEED_SCHEDULE_OWNERS=<admin user id>`).** The API collects each ENABLED news-feed connection with an APPROVED licence. Only Fed, NSE, BSE and generic feeds can be approved; RBI (ACCESS_DENIED), SEBI (PERMISSION_REQUIRED) and PIB (BLOCKED_BY_ROBOTS) stay blocked by the source access register until written permission. Per source in the Hub: Test → licence request (NSE: an `nsearchives.nseindia.com/content/RSS/...` feed URL with declared dates, +05:30) → approve in News Source Approvals after reading the publisher's terms → Enable.
 
 **Telegram groups (T2: "whatever the admin selects").** The capture client accepts a registry entry that is a broadcast channel OR a group (Telegram supergroup) the owner is a member of; basic groups and protected-content chats stay refused. No sender id or name is stored; Telegram content never reaches AI (compliance gate).
+
+## 8. FRED world data (owner decision, 7 Dec 2026: "Yes, add FRED")
+
+**What it is.** The `providers` service (`twins-providers`, always started by `deploy.sh`) runs `scripts/ops/provider-exporter.ts loop --every-min 60 calendar macro`. Once an hour it writes two files into the named volume `twins_providers` (`/var/lib/twins-providers`):
+- `economic-calendar.json`: US release dates from FRED (CPI, jobs report, GDP, PPI, retail sales, PCE, JOLTS) plus the fixed FOMC decision days. **Needs the FRED key**; without it the run logs `provider.skipped` with `key_missing`.
+- `macro-context.json`: NIFTY / BANKNIFTY / SENSEX level, previous close, today's open and the recent daily closes, all from the owner feed (`twins_feed`, read-only; the daily close is the last 15-minute bar of each IST day), plus the S&P 500, NASDAQ, DOW, NIKKEI 225 and USD/INR (`DEXINUS`) daily moves from FRED, and the release dates. Without a key it holds the Indian indices only. If the owner feed is stale (no Kite sign-in that morning, a weekend), **nothing is written** (`no_fresh_index`) and the previous file ages out. The FRED-only part is not published on its own, because the macro agent cannot use a context without an index level.
+
+The container has no database, no Redis and no broker credential, and it is on no other container's network. Its only network is `twins_providers_egress`, a plain outbound bridge like `api_egress`, and the code only allows requests to `api.stlouisfed.org`. The worker and the API mount the volume read-only.
+
+**Who reads it.**
+- `TWINS_AGENT_ECONOMIC_CALENDAR=reload:/var/lib/twins-providers/economic-calendar.json` is always rendered, for the worker and the API. It feeds the API's event history and the worker's reduce-only *shadow* only. The Market Calendar agent stays UNAVAILABLE and advisory on the VPS, because no holiday calendar is configured.
+- `TWINS_AGENT_MACRO_PROVIDER=reload:/var/lib/twins-providers/macro-context.json` is rendered for the worker **only with `MACRO_AGENT_DATA=on`** in `switches.env` (default `off`). **This changes research behaviour.** Under D18 a configured macro source makes the Macro / Global agent REQUIRED again, so it is no longer advisory. Its unchanged thresholds then apply, including BLOCKING on a CRITICAL release such as an FOMC day. A missing or stale macro file (no Kite sign-in, a weekend, Monday before the first refresh) leaves that agent UNAVAILABLE, and research is then INCOMPLETE. Turn it on only as an explicit owner decision.
+- `reload:` sources are re-read whenever the file is replaced. A missing, invalid or stale file makes the agent UNAVAILABLE. It is never a pass and it never stops the worker. `file:` sources still behave as before: they are read once, and a bad file stops start-up.
+
+**1. Get a free key (owner).** Sign up for a free account at https://fredaccount.stlouisfed.org, then open https://fredaccount.stlouisfed.org/apikeys and request an API key. The key is 32 letters and digits. Never paste it into a chat, an e-mail or a command line.
+
+**2. Install it on the VPS without showing it.** From the Mac (a hidden prompt; the value never reaches an argument, the shell history or a log):
+```
+ssh -t root@<vps> 'bash /opt/twins/current/infrastructure/vps-hostinger/set-secret.sh fred_api_key'
+```
+or, equivalently, by hand:
+```
+ssh -t root@<vps> 'umask 077; read -rs -p "FRED API key: " k; echo; printf %s "$k" > /opt/twins/secrets/.fred.tmp && chown 1000:1000 /opt/twins/secrets/.fred.tmp && chmod 0400 /opt/twins/secrets/.fred.tmp && mv -f /opt/twins/secrets/.fred.tmp /opt/twins/secrets/fred_api_key'
+```
+`set-secret.sh` accepts only `fred_api_key` and the optional mail and alert settings (`smtp_host`, `smtp_port`, `smtp_user`, `smtp_password`, `smtp_security`, `mail_from`, `mail_from_name`, `alert_email_to`). It checks the value's shape and writes the file as 0400, owner 1000:1000, with an atomic move. It prints only the name and the length. An empty answer writes an empty file, which means "not configured". `preflight.sh` requires the file to exist, so on a VPS that was installed before 7 Dec 2026, run the command once before the next deploy, even with an empty answer.
+
+**3. Restart only that container.** Run `docker restart twins-providers`. Its first pass runs at once. Check the outcome with `docker logs --tail 20 twins-providers`. It prints fixed codes and counts only: `provider.published` with `file`, `count` and `bytes`, or `provider.skipped` / `provider.failed` with a `reason`. To see when the files were last written: `docker exec twins-providers ls -l /var/lib/twins-providers`.
+
+**4. (Optional, owner decision) wire the macro context into the agents.** Set `MACRO_AGENT_DATA=on` in `/opt/twins/config/switches.env`, then redeploy (`deploy.sh`, which re-renders `generated/worker.env` and recreates the worker). `off` plus a redeploy undoes it.

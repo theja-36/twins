@@ -1,7 +1,8 @@
 "use client";
 /** Development/CI gallery of the primitives in every state, with synthetic values only (no request is made). Enabled only by TWINS_ENABLE_DESIGN_GALLERY=true. */
 import { useState } from "react";
-import { Badge, Button, Card, Chips, Dialog, Empty, KeyValue, Notice, PageHeader, Seg, SideTag, Stat, Stats, Summary, SummaryRow, Switch, Table, TextField } from "@/design/ui";
+import { Badge, Button, Card, Chips, Dialog, Empty, KeyValue, Loading, Notice, PageHeader, Seg, SideTag, Stat, Stats, Summary, SummaryRow, Switch, Table, TextField } from "@/design/ui";
+import { BrokerConnectionArt, DataFlowArt, DecisionArt, PortfolioArt, ProfitLossArt, RiskShieldArt, SignalArt, TradingChartArt } from "@/design/art";
 
 const ROWS = [{ id: "a", name: "NIFTY 24500 CE", side: "BUY" as const, pnl: "+1,250.00" }, { id: "b", name: "BANKNIFTY 52000 PE", side: "SELL" as const, pnl: "-640.00" }];
 export function Gallery() {
@@ -30,6 +31,16 @@ export function Gallery() {
       <Card title="Statement"><KeyValue numeric label="Example statement" rows={[["Opening balance", "₹2,00,000.00"], ["Realised", "₹12,400.00"]]} /></Card>
       <Notice tone="warn" title="A notice.">Explains something that needs attention.</Notice>
       <Card title="Empty state"><Empty title="Nothing here yet">The empty state explains what will appear.</Empty></Card>
+      <Card title="Line art (decoration only)">
+        <div className="stack">
+          <div className="row"><TradingChartArt /><SignalArt /><PortfolioArt /><DecisionArt /><RiskShieldArt /><BrokerConnectionArt /><DataFlowArt /><ProfitLossArt /></div>
+          <div className="row"><ProfitLossArt trend="up" /><ProfitLossArt trend="down" /><RiskShieldArt tone="ok" /><RiskShieldArt tone="bad" /><BrokerConnectionArt tone="bad" /><BrokerConnectionArt tone="off" /><DataFlowArt tone="bad" /><DataFlowArt tone="off" /></div>
+          <div className="row"><SignalArt live /><BrokerConnectionArt tone="ok" /><DataFlowArt tone="ok" /></div>
+          <p className="faint small">Blue draws. Green and red appear only with a real state; only a live state loops (third row). Hidden from assistive technology.</p>
+        </div>
+      </Card>
+      <Card title="Empty state with its illustration"><Empty title="No signals yet" icon={<SignalArt />}>They appear here when one is sent.</Empty></Card>
+      <Card title="Loading placeholder"><Loading label="Example loading placeholder" /></Card>
       <Dialog open={dlg} title="Example dialog" onClose={() => setDlg(false)} actions={<Button variant="primary" onClick={() => setDlg(false)}>Close</Button>}><p>Dialogs trap focus and close with Escape.</p></Dialog>
     </div>
   );

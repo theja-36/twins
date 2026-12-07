@@ -7,6 +7,10 @@ import { body, query, uuid } from "./userApi.js";
 import type { IntegrationService } from "./integrations/service.js";
 import type { Catalogue } from "./integrations/catalogue.js";
 import type { EnvelopeCipher } from "./integrations/secretCipher.js";
+import { NO_FEED_REASON, mayUseMarketData } from "@twins/shared";
+import { MARKET_DATA_SOURCE_VERSION } from "./integrations/marketDataSource.js";
+import { UPSTOX_ANALYTICS_VALIDITY_DAYS } from "./integrations/adapters/upstoxAnalytics.js";
+import { DHAN_TOKEN_VALIDITY_HOURS } from "./integrations/adapters/dhanData.js";
 
 /**
  * Integration Control Plane routes (Stage 10.1): session-protected and owner-scoped exactly like the other private routes. Identity is the verified session (a body or query naming a user is refused). No response ever contains a secret or
@@ -53,6 +57,18 @@ export function registerIntegrationRoutes(app: FastifyInstance, deps: { auth: Au
   post("/integrations/option-data/refresh", "integrations:configure", async (u, req, reply) => {
     const b = body(req as never, ["instanceId"], ["instanceId"]);
     return reply.code(200).send(await runOptionDataRefresh(deps.service, deps.ownerFeed, u, b["instanceId"]));
+  });
+  // 0116 (7 Dec 2026): WHICH SOURCE FEEDS TWINS. Everyone may read their OWN choice (KITE when none was made); only the market feed owner may change it (checked before anything is read or written).
+  // UPSTOX is accepted only while the owner has one working Upstox Analytics Token connection, DHAN only while they have one working Dhan connection. The schedule and the two refresh buttons
+  // above follow the choice.
+  const sourceView = async (u: string) => { const c = await service.marketDataSource(u), f = deps.ownerFeed; return { version: MARKET_DATA_SOURCE_VERSION, source: c.source, chosenAt: c.chosenAt, feedOwner: !!f && f.scope.mode === "OWNER_ONLY" && mayUseMarketData(f.scope, u), upstoxValidityDays: UPSTOX_ANALYTICS_VALIDITY_DAYS, dhanValidityHours: DHAN_TOKEN_VALIDITY_HOURS }; };
+  get("/integrations/market-data-source", "integrations:read", async (u, req, reply) => { query(req, []); reply.header("cache-control", "no-store"); return sourceView(u); });
+  post("/integrations/market-data-source", "integrations:configure", async (u, req, reply) => {
+    const b = body(req as never, ["source"], ["source"]), f = deps.ownerFeed;
+    if (!f || f.scope.mode !== "OWNER_ONLY") throw new PlatformError("CONFLICT", "no market feed owner is configured on this server", ["no_feed_owner"]);
+    if (!mayUseMarketData(f.scope, u)) throw new PlatformError("FORBIDDEN", "only the market feed owner chooses the market-data source", [NO_FEED_REASON]);
+    await service.chooseMarketDataSource(u, b["source"]);
+    return reply.code(200).send(await sourceView(u));
   });
   get("/integrations/market-data/checks", "integrations:read", async (u, req) => { query(req, []); return { checks: await service.marketDataChecks(u, 20) }; });
   post("/integrations/market-data/checks", "integrations:configure", async (u, req, reply) => { const b = body(req as never, ["instrument", "instanceIds"], ["instrument", "instanceIds"]); return reply.code(200).send(await service.checkMarketData(u, { instrument: b["instrument"], instanceIds: b["instanceIds"] })); });

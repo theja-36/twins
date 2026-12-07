@@ -52,6 +52,13 @@
   --ease: cubic-bezier(0.2, 0, 0, 1); --t: 120ms;
   --top: 56px; --watch: 360px; --content: 1560px; --rail: 0px;
   --ambient-dot: rgba(43, 103, 198, 0.12); --ambient-glow: rgba(43, 103, 198, 0.09);
+  /* line art and motion (7 Dec 2026, src/design/motion.css + art.tsx). Art colours are DERIVED from the accent / up / down tokens above, so both themes follow without a new hue:
+     blue draws, green and red appear only where a real state says so. The soft and mute strokes are mixed with the surface (opaque), so crossing lines never darken.
+     Decorative strokes carry no text, so they need no contrast pair. */
+  --art-line: var(--accent); --art-soft: color-mix(in srgb, var(--accent) 46%, var(--surface)); --art-fill: color-mix(in srgb, var(--accent) 9%, transparent);
+  --art-mute: color-mix(in srgb, var(--ink-3) 36%, var(--surface)); --art-up: var(--up); --art-down: var(--down);
+  --m-fast: 170ms; --m-card: 240ms; --m-tab: 220ms; --m-ease: cubic-bezier(0.2, 0, 0, 1); --m-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --lift: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 14px rgba(0, 0, 0, 0.06);
   color-scheme: light;
 }
 :root[data-theme="dark"] {
@@ -89,5 +96,7 @@
   --cal-dn-3: #ec5a4f; --cal-dn-3-ink: #1f0504;
   --cal-dn-4: #ff9d95; --cal-dn-4-ink: #1f0504;
   --ambient-dot: rgba(106, 166, 248, 0.13); --ambient-glow: rgba(106, 166, 248, 0.09);
+  --art-soft: color-mix(in srgb, var(--accent) 52%, var(--surface)); --art-fill: color-mix(in srgb, var(--accent) 12%, transparent); --art-mute: color-mix(in srgb, var(--ink-3) 42%, var(--surface));
+  --lift: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 16px rgba(0, 0, 0, 0.36);
   color-scheme: dark;
 }

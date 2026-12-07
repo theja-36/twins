@@ -81,7 +81,7 @@ if [ "$DRY" = no ]; then
     if [ ! -s $d/pg_feed_schedule_password ]; then t=$(mktemp $d/.in.XXXXXX); openssl rand -hex 24 | tr -d "\n" > $t; chown 1000:1000 $t; chmod 0400 $t; mv -f $t $d/pg_feed_schedule_password; echo "  pg_feed_schedule_password: generated on the VPS (migration 0108)"; else echo "  pg_feed_schedule_password: kept"; fi
     if [ ! -s $d/db_url_feed_schedule ]; then t=$(mktemp $d/.in.XXXXXX); printf "postgresql://twins_feed_schedule:%s@'"$DBH"':5432/twins" "$(cat $d/pg_feed_schedule_password)" > $t; chown 1000:1000 $t; chmod 0400 $t; mv -f $t $d/db_url_feed_schedule; echo "  db_url_feed_schedule: built on the VPS"; else echo "  db_url_feed_schedule: kept"; fi
     if [ ! -s $d/db_url_trader_bot ]; then t=$(mktemp $d/.in.XXXXXX); printf "postgresql://twins_trader_bot:%s@'"$DBH"':5432/twins" "$(cat $d/pg_trader_bot_password)" > $t; chown 1000:1000 $t; chmod 0400 $t; mv -f $t $d/db_url_trader_bot; echo "  db_url_trader_bot: built on the VPS"; else echo "  db_url_trader_bot: kept"; fi
-    for n in alert_webhook_url alert_webhook_secret alert_telegram_bot_token alert_telegram_chat_id; do
+    for n in alert_webhook_url alert_webhook_secret alert_telegram_bot_token alert_telegram_chat_id fred_api_key; do   # fred_api_key: FRED world data, filled later with set-secret.sh
       if [ ! -e $d/$n ]; then : > $d/$n; chown 1000:1000 $d/$n; chmod 0400 $d/$n; echo "  $n: created EMPTY (not configured)"; else echo "  $n: kept ($(stat -c %s $d/$n) bytes)"; fi
     done'
 fi
