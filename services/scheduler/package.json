@@ -12,16 +12,16 @@
     "@twins/runtime-state": "*",
     "@twins/adapter-market": "*",
     "@twins/config": "*",
-    "bullmq": "^6.3.11",
+    "bullmq": "^6.9.1",
     "ioredis": "^5.11.1",
-    "node-cron": "^4.6.0",
+    "node-cron": "^4.6.2",
     "@twins/database": "*",
     "@twins/risk": "*",
     "@twins/alerting": "*",
     "@twins/shared": "*"
   },
   "devDependencies": {
-    "@types/node-cron": "^3.0.11",
-    "tsx": "^4.16.0"
+    "@types/node-cron": "^4.6.0",
+    "tsx": "^4.23.16"
   }
 }
