@@ -20,7 +20,7 @@
     "@twins/shared": "*",
     "@twins/signals": "*",
     "@twins/types": "*",
-    "bullmq": "^6.3.11",
+    "bullmq": "^6.9.4",
     "drizzle-orm": "^0.45.2",
     "fastify": "^4.28.0",
     "ioredis": "^5.11.1",
